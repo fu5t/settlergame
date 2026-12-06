@@ -184,6 +184,8 @@ export interface War {
   score: number;
   /** Battles won per side, for the war score. */
   battles: [number, number];
+  /** Score built up by the attackers holding the war goal. */
+  ticking: number;
 }
 
 export interface Relation {
@@ -322,6 +324,8 @@ export type GrandCommand =
   /** Send gold to the ruler for favour. */
   | { type: 'Gift'; actor: string; gold: number }
   | { type: 'ClearLair'; actor: string; province: number }
+  /** Ruler: settle a cleared wild province next to the realm. */
+  | { type: 'Settle'; actor: string; province: number }
   | { type: 'StartFaction'; actor: string; goal: string }
   | { type: 'JoinFaction'; actor: string; faction: number }
   | { type: 'LeaveFaction'; actor: string }

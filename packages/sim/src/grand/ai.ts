@@ -2,6 +2,7 @@
 // sensible ruler with a personality (builder, conqueror, diplomat, scholar, raider).
 import type { Character, GrandWorld, Nation } from '@game/shared';
 import { buildCost, buildProblem, decisionProblem, develop, developCost, grantPrivilege, startBuilding, takeDecision } from './actions';
+import { aiWar } from './war';
 import { cfgOf, charOf, devOf, grandRandom } from './world';
 
 function focusFor(world: GrandWorld, nation: Nation): string {
@@ -76,4 +77,5 @@ export function aiThink(world: GrandWorld, nation: Nation): void {
       takeDecision(world, ruler, pick);
     }
   }
+  aiWar(world, nation);
 }

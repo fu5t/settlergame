@@ -1,0 +1,188 @@
+// Diplomacy: what realms think of each other and the treaties between them.
+// Opinion drifts toward what kinship, faith, borders and treaties make it, so a
+// gift or an insult fades with time. Computer rulers make friends with those
+// who like them, take rivals among their equals and marry into allied houses.
+import type { GrandResult, GrandWorld, Nation } from '@game/shared';
+import { neighboursOf, relationOf } from './nations';
+import { cfgOf, charOf, glog, grandRandom } from './world';
+
+export const DIPLO_ACTIONS: Record<string, { name: string; desc: string }> = {
+  ally: { name: 'Propose an alliance', desc: 'Each will join the other\'s defensive wars. Needs a good opinion of you.' },
+  break: { name: 'Break the alliance', desc: 'Ends the alliance. They will not forget.' },
+  marry: { name: 'Royal marriage', desc: 'Ties the two houses: better opinion, and a claim if their line dies out.' },
+  improve: { name: 'Send an envoy', desc: 'Spend authority to raise their opinion of you. It fades slowly.' },
+  insult: { name: 'Insult them', desc: 'Their opinion of you falls; your prestige rises a little.' },
+  rival: { name: 'Declare them a rival', desc: 'Prestige while you outdo them; easier to justify war against them.' },
+  unrival: { name: 'Drop the rivalry', desc: 'They are no longer your rival.' },
+  access: { name: 'Ask for military access', desc: 'Your armies may march through their land.' },
+};
+
+export function atWarWith(world: GrandWorld, a: number, b: number): boolean {
+  return world.wars.some((w) => (w.attackers.includes(a) && w.defenders.includes(b)) || (w.defenders.includes(a) && w.attackers.includes(b)));
+}
+
+export function atWar(world: GrandWorld, a: number): boolean {
+  return world.wars.some((w) => w.attackers.includes(a) || w.defenders.includes(a));
+}
+
+export function alliesOf(world: GrandWorld, n: Nation): Nation[] {
+  return Object.entries(n.relations)
+    .filter(([, r]) => r.alliance)
+    .map(([id]) => world.nations[Number(id)]!)
+    .filter((o) => o?.alive);
+}
+
+/** What one realm's opinion of another settles toward, with the reasons (for tooltips). */
+export function baseOpinion(world: GrandWorld, a: Nation, b: Nation): { value: number; reasons: [string, number][] } {
+  const reasons: [string, number][] = [];
+  const rel = relationOf(a, b.id);
+  reasons.push(a.race === b.race ? ['Same people', 25] : ['Other people', -10]);
+  reasons.push(a.religion === b.religion ? ['Same faith', 20] : ['Other faith', -15]);
+  if (rel.alliance) reasons.push(['Allies', 40]);
+  if (rel.marriage) reasons.push(['Royal marriage', 20]);
+  if (rel.rival || relationOf(b, a.id).rival) reasons.push(['Rivals', -60]);
+  if (neighboursOf(world, a.id).includes(b.id)) reasons.push(['Shared border', -10]);
+  if (atWarWith(world, a.id, b.id)) reasons.push(['At war', -100]);
+  const claims = world.provinces.filter((p) => p.owner === a.id && (p.claims.includes(b.id) || p.cores.includes(b.id))).length;
+  if (claims) reasons.push(['Claims on our land', -15 * Math.min(3, claims)]);
+  return { value: reasons.reduce((s, [, v]) => s + v, 0), reasons };
+}
+
+/** Would a computer ruler say yes? With the reasons, so the player can see why not. */
+export function acceptance(world: GrandWorld, from: Nation, to: Nation, action: string): { yes: boolean; reasons: string[] } {
+  const cfg = cfgOf(world).diplomacy;
+  const op = relationOf(to, from.id).opinion;
+  const reasons: string[] = [];
+  if (action === 'ally') {
+    if (op < cfg.allyOpinion) reasons.push(`Their opinion of you is ${Math.round(op)} (needs ${cfg.allyOpinion}).`);
+    if (alliesOf(world, to).length >= cfg.maxAllies) reasons.push('They have as many allies as they want.');
+    if (relationOf(to, from.id).rival) reasons.push('You are their rival.');
+    if (atWar(world, from.id) && !atWar(world, to.id)) reasons.push('They will not join a realm at war.');
+  } else if (action === 'marry') {
+    if (op < cfg.marryOpinion) reasons.push(`Their opinion of you is ${Math.round(op)} (needs ${cfg.marryOpinion}).`);
+    if (from.religion !== to.religion && op < 60) reasons.push('Different faiths: they need a very good opinion of you.');
+  } else if (action === 'access') {
+    if (op < 0) reasons.push(`Their opinion of you is ${Math.round(op)} (needs 0).`);
+  }
+  return { yes: reasons.length === 0, reasons };
+}
+
+/** Do it (from the ruler of `from`, a player or the computer). */
+export function diplomacy(world: GrandWorld, from: Nation, targetId: number, action: string): GrandResult {
+  const cfg = cfgOf(world).diplomacy;
+  const to = world.nations[targetId];
+  if (!to || !to.alive || to.id === from.id) return { ok: false, error: 'No such realm.' };
+  const mine = relationOf(from, to.id);
+  const theirs = relationOf(to, from.id);
+  if (atWarWith(world, from.id, to.id) && action !== 'insult') return { ok: false, error: 'You are at war with them.' };
+  switch (action) {
+    case 'ally': {
+      if (mine.alliance) return { ok: false, error: 'You are already allies.' };
+      const a = acceptance(world, from, to, 'ally');
+      if (!a.yes) {
+        theirs.opinion -= 5;
+        return { ok: true, message: `${to.name} refuses: ${a.reasons.join(' ')}` };
+      }
+      mine.alliance = theirs.alliance = true;
+      glog(world, from.id, 'diplomacy', `${from.name} and ${to.name} are now allies.`);
+      glog(world, to.id, 'diplomacy', `${from.name} and ${to.name} are now allies.`);
+      return { ok: true, message: `${to.name} accepts the alliance.` };
+    }
+    case 'break':
+      if (!mine.alliance) return { ok: false, error: 'You are not allies.' };
+      mine.alliance = theirs.alliance = false;
+      theirs.opinion -= 40;
+      glog(world, from.id, 'diplomacy', `${from.name} breaks its alliance with ${to.name}.`);
+      return { ok: true, message: 'The alliance is over.' };
+    case 'marry': {
+      if (mine.marriage) return { ok: false, error: 'Your houses are already joined.' };
+      const a = acceptance(world, from, to, 'marry');
+      if (!a.yes) return { ok: true, message: `${to.name} refuses: ${a.reasons.join(' ')}` };
+      mine.marriage = theirs.marriage = true;
+      theirs.opinion += 15;
+      mine.opinion += 15;
+      glog(world, from.id, 'diplomacy', `A royal wedding joins the houses of ${from.name} and ${to.name}.`);
+      return { ok: true, message: 'The houses are joined by marriage.' };
+    }
+    case 'improve':
+      if (from.authority < cfg.improveAuthority) return { ok: false, error: `Costs ${cfg.improveAuthority} authority.` };
+      from.authority -= cfg.improveAuthority;
+      theirs.opinion = Math.min(200, theirs.opinion + cfg.improveOpinion);
+      return { ok: true, message: `Your envoy is well received in ${to.name}.` };
+    case 'insult':
+      theirs.opinion = Math.max(-200, theirs.opinion - cfg.insultOpinion);
+      from.prestige = Math.min(100, from.prestige + cfg.insultPrestige);
+      glog(world, to.id, 'diplomacy', `${from.name} insults ${to.name}.`);
+      return { ok: true, message: `${to.name} is furious.` };
+    case 'rival':
+      if (mine.rival) return { ok: false, error: 'Already your rival.' };
+      if (mine.alliance) return { ok: false, error: 'Not your own ally.' };
+      mine.rival = true;
+      glog(world, from.id, 'diplomacy', `${from.name} names ${to.name} its rival.`);
+      return { ok: true, message: `${to.name} is now your rival.` };
+    case 'unrival':
+      if (!mine.rival) return { ok: false, error: 'Not your rival.' };
+      mine.rival = false;
+      return { ok: true, message: 'Rivalry dropped.' };
+    case 'access': {
+      const a = acceptance(world, from, to, 'access');
+      if (!a.yes) return { ok: true, message: `${to.name} refuses: ${a.reasons.join(' ')}` };
+      theirs.access = true;
+      return { ok: true, message: `Your armies may march through ${to.name}.` };
+    }
+  }
+  return { ok: false, error: 'Unknown action.' };
+}
+
+/** Monthly: opinions drift; computer rulers make and break friends. */
+export function diplomacyMonth(world: GrandWorld): void {
+  const cfg = cfgOf(world);
+  for (const n of world.nations) {
+    if (!n.alive) continue;
+    // Keep relations with neighbours and anyone we have dealings with.
+    for (const o of neighboursOf(world, n.id)) relationOf(n, o);
+    for (const [id, rel] of Object.entries(n.relations)) {
+      const o = world.nations[Number(id)];
+      if (!o || !o.alive) {
+        delete n.relations[id];
+        continue;
+      }
+      const base = baseOpinion(world, n, o).value;
+      rel.opinion += (base - rel.opinion) * cfg.diplomacy.drift;
+      // Rivals: prestige for holding your own against them.
+      if (rel.rival) n.prestige = Math.min(100, n.prestige + 0.05);
+    }
+  }
+  for (const n of world.nations) {
+    if (!n.alive || grandRandom(world) > 0.25) continue;
+    const ruler = charOf(world, n.ruler);
+    if (!ruler || ruler.player) continue;
+    const pers = cfg.personalities[n.ai] ?? cfg.personalities.builder!;
+    const near = new Set(neighboursOf(world, n.id));
+    // Friends of friends and neighbours' neighbours are worth knowing too.
+    for (const id of [...near]) for (const x of neighboursOf(world, id)) if (x !== n.id) near.add(x);
+    const others = [...near].map((id) => world.nations[id]!).filter((o) => o.alive);
+    // Break alliances that went sour.
+    for (const a of alliesOf(world, n)) if (relationOf(n, a.id).opinion < -10) diplomacy(world, n, a.id, 'break');
+    // Seek an ally: someone who likes us, ideally against a rival.
+    if (alliesOf(world, n).length < Math.round(cfg.diplomacy.maxAllies * pers.ally * 0.7)) {
+      const pick = others
+        .filter((o) => !relationOf(n, o.id).alliance && !relationOf(n, o.id).rival && relationOf(o, n.id).opinion >= cfg.diplomacy.allyOpinion)
+        .sort((a, b) => relationOf(b, n.id).opinion - relationOf(a, n.id).opinion)[0];
+      if (pick && acceptance(world, n, pick, 'ally').yes && !charOf(world, pick.ruler)?.player) diplomacy(world, n, pick.id, 'ally');
+      // Court a promising partner with an envoy.
+      const court = others.filter((o) => !relationOf(n, o.id).rival && relationOf(o, n.id).opinion > 10 && relationOf(o, n.id).opinion < cfg.diplomacy.allyOpinion).sort((a, b) => relationOf(b, n.id).opinion - relationOf(a, n.id).opinion)[0];
+      if (court && n.authority > 80) diplomacy(world, n, court.id, 'improve');
+    }
+    // A rival among neighbours we dislike.
+    if (!Object.values(n.relations).some((r) => r.rival)) {
+      const r = [...neighboursOf(world, n.id)].map((id) => world.nations[id]!).filter((o) => !relationOf(n, o.id).alliance && relationOf(n, o.id).opinion < -20).sort((a, b) => relationOf(n, a.id).opinion - relationOf(n, b.id).opinion)[0];
+      if (r) diplomacy(world, n, r.id, 'rival');
+    }
+    // Marriages between friendly houses.
+    if (grandRandom(world) < 0.2) {
+      const m = others.find((o) => !relationOf(n, o.id).marriage && relationOf(o, n.id).opinion >= cfg.diplomacy.marryOpinion + 10 && o.race === n.race);
+      if (m && !charOf(world, m.ruler)?.player) diplomacy(world, n, m.id, 'marry');
+    }
+  }
+}

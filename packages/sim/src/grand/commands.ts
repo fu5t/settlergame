@@ -3,6 +3,8 @@
 import type { GrandCommand, GrandResult, GrandWorld } from '@game/shared';
 import { develop, grantPrivilege, startBuilding, takeDecision } from './actions';
 import { clearLair, petition, playerChar, startFaction } from './player';
+import { diplomacy } from './diplomacy';
+import { declareWar, findPath, offerPeace, recruit, settle } from './war';
 import { cfgOf, glog } from './world';
 
 export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandResult {
@@ -67,6 +69,47 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       if (cmd.field !== null && !cfg.schools[cmd.field]) return { ok: false, error: 'Unknown field.' };
       world.nations[c.nation]!.focus = cmd.field;
       return { ok: true };
+    }
+    case 'Diplomacy':
+    case 'DeclareWar':
+    case 'OfferPeace':
+    case 'Recruit':
+    case 'MoveArmy':
+    case 'ArmyStance':
+    case 'Settle': {
+      // The realm's own business: only its ruler.
+      if (c.nation === null || world.nations[c.nation]!.ruler !== c.id) return { ok: false, error: 'Only the ruler can do that.' };
+      const n = world.nations[c.nation]!;
+      if (cmd.type === 'Diplomacy') return diplomacy(world, n, cmd.target, cmd.action);
+      if (cmd.type === 'DeclareWar') {
+        const t = world.nations[cmd.target];
+        if (!t) return { ok: false, error: 'No such realm.' };
+        return declareWar(world, n, t, cmd.province ?? undefined);
+      }
+      if (cmd.type === 'OfferPeace') return offerPeace(world, n, cmd.war, cmd.terms === 'conquer' || cmd.terms === 'tribute' ? cmd.terms : 'white');
+      if (cmd.type === 'Settle') return settle(world, n, cmd.province);
+      if (cmd.type === 'Recruit') {
+        let last: GrandResult = { ok: false, error: 'Nothing raised.' };
+        for (let i = 0; i < Math.max(1, Math.min(10, cmd.count)); i++) {
+          last = recruit(world, n, cmd.unit, cmd.province);
+          if (!last.ok) break;
+        }
+        return last;
+      }
+      const army = world.armies.find((a) => a.id === cmd.army && a.nation === n.id);
+      if (!army) return { ok: false, error: 'No such army.' };
+      if (cmd.type === 'ArmyStance') {
+        army.stance = cmd.stance;
+        return { ok: true };
+      }
+      if (army.battle !== null) return { ok: false, error: 'That army is in battle.' };
+      if (army.retreating) return { ok: false, error: 'That army is retreating and will not listen.' };
+      const path = findPath(world, n.id, army.at, cmd.to);
+      if (!path.length) return { ok: false, error: 'No way there (you may need military access).' };
+      army.path = path;
+      army.progress = 0;
+      army.siege = null;
+      return { ok: true, message: `Marching: ${path.length} provinces.` };
     }
     default:
       return { ok: false, error: 'Not available yet.' };

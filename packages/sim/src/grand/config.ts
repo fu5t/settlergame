@@ -289,6 +289,16 @@ export interface GrandConfig {
     /** Recruiting takes this many days. */
     recruitDays: number;
     recruitCost: number;
+    /** Regiments a nation can keep without extra cost: base plus per point of development. */
+    forceLimitBase: number;
+    forceLimitPerDev: number;
+    /** Battle: men killed per point of damage, morale lost per share of men lost, pursuit losses, longest battle. */
+    battleKill: number;
+    moraleLoss: number;
+    pursuit: number;
+    maxRounds: number;
+    /** Gold to settle a cleared wild province. */
+    settleCost: number;
   };
   war: {
     /** Monthly war score for occupying the war goal, and per battle won. */
@@ -303,6 +313,23 @@ export interface GrandConfig {
     noClaimStability: number;
     /** Armies gathering at a border are visible: AI warns its allies this many days ahead. */
     mobiliseWarnDays: number;
+    /** A war with little happening ends in a white peace after this many days. */
+    whitePeaceDays: number;
+    /** Monthly chance per point of lair threat that monsters raid a neighbouring province. */
+    lairRaid: number;
+  };
+  diplomacy: {
+    /** Monthly share by which opinion moves toward what race, faith, borders and treaties make it. */
+    drift: number;
+    /** Opinion a computer ruler needs to accept an alliance or a marriage. */
+    allyOpinion: number;
+    marryOpinion: number;
+    maxAllies: number;
+    /** Improving relations: authority cost and opinion gained. Insults: opinion lost, prestige gained. */
+    improveAuthority: number;
+    improveOpinion: number;
+    insultOpinion: number;
+    insultPrestige: number;
   };
   ai: {
     /** Days between computer decisions per nation. */
@@ -546,6 +573,13 @@ export const DEFAULT_GRAND: GrandConfig = {
     battleWidth: 20,
     recruitDays: 30,
     recruitCost: 10,
+    forceLimitBase: 3,
+    forceLimitPerDev: 0.12,
+    battleKill: 70,
+    moraleLoss: 2.6,
+    pursuit: 0.15,
+    maxRounds: 12,
+    settleCost: 40,
   },
   war: {
     goalScore: 2,
@@ -555,7 +589,10 @@ export const DEFAULT_GRAND: GrandConfig = {
     wearinessPerMonth: 0.25,
     noClaimStability: 1,
     mobiliseWarnDays: 30,
+    whitePeaceDays: 3 * 360,
+    lairRaid: 0.006,
   },
+  diplomacy: { drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
   ai: { thinkEvery: 10 },
   time: { daysPerVillageDay: 10 },
 };
