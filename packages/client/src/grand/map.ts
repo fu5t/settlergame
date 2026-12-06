@@ -132,6 +132,8 @@ export function paintMap(world: GrandWorld, cfg: GrandConfig, mode: MapMode): HT
       const p = world.provinces[id]!;
       const g0 = grain(x, y);
       const base = shade(colors[id]!, 0.94 + g0 * 0.1);
+      // Occupied in war: stripes of the occupier's colour.
+      const occ = mode === 'political' && !p.sea && p.controller !== null && p.controller !== p.owner ? hex(world.nations[p.controller]?.color ?? '#000000') : null;
       // Neighbours: right, down, left, up.
       const nb = [x + 1 < w ? prov[y * w + x + 1]! : id, y + 1 < h ? prov[(y + 1) * w + x]! : id, x > 0 ? prov[y * w + x - 1]! : id, y > 0 ? prov[(y - 1) * w + x]! : id];
       const kind = nb.map((o) => {
@@ -152,6 +154,7 @@ export function paintMap(world: GrandWorld, cfg: GrandConfig, mode: MapMode): HT
             else if (p.terrain === 'hills' && dy === 3 && dx >= 1 && dx <= 4 && (x + y) % 2 === 0) c = shade(base, 0.85);
           }
           if (p.sea && (dx + dy + x * 3) % 11 === 0 && g0 > 0.6) c = shade(base, 1.08);
+          if (occ && (x * S + dx + y * S + dy) % 6 < 2) c = occ;
           // Borders on the cell edges.
           const edge = [dx === S - 1 ? kind[0]! : 0, dy === S - 1 ? kind[1]! : 0, dx === 0 ? kind[2]! : 0, dy === 0 ? kind[3]! : 0];
           const e = Math.max(...edge);

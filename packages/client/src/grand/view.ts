@@ -1,9 +1,18 @@
 // The world map screen: the continent, its realms, and you (a village leader
 // inside one of them). Everything here is display plus requests to the server.
-import type { Character, GrandCommand, GrandState, GrandWorld, Nation, Province } from '@game/shared';
+import type { Army, Character, GrandCommand, GrandState, GrandWorld, Nation, Province, War } from '@game/shared';
 import {
+  acceptance,
   ageOf,
+  armyMen,
+  atWarWith,
+  baseOpinion,
   buildCost,
+  DIPLO_ACTIONS,
+  forceLimit,
+  regimentCount,
+  unitsFor,
+  warProblem,
   buildProblem,
   calendar,
   crownStrength,
@@ -69,6 +78,8 @@ export class GrandView {
   private drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
   private hover: { x: number; y: number } | null = null;
   private panelDirty = true;
+  /** Your army picked for orders (rulers): right-click a province to march. */
+  private army: number | null = null;
 
   constructor(private host: GrandViewHost) {
     this.canvas = document.getElementById('gmap') as HTMLCanvasElement;
@@ -200,7 +211,7 @@ export class GrandView {
       this.canvas.height = parent.clientHeight;
     }
     // Repaint the map only when what it shows has changed.
-    const key = this.mode + '|' + world.provinces.map((p) => (this.mode === 'development' ? devOf(p) : this.mode === 'political' ? p.owner : this.mode === 'faith' ? p.religion : this.mode === 'peoples' ? p.sub : 0)).join(',');
+    const key = this.mode + '|' + world.provinces.map((p) => (this.mode === 'development' ? devOf(p) : this.mode === 'political' ? `${p.owner}/${p.controller}` : this.mode === 'faith' ? p.religion : this.mode === 'peoples' ? p.sub : 0)).join(',');
     if (key !== this.baseKey) {
       this.base = paintMap(world, this.cfg, this.mode);
       this.baseKey = key;
@@ -311,6 +322,7 @@ export class GrandView {
         g.fillRect(Math.round(x - 1), Math.round(y + r * 0.35), 2, 2);
       }
     }
+    this.drawArmies(g, sx, sy, m, now);
     const me = this.me();
     if (me?.village) {
       const p = world.provinces[me.village.province]!;
@@ -340,6 +352,94 @@ export class GrandView {
     if (this.panelDirty) {
       this.panelDirty = false;
       this.renderPanel();
+    }
+  }
+
+  private drawArmies(g: CanvasRenderingContext2D, sx: (x: number) => number, sy: (y: number) => number, m: number, now: number): void {
+    const w = this.world!;
+    const z = this.cam.zoom;
+    // Where each army stands, part way along its march.
+    const stacks = new Map<number, number>();
+    for (const a of w.armies) {
+      const here = w.provinces[a.at]!;
+      let x = here.cx;
+      let y = here.cy;
+      if (a.path.length && !a.battle) {
+        const next = w.provinces[a.path[0]!]!;
+        const t = Math.min(1, a.progress / Math.max(2, Math.round(8 * (this.cfg!.terrains[next.terrain]?.move ?? 1))));
+        x += (next.cx - here.cx) * t;
+        y += (next.cy - here.cy) * t;
+        // The planned march, dashed.
+        if (a.id === this.army || a.nation === this.myNation()?.id) {
+          g.strokeStyle = a.retreating ? 'rgba(224,106,90,0.8)' : 'rgba(255,255,255,0.7)';
+          g.setLineDash([4, 4]);
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(sx(x), sy(y));
+          for (const id of a.path) g.lineTo(sx(w.provinces[id]!.cx), sy(w.provinces[id]!.cy));
+          g.stroke();
+          g.setLineDash([]);
+        }
+      }
+      const k = stacks.get(a.at) ?? 0;
+      stacks.set(a.at, k + 1);
+      const n = w.nations[a.nation]!;
+      const men = armyMen(a);
+      const label = men >= 1000 ? `${Math.round(men / 100) / 10}k` : String(men);
+      const bw = Math.max(22, label.length * 7 + 8);
+      const bh = 13;
+      const px = Math.round(sx(x) - bw / 2);
+      const py = Math.round(sy(y) - m * 2.2 - bh - k * (bh + 2));
+      g.fillStyle = '#120e0a';
+      g.fillRect(px - 1, py - 1, bw + 2, bh + 2);
+      g.fillStyle = n.color;
+      g.fillRect(px, py, bw, bh);
+      if (a.retreating) {
+        g.fillStyle = 'rgba(0,0,0,0.45)';
+        g.fillRect(px, py, bw, bh);
+      }
+      if (a.id === this.army) {
+        g.strokeStyle = '#fff';
+        g.lineWidth = 2;
+        g.strokeRect(px - 2.5, py - 2.5, bw + 5, bh + 5);
+      }
+      g.font = 'bold 10px ui-monospace, Menlo, Consolas, monospace';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#fff';
+      g.strokeStyle = 'rgba(0,0,0,0.8)';
+      g.lineWidth = 3;
+      g.strokeText(label, px + bw / 2, py + bh / 2 + 1);
+      g.fillText(label, px + bw / 2, py + bh / 2 + 1);
+      // A little pole down to the province.
+      g.fillStyle = '#120e0a';
+      g.fillRect(Math.round(sx(x)) - 1, py + bh, 2, Math.max(2, m * 2.2 - k * (bh + 2)));
+      if (a.siege) {
+        const t = a.siege.progress / Math.max(1, a.siege.days);
+        g.strokeStyle = '#e8c252';
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(sx(x), sy(y), m * 1.2, -Math.PI / 2, -Math.PI / 2 + t * Math.PI * 2);
+        g.stroke();
+      }
+    }
+    // Battles: crossed swords that flash.
+    for (const b of w.battles) {
+      const p = w.provinces[b.province]!;
+      const x = sx(p.cx);
+      const y = sy(p.cy);
+      const r = Math.max(6, z * 1.1) * (1 + Math.sin(now / 150) * 0.1);
+      g.lineWidth = 3;
+      g.strokeStyle = '#2a0c08';
+      g.beginPath();
+      g.moveTo(x - r, y - r);
+      g.lineTo(x + r, y + r);
+      g.moveTo(x + r, y - r);
+      g.lineTo(x - r, y + r);
+      g.stroke();
+      g.lineWidth = 1.5;
+      g.strokeStyle = '#ffd7a0';
+      g.stroke();
     }
   }
 
@@ -384,6 +484,13 @@ export class GrandView {
         this.select(p ? p.id : null);
       }
     });
+    c.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (!this.world || this.army === null) return;
+      const cell = this.toCell(e);
+      const p = provinceAt(this.world, cell.x, cell.y);
+      if (p && !p.sea) this.command({ type: 'MoveArmy', army: this.army, to: p.id } as GrandCommand);
+    });
     c.addEventListener('mouseleave', () => {
       this.hover = null;
       this.tip.classList.add('hidden');
@@ -402,9 +509,14 @@ export class GrandView {
       { passive: false },
     );
     this.panel.addEventListener('click', (e) => {
-      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd],[data-goto],[data-tab]');
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd],[data-goto],[data-tab],[data-army]');
       if (!el || (el as HTMLButtonElement).disabled) return;
-      if (el.dataset.cmd) this.command(JSON.parse(el.dataset.cmd) as GrandCommand);
+      if (el.dataset.army) {
+        const id = Number(el.dataset.army);
+        this.army = this.army === id ? null : id;
+        this.panelDirty = true;
+        if (this.army !== null) this.toast('Right-click a province on the map to march there.', true);
+      } else if (el.dataset.cmd) this.command(JSON.parse(el.dataset.cmd) as GrandCommand);
       else if (el.dataset.goto) this.select(Number(el.dataset.goto), true);
       else if (el.dataset.tab) this.setTab(el.dataset.tab as GTab);
     });
@@ -453,6 +565,8 @@ export class GrandView {
       `Wealth ${devOf(p)} <span class="muted">(tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man})</span> · ${esc(cfg.goods[p.good]?.name ?? p.good)}`,
     ];
     if (p.lair) lines.push(`<span class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}: threat ${p.lair.threat}</span>`);
+    for (const a of w.armies.filter((x) => x.at === p.id)) lines.push(`<span class="dot" style="background:${w.nations[a.nation]!.color}"></span> ${esc(a.name)}: ${armyMen(a)} men${a.battle !== null ? ' <span class="bad">in battle</span>' : a.siege ? ` besieging (${Math.round((a.siege.progress / a.siege.days) * 100)}%)` : a.retreating ? ' retreating' : ''}`);
+    if (p.controller !== null && p.controller !== p.owner) lines.push(`<span class="bad">Occupied by ${esc(w.nations[p.controller]?.name ?? '?')}</span>`);
     if (p.site) lines.push(`<span style="color:#c9a0ff">${esc(cfg.wonders[p.site]?.name ?? p.site)}</span>`);
     const me = this.me();
     if (me?.village?.province === p.id) lines.push(`<b>Your village: ${esc(me.village.name)}</b>`);
@@ -688,6 +802,10 @@ export class GrandView {
       .sort((a, b) => b.r.opinion - a.r.opinion)
       .map(({ o, r }) => `<div class="small"><span class="dot" style="background:${o.color}"></span> <a data-goto="${o.capital}">${esc(o.name)}</a> <span class="${r.opinion < 0 ? 'bad' : 'up'}">${signed(Math.round(r.opinion))}</span>${r.alliance ? ' <span class="chip">ally</span>' : ''}${r.rival ? ' <span class="chip bad">rival</span>' : ''}</div>`)
       .join('');
+    const wars = w.wars.filter((x) => x.attackers.includes(n.id) || x.defenders.includes(n.id));
+    parts.push(`<section><h3>Wars</h3>${wars.map((x) => this.warCard(x)).join('') || '<div class="muted small">At peace.</div>'}</section>`);
+    const armies = w.armies.filter((a) => a.nation === n.id);
+    parts.push(`<section><h3>Armies (${regimentCount(w, n.id)}/${forceLimit(w, n)} regiments)</h3>${armies.map((a) => this.armyCard(a)).join('') || '<div class="muted small">No standing army.</div>'}</section>`);
     parts.push(`<section><h3>Neighbours</h3>${rel || '<div class="muted small">None.</div>'}</section>`);
     const modRows = Object.entries(mods.total)
       .filter(([, v]) => Math.abs(v) > 0.001)
@@ -705,6 +823,67 @@ export class GrandView {
       .sort((a, b) => b[1] - a[1])
       .map(([k, v]) => `<div class="small" style="display:flex;justify-content:space-between"><span>${esc(k)}</span><span class="${v < 0 ? 'bad' : 'up'}">${signed(Math.round(v * 10) / 10)}</span></div>`)
       .join('')}</details>`;
+  }
+
+  private isRuler(): boolean {
+    const me = this.me();
+    const n = this.myNation();
+    return !!me && !!n && n.ruler === me.id;
+  }
+
+  private armyCard(a: Army): string {
+    const w = this.world!;
+    const cfg = this.cfg!;
+    const n = w.nations[a.nation]!;
+    const counts: Record<string, number> = {};
+    for (const r of a.regiments) counts[r.unit] = (counts[r.unit] ?? 0) + 1;
+    const morale = a.regiments.reduce((s, r) => s + r.morale * r.men, 0) / Math.max(1, armyMen(a));
+    const gen = w.characters.find((c) => c.id === a.general);
+    const state = a.battle !== null ? '<span class="bad">in battle</span>' : a.retreating ? '<span class="bad">retreating</span>' : a.siege ? `besieging ${esc(w.provinces[a.siege.province]!.name)} (${Math.round((a.siege.progress / a.siege.days) * 100)}%)` : a.path.length ? `marching to ${esc(w.provinces[a.path[a.path.length - 1]!]!.name)}` : `at ${esc(w.provinces[a.at]!.name)}`;
+    const mine = this.isRuler() && a.nation === this.myNation()!.id;
+    return `<div class="gcard${a.id === this.army ? ' sel' : ''}"><div><span class="dot" style="background:${n.color}"></span> <b>${esc(a.name)}</b> <span class="small">${armyMen(a).toLocaleString()} men</span></div><div class="small muted">${state}${gen ? ` · general ${esc(gen.name)} (war ${gen.mil})` : ''}</div><div class="small">${Object.entries(counts)
+      .map(([u, k]) => `<span class="chip" title="${esc(cfg.units[u]?.desc ?? '')}">${k}× ${esc(cfg.units[u]?.name ?? u)}</span>`)
+      .join(' ')}</div><div class="small muted">Morale</div>${this.bar(morale, 0, 1, morale < 0.3 ? 'var(--bad)' : 'var(--good)')}${mine ? `<button data-army="${a.id}">${a.id === this.army ? 'Selected: right-click the map' : 'Give orders'}</button>` : ''}</div>`;
+  }
+
+  private warCard(war: War): string {
+    const w = this.world!;
+    const side = (ids: number[]) => ids.map((id) => w.nations[id]).filter(Boolean).map((n) => `<span class="dot" style="background:${n!.color}"></span> ${esc(n!.name)}`).join(', ');
+    const goal = war.goal.province === null ? null : w.provinces[war.goal.province]!;
+    const me = this.me();
+    const n = this.myNation();
+    let peace = '';
+    if (me && n && n.ruler === me.id && (war.attackers[0] === n.id || war.defenders[0] === n.id)) {
+      peace = `<div class="row-btns">${this.btn('Offer white peace', { type: 'OfferPeace', war: war.id, terms: 'white', provinces: [] })}${this.btn('Demand land', { type: 'OfferPeace', war: war.id, terms: 'conquer', provinces: [] })}${this.btn('Demand gold', { type: 'OfferPeace', war: war.id, terms: 'tribute', provinces: [] })}</div>`;
+    }
+    return `<div class="gcard"><b>${esc(war.name)}</b><div class="small">Attackers: ${side(war.attackers)}</div><div class="small">Defenders: ${side(war.defenders)}</div>${goal ? `<div class="small">War goal: <a data-goto="${goal.id}">${esc(goal.name)}</a></div>` : ''}<div class="small">War score ${war.score > 0 ? '+' : ''}${war.score} <span class="muted">(positive favours the attackers)</span></div>${this.bar(war.score, -100, 100, war.score >= 0 ? 'var(--bad)' : 'var(--good)')}<div class="muted small">Since ${esc(this.dateOf(war.started))}. Battles won ${war.battles.map((x) => Math.round(x * 10) / 10).join(' to ')}.</div>${peace}</div>`;
+  }
+
+  private relationsSection(other: Nation): string {
+    const w = this.world!;
+    const mine = this.myNation();
+    if (!mine || mine.id === other.id) return '';
+    const rel = other.relations[String(mine.id)];
+    const op = rel?.opinion ?? 0;
+    const base = baseOpinion(w, other, mine);
+    const reasons = base.reasons.map(([r, v]) => `${r}: ${v > 0 ? '+' : ''}${v}`).join('\n');
+    const flags = [rel?.alliance ? 'allies' : '', rel?.rival || mine.relations[String(other.id)]?.rival ? 'rivals' : '', rel?.marriage ? 'royal marriage' : '', atWarWith(w, mine.id, other.id) ? 'AT WAR' : '', (rel?.truceUntil ?? 0) > w.day ? `truce ${(rel?.truceUntil ?? 0) - w.day} days` : ''].filter(Boolean);
+    let actions = '';
+    if (this.isRuler()) {
+      const myRel = mine.relations[String(other.id)];
+      const fits = (id: string) =>
+        id === 'ally' ? !rel?.alliance : id === 'break' ? !!rel?.alliance : id === 'marry' ? !rel?.marriage : id === 'rival' ? !myRel?.rival && !rel?.alliance : id === 'unrival' ? !!myRel?.rival : id === 'access' ? !rel?.access && !rel?.alliance : true;
+      const btns = Object.entries(DIPLO_ACTIONS)
+        .filter(([id]) => fits(id) && !atWarWith(w, mine.id, other.id))
+        .map(([id, d]) => {
+          const acc = ['ally', 'marry', 'access'].includes(id) ? acceptance(w, mine, other, id) : { yes: true, reasons: [] as string[] };
+          return this.btn(d.name, { type: 'Diplomacy', action: id, target: other.id }, '', `title="${esc(d.desc + (acc.yes ? '' : ' They would refuse: ' + acc.reasons.join(' ')))}"`);
+        })
+        .join('');
+      const problem = warProblem(w, mine, other);
+      actions = `<div class="row-btns">${btns}</div><div style="margin-top:6px">${this.btn('Declare war', { type: 'DeclareWar', target: other.id, goal: 'conquest', province: this.selected }, problem, 'class="danger"')}</div>`;
+    }
+    return `<section><h3>${esc(other.name)} and you</h3><div class="small" title="${esc(reasons)}">Their opinion of ${esc(mine.name)}: <b class="${op < 0 ? 'bad' : 'up'}">${Math.round(op)}</b> <span class="muted">(settling toward ${base.value}; hover for why)</span></div>${flags.length ? `<div class="small">${flags.join(' · ')}</div>` : ''}${actions}</section>`;
   }
 
   private provincePane(): string {
@@ -753,8 +932,22 @@ export class GrandView {
           return `<div class="gcard"><b>${esc(b.name)}</b> <span class="muted small">${buildCost(w, owner, id)} gold, ${b.days} days</span><div class="muted small">${esc(b.desc)}</div>${this.btn('Build', { type: 'Build', province: p.id, building: id }, problem)}</div>`;
         })
         .join('');
-      parts.push(`<section><h3>Your orders here</h3><div class="muted small">Paid from ${pays}.</div><div class="small">Develop (${dc} gold each):</div><div class="row-btns">${dev}</div><details class="cat"><summary>Build</summary>${builds}</details></section>`);
+      let raise = '';
+      if (owner.ruler === me.id) {
+        raise = `<details class="cat"><summary>Raise soldiers (${regimentCount(w, owner.id)}/${forceLimit(w, owner)} regiments, ${Math.floor(owner.manpower)} men ready)</summary>${unitsFor(w, owner)
+          .map(([id, u]) => `<div class="gcard"><b>${esc(u.name)}</b> <span class="muted small">${u.cost} gold, ${u.men} men</span><div class="muted small">${esc(u.desc)}</div>${this.btn('Raise', { type: 'Recruit', province: p.id, unit: id, count: 1 }, owner.treasury < u.cost ? `Costs ${u.cost} gold.` : owner.manpower < u.men ? 'Not enough men.' : '')}</div>`)
+          .join('')}</details>`;
+      }
+      parts.push(`<section><h3>Your orders here</h3><div class="muted small">Paid from ${pays}.</div><div class="small">Develop (${dc} gold each):</div><div class="row-btns">${dev}</div><details class="cat"><summary>Build</summary>${builds}</details>${raise}</section>`);
     }
+    if (!owner && !p.lair && this.isRuler() && p.neighbors.some((id) => w.provinces[id]!.owner === this.myNation()!.id)) {
+      parts.push(`<section><h3>Settle</h3><div class="muted small">No monsters live here any more. Your people could make it part of the realm.</div>${this.btn(`Settle (${this.cfg!.army.settleCost} gold)`, { type: 'Settle', province: p.id })}</section>`);
+    }
+    const here = w.armies.filter((a) => a.at === p.id);
+    if (here.length) parts.push(`<section><h3>Armies here</h3>${here.map((a) => this.armyCard(a)).join('')}</section>`);
+    const battle = w.battles.find((b) => b.province === p.id);
+    if (battle) parts.push(`<section><h3 class="bad">Battle of ${esc(p.name)}</h3><div class="small">Day ${battle.round}. Losses so far ${battle.lost[0]} and ${battle.lost[1]}.</div><div class="muted small">${battle.story.map(esc).join('<br>')}</div></section>`);
+    if (owner) parts.push(this.relationsSection(owner));
     return parts.join('');
   }
 
@@ -783,7 +976,8 @@ export class GrandView {
         return `<div class="${mine ? '' : 'muted'}"><span class="d">${esc(this.dateOf(e.day))}</span><span class="m">${esc(e.text)}</span>${e.province !== undefined ? `<button data-goto="${e.province}">Locate</button>` : ''}</div>`;
       })
       .join('');
-    return `<section><h3>Realms of the world</h3><div class="muted small" style="margin-bottom:4px">By wealth. Click one to see it.</div>${rows}</section><section><h3>News</h3><div id="glog">${log}</div></section>`;
+    const wars = w.wars.map((x) => this.warCard(x)).join('');
+    return `<section><h3>Wars (${w.wars.length})</h3>${wars || '<div class="muted small">The world is at peace.</div>'}</section><section><h3>Realms of the world</h3><div class="muted small" style="margin-bottom:4px">By wealth. Click one to see it.</div>${rows}</section><section><h3>News</h3><div id="glog">${log}</div></section>`;
   }
 
   private dateOf(day: number): string {
