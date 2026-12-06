@@ -302,6 +302,8 @@ export interface Incident {
   kind: 'raid' | 'fire' | 'storm' | 'warning' | 'loot' | 'order';
   /** Floating text (loot) or label. */
   text?: string;
+  /** The den a raid warning is about (removed when the raid sets off). */
+  denId?: number;
   realmId: number;
   x: number;
   y: number;

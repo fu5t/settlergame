@@ -296,7 +296,7 @@ export interface GameConfig {
     /** Raid strength = base + threat + days since the village was founded x perVillageDay. */
     raidBase: number;
     perVillageDay: number;
-    /** Defence per guard on duty. */
+    /** Fighting power of one healthy, fully trained soldier (proficiency adds up to +25%). */
     guardPower: number;
     /** Losses by how much the raid beats the defence. */
     stealPerPoint: number;
@@ -309,13 +309,11 @@ export interface GameConfig {
     maxDeathShare: number;
     /** With early warning (a Watchtower): deaths and theft are multiplied by this. */
     warnedLossFactor: number;
-    /** Strength of a den when your guards attack it. */
+    /** Strength of a den when your squads attack it. */
     denBase: number;
     denPerThreat: number;
     /** After clearing: quiet for this many days, threat back to 0. */
     quietDays: number;
-    /** Guards hurt (fall sick) per this many points by which an attack on a den fails. */
-    hurtPerPoints: number;
     /** Villagers within this many tiles of a raid flee home. */
     fleeRadius: number;
     /** A damaged building needs this share of its build work to repair. */
@@ -847,7 +845,6 @@ export const DEFAULT_CONFIG: GameConfig = {
     denBase: 4,
     denPerThreat: 1.5,
     quietDays: 30,
-    hurtPerPoints: 4,
     fleeRadius: 8,
     repairShare: 0.5,
     warnDays: 3,

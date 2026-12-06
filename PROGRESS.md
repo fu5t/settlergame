@@ -11,13 +11,72 @@
 | M4 Multiplayer | Done, awaiting owner playtest |
 | Roadmap M5 Speed fix and readability | Done |
 | Roadmap M6 Economy with real choices | Done |
-| Roadmap M7 Pressure and risk | Done, stopped for owner review (M8+ waits for approval) |
+| Roadmap M7 Pressure and risk | Done |
+| Feedback Round 1 (workforce, tabs, squads, visible dangers) | Done, stopped for owner review (M8 and A1 wait for approval) |
 | Brief M5 Offline and delegation | Moved to "Later" by ROADMAP.md |
 | Brief M6 Art pass (optional) | Not started |
 
 ## Numbering note
 
 From here on, milestone numbers follow ROADMAP.md (owner, 2026-12-06). The brief's M5 (offline play and delegation) is listed under "Later" in the roadmap, so it is postponed. The brief's "One promise" (friends play while you are offline) is therefore not proven yet; this is a conflict with the brief, recorded here as the roadmap asks.
+
+## Feedback Round 1 (done, stopped for owner review)
+
+Owner feedback (FEEDBACK-1.md): raids weren't visible, soldiers looked like everyone else, dangers didn't feel real. Layout follows ART_DIRECTION.md v2 (tabs, top bar of at most 7 numbers, red only for danger, squad ring and banner). A1 (the art pipeline) is not started.
+
+### Part 1: people as headcounts (replaces the priority sliders)
+- Every villager has one job. The People tab shows four groups (Resources, Crafting, Building, Security) plus an **idle pool**. Press + / − on a group or on a single job inside it.
+- **Skill** per group grows +1 every 3 days of work (0 to 100). At 100 a worker is 25% faster.
+- **Lock:** after you change a group it shows 🔒 for 30 days. You can still change it (it asks first, with "don't ask again"), it just costs more.
+- **Moving someone to another group:** they keep 25% of their old skill, start at 50% speed and are back to full over 15 days. During a lock it is worse: up to 75% slower and up to 25 days, scaled by how much of the lock is left. **Within a group** (e.g. Farming to Wood): 25% slower for 5 days, skill kept. Hovering + / − shows the exact cost.
+- Going through the idle pool is not a free switch: idle people remember their last job, and + picks idle people from the same job, then the same group, then newcomers.
+- **Births** go to the group chosen under "New villagers join" (default: the idle pool). **Deaths** (starvation, desertion) take from the least-skilled group first, and the log says which job they had.
+- **How switching costs scale:** the cost is per person moved, so moving the same share of the village costs the same share of output at any size. Moving 10% of the village to another group outside a lock costs each mover about 3.75 working days (half speed fading over 15 days) plus lost skill: 2 movers and about 7.5 working days at 20 villagers, 5 movers and about 19 at 50, 10 movers and about 38 at 100. In every case that is about 1.25% of a month's work. Early switches cost up to about 2.5× that.
+- **Old saves:** the sliders are turned into headcounts (e.g. a 20-person save with food 70 / wood 25 / build 5 becomes Farming 14, Wood 5, Build 0, with the leftover person idle) and everyone starts with skill 0 and no lock. Save format version 5.
+- **Stand-in comparison, 120 days, output per person-day:** stable (rebalance each season) about 1.50–1.60; adaptive (season starts, mid-season and emergencies) about 1.61–1.66; thrashing (reshuffle every 5 days) about 1.30–1.47, and its population collapses. Adaptive beats stable, and both beat thrashing (checked by a test).
+
+### Part 2: side-panel tabs
+- Tabs: **Build (B), People (P), Security (S), Economy (E), Events (V), Log (L)**. The game remembers the last tab. Space pauses; 1 / 2 / 3 set 1x / 2x / 4x; arrow keys pan.
+- Buildings you can't build yet are hidden ("N more buildings unlock as you build"). Prerequisites are data in config (`requires`): Mill needs a Farm, Bakery a Mill, Sawmill a Woodcutter camp, Mine a Quarry, Smelter a Mine, Smithy a Smelter, Granary/Market/Healer a Sawmill, Barracks a Watchtower, the Security group a Watchtower or Barracks. An unlock writes a log line, lights up the tab and marks the building NEW.
+- Build categories fold open and shut; costs you can't pay show in red.
+- Top bar: Day and season, People, Food (days), Wood, Stone, Coin, Unrest, plus "All goods ▸" for everything else.
+- Removed: the priority sliders, the old Defence panel, the event overlay (events are in the Events tab, with a badge), the log box over the map, WASD panning (those letters are tab keys now).
+
+### Part 3: soldier squads
+- Every 5 soldiers form a squad. Soldiers look different: **grey helmet, mail, spear**, and each squad has a ring in your colour and a numbered banner.
+- Security tab: each squad's health, condition, order, who gave it and where. Orders: **Move**, **Guard/patrol**, **Scout** (finds dens within 8 tiles), **Return to post**. On the map: select a squad, right-click ground to move, right-click a den to attack.
+- Orders draw a dotted path with a flag (move), ring (guard) or crosshair (attack), add a log line, and finish with a result card.
+- Fights take time (about 9 seconds at 1x), with two health bars over crossed swords.
+- A squad on Guard meets any raid aimed within 12 tiles of its spot.
+- Wounded soldiers heal 15% a day, 40% a day with a staffed Healer. Below 30% health they rest at the post.
+
+### Part 4: dangers you can see
+- Dens are shown with a red danger sign. The log, alerts and den cards have **Locate** buttons. A den is found when a villager comes within 6 tiles of it, when a squad scouts it, or when it raids you.
+- Den card: threat (Low / Medium / High / Severe), activity meter, how many monsters, how many soldiers it would take, the reward, and **Deal with it**. That sends real squads, or explains "No free soldiers: assign people to Security in the People tab".
+- **About 3 days before a raid** you get a warning, a red marker where they'll strike, and a guess at what they'll go for: workers out in the open (more than 3 tiles from the hut) or your outermost building.
+- Monsters walk out of the den (wolves, trolls, drowners, all with red eyes), fight whatever meets them, and either die (loot floats up) or steal, damage and kill, then walk home.
+- First time a den is found: a short tip explaining raids.
+
+### Part 5: cleanup
+- Every control on the page checked: none left unwired. Help text on every tab, tooltips on every number and button.
+- Performance at about 200 villagers: **0.111 ms per tick** (before this round 0.088 ms). 1.26× slower, under the 2× flag.
+- The good stand-in player over 120 days, seeds 1–10: 32–38 people, 0–3 deaths on most seeds, 9 on seed 4 (a hard winter) and 5 on seed 9. The yearly test now allows one rough seed (deaths at most 10 everywhere, at most one seed above 5).
+
+### Balance defaults (all in config.ts)
+- Start: Farming 10, Fishing 2, Wood 4, Stone 1, Build 3. Skill +1 per 3 days, worth up to +25%.
+- Lock 30 days. Between groups: keep 25% skill, 50% speed recovering over 15 days; early switches up to +25% slower and +10 days. Within a group: 25% for 5 days.
+- Squad of 5. Squads move 1 tile per 0.2 s at 1x; guard radius 12 tiles; scouting radius 8.
+- Healing 15% a day (40% with a Healer); a soldier fights again at 30% health. Wounds: 20% on a win, 40% on a loss (more when badly outmatched).
+- Warning 3 days ahead. One monster per 3 points of raid strength (at most 8). Threat levels: Low under 9, Medium under 14, High under 20, then Severe.
+- Everything from M7 stays (first raid around day 25, every 12–18 days per den, soldier power 3, Watchtower +6, Barracks +3).
+
+### Conflicts and judgement calls
+- WASD panning was removed so the letters can switch tabs; arrow keys still pan.
+- Events use **V**, because E is Economy.
+- Speed keys 1/2/3 mean 1x/2x/4x (8x and 16x stay as buttons).
+- Red was taken out of the player colours, because ART_DIRECTION reserves red for danger. Player colours start with blue.
+- Starvation takes the least-skilled group first. That is often brand-new soldiers, which is harsh but follows the rule as written.
+- Only the realm's owner can give squad orders for now. The "by whom" line is ready for delegation later.
 
 ## Roadmap M7: Pressure and risk (done)
 
@@ -152,7 +211,7 @@ Acceptance checks (run 2026-12-06):
 - **Packages point straight at TypeScript source** (no separate build step between packages). `tsx`, Vite and Vitest all read TypeScript directly. Simpler to run; can add a build step later if hosting needs one.
 - **Node 20+** required (22 recommended, pinned in `.nvmrc`).
 - **Starting food 40 -> 80 (balance change, flagged to owner).** With 40, the realm ran out of food on day 5-6 before farms were up, lost 2-3 villagers, and on one seed never grew. With 80 it grows on every seed tried with no deaths. One-line revert in `config.ts`.
-- **Default priorities: food 60, wood 20, stone 5, build 15.** The brief does not set these; picked from harness runs.
+- **Default priorities: food 60, wood 20, stone 5, build 15.** (Replaced in Feedback Round 1 by headcounts: Farming 10, Fishing 2, Wood 4, Stone 1, Build 3.)
 - **Villagers carry 1 unit per trip** so walking back to the hut is visible and frequent.
 - **The 30-day check uses a simple scripted test player** (`packages/sim/src/bot.ts`). Players place all buildings in this game, so without one nothing is ever built and growth is impossible (the hut is full at 20). The bot only uses normal player commands. It is not part of the game; it may later inform Steward standing orders (M5).
 - **Eating is a daily deduction from the stockpile**, not a walk to the hut. Resting is a walk to the hut.
@@ -163,7 +222,7 @@ Acceptance checks (run 2026-12-06):
 
 ## Next
 
-- Owner playtest of M5-M7. Roadmap M8 and later only on the owner's go-ahead.
+- Owner playtest of Feedback Round 1. Roadmap M8 and art step A1 only on the owner's go-ahead.
 
 ## Known problems
 

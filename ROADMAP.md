@@ -4,6 +4,13 @@
 
 This extends PROJECT_BRIEF.md. Milestones 0 to 4 are done (map, villagers, buildings, server, multiplayer, single-player HTML). This plan covers what comes next.
 
+## Status (updated after Feedback Round 1)
+
+- **M5, M6 and M7: done.** See PROGRESS.md.
+- **Feedback Round 1: done** (FEEDBACK-1.md): people as headcounts, side-panel tabs, soldier squads, visible dens and raids.
+- **Note for later milestones:** the economy no longer uses priority sliders. Villagers have **headcounts per job in four groups** (Resources, Crafting, Building, Security), with skill per group, a 30-day lock and switching costs. Anything below that says "sliders", "priorities" or "guards" means headcounts and Security squads now. Soldiers are commanded as squads of 5.
+- Art step A1 (ART_DIRECTION.md) and M8 wait for the owner's go-ahead.
+
 ## How to use this file
 
 1. Read PROJECT_BRIEF.md, PROGRESS.md and the balance config first. Then inspect the actual code.

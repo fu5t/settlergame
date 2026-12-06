@@ -70,7 +70,11 @@ export function connectLocal(): Connection {
   }
   let handler: (msg: ServerMessage) => void = () => {};
   let me: string | null = null;
-  const deliver = (msg: ServerMessage) => setTimeout(() => handler(msg), 0);
+  // A copy, as over the network: the page must never change the world by accident.
+  const deliver = (msg: ServerMessage) => {
+    const copy = structuredClone(msg);
+    setTimeout(() => handler(copy), 0);
+  };
 
   let last = performance.now();
   setInterval(() => {

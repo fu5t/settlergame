@@ -22,59 +22,119 @@
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; height: 100%; overflow: hidden; }
-      #app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr 280px; height: 100%; }
-      #hud { grid-column: 1 / 3; display: flex; gap: 18px; align-items: center; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+      #app { display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: 1fr 52px 340px; height: 100%; }
+      #hud { grid-column: 1 / 4; display: flex; gap: 6px; align-items: center; padding: 5px 10px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
       #hud .title { color: var(--accent); font-weight: bold; letter-spacing: 1px; }
-      #hud .stat { display: flex; gap: 6px; align-items: center; }
-      #hud .stat b { font-size: 15px; }
+      #hud .stat { display: flex; gap: 4px; align-items: center; padding: 2px 4px; border: 1px solid transparent; }
+      #hud .stat:hover { border-color: var(--line); }
+      #hud .stat b { font-size: 14px; }
+      #warn { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
       #hud .swatch { width: 10px; height: 10px; display: inline-block; }
       #hud .spacer { flex: 1; }
-      #res { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
-      #res .chip { display: inline-flex; gap: 4px; align-items: center; }
-      #res .chip b { font-weight: normal; color: var(--text); }
-      #res .chip.full b { color: var(--accent); }
-      #res .sep { color: var(--line); }
-      #speed button { min-width: 34px; }
+      #speed button { min-width: 34px; padding: 3px 6px; }
       #view { position: relative; overflow: hidden; background: #0d0f13; }
       canvas { display: block; image-rendering: pixelated; cursor: grab; }
-      #side { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 16px; }
+      #tabs { background: var(--panel-2); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
+      #tabs button { position: relative; border: none; background: none; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted); border-left: 3px solid transparent; }
+      #tabs button .ic { font-size: 18px; line-height: 18px; color: var(--text); }
+      #tabs button.on { border-left-color: var(--accent); color: var(--accent); background: var(--panel); }
+      #tabs button .badge { position: absolute; top: 4px; right: 6px; min-width: 9px; height: 9px; border-radius: 5px; background: var(--accent); font-size: 8px; line-height: 9px; color: #1a1406; display: none; padding: 0 2px; }
+      #tabs button .badge.danger { background: var(--bad); color: #fff; }
+      #tabs button.lit .badge { display: block; }
+      #panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 12px; }
+      .pane { display: none; flex-direction: column; gap: 14px; }
+      .pane.on { display: flex; }
+      #selbar { grid-column: 1 / 4; background: var(--panel); border-top: 1px solid var(--line); padding: 6px 12px; min-height: 32px; display: flex; gap: 12px; align-items: center; font-size: 12px; }
+      #selbar b { color: var(--accent); }
       h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
       button { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); padding: 5px 8px; cursor: pointer; }
       button:hover { border-color: var(--accent); }
       button.on { background: var(--accent); color: #1a1406; border-color: var(--accent); }
-      button:disabled { opacity: 0.4; cursor: not-allowed; }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      button.danger { border-color: var(--bad); }
+      details.cat { border-top: 1px solid var(--line); padding-top: 6px; }
+      details.cat summary { cursor: pointer; color: var(--accent); font-size: 12px; margin-bottom: 6px; }
       .build { display: grid; grid-template-columns: 1fr; gap: 6px; }
       .build button { text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
       .build .cost { color: var(--muted); font-size: 11px; }
+      .build .cost .need { color: var(--bad); }
       .build .desc { grid-column: 1 / 3; color: var(--muted); font-size: 11px; }
       .build button.on .desc, .build button.on .cost { color: #3a2c08; }
+      .build button.fresh { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
       .group-title { color: var(--accent); font-size: 11px; margin: 8px 0 4px; }
       .mrow { display: grid; grid-template-columns: 1fr 70px 48px 48px; gap: 4px; align-items: center; margin-bottom: 3px; font-size: 12px; }
       .mrow button { padding: 2px 4px; font-size: 11px; }
       .up { color: var(--good); }
       .down { color: var(--bad); }
-      .prio label { display: grid; grid-template-columns: 52px 1fr 64px; align-items: center; gap: 8px; margin-bottom: 6px; }
-      .prio input { width: 100%; accent-color: var(--accent); }
-      .prio .n { color: var(--muted); font-size: 11px; text-align: right; }
       .players div { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
       .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
       .muted { color: var(--muted); }
       .small { font-size: 11px; }
+      .bad { color: var(--bad); }
       .delta { font-size: 11px; margin-left: 2px; }
       .delta.up { color: var(--good); }
       .delta.down { color: var(--bad); }
-      #logbox { position: absolute; left: 10px; bottom: 10px; width: 460px; max-width: calc(100% - 20px); background: rgba(20, 22, 27, 0.9); border: 1px solid var(--line); }
-      .loghead { display: flex; justify-content: space-between; padding: 5px 8px; border-bottom: 1px solid var(--line); color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
-      #log { max-height: 170px; overflow-y: auto; font-size: 12px; }
-      #log div { padding: 2px 8px; cursor: default; }
-      #log div[data-x] { cursor: pointer; }
-      #log div:hover { background: var(--panel-2); }
-      #log .d { color: var(--muted); margin-right: 6px; }
-      #log .bad { color: var(--bad); }
+      .hint { border: 1px dashed var(--accent); padding: 8px 26px 8px 8px; position: relative; font-size: 11px; line-height: 1.4; }
+      .hint button { position: absolute; top: 4px; right: 4px; padding: 0 5px; font-size: 11px; }
+      /* People tab */
+      .grp { border: 1px solid var(--line); padding: 6px; margin-bottom: 6px; }
+      .grp .row, .job { display: grid; grid-template-columns: 1fr 22px 30px 22px; gap: 4px; align-items: center; }
+      .grp .row .name { font-weight: bold; }
+      .grp .meta { font-size: 11px; color: var(--muted); margin: 3px 0 0; display: flex; gap: 10px; flex-wrap: wrap; }
+      .grp .jobs { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--line); display: none; }
+      .grp.open .jobs { display: block; }
+      .job { font-size: 12px; margin-bottom: 3px; }
+      .job .n, .grp .row .n { text-align: center; }
+      .step { padding: 0; width: 22px; height: 20px; line-height: 18px; }
+      .lock { color: var(--accent); }
+      .toggle { background: none; border: none; color: var(--muted); padding: 0 4px; font-size: 11px; }
+      .pol label { display: grid; grid-template-columns: 78px 1fr 70px; align-items: center; gap: 8px; margin-bottom: 4px; }
+      .pol input { width: 100%; accent-color: var(--accent); }
+      .pol .lv { font-size: 11px; text-align: right; }
+      .pol .fx { color: var(--muted); font-size: 11px; margin: -2px 0 8px; }
+      /* Security tab */
+      .squad { border: 1px solid var(--line); padding: 6px; margin-bottom: 6px; cursor: pointer; font-size: 12px; }
+      .squad.sel { border-color: var(--accent); background: var(--panel-2); }
+      .squad .top { display: flex; justify-content: space-between; }
+      .bar { height: 5px; background: #000; margin: 4px 0; }
+      .bar i { display: block; height: 100%; background: var(--good); }
+      .orders { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+      .orders button { padding: 3px 6px; font-size: 11px; }
+      .den { border: 1px solid var(--bad); padding: 6px; margin-bottom: 6px; font-size: 12px; cursor: pointer; }
+      .den.quiet { border-color: var(--line); }
+      .den.sel { background: var(--panel-2); }
+      .den .top { display: flex; justify-content: space-between; align-items: center; }
+      .meter { display: inline-flex; gap: 2px; vertical-align: middle; }
+      .meter i { width: 10px; height: 7px; background: #3a3030; display: inline-block; }
+      .meter i.f { background: var(--bad); }
+      .den .rows { color: var(--muted); font-size: 11px; margin-top: 4px; line-height: 1.5; }
+      /* Events and log */
+      .card { border: 1px solid var(--accent); padding: 10px; }
+      .card h4 { margin: 0 0 6px; color: var(--accent); font-size: 14px; }
+      .card p { margin: 0 0 10px; line-height: 1.4; }
+      .card .opts { display: flex; flex-direction: column; gap: 6px; }
+      .card .opts button { text-align: left; }
+      .card .opts .c { color: var(--muted); font-size: 11px; display: block; }
+      .card .opts button.safe { border-style: dashed; }
+      .card .left { margin-top: 8px; font-size: 11px; }
+      #log div { padding: 3px 0; border-bottom: 1px solid #262a35; font-size: 12px; display: flex; gap: 6px; align-items: flex-start; }
+      #log .d { color: var(--muted); white-space: nowrap; }
+      #log .m { flex: 1; }
+      #log button { padding: 0 5px; font-size: 10px; }
+      .bad, #log .bad { color: var(--bad); }
       #log .good { color: var(--good); }
       #log .warn { color: var(--accent); }
+      #alerts { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; width: min(560px, calc(100% - 20px)); z-index: 2; }
+      .alert { background: rgba(29, 32, 40, 0.95); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 6px 10px; display: flex; gap: 8px; align-items: center; font-size: 12px; }
+      .alert.danger { border-left-color: var(--bad); }
+      .alert span { flex: 1; }
+      .alert button { padding: 1px 6px; font-size: 11px; }
+      #modal { position: fixed; inset: 0; background: rgba(10, 11, 14, 0.7); display: flex; align-items: center; justify-content: center; z-index: 9; }
+      #modal .box { background: var(--panel); border: 1px solid var(--accent); padding: 16px; width: 380px; display: flex; flex-direction: column; gap: 10px; line-height: 1.4; }
+      #modal .btns { display: flex; gap: 8px; justify-content: flex-end; }
+      #ordermode { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(29, 32, 40, 0.95); border: 1px solid var(--accent); padding: 6px 12px; font-size: 12px; z-index: 2; }
       #tip { position: fixed; z-index: 5; background: var(--panel); border: 1px solid var(--line); padding: 6px 9px; max-width: 280px; pointer-events: none; font-size: 12px; }
-      #toasts { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+      #toasts { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
       .toast { background: var(--panel); border: 1px solid var(--bad); padding: 6px 12px; }
       .toast.ok { border-color: var(--good); }
       #join { position: fixed; inset: 0; background: rgba(10, 11, 14, 0.92); display: flex; align-items: center; justify-content: center; z-index: 10; }
@@ -83,21 +143,6 @@
       #join input { font: inherit; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
       #join .error { color: var(--bad); min-height: 1em; }
       .hidden { display: none !important; }
-      #eventcard { position: absolute; top: 12px; right: 12px; width: 340px; max-width: calc(100% - 24px); background: rgba(29, 32, 40, 0.97); border: 1px solid var(--accent); padding: 12px; z-index: 3; }
-      #eventcard h4 { margin: 0 0 6px; color: var(--accent); font-size: 14px; }
-      #eventcard p { margin: 0 0 10px; line-height: 1.4; }
-      #eventcard .opts { display: flex; flex-direction: column; gap: 6px; }
-      #eventcard .opts button { text-align: left; }
-      #eventcard .opts .c { color: var(--muted); font-size: 11px; display: block; }
-      #eventcard .opts button.safe { border-style: dashed; }
-      #eventcard .more { margin-top: 8px; font-size: 11px; }
-      .pol label { display: grid; grid-template-columns: 78px 1fr 70px; align-items: center; gap: 8px; margin-bottom: 4px; }
-      .pol input { width: 100%; accent-color: var(--accent); }
-      .pol .lv { font-size: 11px; text-align: right; }
-      .pol .fx { color: var(--muted); font-size: 11px; margin: -2px 0 8px; }
-      .den { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: center; margin-bottom: 6px; font-size: 12px; }
-      .den button { padding: 2px 6px; font-size: 11px; }
-      .den .muted { grid-column: 1 / 3; font-size: 11px; }
     </style>
   </head>
   <body>
@@ -115,71 +160,74 @@
       <div id="hud">
         <span class="title" id="realm-name">-</span>
         <span class="stat" id="calendar" title="">Day <b id="day">1</b> <span id="season" class="muted"></span></span>
-        <span class="stat" title="Villagers / housing. More housing (Houses) lets the village grow when food is plentiful."><span class="swatch" style="background: #e7e3d8"></span>People <b id="pop">0</b><span class="muted" id="housing"></span></span>
+        <span class="stat" id="popstat" title=""><span class="swatch" style="background: #e7e3d8"></span>People <b id="pop">0</b><span class="muted" id="housing"></span></span>
         <span class="stat" id="foodstat" title=""><span class="swatch" style="background: #e8c547"></span>Food <b id="fooddays">0</b><span class="muted small">days</span></span>
+        <span class="stat" id="woodstat" title=""><span class="swatch" style="background: #8a5a2a"></span>Wood <b id="wood">0</b><span class="delta" id="wood-delta"></span></span>
+        <span class="stat" id="stonestat" title=""><span class="swatch" style="background: #9a958b"></span>Stone <b id="stone">0</b><span class="delta" id="stone-delta"></span></span>
         <span class="stat" id="coinstat" title=""><span class="swatch" style="background: #f0d060"></span>Coin <b id="coin">0</b><span class="delta" id="coin-delta"></span></span>
         <span class="stat" id="unreststat" title=""><span class="swatch" style="background: #e06a5a"></span>Unrest <b id="unrest">0</b><span class="delta" id="unrest-delta"></span></span>
+        <button id="more-goods" class="small" title="All goods, storage and prices (Economy tab, E)">All goods ▸</button>
         <span class="stat small" id="warn"></span>
         <span class="spacer"></span>
         <span class="stat" id="speed"><span class="muted">Speed</span> <span id="speed-label">1x</span></span>
-        <div id="res"></div>
       </div>
       <div id="view">
         <canvas id="game"></canvas>
+        <div id="alerts"></div>
         <div id="toasts"></div>
-        <div id="logbox">
-          <div class="loghead"><span>Event log</span><span class="muted small">newest first, click a line to look</span></div>
+        <div id="tip" class="hidden"></div>
+        <div id="ordermode" class="hidden"></div>
+      </div>
+      <div id="tabs"></div>
+      <div id="panel">
+        <div class="pane" id="pane-build">
+          <div id="hint-build"></div>
+          <div id="build"></div>
+          <details class="cat">
+            <summary>How to play</summary>
+            <div class="muted small" style="line-height: 1.5">
+              Each villager eats about 1 food a day, and you start with 4 days of food.<br />
+              1. Woodcutter camp near forest, then 3 or 4 Farms and a Fishing hut. Quarry near rock. Houses let the village grow.<br />
+              2. People tab: every villager has one job. Use + and − to move people. Moving people costs retraining time, more so between groups (Resources, Crafting, Building, Security) and while a group is locked (30 days after a change).<br />
+              3. New buildings and jobs appear as you build (a Mill unlocks the Bakery). The tab lights up when something new is available.<br />
+              4. Winter (from day 91) has almost no harvest: fill Granaries in autumn. Bread (Mill + Bakery) is twice as filling and keeps.<br />
+              5. Monsters live in dens and raid you. You get a warning about 3 days ahead. A Watchtower opens Security: put people there to get soldiers, then order their squads in the Security tab (select a squad, right-click the map to move it, right-click a den to attack).<br />
+              6. Watch Unrest: high taxes, long hours, hunger and crowding make it rise; above 70 people strike. A Healer saves the sick; a Well prevents fires.<br />
+              Keys: drag or arrow keys move the map, scroll zooms, H jumps home. Space pauses, 1/2/3 set the speed (host only). B, P, S, E, V, L switch tabs. Esc cancels. Click anything on the map to see what it is doing.
+            </div>
+          </details>
+        </div>
+        <div class="pane" id="pane-people">
+          <div id="hint-people"></div>
+          <section><h3>Workforce</h3><div id="people"></div></section>
+          <section class="pol"><h3>Policies</h3><div id="policy"></div></section>
+          <section><h3>Your villagers</h3><div id="activity" class="small"></div></section>
+        </div>
+        <div class="pane" id="pane-security">
+          <div id="hint-security"></div>
+          <section><h3>Soldiers</h3><div id="squads" class="small"></div></section>
+          <section><h3>Monster dens</h3><div id="dens"></div></section>
+        </div>
+        <div class="pane" id="pane-economy">
+          <section><h3>Goods</h3><div id="goods" class="small"></div></section>
+          <section id="market-section" class="hidden">
+            <h3>Market</h3>
+            <div class="muted small" style="margin-bottom: 6px">Sell or buy 10 at a time. Prices move with trade; each good has a daily limit.</div>
+            <div id="market"></div>
+          </section>
+          <section><h3>Realms</h3><div id="players" class="players small"></div></section>
+        </div>
+        <div class="pane" id="pane-events">
+          <div id="events"></div>
+        </div>
+        <div class="pane" id="pane-log">
+          <div class="muted small">Newest first. Locate centres the map on the place.</div>
           <div id="log"></div>
         </div>
-        <div id="tip" class="hidden"></div>
-        <div id="eventcard" class="hidden"></div>
       </div>
-      <div id="side">
-        <section>
-          <h3>Build</h3>
-          <div class="build" id="build"></div>
-        </section>
-        <section id="market-section" class="hidden">
-          <h3>Market</h3>
-          <div class="muted small" style="margin-bottom: 6px">Sell or buy 10 at a time. Prices move with trade; each good has a daily limit.</div>
-          <div id="market"></div>
-        </section>
-        <section class="pol">
-          <h3>Policies</h3>
-          <div id="policy"></div>
-        </section>
-        <section>
-          <h3>Defence</h3>
-          <div id="defence" class="small"></div>
-        </section>
-        <section class="prio">
-          <h3>Job priorities</h3>
-          <div id="prio"></div>
-          <div class="muted small">Share of villagers on each job. With nothing to build, builders do other jobs. Coloured dots on buildings: green working, yellow waiting or idle, red blocked, blue being built.</div>
-        </section>
-        <section>
-          <h3>How to start</h3>
-          <div class="muted small">
-            Each villager eats 1 food a day, and you start with 4 days of food.<br />
-            1. Woodcutter camp near forest, then 3 or 4 Farms and a Fishing hut.<br />
-            2. Quarry near rock. Houses let the village grow.<br />
-            3. Winter (from day 91) has almost no harvest: fill Granaries in autumn. Bread (Mill + Bakery) is twice as filling and keeps.<br />
-            4. Tools wear out after about 30 days: Mine, Smelter and Smithy, or buy them at a Market.<br />
-            5. Sell surplus at a Market to pay building upkeep.<br />
-            6. Watch Unrest (top bar): high taxes, long hours, hunger and crowding make it rise; above 70 people strike. Monster raids start around day 25: post Guards, build a Watchtower, and clear dens once you find them. A Healer saves the sick; a Well prevents fires.<br />
-            Drag or WASD to move the map, scroll to zoom, H to jump home. Hover a building to see what it is doing. Right-click or Esc cancels building.
-          </div>
-        </section>
-        <section>
-          <h3>Your villagers</h3>
-          <div id="activity" class="small"></div>
-        </section>
-        <section>
-          <h3>Realms</h3>
-          <div id="players" class="players small"></div>
-        </section>
-      </div>
+      <div id="selbar"></div>
     </div>
+    <div id="modal" class="hidden"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

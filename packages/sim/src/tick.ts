@@ -64,7 +64,7 @@ function endOfDay(world: World): void {
       realm.grievance += cfg.unrest.perDeath * dying.length;
       log(world, realm.id, 'death', `${dying.length === 1 ? 'A villager' : `${dying.length} villagers`} starved to death (${from}).`);
     } else if (realm.daysWithoutFood === 0 && need > 0 && storedNourishment(world, realm) < need * cfg.log.lowFoodDays) {
-      log(world, realm.id, 'shortage', `Food is running low: about ${(storedNourishment(world, realm) / need).toFixed(1)} days left. Build farms or raise the Farming priority.`);
+      log(world, realm.id, 'shortage', `Food is running low: about ${(storedNourishment(world, realm) / need).toFixed(1)} days left. Build farms, or put more people on Farming or Fishing (People tab).`);
     }
     // Sickness, unrest (with strikes and desertion), then events.
     sicknessEndOfDay(world, realm, cold);

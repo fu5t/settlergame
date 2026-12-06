@@ -1,8 +1,9 @@
 // Drawing the world on a canvas with placeholder pixel art.
-import { Terrain, type Building, type Snapshot, type TerrainCode, type VillagerView } from '@game/shared';
+import { Terrain, type Building, type Den, type Fight, type Monster, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
 
 export const TILE = 16;
-export const REALM_COLORS = ['#e05a4a', '#4a8fe0', '#e0c04a', '#a55ae0', '#4ac48a', '#e0884a', '#e04aa8', '#8ae04a'];
+/** Realm colours. No red: red is kept for danger only (monsters, dens, raids). */
+export const REALM_COLORS = ['#4a8fe0', '#e0c04a', '#a55ae0', '#4ac48a', '#e0884a', '#4ad0d0', '#e04aa8', '#8ae04a'];
 /** Colours for carried goods (filled in from the game config on join). */
 export const RESOURCE_COLORS: Record<string, string> = {};
 
@@ -235,17 +236,48 @@ export interface Ghost {
   ok: boolean;
 }
 
-export function drawWorld(
-  ctx: CanvasRenderingContext2D,
-  terrainImage: HTMLCanvasElement,
-  snap: Snapshot,
-  cam: Camera,
-  colorOf: (realmId: number) => string,
-  ticksSinceSnapshot: number,
-  ticksPerTile: number,
-  ghost: Ghost | null,
-  myRealmId: number,
-) {
+export interface DrawOptions {
+  colorOf: (realmId: number) => string;
+  /** Game ticks since the snapshot arrived (for smooth movement). */
+  sinceTicks: number;
+  villagerTicksPerTile: number;
+  squadTicksPerTile: number;
+  monsterTicksPerTile: number;
+  ticksPerDay: number;
+  ghost: Ghost | null;
+  myRealmId: number;
+  selectedSquad: number | null;
+  selectedDen: number | null;
+  selectedBuilding: number | null;
+  /** A "look here" marker after Locate, until this time (performance.now()). */
+  flash: { x: number; y: number; until: number } | null;
+}
+
+/** Where something walking along a path is between tiles right now. */
+export function along(x: number, y: number, path: Tile[] | number[], moveTicks: number, sinceTicks: number, ticksPerTile: number): { x: number; y: number } {
+  const flat: number[] = path.length && typeof path[0] === 'number' ? (path as number[]) : (path as Tile[]).flatMap((t) => [t.x, t.y]);
+  if (flat.length === 0) return { x, y };
+  let progress = Math.max(0, (moveTicks + sinceTicks) / ticksPerTile);
+  let cx = x;
+  let cy = y;
+  for (let i = 0; i < flat.length; i += 2) {
+    const nx = flat[i]!;
+    const ny = flat[i + 1]!;
+    if (progress >= 1) {
+      cx = nx;
+      cy = ny;
+      progress -= 1;
+      continue;
+    }
+    return { x: cx + (nx - cx) * progress, y: cy + (ny - cy) * progress };
+  }
+  return { x: cx, y: cy };
+}
+
+export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanvasElement, snap: Snapshot, cam: Camera, o: DrawOptions) {
+  const { colorOf, sinceTicks: ticksSinceSnapshot, ghost, myRealmId } = o;
+  const ticksPerTile = o.villagerTicksPerTile;
+  const now = snap.tick + ticksSinceSnapshot;
   const { width, height } = ctx.canvas;
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#0d0f13';
@@ -296,29 +328,36 @@ export function drawWorld(
     }
   }
 
-  // Monster dens your villagers have found.
+  // Monster dens your realm has found: a cave with a red danger sign (grey once cleared).
+  const day = Math.floor(snap.tick / o.ticksPerDay);
   for (const d of snap.dens) {
     if (!d.discoveredBy.includes(myRealmId)) continue;
-    const ox = d.x * TILE;
-    const oy = d.y * TILE;
-    px(ctx, ox + 2, oy + 5, 12, 10, '#2a2420');
-    px(ctx, ox + 4, oy + 3, 8, 2, '#2a2420');
-    px(ctx, ox + 5, oy + 8, 6, 7, '#0a0806');
-    px(ctx, ox + 6, oy + 10, 1, 1, '#ff4030');
-    px(ctx, ox + 9, oy + 10, 1, 1, '#ff4030');
-    for (let i = 0; i < 3; i++) px(ctx, ox + 3 + i * 4, oy + 14, 2, 1, '#e8e0c8');
+    drawDen(ctx, d, day < d.quietUntil, d.id === o.selectedDen);
   }
 
-  // Raids, fires and storms of the last day: pulsing rings.
+  // Raids, fires and storms of the last day: pulsing rings. Raid warnings: a red "!" marker.
   const pulse = (performance.now() / 600) % 1;
   for (const inc of snap.incidents) {
     if (inc.realmId !== myRealmId) continue;
-    const color = inc.kind === 'raid' ? '#e06a5a' : inc.kind === 'fire' ? '#ff9a30' : '#6ab0e8';
+    const cx = inc.x * TILE + 8;
+    const cy = inc.y * TILE + 8;
+    if (inc.kind === 'warning') {
+      drawDanger(ctx, cx, cy - 10, 1 + pulse * 0.15);
+      ctx.strokeStyle = DANGER;
+      ctx.globalAlpha = 0.6 * (1 - pulse);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8 + pulse * 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      continue;
+    }
+    if (inc.kind === 'loot' || inc.kind === 'order') continue; // drawn later, on top
+    const color = inc.kind === 'raid' ? DANGER : inc.kind === 'fire' ? '#ff9a30' : '#6ab0e8';
     ctx.strokeStyle = color;
     ctx.globalAlpha = 1 - pulse;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(inc.x * TILE + 8, inc.y * TILE + 8, 6 + pulse * 18, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 6 + pulse * 18, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
@@ -332,9 +371,80 @@ export function drawWorld(
     px(ctx, b.x * TILE + 12, b.y * TILE + 1, 2, 2, c);
   }
 
-  // Villagers, smoothly walking along their next few tiles.
+  const selB = o.selectedBuilding === null ? undefined : snap.buildings.find((b) => b.id === o.selectedBuilding);
+  if (selB) selectionRing(ctx, selB.x * TILE + 8, selB.y * TILE + 9, 11);
+
+  // Squads: where each one is right now, a ring in the realm's colour and a banner.
+  const squadAt = new Map<number, { x: number; y: number }>();
+  for (const realm of snap.realms) {
+    for (const sq of realm.squads ?? []) {
+      const at = sq.state === 'marching' ? along(sq.x, sq.y, sq.path, sq.moveTicks, ticksSinceSnapshot, o.squadTicksPerTile) : { x: sq.x, y: sq.y };
+      squadAt.set(sq.id, at);
+      const mine = realm.id === myRealmId;
+      if (mine && sq.id === o.selectedSquad) drawOrder(ctx, sq, at);
+      drawSquadBase(ctx, sq, at, colorOf(realm.id), mine && sq.id === o.selectedSquad);
+    }
+  }
+
+  // Villagers, smoothly walking along their next few tiles. Soldiers stand with their squad.
   const sorted = [...snap.villagers].sort((a, b) => a.y - b.y);
-  for (const v of sorted) drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, ticksPerTile, v.realmId === myRealmId);
+  for (const v of sorted) {
+    const sq = v.squadId !== null ? squadAt.get(v.squadId) : undefined;
+    drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined);
+  }
+
+  // Monsters walking in from their den.
+  for (const m of snap.monsters ?? []) {
+    const at = m.state === 'fighting' ? { x: m.x, y: m.y } : along(m.x, m.y, m.path, m.moveTicks, ticksSinceSnapshot, o.monsterTicksPerTile);
+    drawMonster(ctx, m, at, now);
+  }
+  // One red danger sign over each raiding band.
+  const bands = new Set<number>();
+  for (const m of snap.monsters ?? []) {
+    if (bands.has(m.raidId) || m.realmId !== myRealmId) continue;
+    bands.add(m.raidId);
+    const at = m.state === 'fighting' ? { x: m.x, y: m.y } : along(m.x, m.y, m.path, m.moveTicks, ticksSinceSnapshot, o.monsterTicksPerTile);
+    drawDanger(ctx, at.x * TILE + 8, at.y * TILE - 6, 0.8);
+  }
+
+  // Fights: crossed swords and two health bars that run down over the fight.
+  for (const f of snap.fights ?? []) drawFight(ctx, f, now, colorOf(f.realmId));
+
+  // Loot floating up, order markers flashing.
+  for (const inc of snap.incidents) {
+    if (inc.realmId !== myRealmId) continue;
+    const age = now - inc.tick;
+    if (inc.kind === 'loot' && inc.text && age < 240) {
+      ctx.globalAlpha = Math.max(0, 1 - age / 240);
+      ctx.font = '6px ui-monospace, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000';
+      ctx.fillText(inc.text, inc.x * TILE + 8.5, inc.y * TILE - age / 12 + 0.5);
+      ctx.fillStyle = '#f0d060';
+      ctx.fillText(inc.text, inc.x * TILE + 8, inc.y * TILE - age / 12);
+      ctx.globalAlpha = 1;
+    }
+    if (inc.kind === 'order' && age < 90) {
+      ctx.strokeStyle = '#f0e8c0';
+      ctx.globalAlpha = 1 - age / 90;
+      ctx.beginPath();
+      ctx.arc(inc.x * TILE + 8, inc.y * TILE + 8, 3 + age / 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  if (o.flash && performance.now() < o.flash.until) {
+    const t = (o.flash.until - performance.now()) / 1500;
+    ctx.strokeStyle = '#f0e8c0';
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = Math.min(1, t);
+    ctx.beginPath();
+    ctx.arc(o.flash.x * TILE + 8, o.flash.y * TILE + 8, 6 + (1 - (t % 0.5) * 2) * 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 1;
+  }
 
   if (ghost) {
     ctx.fillStyle = ghost.ok ? '#7cc46a55' : '#e06a5a55';
@@ -361,7 +471,8 @@ export function drawWorld(
   }
 }
 
-function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean) {
+function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, squadAt?: { x: number; y: number }) {
+  if (v.role === 'guard') return drawSoldier(ctx, v, color, squadAt);
   // Where along the path are we now?
   let fx = v.x;
   let fy = v.y;
@@ -402,4 +513,207 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   if (mine && v.state !== 'resting') px(ctx, x + 1, y - 2 + bob, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
   if (v.striking) px(ctx, x + 4, y - 3, 1, 4, '#e06a5a'); // a raised fist
   ctx.globalAlpha = 1;
+}
+
+/** The one colour used for danger: monsters, dens, raids and warnings. */
+export const DANGER = '#e8402a';
+
+/** Red warning triangle with "!" (dens, raiding monsters, raid warnings). */
+function drawDanger(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale = 1) {
+  const s = 6 * scale;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - s - 1);
+  ctx.lineTo(cx + s + 1, cy + s * 0.8 + 1);
+  ctx.lineTo(cx - s - 1, cy + s * 0.8 + 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = DANGER;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - s);
+  ctx.lineTo(cx + s, cy + s * 0.8);
+  ctx.lineTo(cx - s, cy + s * 0.8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(Math.round(cx) - 0.5, cy - s * 0.4, 1, s * 0.6);
+  ctx.fillRect(Math.round(cx) - 0.5, cy + s * 0.35, 1, 1);
+}
+
+function selectionRing(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  ctx.strokeStyle = '#f0e8c0';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 2]);
+  ctx.lineDashOffset = -(performance.now() / 80) % 4;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r, r * 0.6, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawDen(ctx: CanvasRenderingContext2D, d: Den, quiet: boolean, selected: boolean) {
+  const ox = d.x * TILE;
+  const oy = d.y * TILE;
+  px(ctx, ox + 2, oy + 5, 12, 10, '#2a2420');
+  px(ctx, ox + 4, oy + 3, 8, 2, '#2a2420');
+  px(ctx, ox + 5, oy + 8, 6, 7, '#0a0806');
+  if (!quiet) {
+    px(ctx, ox + 6, oy + 10, 1, 1, DANGER);
+    px(ctx, ox + 9, oy + 10, 1, 1, DANGER);
+  }
+  for (let i = 0; i < 3; i++) px(ctx, ox + 3 + i * 4, oy + 14, 2, 1, '#e8e0c8');
+  if (selected) selectionRing(ctx, ox + 8, oy + 10, 11);
+  if (quiet) {
+    // Cleared: a grey marker, no danger.
+    px(ctx, ox + 7, oy - 3, 3, 3, '#8a8a8a');
+  } else drawDanger(ctx, ox + 8, oy - 4, 0.9);
+}
+
+function drawSquadBase(ctx: CanvasRenderingContext2D, sq: Squad, at: { x: number; y: number }, color: string, selected: boolean) {
+  const cx = at.x * TILE + 8;
+  const cy = at.y * TILE + 11;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 9, 4, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  if (selected) selectionRing(ctx, cx, cy, 12);
+  // Banner: pole and a flag with the squad number.
+  px(ctx, cx + 8, cy - 16, 1, 12, '#3a2a1a');
+  px(ctx, cx + 9, cy - 16, 6, 5, color);
+  ctx.fillStyle = '#fff';
+  ctx.font = '5px ui-monospace, Menlo, Consolas, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(sq.name.replace(/\D/g, ''), cx + 10, cy - 12);
+}
+
+/** The selected squad's path (dotted) and destination marker: a flag (move), crosshair (attack) or ring (guard). */
+function drawOrder(ctx: CanvasRenderingContext2D, sq: Squad, at: { x: number; y: number }) {
+  const o = sq.order;
+  ctx.strokeStyle = '#f0e8c0';
+  ctx.setLineDash([2, 3]);
+  ctx.beginPath();
+  ctx.moveTo(at.x * TILE + 8, at.y * TILE + 8);
+  let started = false;
+  for (const t of sq.path) {
+    if (!started && Math.abs(t.x - at.x) + Math.abs(t.y - at.y) < 0.01) continue;
+    started = true;
+    ctx.lineTo(t.x * TILE + 8, t.y * TILE + 8);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const dx = o.x * TILE + 8;
+  const dy = o.y * TILE + 8;
+  if (o.kind === 'attack') {
+    ctx.strokeStyle = DANGER;
+    ctx.beginPath();
+    ctx.arc(dx, dy, 5, 0, Math.PI * 2);
+    ctx.moveTo(dx - 8, dy);
+    ctx.lineTo(dx + 8, dy);
+    ctx.moveTo(dx, dy - 8);
+    ctx.lineTo(dx, dy + 8);
+    ctx.stroke();
+  } else if (o.kind === 'guard') {
+    ctx.strokeStyle = '#f0e8c0';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(dx, dy, 4 * TILE, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else {
+    px(ctx, dx, dy - 9, 1, 10, '#3a2a1a');
+    px(ctx, dx + 1, dy - 9, 5, 4, '#f0e8c0');
+  }
+}
+
+function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, squadAt?: { x: number; y: number }) {
+  const base = squadAt ?? { x: v.x, y: v.y };
+  // Five places around the squad's tile, so a squad reads as a group.
+  const slot = v.id % 5;
+  const offs = [
+    [0, 0],
+    [-4, 2],
+    [4, 2],
+    [-3, -3],
+    [3, -3],
+  ][slot]!;
+  const x = Math.round(base.x * TILE + 6 + offs[0]!);
+  const y = Math.round(base.y * TILE + 4 + offs[1]!);
+  const wounded = v.hp < 0.3;
+  ctx.globalAlpha = wounded ? 0.55 : 1;
+  px(ctx, x, y - 1, 4, 3, '#9aa0a8'); // grey helmet: soldiers stand out from villagers
+  px(ctx, x + 1, y + 1, 2, 1, '#f0c8a0');
+  px(ctx, x - 1, y + 2, 6, 3, '#55585e'); // mail shirt
+  px(ctx, x + 1, y + 2, 2, 3, color); // tabard in the realm's colour
+  px(ctx, x, y + 5, 1, 2, '#2a2a2a');
+  px(ctx, x + 3, y + 5, 1, 2, '#2a2a2a');
+  px(ctx, x + 5, y - 3, 1, 9, '#c8c0a8'); // spear
+  px(ctx, x + 5, y - 4, 1, 1, '#e8e8f0');
+  if (v.hp < 1) {
+    px(ctx, x - 1, y - 3, 6, 1, '#000');
+    px(ctx, x - 1, y - 3, Math.max(1, Math.round(6 * v.hp)), 1, v.hp < 0.3 ? DANGER : '#7cc46a');
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Monsters: dark beasts with red eyes, each kind with its own shape. */
+function drawMonster(ctx: CanvasRenderingContext2D, m: Monster, at: { x: number; y: number }, now: number) {
+  const slot = m.id % 6;
+  const x = Math.round(at.x * TILE + 4 + ((slot * 5) % 9));
+  const y = Math.round(at.y * TILE + 4 + ((slot * 3) % 7));
+  const step = Math.floor(now / 3 + m.id) % 2;
+  if (m.kind === 'trolls') {
+    px(ctx, x - 1, y - 1, 7, 7, '#4a5a3a');
+    px(ctx, x, y - 3, 4, 3, '#5a6a48');
+    px(ctx, x + 1, y - 2, 1, 1, DANGER);
+    px(ctx, x + 3, y - 2, 1, 1, DANGER);
+    px(ctx, x - 2, y + 1, 1, 4, '#4a5a3a');
+    px(ctx, x + 6, y + 1, 1, 4, '#4a5a3a');
+    px(ctx, x, y + 6, 2, 2 - step, '#2a3020');
+    px(ctx, x + 3, y + 6, 2, 1 + step, '#2a3020');
+  } else if (m.kind === 'drowners') {
+    px(ctx, x + 1, y - 2, 3, 3, '#3a6a6a');
+    px(ctx, x + 1, y - 1, 1, 1, DANGER);
+    px(ctx, x + 3, y - 1, 1, 1, DANGER);
+    px(ctx, x, y + 1, 5, 4, '#2a5050');
+    px(ctx, x - 1, y + 2, 1, 3, '#2a5050');
+    px(ctx, x + 5, y + 2, 1, 3, '#2a5050');
+    px(ctx, x + 1, y + 5, 1, 2 + step, '#1a3838');
+    px(ctx, x + 3, y + 5, 1, 3 - step, '#1a3838');
+  } else {
+    // Wolf: long low body, four legs, tail.
+    px(ctx, x - 1, y + 1, 7, 3, '#4a4038');
+    px(ctx, x + 5, y - 1, 3, 3, '#4a4038');
+    px(ctx, x + 7, y, 1, 1, '#000');
+    px(ctx, x + 6, y - 1, 1, 1, DANGER);
+    px(ctx, x - 2, y, 1, 2, '#4a4038');
+    px(ctx, x, y + 4, 1, 2 - step, '#2a2420');
+    px(ctx, x + 2, y + 4, 1, 1 + step, '#2a2420');
+    px(ctx, x + 4, y + 4, 1, 2 - step, '#2a2420');
+  }
+}
+
+function drawFight(ctx: CanvasRenderingContext2D, f: Fight, now: number, color: string) {
+  const t = Math.max(0, Math.min(1, (now - f.start) / Math.max(1, f.end - f.start)));
+  const cx = f.x * TILE + 8;
+  const cy = f.y * TILE - 2;
+  // Crossed swords, flashing.
+  if (Math.floor(now / 4) % 2 === 0) {
+    ctx.strokeStyle = '#e8e8f0';
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy - 4);
+    ctx.lineTo(cx + 4, cy + 4);
+    ctx.moveTo(cx + 4, cy - 4);
+    ctx.lineTo(cx - 4, cy + 4);
+    ctx.stroke();
+  }
+  const hp = (a: [number, number]) => a[0] + (a[1] - a[0]) * t;
+  // In a den fight the squad attacks; in a raid the monsters do.
+  const mine = f.kind === 'den' ? hp(f.attacker) : hp(f.defender);
+  const theirs = f.kind === 'den' ? hp(f.defender) : hp(f.attacker);
+  px(ctx, cx - 10, cy - 11, 20, 2, '#000');
+  px(ctx, cx - 10, cy - 11, Math.round(20 * theirs), 2, DANGER);
+  px(ctx, cx - 10, cy - 8, 20, 2, '#000');
+  px(ctx, cx - 10, cy - 8, Math.round(20 * mine), 2, color);
 }

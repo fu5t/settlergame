@@ -92,7 +92,7 @@ PLANS.stable = PLANS.good;
 PLANS.thrashing = PLANS.good;
 PLANS.adaptive = PLANS.good;
 
-/** Place at most one building that the realm needs and can afford, and adjust priorities. Returns what it placed. */
+/** Place at most one building that the realm needs and can afford, and adjust the workforce. Returns what it placed. */
 export function botTurn(world: World, realm: Realm, profile: BotProfile = 'good'): BuildingType | null {
   const all = buildingsOf(world, realm.id);
   const pop = villagersOf(world, realm.id).length;

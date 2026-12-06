@@ -206,7 +206,7 @@ export function raidTarget(world: World, den: Den, realm: Realm): { at: Tile; wh
     .sort((a, b) => distance(a, den) - distance(b, den) || a.id - b.id)[0];
   const g = exposed[0];
   if (g && (!outer || distance(g.job!, den) < distance(outer, den))) {
-    return { at: { x: g.job!.x, y: g.job!.y }, what: `${world.config.jobs[g.job!.kind]!.name.toLowerCase()} working in the open`, building: null };
+    return { at: { x: g.job!.x, y: g.job!.y }, what: `your ${world.config.jobs[g.job!.kind]!.name} workers out in the open`, building: null };
   }
   if (outer) return { at: { x: outer.x, y: outer.y }, what: `the ${buildingName(world, outer.type)}`, building: outer };
   return { at: { x: hut.x, y: hut.y }, what: 'the town hall', building: null };
@@ -244,7 +244,7 @@ function warn(world: World, den: Den): void {
   const target = raidTarget(world, den, realm);
   // The raid's target is chosen now, so the warning is honest and soldiers can wait there.
   den.raidAt = { x: target.at.x, y: target.at.y, what: target.what };
-  world.incidents.push({ kind: 'warning', realmId: realm.id, x: at.x, y: at.y, tick: world.tick, text: `Raid in ~${days}d` });
+  world.incidents.push({ kind: 'warning', realmId: realm.id, x: at.x, y: at.y, tick: world.tick, text: `Raid in ~${days}d`, denId: den.id });
   const what = monstersName(world, den);
   const where = known ? `near ${denLabel(world, den)}` : `to the ${directionFrom(hut, den)} (den not found yet)`;
   log(world, realm.id, 'raid', `Warning: ${what} gathering ${where}, raid likely in ~${days} day${days === 1 ? '' : 's'} (threat ${threatLevel(world, den)}). They will probably go for ${target.what}. Put a squad on Guard there or clear the den.`, known ? { x: den.x, y: den.y, denId: den.id } : at);
@@ -258,6 +258,7 @@ export function launchRaid(world: World, den: Den): void {
   const strength = raidStrength(world, den);
   const target = den.raidAt ? { at: { x: den.raidAt.x, y: den.raidAt.y }, what: den.raidAt.what } : raidTarget(world, den, realm);
   den.raidAt = null;
+  world.incidents = world.incidents.filter((i) => !(i.kind === 'warning' && i.denId === den.id));
   const raidId = world.nextId++;
   const count = Math.max(1, Math.min(8, Math.round(strength / cfg.monsters.strengthPerMonster)));
   const path = findPath(world, den, target.at) ?? [];

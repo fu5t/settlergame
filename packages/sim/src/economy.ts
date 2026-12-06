@@ -126,7 +126,7 @@ export function toolLifeTicks(world: World): number {
   return world.config.tools.lifeWorkDays * world.config.time.ticksPerDay;
 }
 
-/** Hand out tools from the store to workers without one, highest-priority jobs first. */
+/** Hand out tools from the store to workers without one, biggest jobs first. */
 export function distributeTools(world: World, realm: Realm, people: Villager[]): void {
   if ((realm.stock.tools ?? 0) < 1) return;
   const needy = people
@@ -171,7 +171,7 @@ export function economyEndOfDay(world: World, realm: Realm): boolean {
   const workers = people.filter((v) => v.job && v.job.kind !== 'build' && !cfg.jobs[v.job.kind]?.duty);
   const without = workers.filter((v) => v.tool <= 0).length;
   if (without > 0 && (realm.stock.tools ?? 0) < 1 && shouldWarn(world, realm, 'tools', cfg.tools.shortageWarningEveryDays)) {
-    log(world, realm.id, 'shortage', `${without} workers have no tools, so they work slower (tools give +${Math.round((cfg.tools.bonus - 1) * 100)}%). A Smithy makes tools from metal and wood, or buy them at a Market.`);
+    log(world, realm.id, 'shortage', `${without} ${without === 1 ? 'worker has' : 'workers have'} no tools, so they work slower (tools give +${Math.round((cfg.tools.bonus - 1) * 100)}%). A Smithy makes tools from metal and wood, or buy them at a Market.`);
   }
   // Storage full warnings
   for (const r of resourceIds(cfg)) {
