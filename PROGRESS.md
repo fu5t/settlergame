@@ -36,14 +36,21 @@ Order of work (each step: code, tests, commit, push, copy to project files):
 **Design rule (owner, 21:49):** government values (centralisation, crown vs council, tradition vs innovation, magic vs machines, plough vs sword, faith vs tolerance) are **never set directly**. They move slowly as a result of decisions, laws, events and how you play, and are hard to change. The starting race gives only a slight lean. No direct sliders.
 
 Grand campaign plan (new code lives in `packages/sim/src/grand/`, 1 grand day = 1 village day, monthly economy):
-- [ ] G1 Map: generated fantasy continent, ~230 provinces with terrain, development, race/culture/faith, trade goods, magic affinity, places of power; sea zones; regions. Client map with map modes.
-- [ ] G2 Nations and their people of rank: ~34 computer nations of different races, governments, rulers, heirs, council, and lords holding provinces (characters with skills and ambitions). Monster lairs in the wilds.
-- [ ] G3 The living nation: monthly taxes and production, manpower, stability, government sliders, estates, buildings and development, all run by the computer.
-- [ ] G4 The player as village leader: spawned in a random province of a nation, linked to their village (the existing village view). Rank ladder: village elder -> reeve -> lord of the province -> count of the region -> councillor -> ruler (or found your own realm). Influence, prestige and favour; actions: pay tribute, serve in wars, clear lairs, petition for titles, join or lead a faction, intrigue, rebel, declare independence.
+- [x] G1 Map: generated fantasy continent, ~230 provinces with terrain, development, race/culture/faith, trade goods, magic affinity, places of power; sea zones; regions. Client map with map modes.
+- [x] G2 Nations and their people of rank: ~34 computer nations of different races, governments, rulers, heirs, council, and lords holding provinces (characters with skills and ambitions). Monster lairs in the wilds.
+- [x] G3 The living nation: monthly taxes and production, manpower, stability, government sliders, estates, buildings and development, all run by the computer.
+- [x] G4 The player as village leader: spawned in a random province of a nation, linked to their village (the existing village view). Rank ladder: village elder -> reeve -> lord of the province -> count of the region -> councillor -> ruler (or found your own realm). Influence, prestige and favour; actions: pay tribute, serve in wars, clear lairs, petition for titles, join or lead a faction, intrigue, rebel, declare independence.
 - [ ] G5 Knowledge: tech fields and magic schools learned in levels; affinity of the land, races and buildings.
-- [ ] G6 Diplomacy between nations: opinion, alliances, rivals, claims, war declarations; computer diplomacy.
-- [ ] G7 Armies and war: unit types by race and tech, armies moving across provinces, battles with morale, flanks and routing (Bannerlord-like rules), sieges, occupation, war score, peace. Player squads and levies join their nation's wars.
+- [x] G6 Diplomacy between nations: opinion, alliances, rivals, claims, war declarations; computer diplomacy.
+- [x] G7 Armies and war: unit types by race and tech, armies moving across provinces, battles with morale, flanks and routing (Bannerlord-like rules), sieges, occupation, war score, peace. Player squads and levies join their nation's wars.
 - [ ] G8 Events, chains and decisions with race, faith and magic flavour; faction plots and succession crises.
+Handoff (G1-G7 state, 2026-12-06 ~22:30):
+- Code: packages/sim/src/grand/ (mapgen, nations, economy, characters, player, actions, ai, diplomacy, battle, war, commands, tick); client packages/client/src/grand/ (map.ts painter, view.ts panels). Press M in the village (or the World map button) to open the map.
+- Calendar: 10 grand days per village day (GrandConfig.time). World.villageTick0 anchors it. Monthly systems every 30 days, yearly every 360.
+- G4 notes: no "count" rank yet (ranks: elder, reeve, lord, councillor, ruler). Gifts (gold for favour) added. Player levies do not yet join wars (G7 leftover).
+- G7 battle rules (battle.ts): front/back/horse formation, ranged first 2 days, horse vs horse then spare horse flanks, pikes blunt and punish charges, morale breaks regiments, side breaks at low morale or no line, pursuit by horse. Balance harness: npx tsx packages/sim/harness/battles.ts; world history: npx tsx packages/sim/harness/grand.ts 7 30.
+- Rulers (player): raise regiments in the Place tab, select an army (Realm tab, Give orders) and right-click the map to march, diplomacy and war in the Place tab of a foreign province, peace in the war card.
+- Known gaps: G5 UI is only a list (no tree view yet); no events yet (G8); AI peace mostly tribute; tiny remnant armies get chased down.
 - [ ] G9 HUD and panels: a map view and a village view; tooltips that explain every number; save/load; single-player file; PC update.
 
 ## Feedback Round 1 (done, stopped for owner review)
