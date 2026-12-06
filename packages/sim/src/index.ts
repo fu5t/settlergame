@@ -12,4 +12,7 @@ export { buyPrice, sellPrice, hasMarket, tradeable } from './market';
 export { unrestCauses, topCauses, unrestMultiplier, workHoursMultiplier, rationMultiplier, taxPerVillager, activeFlags } from './unrest';
 export { sicknessRisk, treatCapacity } from './sickness';
 export { canTrigger, openEvent, chooseEvent, safeOption, missingForOption, eventDef, applyEffects, resolveOverdue } from './events';
-export { createDens, raid, clearDen, defenceOf, raidStrength, denStrength, denName, guardsOnDuty, damageBuilding, discoverDens } from './monsters';
+export { createDens, raid, launchRaid, dealWithDen, defenceOf, defenceAt, raidStrength, denStrength, denName, denLabel, monstersName, threatLevel, soldiersNeeded, raidTarget, guardsOnDuty, damageBuilding, discoverDens, discoverDen, directionFrom, updateMonsters } from './monsters';
+export { isSoldier, squadMembers, squadPower, soldierPower, isFit, postOf, syncSquads, orderSquad, freeSquad, updateSquads } from './squads';
+export { groupOfJob, groupName, proficiency, efficiency, currentCounts, groupTotal, lockDaysLeft, moveCost, validateJobs, sharesToHeadcounts, pickLeast, stuckWorkers, groupIds, nextFromIdle, lastJob } from './workforce';
+export { isUnlocked, unlockedBuildings, unlockedGroups, unlockedJobs, unlockedAll } from './unlocks';

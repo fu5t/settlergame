@@ -2,8 +2,8 @@ import { Terrain } from '@game/shared';
 import { describe, expect, it } from 'vitest';
 import { addBuilding, addRealm, applyCommand, botTurn, buildingsOf, createWorld, defaultConfig, findBuildSpot, findPath, housingOf, hutOf, runTicks, villagersOf } from '../src/index';
 import { distance, hasTerrainNear } from '../src/map';
-import { targetCounts } from '../src/assign';
-import { newWorld } from './helpers';
+import { sharesToHeadcounts } from '../src/workforce';
+import { newWorld, setShares } from './helpers';
 
 const day = (w: { config: { time: { ticksPerDay: number } } }) => w.config.time.ticksPerDay;
 
@@ -71,7 +71,7 @@ describe('commands', () => {
     for (const w of [handOnly, withCamp]) {
       const r = w.realms[0]!;
       // 3 of 20 villagers on wood, the rest on food.
-      applyCommand(w, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 17, wood: 3, stone: 0, build: 0 } });
+      setShares(w, r, { food: 17, wood: 3, stone: 0, build: 0 });
     }
     const r = withCamp.realms[0]!;
     const spot = findBuildSpot(withCamp, r, 'woodcutter')!;
@@ -104,39 +104,42 @@ describe('commands', () => {
     const [a, b] = world.realms;
     const spot = findBuildSpot(world, a!, 'farm')!;
     expect(applyCommand(world, { type: 'PlaceBuilding', actor: b!.owner, realmId: a!.id, building: 'farm', x: spot.x, y: spot.y }).ok).toBe(false);
-    expect(applyCommand(world, { type: 'SetPriorities', actor: b!.owner, realmId: a!.id, priorities: { food: 1, wood: 0, stone: 0, build: 0 } }).ok).toBe(false);
+    expect(applyCommand(world, { type: 'SetWorkforce', actor: b!.owner, realmId: a!.id, jobs: { food: 1 } }).ok).toBe(false);
     expect(a!.stock.wood).toBe(30);
   });
 
-  it('rejects nonsense priorities', () => {
+  it('rejects nonsense headcounts', () => {
     const world = newWorld(42);
     const r = world.realms[0]!;
-    const set = (priorities: never) => applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities });
-    expect(set({ food: -1, wood: 0, stone: 0, build: 0 } as never).ok).toBe(false);
-    expect(set({ food: 0, wood: 0, stone: 0, build: 0 } as never).ok).toBe(false);
-    expect(set({} as never).ok).toBe(false);
-    expect(set({ food: 'x', wood: 0, stone: 0, build: 0 } as never).ok).toBe(false);
+    const set = (jobs: never) => applyCommand(world, { type: 'SetWorkforce', actor: r.owner, realmId: r.id, jobs });
+    expect(set({ food: -1 } as never).ok).toBe(false);
+    expect(set({ food: 1.5 } as never).ok).toBe(false);
+    expect(set({ food: 'x' } as never).ok).toBe(false);
+    expect(set({ dancing: 1 } as never).ok).toBe(false);
+    expect(set({ food: 21 } as never).ok).toBe(false); // only 20 people
+    expect(set({ milling: 1 } as never).ok).toBe(false); // no mill yet
+    expect(set({ guard: 1 } as never).ok).toBe(false); // no watchtower yet
+    expect(set({} as never).ok).toBe(true); // everyone idle is allowed
   });
 });
 
-describe('priorities', () => {
-  it('splits workers by share and always hands out everyone', () => {
+describe('headcounts', () => {
+  it('shares turn into whole headcounts that add up', () => {
     const inf = Infinity;
-    expect(targetCounts({ food: 60, wood: 20, stone: 5, build: 15 }, 20, { food: inf, wood: inf, stone: inf, build: inf })).toEqual({ food: 12, wood: 4, stone: 1, build: 3 });
-    const t = targetCounts({ food: 1, wood: 1, stone: 1, build: 0 }, 20, { food: inf, wood: inf, stone: inf, build: inf });
+    expect(sharesToHeadcounts({ food: 60, wood: 20, stone: 5, build: 15 }, 20, { food: inf, wood: inf, stone: inf, build: inf })).toEqual({ food: 12, wood: 4, stone: 1, build: 3 });
+    const t = sharesToHeadcounts({ food: 1, wood: 1, stone: 1, build: 0 }, 20, { food: inf, wood: inf, stone: inf, build: inf });
     expect(t.food! + t.wood! + t.stone!).toBe(20);
   });
 
   it('never gives a job more workers than it has room for; the rest go elsewhere', () => {
-    // Milling has one mill (2 places) but a big priority: the extra people farm instead.
-    const t = targetCounts({ food: 10, milling: 10, smithing: 10 }, 20, { food: Infinity, milling: 2, smithing: 0 });
-    expect(t).toEqual({ food: 18, milling: 2, smithing: 0 });
+    const t = sharesToHeadcounts({ food: 10, milling: 10, smithing: 10 }, 20, { food: Infinity, milling: 2, smithing: 0 });
+    expect(t).toEqual({ food: 18, milling: 2 });
   });
 
-  it('villagers follow the priorities', () => {
+  it('villagers work the jobs they are assigned to', () => {
     const world = newWorld(42);
     const r = world.realms[0]!;
-    applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 1, wood: 1, stone: 0, build: 0 } });
+    expect(applyCommand(world, { type: 'SetWorkforce', actor: r.owner, realmId: r.id, jobs: { food: 10, wood: 10 } }).ok).toBe(true);
     runTicks(world, 120);
     const jobs = villagersOf(world, r.id).map((v) => v.job?.kind);
     expect(jobs.filter((k) => k === 'food')).toHaveLength(10);
@@ -165,7 +168,7 @@ describe('births', () => {
     const r = world.realms[0]!;
     const spot = findBuildSpot(world, r, 'house')!;
     addBuilding(world, r.id, 'house', spot.x, spot.y, true);
-    applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { wood: 1 } });
+    setShares(world, r, { wood: 1 });
     r.stock.grain = 39; // eats 20 a day, never above 40
     runTicks(world, day(world) * 4);
     expect(r.births).toBe(0);

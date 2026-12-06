@@ -1,7 +1,7 @@
 // Roadmap M5: event log, building status, daily change, save migration.
 import { describe, expect, it } from 'vitest';
 import { addBuilding, applyCommand, findBuildSpot, restoreWorld, runTicks, SAVE_VERSION, serializeWorld, villagersOf } from '../src/index';
-import { newWorld, runDays } from './helpers';
+import { newWorld, runDays, setShares } from './helpers';
 
 const DAY = 600;
 
@@ -23,7 +23,7 @@ describe('event log', () => {
     const hungry = newWorld(42);
     const r = hungry.realms[0]!;
     r.stock.grain = 0;
-    applyCommand(hungry, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { wood: 1 } });
+    setShares(hungry, r, { wood: 1 });
     runTicks(hungry, DAY * 3);
     const lines = hungry.log.map((e) => e.message);
     expect(lines.some((m) => m.startsWith('Not enough food!'))).toBe(true);
@@ -34,7 +34,7 @@ describe('event log', () => {
     const world = newWorld(42);
     const r = world.realms[0]!;
     r.stock.grain = 25; // 20 eat per day: after day 1 only 5 left
-    applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { wood: 1 } });
+    setShares(world, r, { wood: 1 });
     runTicks(world, DAY);
     expect(world.log.some((e) => e.type === 'shortage' && e.message.startsWith('Food is running low'))).toBe(true);
   });
@@ -55,7 +55,7 @@ describe('building status and idle reasons', () => {
       const spot = findBuildSpot(world, r, type)!;
       addBuilding(world, r.id, type, spot.x, spot.y, true);
     }
-    applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities });
+    setShares(world, r, priorities);
     runTicks(world, 61);
     const status = (type: string) => world.buildings.find((b) => b.type === type)!;
     return { world, r, status };
@@ -69,26 +69,26 @@ describe('building status and idle reasons', () => {
     }
   });
 
-  it('each producer is "idle" with the reason when its priority is 0', () => {
+  it('each producer is "idle" with the reason when nobody is assigned', () => {
     const { world, status } = setup({ food: 0, wood: 0, stone: 0, build: 1 });
-    expect(status('farm').statusReason).toBe('No workers: the Farming priority is 0.');
-    expect(status('woodcutter').statusReason).toBe('No workers: the Wood priority is 0.');
-    expect(status('quarry').statusReason).toBe('No workers: the Stone priority is 0.');
+    expect(status('farm').statusReason).toBe('No workers: nobody is assigned to Farming (People tab).');
+    expect(status('woodcutter').statusReason).toBe('No workers: nobody is assigned to Wood (People tab).');
+    expect(status('quarry').statusReason).toBe('No workers: nobody is assigned to Stone (People tab).');
     for (const t of ['farm', 'woodcutter', 'quarry']) expect(status(t).status).toBe('idle');
     expect(world.log.some((e) => e.type === 'idle' && e.message.startsWith('Quarry idle.'))).toBe(true);
   });
 
-  it('a producer is idle with "has all the people its priority allows" when outnumbered', () => {
+  it('a producer is idle with "add more workers" when its job is outnumbered by workplaces', () => {
     const { world, r, status } = setup({ food: 1, wood: 1, stone: 1, build: 0 });
     const spot = findBuildSpot(world, r, 'quarry')!;
     for (let i = 0; i < 3; i++) {
       const s = findBuildSpot(world, r, 'quarry') ?? spot;
       addBuilding(world, r.id, 'quarry', s.x, s.y, true);
     }
-    applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 10, wood: 10, stone: 1, build: 0 } });
+    applyCommand(world, { type: 'SetWorkforce', actor: r.owner, realmId: r.id, jobs: { food: 8, wood: 8, stone: 3 } });
     runTicks(world, 120);
     const quarries = world.buildings.filter((b) => b.type === 'quarry');
-    expect(quarries.some((q) => q.status === 'idle' && q.statusReason.includes('raise Stone'))).toBe(true);
+    expect(quarries.some((q) => q.status === 'idle' && q.statusReason.includes('Add more Stone workers'))).toBe(true);
     void status;
   });
 
@@ -102,13 +102,13 @@ describe('building status and idle reasons', () => {
     const world = newWorld(42);
     const r = world.realms[0]!;
     const spot = findBuildSpot(world, r, 'farm')!;
-    applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 1, wood: 1, stone: 0, build: 0 } });
+    setShares(world, r, { food: 1, wood: 1, stone: 0, build: 0 });
     applyCommand(world, { type: 'PlaceBuilding', actor: r.owner, realmId: r.id, building: 'farm', x: spot.x, y: spot.y });
     runTicks(world, 61);
     const site = world.buildings.find((b) => b.type === 'farm')!;
     expect(site.status).toBe('waiting');
-    expect(site.statusReason).toMatch(/Build priority is 0/);
-    applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 1, wood: 1, stone: 0, build: 1 } });
+    expect(site.statusReason).toMatch(/nobody is assigned to Building/);
+    setShares(world, r, { food: 1, wood: 1, stone: 0, build: 1 });
     runTicks(world, 60);
     expect(site.status).toBe('construction');
   });
@@ -162,7 +162,10 @@ describe('save migration', () => {
     expect(r.stock.grain).toBe(55);
     expect(r.stock.wood).toBe(12);
     expect(r.stock.coin).toBe(50);
-    expect(r.priorities.food).toBe(60);
+    // Old shares became headcounts: farming is still the biggest job and nobody is counted twice.
+    const jobs = r.workforce.jobs;
+    expect(Object.values(jobs).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(20);
+    expect(Math.max(...Object.values(jobs))).toBe(jobs.food);
     expect(restored.log).toEqual([]);
     runDays(restored, 2);
     expect(r.lastDayChange).not.toBeNull();

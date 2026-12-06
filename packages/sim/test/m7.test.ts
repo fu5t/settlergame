@@ -21,7 +21,7 @@ import {
 } from '../src/index';
 import { eventWeight } from '../src/events';
 import { canWork } from '../src/assign';
-import { calm, newWorld, runDays } from './helpers';
+import { calm, newWorld, runDays, setShares, giveBuilding } from './helpers';
 
 const DAY = 600;
 const realmOf = (w: World) => w.realms[0]!;
@@ -200,7 +200,7 @@ describe('sickness', () => {
     const w = newWorld(3, 1, calm);
     const r = realmOf(w);
     place(w, 'healer');
-    applyCommand(w, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 1 } }); // nobody grows herbs
+    setShares(w, r, { food: 1 }); // nobody grows herbs
     w.config.sickness.deathChance = 0;
     w.config.sickness.treatedDeathChance = 0;
     villagersOf(w, r.id)[0]!.sick = 5;
@@ -372,7 +372,7 @@ describe('monsters', () => {
   it('the first raid comes around day 25 and is weak', () => {
     const w = newWorld(8, 1, (c) => (c.events.dailyChance = 0));
     runDays(w, 30, 'neglect');
-    const first = w.log.find((e) => e.type === 'raid')!;
+    const first = w.log.find((e) => e.type === 'raid' && /raided|driven off/.test(e.message))!;
     expect(first).toBeDefined();
     expect(Math.floor(first.tick / DAY) + 1).toBeGreaterThanOrEqual(24);
     expect(Math.floor(first.tick / DAY) + 1).toBeLessThanOrEqual(28);
@@ -385,7 +385,7 @@ describe('monsters', () => {
       w.config.monsters.densPerRealm = 2;
       w.dens = [];
       const r = realmOf(w);
-      w.dens.push({ id: 999, kind: 'wolves', x: 5, y: 5, realmId: r.id, threat: 12, discoveredBy: [], nextRaidDay: 0, quietUntil: 0 });
+      w.dens.push({ id: 999, kind: 'wolves', x: 5, y: 5, realmId: r.id, threat: 12, discoveredBy: [], nextRaidDay: 0, quietUntil: 0, warnedFor: -1, lastRaidDay: -1, raidAt: null });
       runTicks(w, DAY);
       return serializeWorld(w);
     };
@@ -399,11 +399,11 @@ describe('monsters', () => {
       for (let i = 0; i < 4; i++) place(w, 'farm');
       if (defended) {
         place(w, 'watchtower');
-        applyCommand(w, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 10, guard: 4 } });
+        setShares(w, r, { food: 10, guard: 4 });
         runTicks(w, 60);
       }
       const grain = (r.stock.grain = 100);
-      const den = { id: 999, kind: 'trolls', x: 5, y: 5, realmId: r.id, threat: 14, discoveredBy: [], nextRaidDay: 99, quietUntil: 0 };
+      const den = { id: 999, kind: 'trolls', x: 5, y: 5, realmId: r.id, threat: 14, discoveredBy: [], nextRaidDay: 99, quietUntil: 0, warnedFor: -1, lastRaidDay: -1, raidAt: null };
       w.dens = [den];
       raid(w, den);
       return { lost: grain - r.stock.grain!, deaths: r.deaths, damaged: w.buildings.filter((b) => b.damaged).length, defence: defenceOf(w, r).total };
@@ -419,7 +419,7 @@ describe('monsters', () => {
   it('never wipes out a village in one raid', () => {
     const w = newWorld(8, 1, calm);
     const r = realmOf(w);
-    const den = { id: 999, kind: 'trolls', x: 5, y: 5, realmId: r.id, threat: 30, discoveredBy: [], nextRaidDay: 99, quietUntil: 0 };
+    const den = { id: 999, kind: 'trolls', x: 5, y: 5, realmId: r.id, threat: 30, discoveredBy: [], nextRaidDay: 99, quietUntil: 0, warnedFor: -1, lastRaidDay: -1, raidAt: null };
     w.dens = [den];
     w.config.monsters.perVillageDay = 10; // absurdly strong
     w.tick = 100 * DAY;
@@ -435,7 +435,7 @@ describe('monsters', () => {
     const w = newWorld(8, 1, calm);
     const r = realmOf(w);
     const farm = place(w, 'farm');
-    const den = { id: 999, kind: 'wolves', x: farm.x + 1, y: farm.y, realmId: r.id, threat: 20, discoveredBy: [], nextRaidDay: 99, quietUntil: 0 };
+    const den = { id: 999, kind: 'wolves', x: farm.x + 1, y: farm.y, realmId: r.id, threat: 20, discoveredBy: [], nextRaidDay: 99, quietUntil: 0, warnedFor: -1, lastRaidDay: -1, raidAt: null };
     w.dens = [den];
     raid(w, den);
     expect(farm.damaged).toBe('a monster raid');
@@ -445,26 +445,32 @@ describe('monsters', () => {
     expect(w.log.some((e) => e.message === 'Farm repaired.')).toBe(true);
   });
 
-  it('enough guards clear a den, which stops its raids for a while; too few come back hurt', () => {
+  it('enough soldiers clear a den, which stops its raids for a while; too few come back hurt', () => {
     const w = newWorld(8, 1, calm);
     const r = realmOf(w);
-    const den = { id: 999, kind: 'wolves', x: 5, y: 5, realmId: r.id, threat: 4, discoveredBy: [r.id], nextRaidDay: 3, quietUntil: 0 };
+    const den = { id: 999, kind: 'wolves', x: 5, y: 5, realmId: r.id, threat: 4, discoveredBy: [r.id], nextRaidDay: 30, quietUntil: 0, warnedFor: -1, lastRaidDay: -1, raidAt: null };
     w.dens = [den];
-    applyCommand(w, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 10, guard: 1 } });
+    giveBuilding(w, r, 'watchtower');
+    expect(applyCommand(w, { type: 'SetWorkforce', actor: r.owner, realmId: r.id, jobs: { food: 10, guard: 1 } }).ok).toBe(true);
     runTicks(w, 60);
-    const weak = applyCommand(w, { type: 'ClearDen', actor: r.owner, realmId: r.id, denId: den.id });
-    expect(weak.ok).toBe(true);
-    expect(villagersOf(w, r.id).some((v) => v.sick > 0)).toBe(true);
-    expect(den.quietUntil).toBe(0);
-    for (const v of villagersOf(w, r.id)) v.sick = 0;
-    applyCommand(w, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 1, guard: 2 } });
-    runTicks(w, DAY);
+    expect(r.squads).toHaveLength(1);
     expect(applyCommand(w, { type: 'ClearDen', actor: r.owner, realmId: r.id, denId: den.id }).ok).toBe(true);
+    runTicks(w, DAY);
+    expect(w.log.some((e) => /beaten back/.test(e.message))).toBe(true);
+    expect(villagersOf(w, r.id).some((v) => v.role === 'guard' && v.hp < 1)).toBe(true);
+    expect(den.quietUntil).toBe(0);
+    for (const v of villagersOf(w, r.id)) v.hp = 1;
+    expect(applyCommand(w, { type: 'SetWorkforce', actor: r.owner, realmId: r.id, jobs: { food: 10, guard: 5 } }).ok).toBe(true);
+    runTicks(w, 60);
+    for (const v of villagersOf(w, r.id)) v.penalty = 0; // skip the soldiers' retraining time
+    expect(applyCommand(w, { type: 'ClearDen', actor: r.owner, realmId: r.id, denId: den.id }).ok).toBe(true);
+    runTicks(w, DAY);
+    expect(w.log.filter((e) => e.type === 'squad').map((e) => e.message).join('\n')).toMatch(/cleared the .*Wolf den/);
     expect(den.threat).toBe(0);
     expect(den.quietUntil).toBeGreaterThan(20);
-    const raidsBefore = w.log.filter((e) => e.type === 'raid').length;
+    const raidsBefore = w.log.filter((e) => /raided/.test(e.message)).length;
     runTicks(w, DAY * 20);
-    expect(w.log.filter((e) => e.type === 'raid').length).toBe(raidsBefore);
+    expect(w.log.filter((e) => /raided/.test(e.message)).length).toBe(raidsBefore);
     expect((r.stock.hide ?? 0) + (r.stock.bone ?? 0)).toBeGreaterThan(0);
   });
 });

@@ -1,15 +1,18 @@
-// Monsters: dens near each realm, raids, defence and clearing dens.
-// Combat is a plain comparison of numbers from the config: no dice, so the same
-// world always plays out the same way.
-import type { Building, Den, Realm, Tile, Villager } from '@game/shared';
+// Monsters: dens near each realm, warnings, raids that walk in from the den,
+// fights shown over time, and squads sent to clear dens.
+// Every outcome is plain arithmetic on numbers from the config, settled the
+// moment a fight starts: no dice, so the same world always plays out the same way.
+import type { Building, Den, Fight, Monster, Realm, Tile, Villager } from '@game/shared';
 import { Terrain } from '@game/shared';
 import { addStock, dayNumber, shouldWarn } from './economy';
 import { log } from './log';
 import { distance, isShore, terrainAt, tilesWithin } from './map';
 import { findPath } from './path';
 import { randomInt } from './rng';
+import { freeSquad, isFit, isSoldier, orderSquad, postOf, redirect, soldierPower, squadMembers, squadPower, woundSoldiers } from './squads';
 import { buildingName } from './status';
 import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
+import { removePeople } from './workforce';
 
 const TERRAIN = { grass: Terrain.Grass, forest: Terrain.Forest, rock: Terrain.Rock, water: Terrain.Water } as const;
 
@@ -35,7 +38,7 @@ export function createDens(world: World, realm: Realm): void {
       const spots = ring.filter((t) => fits(world, t, cfg.kinds[kind]!.terrain) && world.dens.every((d) => distance(d, t) >= 6));
       if (spots.length === 0) continue;
       const spot = spots[randomInt(world, 0, spots.length - 1)]!;
-      world.dens.push({ id: world.nextId++, kind, x: spot.x, y: spot.y, realmId: realm.id, threat: 1, discoveredBy: [], nextRaidDay: day + cfg.firstRaidDay + i * cfg.staggerDays, quietUntil: 0 });
+      world.dens.push({ id: world.nextId++, kind, x: spot.x, y: spot.y, realmId: realm.id, threat: 1, discoveredBy: [], nextRaidDay: day + cfg.firstRaidDay + i * cfg.staggerDays, quietUntil: 0, warnedFor: -1, lastRaidDay: -1, raidAt: null });
       k++;
       break;
     }
@@ -46,8 +49,12 @@ export function denName(world: World, den: Den): string {
   return world.config.monsters.kinds[den.kind]?.name ?? den.kind;
 }
 
-/** Rough direction from the hut, for log lines ("to the north-east"). */
-function direction(from: Tile, to: Tile): string {
+export function monstersName(world: World, den: Den): string {
+  return world.config.monsters.kinds[den.kind]?.monsters ?? 'Monsters';
+}
+
+/** Rough direction ("north-east"), for log lines. */
+export function directionFrom(from: Tile, to: Tile): string {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const ns = dy < -Math.abs(dx) / 2 ? 'north' : dy > Math.abs(dx) / 2 ? 'south' : '';
@@ -55,13 +62,21 @@ function direction(from: Tile, to: Tile): string {
   return ns && ew ? `${ns}-${ew}` : ns || ew || 'nearby';
 }
 
-export function guardsOnDuty(world: World, realm: Realm): Villager[] {
-  return villagersOf(world, realm.id).filter((v) => v.job?.kind === 'guard' && v.sick === 0 && !v.striking);
+/** "the east Wolf den": how log lines name a den. */
+export function denLabel(world: World, den: Den): string {
+  const realm = getRealm(world, den.realmId);
+  const dir = realm ? directionFrom(hutOf(world, realm), den) : '';
+  return `the ${dir && dir !== 'nearby' ? `${dir} ` : ''}${denName(world, den)}`;
 }
 
-/** Defence against a raid: guards on duty plus defensive buildings. */
+/** Soldiers of a realm who can fight right now. */
+export function guardsOnDuty(world: World, realm: Realm): Villager[] {
+  return villagersOf(world, realm.id).filter((v) => isSoldier(world, v) && isFit(world, v) && v.sick === 0);
+}
+
+/** Defence of the whole realm (soldiers anywhere plus defensive buildings): a rough figure for the den panel and bots. */
 export function defenceOf(world: World, realm: Realm): { total: number; guards: number; buildings: number; warned: boolean } {
-  const guards = guardsOnDuty(world, realm).length;
+  const soldiers = guardsOnDuty(world, realm);
   let buildings = 0;
   let warned = false;
   for (const b of buildingsOf(world, realm.id)) {
@@ -70,7 +85,25 @@ export function defenceOf(world: World, realm: Realm): { total: number; guards: 
     buildings += def.defence;
     if (def.earlyWarning) warned = true;
   }
-  return { total: guards * world.config.monsters.guardPower + buildings, guards, buildings, warned };
+  const power = soldiers.reduce((s, v) => s + soldierPower(world, v), 0);
+  return { total: Math.round((power + buildings) * 10) / 10, guards: soldiers.length, buildings, warned };
+}
+
+/** Defence at one spot: soldiers standing within defendRadius, plus defensive buildings within guardRadius. */
+export function defenceAt(world: World, realm: Realm, at: Tile): { total: number; guards: number; buildings: number; warned: boolean; soldiers: Villager[] } {
+  const cfg = world.config;
+  const near = new Set(realm.squads.filter((s) => distance(s, at) <= cfg.squads.defendRadius).map((s) => s.id));
+  const soldiers = guardsOnDuty(world, realm).filter((v) => v.squadId !== null && near.has(v.squadId));
+  let buildings = 0;
+  let warned = false;
+  for (const b of buildingsOf(world, realm.id)) {
+    if (!b.built) continue;
+    const def = cfg.buildings[b.type]!;
+    if (def.earlyWarning) warned = true;
+    if (def.defence > 0 && distance(b, at) <= cfg.squads.guardRadius) buildings += def.defence;
+  }
+  const power = soldiers.reduce((s, v) => s + soldierPower(world, v), 0);
+  return { total: Math.round((power + buildings) * 10) / 10, guards: soldiers.length, buildings, warned, soldiers };
 }
 
 export function raidStrength(world: World, den: Den): number {
@@ -82,6 +115,17 @@ export function raidStrength(world: World, den: Den): number {
 
 export function denStrength(world: World, den: Den): number {
   return world.config.monsters.denBase + den.threat * world.config.monsters.denPerThreat;
+}
+
+/** Low / Medium / High / Severe, by the strength of the next raid. */
+export function threatLevel(world: World, den: Den): string {
+  const s = raidStrength(world, den);
+  return world.config.monsters.threatLevels.find((l) => s < l.below)?.name ?? 'Severe';
+}
+
+/** Soldiers needed to clear the den (at base power). */
+export function soldiersNeeded(world: World, den: Den): number {
+  return Math.ceil(denStrength(world, den) / world.config.monsters.guardPower);
 }
 
 /** Damage a building: it stops working until builders repair it. Never the hut. */
@@ -98,7 +142,8 @@ export function damageBuilding(world: World, b: Building, cause: string): void {
   b.statusReason = `Damaged by ${cause}: waiting for builders to repair it.`;
 }
 
-function addDrops(world: World, realm: Realm, den: Den, points: number): string {
+/** Give a den's drops for `points` of strength. Returns a log sentence and a short floating label. */
+export function dropsText(world: World, realm: Realm, den: Den, points: number): { text: string; short: string } {
   const drops = world.config.monsters.kinds[den.kind]?.drops ?? {};
   const got: string[] = [];
   for (const [r, per] of Object.entries(drops)) {
@@ -107,15 +152,15 @@ function addDrops(world: World, realm: Realm, den: Den, points: number): string 
     addStock(world, realm, r, n);
     got.push(`${n} ${world.config.resources[r]?.name.toLowerCase() ?? r}`);
   }
-  return got.length ? ` Took ${got.join(' and ')}.` : '';
+  return got.length ? { text: ` Took ${got.join(' and ')}.`, short: `+${got.join(', +')}` } : { text: '', short: '' };
 }
 
-/** Send villagers near the trouble running home (they go back to work afterwards). */
+/** Send villagers near the trouble running home (they go back to work afterwards). Soldiers stand. */
 function flee(world: World, realm: Realm, at: Tile): void {
   const r = world.config.monsters.fleeRadius;
   const home = hutOf(world, realm);
   for (const v of villagersOf(world, realm.id)) {
-    if (distance(v, at) > r || v.state === 'resting' || v.state === 'toRest') continue;
+    if (isSoldier(world, v) || distance(v, at) > r || v.state === 'resting' || v.state === 'toRest') continue;
     v.job = null;
     v.progress = 0;
     v.batchPaid = false;
@@ -125,11 +170,16 @@ function flee(world: World, realm: Realm, at: Tile): void {
   }
 }
 
-function discover(world: World, den: Den, realm: Realm, how: string): void {
+/** A realm learns where a den is. */
+export function discoverDen(world: World, den: Den, realm: Realm, how: string): void {
   if (den.discoveredBy.includes(realm.id)) return;
   den.discoveredBy.push(realm.id);
   const hut = hutOf(world, realm);
-  log(world, realm.id, 'den', `${how} a ${denName(world, den)} to the ${direction(hut, den)} (threat ${den.threat.toFixed(0)}). Its ${world.config.monsters.kinds[den.kind]?.monsters.toLowerCase()} will raid you; guards can clear it.`, { x: den.x, y: den.y });
+  const mine = den.realmId === realm.id;
+  log(world, realm.id, 'den', `${how} a ${denName(world, den)} to the ${directionFrom(hut, den)} (threat ${threatLevel(world, den)}).${mine ? ` Its ${monstersName(world, den).toLowerCase()} will raid you; a squad can clear it.` : ''}`, { x: den.x, y: den.y, denId: den.id });
+  if (mine && shouldWarn(world, realm, 'den-hint', 1e9)) {
+    log(world, realm.id, 'den', 'Tip: a den only hurts you through its raids. You get a warning about 3 days before each raid. Put soldiers near what it will hit, or send a squad to clear the den.', { x: den.x, y: den.y, denId: den.id });
+  }
 }
 
 /** Villagers who wander close to a den find it. Checked a few times a day. */
@@ -139,100 +189,248 @@ export function discoverDens(world: World): void {
     for (const realm of world.realms) {
       if (den.discoveredBy.includes(realm.id)) continue;
       if (world.villagers.some((v) => v.realmId === realm.id && Math.abs(v.x - den.x) <= r && Math.abs(v.y - den.y) <= r && distance(v, den) <= r)) {
-        discover(world, den, realm, 'Villagers found');
+        discoverDen(world, den, realm, 'Villagers found');
       }
     }
   }
 }
 
-/** Daily: dens grow bolder; due dens raid. */
+/** What a raid goes for: gatherers working out in the open, else the outermost building, else the hut. */
+export function raidTarget(world: World, den: Den, realm: Realm): { at: Tile; what: string; building: Building | null } {
+  const hut = hutOf(world, realm);
+  const exposed = villagersOf(world, realm.id)
+    .filter((v) => v.job && v.job.buildingId === null && !isSoldier(world, v) && world.config.jobs[v.job.kind]?.gather && distance(v.job, hut) > 3)
+    .sort((a, b) => distance(a.job!, den) - distance(b.job!, den) || a.id - b.id);
+  const outer = buildingsOf(world, realm.id)
+    .filter((b) => b.type !== 'hut')
+    .sort((a, b) => distance(a, den) - distance(b, den) || a.id - b.id)[0];
+  const g = exposed[0];
+  if (g && (!outer || distance(g.job!, den) < distance(outer, den))) {
+    return { at: { x: g.job!.x, y: g.job!.y }, what: `${world.config.jobs[g.job!.kind]!.name.toLowerCase()} working in the open`, building: null };
+  }
+  if (outer) return { at: { x: outer.x, y: outer.y }, what: `the ${buildingName(world, outer.type)}`, building: outer };
+  return { at: { x: hut.x, y: hut.y }, what: 'the town hall', building: null };
+}
+
+/** Daily: dens grow bolder, warn ahead of raids, and due dens send their monsters out. */
 export function monstersEndOfDay(world: World): void {
   const cfg = world.config.monsters;
   const day = dayNumber(world);
-  world.incidents = world.incidents.filter((i) => world.tick - i.tick < world.config.time.ticksPerDay);
+  world.incidents = world.incidents.filter((i) => world.tick - i.tick < world.config.time.ticksPerDay * (i.kind === 'warning' ? cfg.warnDays + 1 : 1));
   for (const den of world.dens) {
     if (day < den.quietUntil) continue;
     den.threat = Math.min(cfg.maxThreat, den.threat + cfg.threatPerDay);
+    // The raid comes at the end of day nextRaidDay: warn warnDays before.
+    if (den.warnedFor !== den.nextRaidDay && den.nextRaidDay - day <= cfg.warnDays && den.nextRaidDay > day) warn(world, den);
     if (day >= den.nextRaidDay) {
-      raid(world, den);
+      if (den.warnedFor !== den.nextRaidDay) warn(world, den);
+      launchRaid(world, den);
+      den.lastRaidDay = day;
       den.nextRaidDay = day + cfg.raidEvery + randomInt(world, 0, cfg.raidJitter);
     }
   }
 }
 
-export function raid(world: World, den: Den): void {
+/** "Wolves gathering near the east den, raid likely in ~3 days", with a marker. */
+function warn(world: World, den: Den): void {
   const realm = getRealm(world, den.realmId);
+  den.warnedFor = den.nextRaidDay;
   if (!realm) return;
-  const cfg = world.config.monsters;
-  const kind = cfg.kinds[den.kind]!;
-  const strength = raidStrength(world, den);
-  const defence = defenceOf(world, realm);
-  // They come for the nearest buildings.
-  const targets = buildingsOf(world, realm.id)
-    .filter((b) => b.type !== 'hut')
-    .sort((a, b) => distance(a, den) - distance(b, den) || a.id - b.id);
-  const target: Tile = targets[0] ?? hutOf(world, realm);
-  world.incidents.push({ kind: 'raid', realmId: realm.id, x: target.x, y: target.y, tick: world.tick });
-  if (!den.discoveredBy.includes(realm.id)) discover(world, den, realm, 'Tracks after the raid lead to');
-  flee(world, realm, target);
-  const where = targets[0] ? ` near the ${buildingName(world, targets[0].type)}` : '';
-  const vs = `strength ${strength.toFixed(0)} against your defence ${defence.total.toFixed(0)} (${defence.guards} guards${defence.buildings ? `, towers +${defence.buildings}` : ''})`;
-  if (defence.total >= strength) {
-    den.threat = Math.max(0, den.threat * 0.8);
-    const drops = addDrops(world, realm, den, strength);
-    log(world, realm.id, 'raid', `${kind.monsters} from the ${denName(world, den)} attacked${where} and were driven off: ${vs}.${drops}`, target);
-    return;
-  }
-  const margin = strength - defence.total;
-  const warnFactor = defence.warned ? cfg.warnedLossFactor : 1;
-  // Stolen and spoiled stores
-  const share = Math.min(cfg.maxSteal, margin * cfg.stealPerPoint) * warnFactor;
-  for (const r of Object.keys(realm.stock)) {
-    const cls = world.config.resources[r]?.storage;
-    if (cls === 'food' || cls === 'goods') realm.stock[r] = (realm.stock[r] ?? 0) * (1 - share);
-  }
-  // Damaged buildings
-  const nDamage = Math.min(cfg.maxDamage, Math.floor(margin / cfg.damagePerPoints));
-  const damaged = targets.filter((b) => b.built).slice(0, nDamage);
-  for (const b of damaged) damageBuilding(world, b, 'a monster raid');
-  // Deaths: those caught nearest the attack.
-  const people = villagersOf(world, realm.id);
-  const nDeaths = Math.min(cfg.maxDeaths, Math.floor(people.length * cfg.maxDeathShare), Math.floor((margin / cfg.deathPerPoints) * warnFactor));
-  const victims = people.sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id).slice(0, Math.max(0, nDeaths));
-  const ids = new Set(victims.map((v) => v.id));
-  world.villagers = world.villagers.filter((v) => !ids.has(v.id));
-  realm.deaths += victims.length;
-  realm.grievance += world.config.unrest.perDeath * victims.length + 3;
-  const drops = defence.total > 0 ? addDrops(world, realm, den, defence.total / 2) : '';
-  const losses = [`${Math.round(share * 100)}% of stores lost`, damaged.length ? `${damaged.map((b) => buildingName(world, b.type)).join(' and ')} damaged` : '', victims.length ? `${victims.length} killed` : 'nobody killed'].filter(Boolean).join(', ');
-  const advice = defence.warned ? 'More guards would help; clearing the den stops the raids.' : 'More guards or a Watchtower would help; clearing the den stops the raids.';
-  log(world, realm.id, 'raid', `${kind.monsters} from the ${denName(world, den)} raided${where}! ${vs[0]!.toUpperCase()}${vs.slice(1)}: ${losses}.${drops} ${advice}`, target);
+  const days = Math.max(1, den.nextRaidDay - dayNumber(world));
+  const known = den.discoveredBy.includes(realm.id);
+  const hut = hutOf(world, realm);
+  // An unknown den is not given away: the marker sits between the village and it.
+  const at = known ? { x: den.x, y: den.y } : { x: Math.round((hut.x + den.x) / 2), y: Math.round((hut.y + den.y) / 2) };
+  const target = raidTarget(world, den, realm);
+  // The raid's target is chosen now, so the warning is honest and soldiers can wait there.
+  den.raidAt = { x: target.at.x, y: target.at.y, what: target.what };
+  world.incidents.push({ kind: 'warning', realmId: realm.id, x: at.x, y: at.y, tick: world.tick, text: `Raid in ~${days}d` });
+  const what = monstersName(world, den);
+  const where = known ? `near ${denLabel(world, den)}` : `to the ${directionFrom(hut, den)} (den not found yet)`;
+  log(world, realm.id, 'raid', `Warning: ${what} gathering ${where}, raid likely in ~${days} day${days === 1 ? '' : 's'} (threat ${threatLevel(world, den)}). They will probably go for ${target.what}. Put a squad on Guard there or clear the den.`, known ? { x: den.x, y: den.y, denId: den.id } : at);
 }
 
-/** Send the guards on duty to clear a den. Returns an error, or null (the outcome is logged). */
-export function clearDen(world: World, realm: Realm, denId: number): string | null {
+/** Monsters leave the den and walk toward their target. */
+export function launchRaid(world: World, den: Den): void {
+  const realm = getRealm(world, den.realmId);
+  if (!realm) return;
+  const cfg = world.config;
+  const strength = raidStrength(world, den);
+  const target = den.raidAt ? { at: { x: den.raidAt.x, y: den.raidAt.y }, what: den.raidAt.what } : raidTarget(world, den, realm);
+  den.raidAt = null;
+  const raidId = world.nextId++;
+  const count = Math.max(1, Math.min(8, Math.round(strength / cfg.monsters.strengthPerMonster)));
+  const path = findPath(world, den, target.at) ?? [];
+  for (let i = 0; i < count; i++) {
+    const m: Monster = { id: world.nextId++, kind: den.kind, denId: den.id, realmId: realm.id, x: den.x, y: den.y, path: path.map((t) => ({ ...t })), moveTicks: -i * 2, state: 'marching', raidId };
+    world.monsters.push(m);
+  }
+  if (!den.discoveredBy.includes(realm.id)) discoverDen(world, den, realm, 'The raiders came out of');
+  const eta = Math.max(1, Math.round((path.length * cfg.monsters.monsterTicksPerTile * 24) / cfg.time.ticksPerDay));
+  // Squads on guard near the target go to meet the raid.
+  const guards = realm.squads.filter((s) => s.order.kind === 'guard' && distance({ x: s.order.x, y: s.order.y }, target.at) <= cfg.squads.guardRadius);
+  for (const s of guards) redirect(world, s, target.at);
+  log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} hours).${guards.length ? ` ${guards.map((s) => s.name).join(' and ')} on guard ${guards.length === 1 ? 'is' : 'are'} moving to meet them.` : ''}`, { x: den.x, y: den.y, denId: den.id });
+  if (path.length === 0) startRaidFight(world, realm, den, raidId, target.at);
+}
+
+/** The raid reaches its target: the outcome is settled now and shown over fightTicks. */
+function startRaidFight(world: World, realm: Realm, den: Den, raidId: number, at: Tile): void {
+  const strength = raidStrength(world, den);
+  const d = defenceAt(world, realm, at);
+  flee(world, realm, at);
+  const win = d.total >= strength;
+  const fight: Fight = {
+    id: world.nextId++,
+    kind: 'raid',
+    realmId: realm.id,
+    x: at.x,
+    y: at.y,
+    start: world.tick,
+    end: world.tick + world.config.monsters.fightTicks,
+    attacker: [1, win ? 0 : Math.max(0.2, 1 - d.total / Math.max(1, strength))],
+    defender: [1, win ? Math.max(0.25, 1 - (strength / Math.max(1, d.total)) * 0.5) : d.guards ? 0.15 : 0],
+    squadId: null,
+    squadIds: realm.squads.filter((s) => squadMembers(world, s).some((v) => d.soldiers.includes(v))).map((s) => s.id),
+    denId: den.id,
+    result: '',
+    raid: { raidId, strength, defence: d.total, guards: d.guards, buildings: d.buildings, warned: d.warned, tx: at.x, ty: at.y },
+    win,
+  };
+  world.fights.push(fight);
+  world.incidents.push({ kind: 'raid', realmId: realm.id, x: at.x, y: at.y, tick: world.tick });
+  for (const m of world.monsters) if (m.raidId === raidId) m.state = 'fighting';
+  for (const s of realm.squads) if (fight.squadIds.includes(s.id)) s.state = 'fighting';
+}
+
+function endRaidFight(world: World, realm: Realm, fight: Fight): void {
   const cfg = world.config.monsters;
+  const r = fight.raid!;
+  const den = world.dens.find((x) => x.id === fight.denId);
+  const target: Tile = { x: r.tx, y: r.ty };
+  const kindName = den ? monstersName(world, den) : 'Monsters';
+  const from = den ? ` from ${denLabel(world, den)}` : '';
+  const defenders = guardsOnDuty(world, realm).filter((v) => v.squadId !== null && fight.squadIds.includes(v.squadId));
+  const vs = `strength ${r.strength.toFixed(0)} against defence ${r.defence.toFixed(0)} (${r.guards} soldier${r.guards === 1 ? '' : 's'} there${r.buildings ? `, towers +${r.buildings}` : ''})`;
+  const raiders = world.monsters.filter((m) => m.raidId === r.raidId);
+  let text: string;
+  if (fight.win) {
+    if (den) den.threat = Math.max(0, den.threat * 0.8);
+    const fell = woundSoldiers(world, realm, defenders, world.config.squads.winHpLoss * Math.min(1, r.strength / Math.max(1, r.defence)) * defenders.length);
+    const got = den ? dropsText(world, realm, den, r.strength) : { text: '', short: '' };
+    if (got.short) world.incidents.push({ kind: 'loot', realmId: realm.id, x: target.x, y: target.y, tick: world.tick, text: got.short });
+    world.monsters = world.monsters.filter((m) => m.raidId !== r.raidId);
+    text = `${kindName}${from} were driven off: ${vs}.${fell ? ` ${fell} soldier${fell === 1 ? '' : 's'} fell.` : ''}${got.text}`;
+  } else {
+    const margin = r.strength - r.defence;
+    const warnFactor = r.warned ? cfg.warnedLossFactor : 1;
+    // Stolen and spoiled stores
+    const share = Math.min(cfg.maxSteal, margin * cfg.stealPerPoint) * warnFactor;
+    for (const res of Object.keys(realm.stock)) {
+      const cls = world.config.resources[res]?.storage;
+      if (cls === 'food' || cls === 'goods') realm.stock[res] = (realm.stock[res] ?? 0) * (1 - share);
+    }
+    // Damaged buildings nearest the attack
+    const nDamage = Math.min(cfg.maxDamage, Math.floor(margin / cfg.damagePerPoints));
+    const damaged = buildingsOf(world, realm.id)
+      .filter((b) => b.built && b.type !== 'hut')
+      .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
+      .slice(0, nDamage);
+    for (const b of damaged) damageBuilding(world, b, 'a monster raid');
+    // Deaths: those caught nearest the attack.
+    woundSoldiers(world, realm, defenders, world.config.squads.loseHpLoss * Math.min(2, r.strength / Math.max(1, r.defence)) * defenders.length);
+    const people = villagersOf(world, realm.id);
+    const nDeaths = Math.min(cfg.maxDeaths, Math.floor(people.length * cfg.maxDeathShare), Math.floor((margin / cfg.deathPerPoints) * warnFactor));
+    const victims = people.sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id).slice(0, Math.max(0, nDeaths));
+    const who = removePeople(world, realm, victims);
+    realm.deaths += victims.length;
+    realm.grievance += world.config.unrest.perDeath * victims.length + 3;
+    const got = den && r.defence > 0 ? dropsText(world, realm, den, r.defence / 2) : { text: '', short: '' };
+    const losses = [`${Math.round(share * 100)}% of stores lost`, damaged.length ? `${damaged.map((b) => buildingName(world, b.type)).join(' and ')} damaged` : '', victims.length ? `${victims.length} killed (${who})` : 'nobody killed'].filter(Boolean).join(', ');
+    const advice = r.guards === 0 ? 'No soldiers were there: put a squad on Guard near your outer buildings, or clear the den.' : 'Send a bigger squad, or clear the den to stop the raids.';
+    text = `${kindName}${from} raided! ${vs[0]!.toUpperCase()}${vs.slice(1)}: ${losses}.${got.text} ${advice}`;
+    // Survivors go home to the den.
+    for (const m of raiders) {
+      m.state = 'returning';
+      m.path = den ? (findPath(world, m, den) ?? []) : [];
+      m.moveTicks = 0;
+    }
+  }
+  fight.result = text;
+  log(world, realm.id, 'raid', text, den ? { x: target.x, y: target.y, denId: den.id } : target);
+  // Squads that fought go back to what they were doing.
+  for (const s of realm.squads) {
+    if (!fight.squadIds.includes(s.id) || world.fights.some((f) => f !== fight && f.squadIds.includes(s.id))) continue;
+    s.state = 'holding';
+    const back = s.order.kind === 'post' ? postOf(world, realm) : { x: s.order.x, y: s.order.y };
+    redirect(world, s, back);
+  }
+}
+
+/** Every tick: raiders walk; raid fights that are over are settled. */
+export function updateMonsters(world: World): void {
+  const ticks = world.config.monsters.monsterTicksPerTile;
+  for (const m of world.monsters) {
+    if (m.state === 'fighting') continue;
+    m.moveTicks += 1;
+    if (m.moveTicks < ticks) continue;
+    m.moveTicks = 0;
+    const next = m.path.shift();
+    if (next) {
+      m.x = next.x;
+      m.y = next.y;
+    }
+    if (m.path.length > 0) continue;
+    if (m.state === 'returning') {
+      m.state = 'fighting';
+      m.raidId = -1; // marks it for removal below
+      continue;
+    }
+    // The first raider to arrive starts the fight.
+    if (!world.fights.some((f) => f.raid?.raidId === m.raidId)) {
+      const realm = getRealm(world, m.realmId);
+      const den = world.dens.find((d) => d.id === m.denId);
+      if (realm && den) startRaidFight(world, realm, den, m.raidId, { x: m.x, y: m.y });
+    }
+    m.state = 'fighting';
+  }
+  world.monsters = world.monsters.filter((m) => m.raidId !== -1);
+  const done = world.fights.filter((f) => f.kind === 'raid' && f.end <= world.tick);
+  if (done.length === 0) return;
+  for (const fight of done) {
+    const realm = getRealm(world, fight.realmId);
+    if (realm) endRaidFight(world, realm, fight);
+  }
+  world.fights = world.fights.filter((f) => f.kind !== 'raid' || f.end > world.tick);
+}
+
+/** Old instant raid, kept for tests and tools: launch and resolve at once. */
+export function raid(world: World, den: Den): void {
+  launchRaid(world, den);
+  const raidId = world.monsters[world.monsters.length - 1]?.raidId;
+  for (let i = 0; i < 2000 && world.monsters.some((m) => m.raidId === raidId && m.state !== 'returning'); i++) {
+    updateMonsters(world);
+    world.tick += 1;
+  }
+}
+
+/** "Deal with it": send the nearest free squads (enough to win, if you have them) to attack the den. Returns an error or null. */
+export function dealWithDen(world: World, realm: Realm, denId: number, by: string): string | null {
   const den = world.dens.find((d) => d.id === denId);
   if (!den || !den.discoveredBy.includes(realm.id)) return 'You do not know of that den.';
-  const day = dayNumber(world);
-  if (day < den.quietUntil) return 'That den was cleared recently and is empty.';
-  const guards = guardsOnDuty(world, realm);
-  if (guards.length === 0) return 'You have no guards on duty. Raise the Guard priority first.';
-  if (!shouldWarn(world, realm, `clear-${den.id}`, 1)) return 'Your guards already went out today.';
-  const power = guards.length * cfg.guardPower;
-  const strength = denStrength(world, den);
-  if (power >= strength) {
-    const drops = addDrops(world, realm, den, strength * 1.5);
-    den.threat = 0;
-    den.quietUntil = day + cfg.quietDays;
-    den.nextRaidDay = Math.max(den.nextRaidDay, den.quietUntil + randomInt(world, 0, cfg.raidJitter));
-    realm.grievance -= 3;
-    log(world, realm.id, 'den', `Your ${guards.length} guards (power ${power}) cleared the ${denName(world, den)} (strength ${strength.toFixed(0)}). No raids from it for ${cfg.quietDays} days.${drops}`, den);
-    return null;
+  if (dayNumber(world) < den.quietUntil) return `The ${denName(world, den)} is empty: it was cleared recently.`;
+  const already = realm.squads.filter((s) => s.order.kind === 'attack' && s.order.denId === den.id);
+  const need = denStrength(world, den);
+  let power = already.reduce((a, s) => a + squadPower(world, s), 0);
+  if (already.length && power >= need) return `${already.map((s) => s.name).join(' and ')} ${already.length > 1 ? 'are' : 'is'} already on the way to the ${denName(world, den)}.`;
+  const sent: string[] = [];
+  for (let squad = freeSquad(world, realm, den); squad && power < need; squad = freeSquad(world, realm, den)) {
+    const error = orderSquad(world, realm, squad.id, { kind: 'attack', denId: den.id }, by);
+    if (error) return sent.length ? null : error;
+    sent.push(squad.name);
+    power += squadPower(world, squad);
   }
-  const hurt = Math.min(guards.length, Math.floor((strength - power) / cfg.hurtPerPoints) + 1);
-  for (const g of guards.slice(0, hurt)) g.sick = Math.max(g.sick, 3);
-  den.threat = Math.min(cfg.maxThreat, den.threat + 1);
-  log(world, realm.id, 'den', `Your ${guards.length} guards (power ${power}) attacked the ${denName(world, den)} but it was too strong (${strength.toFixed(0)}). ${hurt} came back hurt. Send more guards.`, den);
+  if (sent.length === 0) return 'No free soldiers: assign people to Security in the People tab (it needs a Watchtower or Barracks first).';
+  if (power < need) log(world, realm.id, 'squad', `Careful: all free squads together have power ${power.toFixed(0)}, but ${denLabel(world, den)} has strength ${need.toFixed(0)}. They will probably lose. You can still call them back (Return to post).`, { x: den.x, y: den.y, denId: den.id });
   return null;
 }

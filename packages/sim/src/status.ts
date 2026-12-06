@@ -18,7 +18,7 @@ export function computeStatus(world: World, realm: Realm, b: Building, people: V
       return { status: 'construction', reason: `Damaged by ${b.damaged}: ${assigned.length} repairing, ${pct}% done.` };
     }
     if (assigned.length === 0) {
-      const why = realm.priorities.build === 0 ? 'the Build priority is 0' : 'builders are busy with an older site or the Build share is small';
+      const why = (realm.workforce.jobs.build ?? 0) === 0 ? 'nobody is assigned to Building (People tab)' : 'your builders are busy with an older site';
       return { status: 'waiting', reason: `Waiting for builders (${pct}% done): ${why}.` };
     }
     return { status: 'construction', reason: `Being built by ${assigned.length}: ${pct}% done.` };
@@ -30,14 +30,18 @@ export function computeStatus(world: World, realm: Realm, b: Building, people: V
   }
   const job: JobKind = def.job;
   const jobName = world.config.jobs[job]?.name ?? job;
-  if (world.config.jobs[job]?.duty) {
-    if (assigned.length === 0) return { status: 'idle', reason: `No guards posted: the ${jobName} priority is ${(realm.priorities[job] ?? 0) === 0 ? '0' : 'too low'}. Its defence +${def.defence} and early warning still count.` };
-    return { status: 'working', reason: `${assigned.length} of ${def.workers} guards on watch. Defence +${def.defence}, early warning of raids.` };
-  }
   if (assigned.length === 0) {
-    const why = (realm.priorities[job] ?? 0) === 0 ? `the ${jobName} priority is 0` : `the ${jobName} job has all the people its priority allows (raise ${jobName})`;
+    const n = realm.workforce.jobs[job] ?? 0;
+    const elsewhere = people.filter((v) => v.job?.kind === job && v.job.buildingId !== null).length;
+    const why =
+      n === 0
+        ? `nobody is assigned to ${jobName} (People tab)`
+        : elsewhere >= n
+          ? `all ${n} ${jobName} workers are at other workplaces. Add more ${jobName} workers in the People tab`
+          : `all ${n} ${jobName} workers are busy elsewhere, sick or resting`;
     return { status: 'idle', reason: `No workers: ${why}.` };
   }
+  if (world.config.jobs[job]?.duty) return { status: 'working', reason: `${assigned.length} of ${def.workers} on duty.` };
   if (b.blocked) return { status: b.blocked.status, reason: b.blocked.reason };
   const tools = assigned.filter((v) => v.tool > 0).length;
   return { status: 'working', reason: `${assigned.length} of ${def.workers} workers${tools < assigned.length ? `, ${assigned.length - tools} without tools` : ''}.` };

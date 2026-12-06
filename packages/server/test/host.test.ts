@@ -76,7 +76,7 @@ describe('game host', () => {
     const spot = findBuildSpot(host.world, target, 'farm')!;
     const results: boolean[] = [];
     host.submit(ps[1]!.id, { type: 'PlaceBuilding', realmId: target.id, building: 'farm', x: spot.x, y: spot.y }, (ok) => results.push(ok));
-    host.submit(ps[1]!.id, { type: 'SetPriorities', realmId: target.id, priorities: { food: 0, wood: 1, stone: 0, build: 0 } }, (ok) => results.push(ok));
+    host.submit(ps[1]!.id, { type: 'SetWorkforce', realmId: target.id, jobs: { wood: 1 } }, (ok) => results.push(ok));
     host.advance(100);
     expect(results).toEqual([false, false]);
     expect(target.stock.wood).toBe(30);

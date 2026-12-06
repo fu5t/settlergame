@@ -1,4 +1,6 @@
-import { addRealm, botTurn, createWorld, defaultConfig, runTicks, type BotProfile, type GameConfig, type World } from '../src/index';
+import type { CommandResult, Realm } from '@game/shared';
+import { addBuilding, addRealm, applyCommand, botTurn, createWorld, defaultConfig, hutOf, runTicks, sharesToHeadcounts, villagersOf, type BotProfile, type GameConfig, type World } from '../src/index';
+import { checkUnlocks } from '../src/unlocks';
 
 export function newWorld(seed = 42, realms = 1, tweak?: (c: GameConfig) => void): World {
   const config = defaultConfig();
@@ -24,4 +26,23 @@ export function calm(c: GameConfig): void {
   c.monsters.densPerRealm = 0;
   c.sickness.baseChance = 0;
   c.policy.tax.coinPerVillager = c.policy.tax.coinPerVillager.map(() => 0);
+}
+
+/**
+ * Old-style "priorities" for tests written before headcounts: shares are turned
+ * into headcounts for the whole population (jobs not listed get nobody).
+ */
+export function setShares(world: World, realm: Realm, shares: Record<string, number>): CommandResult {
+  const pop = villagersOf(world, realm.id).length;
+  const cap: Record<string, number> = {};
+  for (const j of Object.keys(shares)) cap[j] = Infinity;
+  const jobs = sharesToHeadcounts(shares, pop, cap);
+  return applyCommand(world, { type: 'SetWorkforce', actor: realm.owner, realmId: realm.id, jobs });
+}
+
+/** Put a finished building next to the hut (for tests that need something unlocked). */
+export function giveBuilding(world: World, realm: Realm, type: string, dx = 2, dy = 2): void {
+  const hut = hutOf(world, realm);
+  addBuilding(world, realm.id, type, hut.x + dx, hut.y + dy, true);
+  checkUnlocks(world, realm);
 }

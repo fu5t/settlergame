@@ -6,6 +6,7 @@ import { dayNumber, shouldWarn, storedNourishment } from './economy';
 import { log } from './log';
 import { random } from './rng';
 import { housingOf, villagersOf, type World } from './world';
+import { pickLeast, removePeople } from './workforce';
 
 const level = (arr: number[], i: number): number => arr[Math.max(0, Math.min(arr.length - 1, Math.round(i)))] ?? 0;
 
@@ -126,9 +127,7 @@ export function unrestEndOfDay(world: World, realm: Realm, coldToday: boolean): 
   // Desertion: people leave for good.
   if (realm.unrest >= u.desertAt && people.length > 1) {
     const n = Math.min(people.length - 1, 1 + Math.floor((realm.unrest - u.desertAt) / u.desertPer));
-    const leaving = [...people].sort((a, b) => b.id - a.id).slice(0, n);
-    const ids = new Set(leaving.map((v) => v.id));
-    world.villagers = world.villagers.filter((v) => !ids.has(v.id));
+    removePeople(world, realm, pickLeast(world, realm, n));
     log(world, realm.id, 'unrest', `${n === 1 ? 'A villager has' : `${n} villagers have`} left the village for good. Unrest is ${Math.round(realm.unrest)}: ${topCauses(world, realm)}.`);
   }
 }

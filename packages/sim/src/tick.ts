@@ -4,9 +4,11 @@ import { calendarStartOfDay, dailyFoodNeed, eat, economyEndOfDay, storedNourishm
 import { log } from './log';
 import { eventsEndOfDay, resolveOverdue } from './events';
 import { marketEndOfDay } from './market';
-import { discoverDens, monstersEndOfDay } from './monsters';
+import { discoverDens, monstersEndOfDay, updateMonsters } from './monsters';
+import { squadsEndOfDay, syncSquads, updateSquads } from './squads';
 import { sicknessEndOfDay } from './sickness';
 import { unrestEndOfDay } from './unrest';
+import { pickLeast, removePeople, workforceEndOfDay } from './workforce';
 import { updateStatuses } from './status';
 import { updateVillager } from './villager';
 import { housingOf, spawnVillager, villagersOf, type World } from './world';
@@ -18,11 +20,15 @@ export function tick(world: World): void {
     resolveOverdue(world);
     discoverDens(world);
     for (const realm of world.realms) {
+      syncSquads(world, realm);
       assignJobs(world, realm);
       updateStatuses(world, realm);
     }
   }
-  for (const v of world.villagers) updateVillager(world, v);
+  // Soldiers in a squad move with it (squads.ts), not on their own.
+  for (const v of world.villagers) if (v.squadId === null) updateVillager(world, v);
+  updateSquads(world);
+  updateMonsters(world);
   world.tick += 1;
   if (world.tick % cfg.time.ticksPerDay === 0) endOfDay(world);
 }
@@ -51,17 +57,19 @@ function endOfDay(world: World): void {
     }
     // Starvation: after the grace period, lose villagers (newest first).
     if (realm.daysWithoutFood > cfg.food.starvationGraceDays) {
-      const dying = people.sort((a, b) => b.id - a.id).slice(0, cfg.food.starvationDeathsPerDay);
-      const ids = new Set(dying.map((v) => v.id));
-      world.villagers = world.villagers.filter((v) => !ids.has(v.id));
+      // The least proficient go first (idle people, then the weakest group).
+      const dying = pickLeast(world, realm, cfg.food.starvationDeathsPerDay);
+      const from = removePeople(world, realm, dying);
       realm.deaths += dying.length;
       realm.grievance += cfg.unrest.perDeath * dying.length;
-      log(world, realm.id, 'death', `${dying.length === 1 ? 'A villager' : `${dying.length} villagers`} starved to death.`);
+      log(world, realm.id, 'death', `${dying.length === 1 ? 'A villager' : `${dying.length} villagers`} starved to death (${from}).`);
     } else if (realm.daysWithoutFood === 0 && need > 0 && storedNourishment(world, realm) < need * cfg.log.lowFoodDays) {
       log(world, realm.id, 'shortage', `Food is running low: about ${(storedNourishment(world, realm) / need).toFixed(1)} days left. Build farms or raise the Farming priority.`);
     }
     // Sickness, unrest (with strikes and desertion), then events.
     sicknessEndOfDay(world, realm, cold);
+    workforceEndOfDay(world, realm);
+    squadsEndOfDay(world, realm);
     unrestEndOfDay(world, realm, cold);
     eventsEndOfDay(world, realm);
     // Births: while food is plentiful and there is free housing.

@@ -131,7 +131,7 @@ export function distributeTools(world: World, realm: Realm, people: Villager[]):
   if ((realm.stock.tools ?? 0) < 1) return;
   const needy = people
     .filter((v) => v.tool <= 0 && v.job && v.job.kind !== 'build' && !world.config.jobs[v.job.kind]?.duty)
-    .sort((a, b) => (realm.priorities[b.job!.kind] ?? 0) - (realm.priorities[a.job!.kind] ?? 0) || a.id - b.id);
+    .sort((a, b) => (realm.workforce.jobs[b.job!.kind] ?? 0) - (realm.workforce.jobs[a.job!.kind] ?? 0) || a.id - b.id);
   for (const v of needy) {
     if ((realm.stock.tools ?? 0) < 1) break;
     realm.stock.tools = (realm.stock.tools ?? 0) - 1;

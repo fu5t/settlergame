@@ -2,6 +2,8 @@
 import type { Villager } from '@game/shared';
 import { addStock, debtMultiplier, seasonMultiplier, storageCap } from './economy';
 import { flagOutputMultiplier, unrestMultiplier, workHoursMultiplier } from './unrest';
+import { checkUnlocks } from './unlocks';
+import { workerMultiplier } from './workforce';
 import { log } from './log';
 import { findPath } from './path';
 import { buildingName } from './status';
@@ -105,13 +107,15 @@ function work(world: World, v: Villager): void {
       v.state = 'idle';
       return;
     }
-    building.workDone += realmWorkMultiplier(world, v.realmId);
+    building.workDone += realmWorkMultiplier(world, v.realmId) * workerMultiplier(world, v);
     if (building.workDone >= building.workNeeded) {
       building.workDone = building.workNeeded;
       building.built = true;
       const what = building.damaged ? 'repaired' : 'finished';
       building.damaged = null;
       log(world, building.realmId, 'built', `${buildingName(world, building.type)} ${what}.`, { x: building.x, y: building.y, buildingId: building.id });
+      const owner = getRealm(world, building.realmId);
+      if (owner) checkUnlocks(world, owner);
       v.job = null;
       v.state = 'idle';
     }
@@ -144,7 +148,7 @@ function work(world: World, v: Villager): void {
     for (const [r, n] of Object.entries(inputs)) realm.stock[r] = (realm.stock[r] ?? 0) - n * unit;
     v.batchPaid = true;
   }
-  let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId) * flagOutputMultiplier(world, realm, job.kind);
+  let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId) * flagOutputMultiplier(world, realm, job.kind) * workerMultiplier(world, v);
   if (v.tool > 0) {
     rate *= cfg.tools.bonus;
     v.tool -= 1;
@@ -155,6 +159,7 @@ function work(world: World, v: Villager): void {
     v.batchPaid = false;
     v.carrying = res;
     v.carryAmount = unit;
+    realm.produced += unit;
     goHome(world, v, 'toStore');
   }
 }

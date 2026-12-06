@@ -1,7 +1,7 @@
 // M1 acceptance checks from the project brief.
 import { describe, expect, it } from 'vitest';
-import { applyCommand, serializeWorld, restoreWorld, villagersOf, runTicks } from '../src/index';
-import { newWorld, runDays } from './helpers';
+import { serializeWorld, restoreWorld, villagersOf, runTicks } from '../src/index';
+import { newWorld, runDays, setShares } from './helpers';
 
 describe('M1 acceptance', () => {
   it('30 game days from the start state: population grows from 20 without collapsing', () => {
@@ -45,7 +45,7 @@ describe('M1 acceptance', () => {
     const realm = world.realms[0]!;
     realm.stock.grain = 0;
     // Nobody gathers food, so the realm stays at zero.
-    expect(applyCommand(world, { type: 'SetPriorities', actor: realm.owner, realmId: realm.id, priorities: { wood: 1, stone: 1 } })).toEqual({ ok: true });
+    expect(setShares(world, realm, { wood: 1, stone: 1 })).toEqual({ ok: true });
     const pops: number[] = [];
     for (let day = 1; day <= 6; day++) {
       runTicks(world, world.config.time.ticksPerDay);

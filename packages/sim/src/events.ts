@@ -9,6 +9,7 @@ import { damageBuilding, guardsOnDuty } from './monsters';
 import { random } from './rng';
 import { sicken } from './sickness';
 import { activeFlags } from './unrest';
+import { pickLeast, removePeople } from './workforce';
 import { buildingsOf, spawnVillager, villagersOf, type World } from './world';
 
 export function eventDef(world: World, id: string): EventDef | undefined {
@@ -171,11 +172,7 @@ export function applyEffects(world: World, realm: Realm, def: EventDef, eff: Eve
   if (eff.followUp) realm.scheduled.push({ event: eff.followUp.event, day: day + eff.followUp.inDays });
   if (eff.villagers && eff.villagers > 0) for (let i = 0; i < eff.villagers; i++) spawnVillager(world, realm);
   if (eff.villagers && eff.villagers < 0) {
-    const leaving = villagersOf(world, realm.id)
-      .sort((a, b) => b.id - a.id)
-      .slice(0, -eff.villagers);
-    const ids = new Set(leaving.map((v) => v.id));
-    world.villagers = world.villagers.filter((v) => !ids.has(v.id));
+    removePeople(world, realm, pickLeast(world, realm, -eff.villagers));
   }
   if (eff.sicken) sicken(world, realm, eff.sicken);
   if (eff.cure) {

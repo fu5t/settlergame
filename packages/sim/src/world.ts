@@ -3,13 +3,16 @@ import type { Building, BuildingType, Realm, Tile, Villager, WorldState } from '
 import { defaultConfig, resourceIds, type GameConfig } from './config';
 import { initialMarket } from './market';
 import { createDens } from './monsters';
+import { jobCapacity } from './assign';
+import { reconcile, sharesToHeadcounts, welcomeNewcomer } from './workforce';
+import { unlockedAll } from './unlocks';
 import { chooseSpawn, generateTerrain, isWalkable, tilesWithin } from './map';
 import { random } from './rng';
 
 export type World = WorldState<GameConfig>;
 
 /** Save format version. Bump it and add a step to migrateWorld whenever the world's shape changes. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export function createWorld(seed: number, config: GameConfig): World {
   const terrain = generateTerrain(seed, config);
@@ -33,6 +36,8 @@ export function createWorld(seed: number, config: GameConfig): World {
     harvestHinted: false,
     dens: [],
     incidents: [],
+    monsters: [],
+    fights: [],
   };
   const [lo, hi] = config.seasons.harvestQuality;
   world.harvestQuality = lo + random(world) * (hi - lo);
@@ -93,7 +98,10 @@ export function addRealm(world: World, player: NewRealm): Realm {
     owner: player.owner,
     hutId: hut.id,
     stock: fullStock(config, config.start.stock),
-    priorities: { ...config.defaultPriorities },
+    workforce: { jobs: { ...config.workforce.start }, lockedUntil: {}, autoAssign: 'resources' },
+    squads: [],
+    unlocked: [],
+    produced: 0,
     daysWithoutFood: 0,
     birthProgress: 0,
     births: 0,
@@ -108,13 +116,15 @@ export function addRealm(world: World, player: NewRealm): Realm {
     agents: [],
   };
   world.realms.push(realm);
-  for (let i = 0; i < config.start.villagers; i++) spawnVillager(world, realm);
+  for (let i = 0; i < config.start.villagers; i++) spawnVillager(world, realm, false);
+  reconcile(world, realm);
+  realm.unlocked = unlockedAll(world, realm);
   createDens(world, realm);
   return realm;
 }
 
-/** A new villager standing near the realm's hut. */
-export function spawnVillager(world: World, realm: Realm): Villager {
+/** A new villager standing near the realm's hut. Newcomers join the idle pool or the auto-assign group. */
+export function spawnVillager(world: World, realm: Realm, newcomer = true): Villager {
   const hut = hutOf(world, realm);
   const spots = tilesWithin(world, hut.x, hut.y, 2).filter((t) => isWalkable(world, t.x, t.y));
   const spot = spots[Math.floor(random(world) * spots.length)] ?? hut;
@@ -136,8 +146,17 @@ export function spawnVillager(world: World, realm: Realm): Villager {
     tool: 0,
     sick: 0,
     striking: false,
+    role: null,
+    skill: {},
+    penalty: 0,
+    penaltyFrom: 0,
+    penaltyDays: 0,
+    prevRole: null,
+    squadId: null,
+    hp: 1,
   };
   world.villagers.push(villager);
+  if (newcomer) welcomeNewcomer(world, realm, villager);
   return villager;
 }
 
@@ -210,8 +229,9 @@ export function migrateWorld(world: World): World {
       r.stock = convert(r.stock, { coin: config.start.stock.coin ?? 0, tools: config.start.stock.tools ?? 0 });
       r.dayStartStock = { ...r.stock };
       r.lastDayChange = null;
-      const p = r.priorities as Record<string, number>;
-      r.priorities = { ...config.defaultPriorities, food: p.food ?? 0, wood: p.wood ?? 0, stone: p.stone ?? 0, build: p.build ?? 0 };
+      const old = r as unknown as { priorities: Record<string, number> };
+      const p = old.priorities;
+      old.priorities = { food: p.food ?? 0, fishing: 10, wood: p.wood ?? 0, stone: p.stone ?? 0, mining: 5, milling: 5, baking: 5, sawing: 5, smelting: 5, smithing: 5, build: p.build ?? 0 };
       r.tradedToday = {};
       r.foodVariety = 0;
       r.warnedOn = {};
@@ -238,7 +258,8 @@ export function migrateWorld(world: World): World {
     for (const r of world.realms) {
       r.stock = fullStock(config, r.stock);
       r.dayStartStock = fullStock(config, r.dayStartStock);
-      r.priorities = { ...r.priorities, healing: config.defaultPriorities.healing ?? 0, guard: config.defaultPriorities.guard ?? 0 };
+      const p = r as unknown as { priorities: Record<string, number> };
+      p.priorities = { ...p.priorities, healing: 5, guard: 5 };
       Object.assign(r, newRealmM7(config, Math.floor(world.tick / config.time.ticksPerDay)));
     }
     for (const v of world.villagers) {
@@ -251,6 +272,55 @@ export function migrateWorld(world: World): World {
     // Dens appear for every realm; raids start a while after loading, never at once.
     for (const r of world.realms) createDens(world, r);
     world.version = 4;
+  }
+  // Version 4 -> 5 (feedback round 1): job sliders become fixed headcounts in groups,
+  // with proficiency; soldiers in squads; visible monsters and fights.
+  if (world.version === 4) {
+    const config = defaultConfig();
+    const old = world as unknown as { config: { start: { villagers: number } } };
+    config.start.villagers = old.config.start.villagers;
+    world.config = config;
+    world.monsters = [];
+    world.fights = [];
+    for (const d of world.dens) {
+      d.warnedFor = -1;
+      d.lastRaidDay = -1;
+      d.raidAt = null;
+    }
+    const known = new Set(Object.values(config.workforce.groups).flatMap((g) => g.jobs));
+    for (const v of world.villagers) {
+      // Everyone keeps the job they had, so loading costs nobody retraining.
+      v.role = v.job && known.has(v.job.kind) ? v.job.kind : null;
+      v.skill = {};
+      v.penalty = 0;
+      v.penaltyFrom = 0;
+      v.penaltyDays = 0;
+      v.prevRole = null;
+      v.squadId = null;
+      v.hp = 1;
+    }
+    for (const r of world.realms) {
+      const old = r as unknown as { priorities?: Record<string, number> };
+      const shares = old.priorities ?? {};
+      delete old.priorities;
+      r.stock = fullStock(config, r.stock);
+      r.dayStartStock = fullStock(config, r.dayStartStock);
+      const people = world.villagers.filter((v) => v.realmId === r.id);
+      // The old percentages, turned into headcounts for today's population.
+      const capacity = jobCapacity(world, r, new Map());
+      for (const j of known) if (!(j in capacity)) capacity[j] = 0;
+      if ((shares.guard ?? 0) > 0) capacity.guard = Infinity;
+      r.workforce = { jobs: sharesToHeadcounts(shares, people.length, capacity), lockedUntil: {}, autoAssign: 'resources' };
+      r.squads = [];
+      r.produced = 0;
+      reconcile(world, r);
+      for (const v of people) {
+        v.penalty = 0;
+        v.penaltyDays = 0;
+      }
+      r.unlocked = unlockedAll(world, r);
+    }
+    world.version = 5;
   }
   if (world.version !== SAVE_VERSION) {
     throw new Error(`Save version ${world.version} is not supported (expected ${SAVE_VERSION}).`);

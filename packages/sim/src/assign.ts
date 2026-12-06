@@ -1,5 +1,5 @@
-// The priority system: decide how many villagers do each job, then who works where.
-// Players never pick individuals; this keeps the realm matching their priorities.
+// Who works where: each villager has a role (their job in the workforce plan);
+// this finds them a workplace for it (a building slot, or land to gather on).
 import { Terrain, type Job, type JobKind, type Realm, type Tile, type Villager } from '@game/shared';
 import { jobIds } from './config';
 import { distributeTools } from './economy';
@@ -7,45 +7,6 @@ import { distance, isShore, terrainAt, tilesWithin } from './map';
 import { buildingsOf, hutOf, villagersOf, type World } from './world';
 
 const TERRAIN_CODE = { grass: Terrain.Grass, forest: Terrain.Forest, rock: Terrain.Rock, water: Terrain.Water } as const;
-
-/**
- * Split `total` workers by priority, never giving a job more than it has room
- * for (its capacity); the surplus goes to the other jobs. Largest remainder
- * rounding, ties in job order.
- */
-export function targetCounts(priorities: Record<JobKind, number>, total: number, capacity: Record<JobKind, number>): Record<JobKind, number> {
-  const out: Record<JobKind, number> = {};
-  const jobs = Object.keys(capacity);
-  for (const j of jobs) out[j] = 0;
-  let active = jobs.filter((j) => (priorities[j] ?? 0) > 0 && capacity[j]! > 0);
-  let remaining = total;
-  // Water-fill: jobs that would get more than their capacity are capped first.
-  for (;;) {
-    const sum = active.reduce((s, j) => s + priorities[j]!, 0);
-    if (sum <= 0 || remaining <= 0) break;
-    const capped = active.filter((j) => (priorities[j]! / sum) * remaining >= capacity[j]!);
-    if (capped.length === 0) break;
-    for (const j of capped) {
-      out[j] = capacity[j]!;
-      remaining -= capacity[j]!;
-    }
-    active = active.filter((j) => !capped.includes(j));
-  }
-  const sum = active.reduce((s, j) => s + priorities[j]!, 0);
-  if (sum > 0 && remaining > 0) {
-    const rems: { j: JobKind; rem: number }[] = [];
-    let given = 0;
-    for (const j of active) {
-      const exact = (priorities[j]! / sum) * remaining;
-      out[j] = Math.floor(exact);
-      given += out[j]!;
-      rems.push({ j, rem: exact - out[j]! });
-    }
-    rems.sort((a, b) => b.rem - a.rem);
-    for (let i = 0; given < remaining && rems.length > 0; i++, given++) out[rems[i % rems.length]!.j]! += 1;
-  }
-  return out;
-}
 
 function jobStillValid(world: World, job: Job): boolean {
   if (job.buildingId === null) return true;
@@ -88,11 +49,6 @@ function findWorkplace(world: World, realm: Realm, v: Villager, job: JobKind, vi
     .filter((b) => villagers.filter((o) => o.job?.buildingId === b.id).length < world.config.buildings[b.type]!.workers)
     .sort((a, b) => distance(a, v) - distance(b, v) || a.id - b.id)[0];
   if (open) return { kind: job, buildingId: open.id, x: open.x, y: open.y };
-  // Duties (guards) with no free post stand watch by the hut.
-  if (world.config.jobs[job]?.duty) {
-    const hut = hutOf(world, realm);
-    return { kind: job, buildingId: null, x: hut.x, y: hut.y };
-  }
   // Hand-gather: nearest free tile of the right terrain within reach of the hut.
   if (!gatherCache.has(job)) gatherCache.set(job, gatherTiles(world, realm, job));
   const taken = new Set(villagers.filter((o) => o.job && o.job.buildingId === null).map((o) => `${o.job!.x},${o.job!.y}`));
@@ -109,7 +65,7 @@ export function jobCapacity(world: World, realm: Realm, gatherCache: Map<JobKind
       cap[job] = buildings.some((b) => !b.built) ? Infinity : 0;
       continue;
     }
-    if (world.config.jobs[job]!.duty) {
+    if (world.config.jobs[job]!.soldier) {
       cap[job] = Infinity;
       continue;
     }
@@ -124,59 +80,34 @@ export function jobCapacity(world: World, realm: Realm, gatherCache: Map<JobKind
   return cap;
 }
 
-/** Re-balance one realm's villagers against its priorities. */
+/** Keep everyone working at a place for their assigned job. */
 export function assignJobs(world: World, realm: Realm): void {
   const villagers = villagersOf(world, realm.id);
-  // People who cannot work (sick, on strike) are left out of the split. (Used from M7.)
   const able = villagers.filter((v) => canWork(world, v));
   for (const v of villagers) {
-    if (v.job && (!jobStillValid(world, v.job) || !able.includes(v))) dropJob(v);
+    if (v.job && (!jobStillValid(world, v.job) || !able.includes(v) || v.job.kind !== v.role)) dropJob(v);
   }
   const gatherCache = new Map<JobKind, Tile[]>();
-  const capacity = jobCapacity(world, realm, gatherCache);
-  const target = targetCounts(realm.priorities, able.length, capacity);
-  const count = (job: JobKind) => able.filter((v) => v.job?.kind === job).length;
-
-  // Release extra workers (newest villagers first, so long-serving ones stay put).
-  for (const job of Object.keys(capacity)) {
-    const extra = count(job) - (target[job] ?? 0);
-    if (extra <= 0) continue;
-    const doing = able.filter((v) => v.job?.kind === job).sort((a, b) => b.id - a.id);
-    for (const v of doing.slice(0, extra)) dropJob(v);
-  }
-
-  // Move hand-gatherers into free building slots when a building has room.
-  for (const v of able.filter((o) => o.job && o.job.kind !== 'build' && o.job.buildingId === null)) {
-    const job = findWorkplace(world, realm, v, v.job!.kind, villagers, gatherCache);
-    if (job && job.buildingId !== null && v.carryAmount === 0) {
-      v.job = job;
-      v.progress = 0;
-      v.batchPaid = false;
-      if (v.state === 'working' || v.state === 'toWork') v.state = 'idle';
-    }
-  }
-
-  // Give jobs to everyone without one, biggest shortfall first.
-  const unfillable = new Set<JobKind>();
-  for (const v of able.filter((o) => o.job === null)) {
-    for (;;) {
-      const job = Object.keys(capacity)
-        .filter((k) => !unfillable.has(k) && count(k) < (target[k] ?? 0))
-        .sort((a, b) => (target[b] ?? 0) - count(b) - ((target[a] ?? 0) - count(a)))[0];
-      if (!job) break;
-      const place = findWorkplace(world, realm, v, job, villagers, gatherCache);
-      if (place) {
+  for (const v of able) {
+    if (!v.role || world.config.jobs[v.role]?.soldier) continue;
+    if (v.job === null) {
+      const place = findWorkplace(world, realm, v, v.role, villagers, gatherCache);
+      if (place) v.job = place;
+    } else if (v.job.buildingId === null && v.job.kind !== 'build' && v.carryAmount === 0) {
+      // A hand-gatherer moves into a free building slot when one opens up.
+      const place = findWorkplace(world, realm, v, v.role, villagers, gatherCache);
+      if (place && place.buildingId !== null) {
         v.job = place;
-        break;
+        v.progress = 0;
+        v.batchPaid = false;
+        if (v.state === 'working' || v.state === 'toWork') v.state = 'idle';
       }
-      unfillable.add(job);
     }
   }
-
   distributeTools(world, realm, able);
 }
 
-/** Can this villager be given work? Not while sick or on strike. */
-export function canWork(_world: World, v: Villager): boolean {
-  return v.sick === 0 && !v.striking;
+/** Can this villager work? Not while sick, wounded or on strike. */
+export function canWork(world: World, v: Villager): boolean {
+  return v.sick === 0 && !v.striking && v.hp >= world.config.squads.fitHp;
 }

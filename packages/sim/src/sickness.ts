@@ -5,6 +5,7 @@ import { seasonOf, shouldWarn } from './economy';
 import { log } from './log';
 import { random, randomInt } from './rng';
 import { activeFlags } from './unrest';
+import { removePeople } from './workforce';
 import { buildingsOf, housingOf, villagersOf, type World } from './world';
 
 const at = (arr: number[], i: number) => arr[Math.max(0, Math.min(arr.length - 1, i))] ?? 1;
@@ -81,7 +82,7 @@ export function sicknessEndOfDay(world: World, realm: Realm, coldToday: boolean)
   }
   if (deaths.length) {
     const ids = new Set(deaths);
-    world.villagers = world.villagers.filter((v) => !ids.has(v.id));
+    removePeople(world, realm, people.filter((v) => ids.has(v.id)));
     realm.deaths += deaths.length;
     realm.grievance += world.config.unrest.perDeath * deaths.length;
     const why = treatCapacity(world, realm.id) === 0 ? ' A Healer would save most of them.' : untreated > 0 ? (unpaid ? ' The Healer had no herbs or coin to treat everyone.' : ' More sick than the Healer can treat.') : '';

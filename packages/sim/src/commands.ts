@@ -1,13 +1,20 @@
 // Player commands: validate, then apply. The sim never trusts the caller.
 import { Terrain, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
-import { jobIds } from './config';
 import { log } from './log';
 import { distance, hasTerrainNear, inBounds, isShore, terrainAt, tilesWithin } from './map';
 import { chooseEvent } from './events';
 import { trade } from './market';
-import { clearDen } from './monsters';
+import { dealWithDen } from './monsters';
+import { orderSquad } from './squads';
 import { validPolicy } from './unrest';
+import { isUnlocked } from './unlocks';
+import { setWorkforce } from './workforce';
 import { addBuilding, getRealm, hutOf, type World } from './world';
+
+/** A player's display name for "ordered by" lines (realm owners are named after their realm). */
+function playerName(world: World, actor: string): string {
+  return world.realms.find((r) => r.owner === actor)?.name ?? actor;
+}
 
 const fail = (error: string): CommandResult => ({ ok: false, error });
 
@@ -23,8 +30,14 @@ export function applyCommand(world: World, command: Command): CommandResult {
   switch (command.type) {
     case 'PlaceBuilding':
       return placeBuilding(world, realm, command.building, command.x, command.y);
-    case 'SetPriorities':
-      return setPriorities(world, realm, command.priorities);
+    case 'SetWorkforce': {
+      const error = setWorkforce(world, realm, command.jobs, command.autoAssign);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'SquadOrder': {
+      const error = orderSquad(world, realm, command.squadId, command.order, playerName(world, command.actor));
+      return error ? fail(error) : { ok: true };
+    }
     case 'Trade': {
       const error = trade(world, realm, command.resource, command.amount);
       return error ? fail(error) : { ok: true };
@@ -42,7 +55,7 @@ export function applyCommand(world: World, command: Command): CommandResult {
       return error ? fail(error) : { ok: true };
     }
     case 'ClearDen': {
-      const error = clearDen(world, realm, command.denId);
+      const error = dealWithDen(world, realm, command.denId, playerName(world, command.actor));
       return error ? fail(error) : { ok: true };
     }
     default:
@@ -55,6 +68,7 @@ export function placementProblem(world: World, realm: Realm, type: BuildingType,
   const config = world.config;
   const def = config.buildings[type];
   if (!def || !def.placeable) return 'That building cannot be placed.';
+  if (!isUnlocked(world, realm, type)) return `Build a ${def.requires.map((r) => config.buildings[r]?.name ?? r).join(' or ')} first.`;
   if (!Number.isInteger(x) || !Number.isInteger(y) || !inBounds(world, x, y)) return 'That tile is off the map.';
   if (terrainAt(world, x, y) !== Terrain.Grass) return 'Buildings go on grass.';
   if (world.buildings.some((b) => b.x === x && b.y === y)) return 'That tile is taken.';
@@ -95,21 +109,6 @@ function placeBuilding(world: World, realm: Realm, type: BuildingType, x: number
   const site = addBuilding(world, realm.id, type, x, y, false);
   const paid = costText(world, type);
   log(world, realm.id, 'placed', `${def.name} site placed${paid ? ` (paid ${paid})` : ''}.`, { x, y, buildingId: site.id });
-  return { ok: true };
-}
-
-function setPriorities(world: World, realm: Realm, priorities: Record<string, unknown>): CommandResult {
-  if (typeof priorities !== 'object' || priorities === null) return fail('Bad priorities.');
-  const next: Record<string, number> = {};
-  for (const job of jobIds(world.config)) {
-    const value = priorities[job] ?? 0;
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1000) {
-      return fail('Priorities must be numbers from 0 to 1000.');
-    }
-    next[job] = value;
-  }
-  if (Object.values(next).every((v) => v === 0)) return fail('At least one priority must be above zero.');
-  realm.priorities = next;
   return { ok: true };
 }
 

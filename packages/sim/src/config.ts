@@ -32,13 +32,17 @@ export interface JobDef {
   help: string;
   /** Hand-gathering when no building has room: terrain to work on, what it yields. */
   gather: { terrain: (TerrainName | 'shore')[]; output: string; perDay: number; season: SeasonCurve } | null;
-  /** A duty, not production: workers stand at a post (a building of this job, else the hut). Guards. */
+  /** A duty, not production: workers stand at a building of this job (Healer staff, guards). */
   duty?: boolean;
+  /** Soldiers: controlled as squads by the player, not placed at workplaces. */
+  soldier?: boolean;
 }
 
 export interface BuildingDef {
   name: string;
-  group: 'Food' | 'Materials' | 'Crafts' | 'Storage & trade' | 'Homes' | 'Safety';
+  group: 'Food' | 'Materials' | 'Industry' | 'Civic' | 'Defence';
+  /** Built buildings needed before this one can be built (any one of them unlocks it). Empty = available from the start. */
+  requires: string[];
   desc: string;
   cost: Record<string, number>;
   /** Villager-days of work to build. */
@@ -157,7 +161,26 @@ export interface GameConfig {
   work: { gatherRadius: number; reassignEveryTicks: number };
   resources: Record<string, ResourceDef>;
   jobs: Record<string, JobDef>;
-  defaultPriorities: Record<string, number>;
+  workforce: {
+    /** The four groups and their jobs. Security also needs one of `requires` built before it shows. */
+    groups: Record<string, { name: string; jobs: string[]; help: string; requires: string[] }>;
+    /** Starting headcounts (20 villagers). */
+    start: Record<string, number>;
+    /** Proficiency gained per day in the same group (+1 per 3 days), and the work bonus at 100. */
+    proficiencyPerDay: number;
+    proficiencyBonus: number;
+    lockDays: number;
+    /** Moving to another group: share of old-group proficiency kept, efficiency lost, days to recover. */
+    switchKeep: number;
+    switchPenalty: number;
+    switchDays: number;
+    /** Extra loss and extra days when moved while the group is still locked (times the share of the lock left). */
+    earlyPenalty: number;
+    earlyDays: number;
+    /** Moving to another job in the same group. */
+    fineTunePenalty: number;
+    fineTuneDays: number;
+  };
   buildings: Record<string, BuildingDef>;
   seasons: {
     daysPerSeason: number;
@@ -297,6 +320,33 @@ export interface GameConfig {
     fleeRadius: number;
     /** A damaged building needs this share of its build work to repair. */
     repairShare: number;
+    /** Days of warning before a raid ("gathering near the den"). */
+    warnDays: number;
+    /** Raid strength per monster sprite, and monsters' walking speed. */
+    strengthPerMonster: number;
+    monsterTicksPerTile: number;
+    /** Length of a fight on screen. */
+    fightTicks: number;
+    /** Threat level names by raid strength: below each number. */
+    threatLevels: { name: string; below: number }[];
+  };
+  squads: {
+    size: number;
+    ticksPerTile: number;
+    /** A squad on guard meets raids aimed within this many tiles of its spot. */
+    guardRadius: number;
+    /** Soldiers within this many tiles of a raid's target fight it. */
+    defendRadius: number;
+    /** A squad finds dens within this many tiles (scouting). */
+    scoutRadius: number;
+    /** Health regained per day by wounded soldiers, without and with a staffed Healer. */
+    healPerDay: number;
+    healerHealPerDay: number;
+    /** Soldiers below this health cannot fight (they rest). */
+    fitHp: number;
+    /** Health lost per soldier in a fight won (times how close it was) and lost (times how outmatched, up to 2x). Full health is 1. */
+    winHpLoss: number;
+    loseHpLoss: number;
   };
 }
 
@@ -315,6 +365,7 @@ const b = (d: Partial<BuildingDef> & Pick<BuildingDef, 'name' | 'group' | 'desc'
   treats: 0,
   fireRisk: 1,
   sicknessRisk: 1,
+  requires: [],
   ...d,
 });
 
@@ -393,32 +444,51 @@ export const DEFAULT_CONFIG: GameConfig = {
     sawing: { name: 'Sawing', group: 'Crafts', help: 'Sawmill workers: wood into planks.', gather: null },
     smelting: { name: 'Smelting', group: 'Crafts', help: 'Smelter workers: ore and wood into metal.', gather: null },
     smithing: { name: 'Smithing', group: 'Crafts', help: 'Smithy workers: metal and wood into tools.', gather: null },
-    healing: { name: 'Healing', group: 'Other', help: 'Healer workers: grow herbs. A built Healer treats the sick (herbs, or coin when there are none).', gather: null },
-    guard: { name: 'Guard', group: 'Other', help: 'Guards stand watch at Watchtowers (or the hut). Each adds defence against monster raids, and they can clear dens.', gather: null, duty: true },
-    build: { name: 'Build', group: 'Other', help: 'Builders for your construction sites, repairs first, then oldest first.', gather: null },
+    herbs: { name: 'Herbs', group: 'Materials', help: 'Gather healing herbs in the forest (used by the Healer).', gather: { terrain: ['forest'], output: 'herbs', perDay: 0.6, season: 'forage' } },
+    healing: { name: 'Healing', group: 'Other', help: 'Staff a Healer, who treats the sick with herbs (or coin when there are none). Needs a Healer.', gather: null, duty: true },
+    guard: { name: 'Soldiers', group: 'Other', help: 'Soldiers, in squads of 5 that you command in the Security tab. Squads on guard meet raiders; you can send them to clear dens.', gather: null, duty: true, soldier: true },
+    build: { name: 'Builders', group: 'Other', help: 'Builders put up your construction sites (repairs first, then oldest first). With no sites they wait.', gather: null },
   },
-  /** Starting priorities. Jobs with nowhere to work are skipped, so their share goes to the others. */
-  defaultPriorities: { food: 50, fishing: 10, wood: 20, stone: 5, mining: 5, milling: 5, baking: 5, sawing: 5, smelting: 5, smithing: 5, healing: 5, guard: 5, build: 15 },
+  workforce: {
+    groups: {
+      resources: { name: 'Resources', jobs: ['food', 'fishing', 'wood', 'stone', 'mining', 'herbs'], help: 'Farming, fishing, wood, stone, ore and herbs.', requires: [] },
+      crafting: { name: 'Crafting', jobs: ['milling', 'baking', 'sawing', 'smelting', 'smithing', 'healing'], help: 'Workshop jobs: mill, bakery, sawmill, smelter, smithy, healer.', requires: [] },
+      building: { name: 'Building', jobs: ['build'], help: 'Construction and repair.', requires: [] },
+      security: { name: 'Security', jobs: ['guard'], help: 'Soldiers, organised in squads that you command.', requires: ['watchtower', 'barracks'] },
+    },
+    start: { food: 10, fishing: 2, wood: 4, stone: 1, build: 3 },
+    proficiencyPerDay: 1 / 3,
+    proficiencyBonus: 0.25,
+    lockDays: 30,
+    switchKeep: 0.25,
+    switchPenalty: 0.5,
+    switchDays: 15,
+    earlyPenalty: 0.25,
+    earlyDays: 10,
+    fineTunePenalty: 0.25,
+    fineTuneDays: 5,
+  },
   buildings: {
-    hut: b({ name: 'Hut', group: 'Homes', desc: 'Your first home and the village store.', cost: {}, buildDays: 0, housing: 20, placeable: false }),
-    house: b({ name: 'House', group: 'Homes', desc: '+6 housing, so the village can grow.', cost: { wood: 20, stone: 5 }, buildDays: 3, housing: 6 }),
+    hut: b({ name: 'Hut', group: 'Civic', desc: 'Your first home and the village store.', cost: {}, buildDays: 0, housing: 20, placeable: false }),
+    house: b({ name: 'House', group: 'Civic', desc: '+6 housing, so the village can grow.', cost: { wood: 20, stone: 5 }, buildDays: 3, housing: 6 }),
     /** CHANGED output 2 -> 3 grain (M6): with seasons a farm yields almost nothing for a quarter of the year. */
     farm: b({ name: 'Farm', group: 'Food', desc: 'Grain. Strong in autumn, almost nothing in winter.', cost: { wood: 15 }, buildDays: 2, workers: 3, job: 'food', output: { resource: 'grain', perDay: 3, season: 'farm' } }),
     fishinghut: b({ name: 'Fishing hut', group: 'Food', desc: 'Fish all year, less in winter. Next to water.', cost: { wood: 12 }, buildDays: 1, workers: 2, job: 'fishing', output: { resource: 'fish', perDay: 2, season: 'fish' }, needsNearby: 'water' }),
     woodcutter: b({ name: 'Woodcutter camp', group: 'Materials', desc: 'Wood. Near forest.', cost: { wood: 10 }, buildDays: 1, workers: 3, job: 'wood', output: { resource: 'wood', perDay: 2, season: null }, needsNearby: 'forest' }),
     quarry: b({ name: 'Quarry', group: 'Materials', desc: 'Stone. Near rock.', cost: { wood: 20 }, buildDays: 2, workers: 3, job: 'stone', output: { resource: 'stone', perDay: 1.5, season: null }, needsNearby: 'rock' }),
-    mine: b({ name: 'Mine', group: 'Materials', desc: 'Ore for metal. Near rock.', cost: { wood: 20, stone: 5 }, buildDays: 2, workers: 3, job: 'mining', output: { resource: 'ore', perDay: 1.2, season: null }, needsNearby: 'rock' }),
-    mill: b({ name: 'Mill', group: 'Crafts', desc: 'Grain into flour.', cost: { wood: 20, stone: 10 }, buildDays: 2, workers: 2, job: 'milling', output: { resource: 'flour', perDay: 4, season: null }, inputs: { grain: 1 } }),
-    bakery: b({ name: 'Bakery', group: 'Crafts', desc: 'Flour + firewood into bread, twice as filling as grain and keeps well.', cost: { wood: 10, planks: 10, stone: 5 }, buildDays: 2, workers: 2, job: 'baking', output: { resource: 'bread', perDay: 4, season: null }, inputs: { flour: 1, wood: 0.25 } }),
-    sawmill: b({ name: 'Sawmill', group: 'Crafts', desc: 'Wood into planks (needed for advanced buildings).', cost: { wood: 20, stone: 5 }, buildDays: 2, workers: 2, job: 'sawing', output: { resource: 'planks', perDay: 2, season: null }, inputs: { wood: 1.5 } }),
-    smelter: b({ name: 'Smelter', group: 'Crafts', desc: 'Ore + wood into metal.', cost: { wood: 15, stone: 15 }, buildDays: 2, workers: 2, job: 'smelting', output: { resource: 'metal', perDay: 1, season: null }, inputs: { ore: 2, wood: 2 } }),
-    smithy: b({ name: 'Smithy', group: 'Crafts', desc: 'Metal + wood into tools. Workers with tools work 50% faster.', cost: { wood: 10, planks: 10, stone: 10 }, buildDays: 2, workers: 2, job: 'smithing', output: { resource: 'tools', perDay: 1, season: null }, inputs: { metal: 1, wood: 1 }, upkeep: 1 }),
-    storehouse: b({ name: 'Storehouse', group: 'Storage & trade', desc: '+150 storage for each material and craft good.', cost: { wood: 25, stone: 10 }, buildDays: 2, storage: { goods: 150 } }),
-    granary: b({ name: 'Granary', group: 'Storage & trade', desc: '+300 storage for each kind of food, and food spoils half as fast.', cost: { wood: 15, planks: 15, stone: 10 }, buildDays: 3, storage: { food: 300 }, upkeep: 0.5 }),
-    market: b({ name: 'Market', group: 'Storage & trade', desc: 'Buy and sell with travelling traders. Prices move with supply and demand.', cost: { wood: 20, planks: 15, stone: 10 }, buildDays: 3, upkeep: 1 }),
-    healer: b({ name: 'Healer', group: 'Safety', desc: 'Treats up to 6 sick at a time, so far fewer die and they recover faster. Its worker grows herbs.', cost: { wood: 15, planks: 5 }, buildDays: 2, workers: 1, job: 'healing', output: { resource: 'herbs', perDay: 2, season: 'forage' }, treats: 6 }),
-    well: b({ name: 'Well', group: 'Safety', desc: 'Clean water: fires much less likely, a little less sickness.', cost: { stone: 10, wood: 5 }, buildDays: 1, fireRisk: 0.35, sicknessRisk: 0.85 }),
-    watchtower: b({ name: 'Watchtower', group: 'Safety', desc: 'Defence +6 against raids and early warning (fewer caught outside). Posts for 2 guards.', cost: { wood: 20, stone: 5 }, buildDays: 2, workers: 2, job: 'guard', defence: 6, earlyWarning: true }),
+    mine: b({ name: 'Mine', group: 'Materials', requires: ['quarry'], desc: 'Ore for metal. Near rock.', cost: { wood: 20, stone: 5 }, buildDays: 2, workers: 3, job: 'mining', output: { resource: 'ore', perDay: 1.2, season: null }, needsNearby: 'rock' }),
+    mill: b({ name: 'Mill', group: 'Food', requires: ['farm'], desc: 'Grain into flour.', cost: { wood: 20, stone: 10 }, buildDays: 2, workers: 2, job: 'milling', output: { resource: 'flour', perDay: 4, season: null }, inputs: { grain: 1 } }),
+    bakery: b({ name: 'Bakery', group: 'Food', requires: ['mill'], desc: 'Flour + firewood into bread, twice as filling as grain and keeps well.', cost: { wood: 10, planks: 10, stone: 5 }, buildDays: 2, workers: 2, job: 'baking', output: { resource: 'bread', perDay: 4, season: null }, inputs: { flour: 1, wood: 0.25 } }),
+    sawmill: b({ name: 'Sawmill', group: 'Materials', requires: ['woodcutter'], desc: 'Wood into planks (needed for advanced buildings).', cost: { wood: 20, stone: 5 }, buildDays: 2, workers: 2, job: 'sawing', output: { resource: 'planks', perDay: 2, season: null }, inputs: { wood: 1.5 } }),
+    smelter: b({ name: 'Smelter', group: 'Industry', requires: ['mine'], desc: 'Ore + wood into metal.', cost: { wood: 15, stone: 15 }, buildDays: 2, workers: 2, job: 'smelting', output: { resource: 'metal', perDay: 1, season: null }, inputs: { ore: 2, wood: 2 } }),
+    smithy: b({ name: 'Smithy', group: 'Industry', requires: ['smelter'], desc: 'Metal + wood into tools. Workers with tools work 50% faster.', cost: { wood: 10, planks: 10, stone: 10 }, buildDays: 2, workers: 2, job: 'smithing', output: { resource: 'tools', perDay: 1, season: null }, inputs: { metal: 1, wood: 1 }, upkeep: 1 }),
+    storehouse: b({ name: 'Storehouse', group: 'Civic', desc: '+150 storage for each material and craft good.', cost: { wood: 25, stone: 10 }, buildDays: 2, storage: { goods: 150 } }),
+    granary: b({ name: 'Granary', group: 'Food', requires: ['sawmill'], desc: '+300 storage for each kind of food, and food spoils half as fast.', cost: { wood: 15, planks: 15, stone: 10 }, buildDays: 3, storage: { food: 300 }, upkeep: 0.5 }),
+    market: b({ name: 'Market', group: 'Civic', requires: ['sawmill'], desc: 'Buy and sell with travelling traders. Prices move with supply and demand.', cost: { wood: 20, planks: 15, stone: 10 }, buildDays: 3, upkeep: 1 }),
+    healer: b({ name: 'Healer', group: 'Civic', requires: ['sawmill'], desc: 'With one Healing worker it treats up to 6 sick at a time: far fewer die, they recover faster, wounded soldiers heal faster.', cost: { wood: 15, planks: 5 }, buildDays: 2, workers: 1, job: 'healing', treats: 6 }),
+    well: b({ name: 'Well', group: 'Civic', desc: 'Clean water: fires much less likely, a little less sickness.', cost: { stone: 10, wood: 5 }, buildDays: 1, fireRisk: 0.35, sicknessRisk: 0.85 }),
+    watchtower: b({ name: 'Watchtower', group: 'Defence', desc: 'Defence +6 against raids near it and early warning (fewer caught outside). Unlocks soldiers.', cost: { wood: 20, stone: 5 }, buildDays: 2, defence: 6, earlyWarning: true }),
+    barracks: b({ name: 'Barracks', group: 'Defence', requires: ['watchtower'], desc: 'Home post for your squads: they wait and heal here. Defence +3.', cost: { wood: 25, stone: 10 }, buildDays: 3, defence: 3 }),
   },
   seasons: {
     daysPerSeason: 30,
@@ -780,6 +850,28 @@ export const DEFAULT_CONFIG: GameConfig = {
     hurtPerPoints: 4,
     fleeRadius: 8,
     repairShare: 0.5,
+    warnDays: 3,
+    strengthPerMonster: 3,
+    monsterTicksPerTile: 3,
+    fightTicks: 90,
+    threatLevels: [
+      { name: 'Low', below: 9 },
+      { name: 'Medium', below: 14 },
+      { name: 'High', below: 20 },
+      { name: 'Severe', below: 1e9 },
+    ],
+  },
+  squads: {
+    size: 5,
+    ticksPerTile: 2,
+    guardRadius: 12,
+    defendRadius: 4,
+    scoutRadius: 8,
+    healPerDay: 0.15,
+    healerHealPerDay: 0.4,
+    fitHp: 0.3,
+    winHpLoss: 0.2,
+    loseHpLoss: 0.4,
   },
 };
 

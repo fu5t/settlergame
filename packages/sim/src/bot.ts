@@ -5,16 +5,24 @@
 //   neglect: builds the economy like 'good' but ignores unrest, sickness and defence:
 //            no guards, healer, well or watchtower, never decides events or clears dens.
 //   greedy: plays like 'good' but keeps tax and work hours at the maximum.
-import type { BuildingType, Realm } from '@game/shared';
+//   stable / thrashing / adaptive: build like 'good' but differ only in how they move people:
+//            stable never rebalances (only puts idle people to work), thrashing swaps
+//            between two plans every 5 days, adaptive rebalances once, at the start of winter.
+//            Used to check that switching costs reward steady planning.
+import type { BuildingType, Headcounts, Realm } from '@game/shared';
+import { jobCapacity } from './assign';
 import { applyCommand, canAfford, findBuildSpot } from './commands';
 import type { EventEffects } from './config';
 import { dayNumber, seasonOf, storageCap, storedNourishment } from './economy';
 import { eventDef, missingForOption } from './events';
-import { defenceOf, denStrength, guardsOnDuty, raidStrength } from './monsters';
+import { denStrength, raidStrength } from './monsters';
+import { squadPower } from './squads';
+import { unlockedGroups, unlockedJobs } from './unlocks';
+import { currentCounts, sharesToHeadcounts } from './workforce';
 import { buildingsOf, housingOf, villagersOf, type World } from './world';
 
-export type BotProfile = 'good' | 'naive' | 'neglect' | 'greedy';
-export const BOT_PROFILES: BotProfile[] = ['good', 'naive', 'neglect', 'greedy'];
+export type BotProfile = 'good' | 'naive' | 'neglect' | 'greedy' | 'stable' | 'thrashing' | 'adaptive';
+export const BOT_PROFILES: BotProfile[] = ['good', 'naive', 'neglect', 'greedy', 'stable', 'thrashing', 'adaptive'];
 
 interface Ctx {
   world: World;
@@ -34,6 +42,9 @@ interface Ctx {
 type Want = [(c: Ctx) => boolean, BuildingType];
 
 const PLANS: Record<BotProfile, Want[]> = {
+  stable: [],
+  thrashing: [],
+  adaptive: [],
   naive: [
     [(c) => c.count('woodcutter') === 0, 'woodcutter'],
     [(c) => c.count('farm') * 3 < c.pop * 0.6, 'farm'],
@@ -47,6 +58,7 @@ const PLANS: Record<BotProfile, Want[]> = {
     [(c) => c.count('farm') < 3, 'farm'],
     [(c) => c.count('quarry') === 0, 'quarry'],
     [(c) => c.count('fishinghut') === 0, 'fishinghut'],
+    [(c) => c.count('watchtower') === 0 && c.careful && c.day > 8, 'watchtower'],
     [(c) => c.free < 4 && !c.underway('house') && c.winterReady, 'house'],
     [(c) => c.count('woodcutter') < 2, 'woodcutter'],
     [(c) => c.count('sawmill') === 0, 'sawmill'],
@@ -55,21 +67,20 @@ const PLANS: Record<BotProfile, Want[]> = {
     [(c) => c.count('granary') === 0, 'granary'],
     [(c) => c.count('mill') === 0, 'mill'],
     [(c) => c.count('bakery') === 0, 'bakery'],
-    [(c) => c.count('watchtower') === 0 && c.careful, 'watchtower'],
     [(c) => c.count('well') === 0 && c.careful, 'well'],
     [(c) => c.count('healer') === 0 && c.careful, 'healer'],
+    [(c) => c.count('granary') < 2 && c.day > 40, 'granary'],
     [(c) => c.count('market') === 0 && c.day > 30, 'market'],
     [(c) => c.count('mine') === 0, 'mine'],
     [(c) => c.count('smelter') === 0, 'smelter'],
     [(c) => c.count('smithy') === 0, 'smithy'],
     [(c) => c.count('fishinghut') < 2, 'fishinghut'],
-    [(c) => c.count('granary') < 2 && c.day > 40, 'granary'],
     [(c) => c.count('farm') * 3 < c.pop * 0.45, 'farm'],
     [(c) => c.count('woodcutter') * 9 < c.pop, 'woodcutter'],
     [(c) => c.count('storehouse') < 2 && c.day > 45, 'storehouse'],
     [(c) => c.count('mill') < 2 && c.pop > 35, 'mill'],
     [(c) => c.count('bakery') < 2 && c.pop > 35, 'bakery'],
-    [(c) => c.count('granary') < 3 && c.pop > 40, 'granary'],
+    [(c) => c.count('granary') < 3 && c.pop > 30 && c.day > 50, 'granary'],
     [(c) => c.count('watchtower') < 2 && c.pop > 35 && c.careful, 'watchtower'],
     [(c) => c.count('healer') < 2 && c.pop > 40 && c.careful, 'healer'],
   ],
@@ -77,6 +88,9 @@ const PLANS: Record<BotProfile, Want[]> = {
 // Same economy plan; 'neglect' skips the safety buildings (see `careful`).
 PLANS.neglect = PLANS.good;
 PLANS.greedy = PLANS.good;
+PLANS.stable = PLANS.good;
+PLANS.thrashing = PLANS.good;
+PLANS.adaptive = PLANS.good;
 
 /** Place at most one building that the realm needs and can afford, and adjust priorities. Returns what it placed. */
 export function botTurn(world: World, realm: Realm, profile: BotProfile = 'good'): BuildingType | null {
@@ -94,7 +108,7 @@ export function botTurn(world: World, realm: Realm, profile: BotProfile = 'good'
     winterReady: true,
     careful: profile !== 'neglect',
   };
-  const economic = profile === 'good' || profile === 'neglect' || profile === 'greedy';
+  const economic = profile !== 'naive';
   if (economic) {
     const s = seasonOf(world);
     const daysToSpring = s.index === 3 ? s.daysLeft : 0;
@@ -103,10 +117,10 @@ export function botTurn(world: World, realm: Realm, profile: BotProfile = 'good'
     c.winterReady = s.index === 0 || storedNourishment(world, realm) > (pop + 6) * Math.max(winterAhead, daysToSpring * 1.15) * 0.8;
     trade(c);
   }
-  if (economic) planPriorities(c);
+  if (economic) planWorkforce(c, profile);
   if (economic && c.careful) {
     decideEvents(c);
-    clearDens(c);
+    commandSquads(c);
   }
   if (economic) setPolicy(c, profile);
   for (const [needed, type] of PLANS[profile]) {
@@ -140,36 +154,23 @@ function trade(c: Ctx): void {
   }
 }
 
-/** The good player shifts people with the seasons: farm hard before winter, craft and cut wood in winter. */
-function planPriorities(c: Ctx): void {
-  if (c.world.tick % c.world.config.time.ticksPerDay !== 0) return;
-  const s = seasonOf(c.world);
-  const p = { ...c.world.config.defaultPriorities };
+/** How a stand-in player moves people between jobs. */
+type Rebalance = 'seasonal' | 'never' | 'every5' | 'winter';
+const REBALANCE: Record<BotProfile, Rebalance> = { good: 'seasonal', neglect: 'seasonal', greedy: 'seasonal', naive: 'never', stable: 'never', thrashing: 'every5', adaptive: 'winter' };
+
+/** The good player's wanted split of workers (shares, not headcounts) for this season. */
+function wantedShares(c: Ctx, season: number): Record<string, number> {
+  const p: Record<string, number> = { food: 50, fishing: 10, wood: 20, stone: 5, mining: 5, herbs: 3, milling: 5, baking: 5, sawing: 5, smelting: 5, smithing: 5, healing: 5, build: 15 };
   const woodFull = (c.realm.stock.wood ?? 0) > storageCap(c.world, c.realm.id, 'wood') * 0.9;
-  if (s.index === 3) {
-    p.food = 8;
-    p.fishing = 25;
-    p.wood = 25;
-    p.milling = 10;
-    p.baking = 10;
-  } else if (s.index === 2) {
-    p.food = 60;
-    p.milling = 10;
-    p.baking = 10;
-  }
+  if (season === 3) Object.assign(p, { food: 8, fishing: 25, wood: 25, milling: 10, baking: 10 });
+  else if (season === 2) Object.assign(p, { food: 60, milling: 10, baking: 10 });
+  if (season === 2) p.wood = 30; // firewood for winter
+  // Food running short: everyone who can fetches food.
+  if (season === 3 && foodDays(c) < 10) Object.assign(p, { fishing: p.fishing! + 25, food: p.food! + 10, sawing: 0, mining: 0, smelting: 0, smithing: 0, herbs: 0 });
+  if ((c.realm.stock.wood ?? 0) < 40 && !woodFull) p.wood = Math.max(p.wood!, 35);
   if (woodFull) p.wood = 5;
-  // Enough guards to beat the strongest raid that could come (careful players only).
-  p.guard = 0;
-  p.healing = c.careful ? 5 : 0;
-  if (c.careful) {
-    // Only from shortly before the first raid can come.
-    const dens = c.world.dens.filter((d) => d.realmId === c.realm.id && d.nextRaidDay - c.day <= 6);
-    const worst = Math.max(0, ...dens.map((d) => raidStrength(c.world, d) + 2));
-    const fromBuildings = defenceOf(c.world, c.realm).buildings;
-    const want = dens.length === 0 ? 0 : Math.min(Math.ceil(c.pop * 0.25), Math.max(1, Math.ceil((worst - fromBuildings) / c.world.config.monsters.guardPower)));
-    const others = Object.entries(p).reduce((s, [k, v]) => (k === 'guard' ? s : s + v), 0);
-    p.guard = want === 0 ? 0 : Math.ceil((want / Math.max(1, c.pop - want)) * others) + 1;
-  }
+  if (!c.careful) p.healing = 0;
+  if ((c.realm.stock.herbs ?? 0) > 20) p.herbs = 0;
   // Only make what is needed: stop crafts whose product is plentiful.
   const st = c.realm.stock;
   if ((st.planks ?? 0) > 40) p.sawing = 0;
@@ -177,7 +178,104 @@ function planPriorities(c: Ctx): void {
   if ((st.metal ?? 0) > 20) p.smelting = 0;
   if ((st.tools ?? 0) > 15) p.smithing = 0;
   if ((st.flour ?? 0) > 60) p.milling = 0;
-  applyCommand(c.world, { type: 'SetPriorities', actor: c.realm.owner, realmId: c.realm.id, priorities: p });
+  return p;
+}
+
+function foodDays(c: Ctx): number {
+  return storedNourishment(c.world, c.realm) / Math.max(1, c.pop * 1.15);
+}
+
+/** Soldiers wanted: enough to beat the strongest raid that is coming (careful players only, once Security is open). */
+function soldiersWanted(c: Ctx): number {
+  if (!c.careful || !unlockedGroups(c.world, c.realm).includes('security')) return 0;
+  const dens = c.world.dens.filter((d) => d.realmId === c.realm.id && c.day >= d.quietUntil);
+  const soon = dens.filter((d) => d.nextRaidDay - c.day <= 8);
+  const already = c.realm.workforce.jobs.guard ?? 0;
+  if (soon.length === 0) return already;
+  const worst = Math.max(...soon.map((d) => raidStrength(c.world, d) + 2));
+  const need = Math.ceil(worst / (c.world.config.monsters.guardPower * 1.05)) + 1;
+  return Math.min(Math.ceil(c.pop * 0.25), Math.max(already, need));
+}
+
+/** Headcounts for the realm: soldiers first, then the shares spread over the rest. */
+function plan(c: Ctx, shares: Record<string, number>, soldiers: number): Headcounts {
+  const cap = jobCapacity(c.world, c.realm, new Map());
+  // Builders: keep a steady crew rather than hiring and firing with each site.
+  cap.build = Infinity;
+  delete cap.guard;
+  const open = new Set(unlockedJobs(c.world, c.realm));
+  for (const j of Object.keys(cap)) if (!open.has(j)) cap[j] = 0;
+  const out = sharesToHeadcounts(shares, c.pop - soldiers, cap);
+  if (soldiers > 0) out.guard = soldiers;
+  return out;
+}
+
+/** Put the plan in place: idle people always fill gaps; whole rebalances follow the profile. */
+function planWorkforce(c: Ctx, profile: BotProfile): void {
+  if (c.world.tick % c.world.config.time.ticksPerDay !== 0) return;
+  const mode = REBALANCE[profile];
+  const s = seasonOf(c.world);
+  const seasonStart = s.daysLeft === c.world.config.seasons.daysPerSeason || c.day === 0;
+  const season = mode === 'never' ? 0 : mode === 'winter' ? (s.index === 3 ? 3 : 0) : s.index;
+  const soldiers = soldiersWanted(c);
+  const shares = wantedShares(c, season);
+  // Thrashing: every other 5 days, shift a block of people from gathering into crafting and building, then back.
+  if (mode === 'every5' && Math.floor(c.day / 5) % 2 === 1) Object.assign(shares, { food: shares.food! - 20, wood: shares.wood! - 5, build: shares.build! + 10, sawing: shares.sawing! + 5, milling: shares.milling! + 5, baking: shares.baking! + 5 });
+  const wanted = plan(c, shares, soldiers);
+  const current = c.realm.workforce.jobs;
+  const cur = currentCounts(c.world, c.realm);
+  const send = (jobs: Headcounts) => {
+    const same = Object.keys({ ...jobs, ...current }).every((j) => (jobs[j] ?? 0) === (current[j] ?? 0));
+    if (!same) applyCommand(c.world, { type: 'SetWorkforce', actor: c.realm.owner, realmId: c.realm.id, jobs });
+  };
+  const full =
+    (mode === 'seasonal' && (seasonStart || s.dayOfSeason === 16 || (s.index === 3 && foodDays(c) < 10 && c.day % 5 === 0))) ||
+    (mode === 'every5' && c.day % 5 === 0) ||
+    (mode === 'winter' && seasonStart && s.index === 3) ||
+    (soldiers !== (current.guard ?? 0)) ||
+    // A new workplace nobody works at yet.
+    Object.entries(wanted).some(([j, n]) => n > 0 && (cur[j] ?? 0) === 0 && j !== 'build');
+  if (full) return send(wanted);
+  // Otherwise only give the idle pool something to do, where the plan has room.
+  const idle = c.pop - Object.values(current).reduce((a, b) => a + b, 0);
+  if (idle <= 0) return;
+  const jobs = { ...current };
+  let left = idle;
+  for (const [j, n] of Object.entries(wanted).sort((a, b) => b[1] - (jobs[b[0]] ?? 0) - (a[1] - (jobs[a[0]] ?? 0)))) {
+    const gap = n - (jobs[j] ?? 0);
+    if (gap <= 0 || left <= 0) continue;
+    const add = Math.min(gap, left);
+    jobs[j] = (jobs[j] ?? 0) + add;
+    left -= add;
+  }
+  send(jobs);
+}
+
+/** Squads guard where the next raid will strike, and clear dens they can beat together. */
+function commandSquads(c: Ctx): void {
+  if (c.world.tick % 60 !== 0 || c.realm.squads.length === 0) return;
+  const cfg = c.world.config;
+  // Leave the soldiers alone while monsters are out.
+  if (c.world.monsters.some((m) => m.realmId === c.realm.id) || c.world.fights.some((f) => f.realmId === c.realm.id)) return;
+  const dens = c.world.dens.filter((d) => d.realmId === c.realm.id && c.day >= d.quietUntil).sort((a, b) => a.nextRaidDay - b.nextRaidDay || a.id - b.id);
+  const free = c.realm.squads.filter((s) => s.state !== 'fighting' && s.order.kind !== 'attack');
+  const power = free.reduce((a, s) => a + squadPower(c.world, s), 0);
+  // Clear a known den when all free squads together clearly beat it and no raid is close.
+  const soonest = dens[0] ? dens[0].nextRaidDay - c.day : 99;
+  const target = dens.find((d) => d.discoveredBy.includes(c.realm.id) && power >= denStrength(c.world, d) * 1.15);
+  if (target && soonest > 2) {
+    applyCommand(c.world, { type: 'ClearDen', actor: c.realm.owner, realmId: c.realm.id, denId: target.id });
+    return;
+  }
+  // Otherwise stand guard where the next warned raid will strike (split between two if both are warned).
+  const warned = dens.filter((d) => d.raidAt);
+  if (warned.length === 0) return;
+  free.forEach((s, i) => {
+    const den = warned[warned.length > 1 && i % 2 === 1 ? 1 : 0]!;
+    const at = den.raidAt!;
+    if (s.order.kind === 'guard' && Math.hypot(s.order.x - at.x, s.order.y - at.y) <= cfg.squads.defendRadius - 1) return;
+    applyCommand(c.world, { type: 'SquadOrder', actor: c.realm.owner, realmId: c.realm.id, squadId: s.id, order: { kind: 'guard', x: at.x, y: at.y } });
+  });
 }
 
 /** Tax, rations and work hours. */
@@ -228,15 +326,5 @@ function decideEvents(c: Ctx): void {
       }
     });
     if (best >= 0) applyCommand(c.world, { type: 'ChooseEvent', actor: c.realm.owner, realmId: c.realm.id, uid: e.uid, option: best });
-  }
-}
-
-/** Attack known dens when the guards are strong enough. */
-function clearDens(c: Ctx): void {
-  if (c.world.tick % c.world.config.time.ticksPerDay !== 0) return;
-  const power = guardsOnDuty(c.world, c.realm).length * c.world.config.monsters.guardPower;
-  for (const den of c.world.dens) {
-    if (den.realmId !== c.realm.id || !den.discoveredBy.includes(c.realm.id) || c.day < den.quietUntil) continue;
-    if (power >= denStrength(c.world, den)) applyCommand(c.world, { type: 'ClearDen', actor: c.realm.owner, realmId: c.realm.id, denId: den.id });
   }
 }

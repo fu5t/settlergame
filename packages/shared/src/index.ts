@@ -12,8 +12,18 @@ export type Stock = Record<ResourceKind, number>;
 /** Job ids come from the game config (food, wood, milling, build, ...). */
 export type JobKind = string;
 
-/** Wanted share of workers per job. Any non-negative numbers; they are normalised. Missing jobs count as 0. */
-export type Priorities = Record<JobKind, number>;
+/** Headcount per job (how many people are assigned to it). Missing jobs count as 0. */
+export type Headcounts = Record<JobKind, number>;
+
+/** A realm's workforce plan: fixed headcounts per job, locks, and where newcomers go. */
+export interface Workforce {
+  /** People assigned to each job. Everyone else is in the idle pool. */
+  jobs: Headcounts;
+  /** Day each group's assignment stops being locked (changing it before then costs extra). */
+  lockedUntil: Record<string, number>;
+  /** New villagers (births, arrivals) join this group automatically; null = idle pool. */
+  autoAssign: string | null;
+}
 
 /** Terrain codes stored in the map. */
 export const Terrain = { Grass: 0, Forest: 1, Rock: 2, Water: 3 } as const;
@@ -56,7 +66,7 @@ export interface Building {
  */
 export type BuildingStatus = 'working' | 'idle' | 'noInput' | 'outputFull' | 'waiting' | 'construction' | 'ok';
 
-export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info' | 'season' | 'trade' | 'coin' | 'unrest' | 'sickness' | 'event' | 'raid' | 'den';
+export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info' | 'season' | 'trade' | 'coin' | 'unrest' | 'sickness' | 'event' | 'raid' | 'den' | 'unlock' | 'squad' | 'work';
 
 export interface LogEntry {
   id: number;
@@ -68,6 +78,8 @@ export interface LogEntry {
   x?: number;
   y?: number;
   buildingId?: number;
+  /** The den it is about (for the Locate button). */
+  denId?: number;
 }
 
 export type VillagerState = 'idle' | 'toWork' | 'working' | 'toStore' | 'toRest' | 'resting';
@@ -103,6 +115,20 @@ export interface Villager {
   batchPaid: boolean;
   /** Ticks of work left in the villager's tool (0 = no tool). */
   tool: number;
+  /** The job this villager is assigned to (the workforce plan), or null when in the idle pool. */
+  role: JobKind | null;
+  /** Proficiency per job group, 0..100. */
+  skill: Record<string, number>;
+  /** Retraining: work is slowed by `penalty` (0..1) on day `penaltyFrom`, recovering fully over `penaltyDays` days. */
+  penalty: number;
+  penaltyFrom: number;
+  penaltyDays: number;
+  /** Squad (soldiers only). */
+  /** The job held before going to the idle pool (moving them on costs retraining from there), or null. */
+  prevRole: JobKind | null;
+  squadId: number | null;
+  /** Soldier health 0..1 (wounded soldiers recover over days). */
+  hp: number;
   /** Days of sickness left (0 = healthy). Sick villagers rest and do not work. */
   sick: number;
   /** On strike today (high unrest). */
@@ -122,7 +148,13 @@ export interface Realm extends RealmExtensions {
   owner: string;
   hutId: number;
   stock: Stock;
-  priorities: Priorities;
+  workforce: Workforce;
+  /** Soldiers' squads. */
+  squads: Squad[];
+  /** Buildings this realm can build (unlocked), for "New: ..." log lines. */
+  unlocked: string[];
+  /** Units of goods produced so far (all kinds), for stats. */
+  produced: number;
   /** Game days in a row the realm ended with no food. */
   daysWithoutFood: number;
   /** Game days of progress toward the next birth. */
@@ -159,6 +191,72 @@ export interface Realm extends RealmExtensions {
   founded: number;
 }
 
+export type SquadOrderKind = 'post' | 'move' | 'attack' | 'guard' | 'scout';
+
+export interface SquadOrder {
+  kind: SquadOrderKind;
+  x: number;
+  y: number;
+  /** Den being attacked. */
+  denId?: number;
+  /** Name of the player who gave it. */
+  by: string;
+  tick: number;
+}
+
+/** Soldiers that move and fight together, under the player's direct orders. */
+export interface Squad {
+  id: number;
+  name: string;
+  order: SquadOrder;
+  /** Where the squad is (its leader's tile). */
+  x: number;
+  y: number;
+  path: Tile[];
+  moveTicks: number;
+  /** marching, holding (at its target), fighting. */
+  state: 'marching' | 'holding' | 'fighting';
+}
+
+/** A monster walking in from its den to raid, or back. */
+export interface Monster {
+  id: number;
+  kind: string;
+  denId: number;
+  realmId: number;
+  x: number;
+  y: number;
+  path: Tile[];
+  moveTicks: number;
+  state: 'marching' | 'fighting' | 'returning';
+  /** The raid this monster belongs to. */
+  raidId: number;
+}
+
+/** A fight in progress, shown over time; its outcome was settled when it began (deterministic). */
+export interface Fight {
+  id: number;
+  kind: 'raid' | 'den';
+  realmId: number;
+  x: number;
+  y: number;
+  start: number;
+  end: number;
+  /** Health of each side at the start and at the end (0..1), for the bars. */
+  attacker: [number, number];
+  defender: [number, number];
+  squadId: number | null;
+  /** Every squad in the fight (den attacks can be made by several squads together). */
+  squadIds: number[];
+  denId: number | null;
+  /** Plain-language outcome, logged when it ends. */
+  result: string;
+  /** Raid fights: the numbers settled when the monsters arrived. */
+  raid?: { raidId: number; strength: number; defence: number; guards: number; buildings: number; warned: boolean; tx: number; ty: number };
+  /** Den fights: whether the squad wins. */
+  win?: boolean;
+}
+
 export interface Policy {
   tax: number;
   rations: number;
@@ -191,11 +289,19 @@ export interface Den {
   nextRaidDay: number;
   /** Cleared: quiet until this day. */
   quietUntil: number;
+  /** Day a warning was given that a raid is gathering (-1 = none yet for the next raid). */
+  warnedFor: number;
+  /** Last raid day, for the den panel. */
+  lastRaidDay: number;
+  /** Where the next raid will strike, chosen when the warning is given (null until then). */
+  raidAt: { x: number; y: number; what: string } | null;
 }
 
 /** A recent raid or fire, for the map. */
 export interface Incident {
-  kind: 'raid' | 'fire' | 'storm';
+  kind: 'raid' | 'fire' | 'storm' | 'warning' | 'loot' | 'order';
+  /** Floating text (loot) or label. */
+  text?: string;
   realmId: number;
   x: number;
   y: number;
@@ -234,6 +340,8 @@ export interface WorldState<C = unknown> {
   harvestHinted: boolean;
   dens: Den[];
   incidents: Incident[];
+  monsters: Monster[];
+  fights: Fight[];
 }
 
 // ---- Commands (what clients ask for; the sim validates and applies them) ----
@@ -248,11 +356,22 @@ export interface PlaceBuildingCommand {
   y: number;
 }
 
-export interface SetPrioritiesCommand {
-  type: 'SetPriorities';
+export interface SetWorkforceCommand {
+  type: 'SetWorkforce';
   actor: string;
   realmId: number;
-  priorities: Priorities;
+  /** Headcount per job. */
+  jobs: Headcounts;
+  /** Group new villagers join (omit to keep, null for the idle pool). */
+  autoAssign?: string | null;
+}
+
+export interface SquadOrderCommand {
+  type: 'SquadOrder';
+  actor: string;
+  realmId: number;
+  squadId: number;
+  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number };
 }
 
 export interface TradeCommand {
@@ -287,7 +406,7 @@ export interface ClearDenCommand {
   denId: number;
 }
 
-export type Command = PlaceBuildingCommand | SetPrioritiesCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand;
+export type Command = PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -296,7 +415,8 @@ export type CommandResult = { ok: true } | { ok: false; error: string };
 /** A command as a client sends it. The server fills in who is acting. */
 export type ClientCommand =
   | Omit<PlaceBuildingCommand, 'actor'>
-  | Omit<SetPrioritiesCommand, 'actor'>
+  | Omit<SetWorkforceCommand, 'actor'>
+  | Omit<SquadOrderCommand, 'actor'>
   | Omit<TradeCommand, 'actor'>
   | Omit<SetPolicyCommand, 'actor'>
   | Omit<ChooseEventCommand, 'actor'>
@@ -323,6 +443,14 @@ export interface VillagerView {
   hasTool: boolean;
   sick: boolean;
   striking: boolean;
+  /** Assigned job (workforce plan), null = idle pool. */
+  role: JobKind | null;
+  /** Proficiency in the current group, 0..100, and work efficiency now (retraining), 0..1. */
+  skill: number;
+  eff: number;
+  squadId: number | null;
+  hp: number;
+  prevRole: JobKind | null;
 }
 
 export interface PlayerView {
@@ -348,6 +476,8 @@ export interface Snapshot {
   dens: Den[];
   /** Raids and fires of the last day. */
   incidents: Incident[];
+  monsters: Monster[];
+  fights: Fight[];
 }
 
 export interface Welcome {

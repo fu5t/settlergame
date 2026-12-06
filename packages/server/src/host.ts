@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ClientCommand, Command, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { addRealm, applyCommand, botTurn, createWorld, restoreWorld, serializeWorld, tick, type GameConfig, type World } from '@game/sim';
+import { addRealm, applyCommand, botTurn, createWorld, efficiency, proficiency, restoreWorld, serializeWorld, tick, type GameConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -163,6 +163,12 @@ export class GameHost {
         hasTool: v.tool > 0,
         sick: v.sick > 0,
         striking: v.striking,
+        role: v.role,
+        skill: Math.round(proficiency(this.world, v)),
+        eff: Math.round(efficiency(this.world, v) * 100) / 100,
+        squadId: v.squadId,
+        hp: v.hp,
+        prevRole: v.prevRole,
       };
     });
     const players: PlayerView[] = this.players.map((p) => ({ playerId: p.id, name: p.name, realmId: p.realmId, online: p.bot ? true : this.online.has(p.id) }));
@@ -178,7 +184,7 @@ export class GameHost {
       log.push(e);
     }
     log.reverse();
-    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players, log, market: this.world.market, harvestQuality: this.world.harvestHinted ? this.world.harvestQuality : null, dens: this.world.dens, incidents: this.world.incidents };
+    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players, log, market: this.world.market, harvestQuality: this.world.harvestHinted ? this.world.harvestQuality : null, dens: this.world.dens, incidents: this.world.incidents, monsters: this.world.monsters.map((m) => ({ ...m, path: m.path.slice(0, 8) })), fights: this.world.fights };
   }
 
   toSave(): HostSave {
