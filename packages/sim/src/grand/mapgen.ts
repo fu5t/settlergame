@@ -369,6 +369,7 @@ export function generateMap(seed: number, cfg: GrandConfig): GeneratedMap {
       devastation: 0,
       fort: 0,
       lair: null,
+      revolt: null,
     });
   }
   const land = provinces.filter((p) => !p.sea);

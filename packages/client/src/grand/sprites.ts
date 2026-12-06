@@ -102,6 +102,15 @@ const GRIDS: Record<string, string[]> = {
     '.b.....b.',
     'b.......b',
   ],
+  rebels: [
+    's.s.s...y.',
+    's.s.s..yry',
+    'sssss...y.',
+    '..b.....b.',
+    '..b.....b.',
+    '..b.....b.',
+    '..b.....b.',
+  ],
   house: [
     '...k...',
     '..krk..',

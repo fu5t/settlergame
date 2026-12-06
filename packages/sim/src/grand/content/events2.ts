@@ -274,6 +274,20 @@ export const EVENTS_2: Record<string, GEventDef> = {
     ],
   }),
 
+  // ---- Rebels at your door (fired when a rising starts in your province) ----
+  revolt_home: E({
+    title: 'Rising in {province}',
+    text: 'Angry crowds with pitchforks and old swords have taken the roads around {village}. They ask you to join them against the {ruler}.',
+    who: 'leader',
+    meanDays: 0,
+    when: { chainOnly: true },
+    options: [
+      { label: 'Stand with the crown', result: 'You bar the gates and send word to the capital. The rebels will remember.', effects: { char: { favour: 10, prestige: -2 } }, ai: 1 },
+      { label: 'Keep your head down', result: 'You feed whoever comes to the door and take no side.', effects: {}, safe: true, ai: 1 },
+      { label: 'Join the rising', result: 'Your banner flies beside theirs. The common folk cheer; the crown is furious.', effects: { char: { favour: -20, prestige: 12 }, unrest: 2 }, ai: 0 },
+    ],
+  }),
+
   // ---- Magic gone wrong ----
   tower_mishap: E({
     title: 'Lights over the mage tower',

@@ -4,7 +4,7 @@
 import type { GrandWorld, Province } from '@game/shared';
 import { devOf, type GrandConfig } from '@game/sim';
 
-export type MapMode = 'political' | 'terrain' | 'peoples' | 'faith' | 'magic' | 'development';
+export type MapMode = 'political' | 'terrain' | 'peoples' | 'faith' | 'magic' | 'development' | 'unrest';
 
 export const MAP_MODES: { id: MapMode; name: string; desc: string }[] = [
   { id: 'political', name: 'Realms', desc: 'Who owns each province. Grey land is wild: monsters and free folk.' },
@@ -13,6 +13,7 @@ export const MAP_MODES: { id: MapMode; name: string; desc: string }[] = [
   { id: 'faith', name: 'Faiths', desc: 'What each province believes.' },
   { id: 'magic', name: 'Magic', desc: 'The strongest school of magic in each province, brighter where it is strong.' },
   { id: 'development', name: 'Wealth', desc: 'Development: how built-up and rich each province is.' },
+  { id: 'unrest', name: 'Unrest', desc: 'How restless each province is. Above 5, rebels may rise; bright red means they already have.' },
 ];
 
 export const RACE_COLORS: Record<string, string> = {
@@ -97,6 +98,12 @@ export function provinceColor(world: GrandWorld, cfg: GrandConfig, p: Province, 
       }
       if (!best) return [58, 58, 64];
       return mix([58, 58, 64], hex(cfg.schools[best]?.color ?? '#aaaaaa'), 0.35 + lvl * 0.2);
+    }
+    case 'unrest': {
+      if (p.owner === null) return [58, 58, 64];
+      if (p.revolt) return [235, 40, 30];
+      const t = Math.max(0, Math.min(1, (p.unrest + 2) / 9));
+      return t < 0.5 ? mix([60, 150, 80], [210, 190, 60], t * 2) : mix([210, 190, 60], [170, 50, 40], (t - 0.5) * 2);
     }
     case 'development': {
       const t = Math.max(0, Math.min(1, (devOf(p) - 3) / 24));

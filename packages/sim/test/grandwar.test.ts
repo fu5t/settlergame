@@ -7,7 +7,7 @@ import { acceptance, baseOpinion, diplomacy } from '../src/grand/diplomacy';
 import { relationOf } from '../src/grand/nations';
 import { spawnPlayer } from '../src/grand/player';
 import { runGrandDays } from '../src/grand/tick';
-import { aiTerms, declareWar, findPath, makePeace, recruit, warProblem } from '../src/grand/war';
+import { aiTerms, declareWar, findPath, makePeace, recruit, revoltsMonth, warProblem } from '../src/grand/war';
 import { createGrandWorld, serializeGrand } from '../src/grand/world';
 
 const cfg = defaultGrandConfig();
@@ -238,5 +238,37 @@ describe('village leaders at war and as counts', () => {
       expect(me.rank).toBe('count');
       expect(w.provinces.filter((p) => p.lord === me.id).length).toBeGreaterThan(1);
     }
+  });
+});
+
+describe('rebels', () => {
+  it('rebels rise from high unrest, stop taxes, and an army can put them down', () => {
+    const w = createGrandWorld(21, cfg);
+    const n = w.nations[0]!;
+    const p = w.provinces.find((x) => x.owner === n.id && x.id !== n.capital)!;
+    for (let i = 0; i < 200 && !p.revolt; i++) {
+      p.unrest = 12;
+      revoltsMonth(w);
+    }
+    expect(p.revolt).toBeTruthy();
+    n.treasury = 500;
+    n.manpower = 30000;
+    for (let i = 0; i < 6; i++) expect(recruit(w, n, 'levy', n.capital).ok).toBe(true);
+    const army = w.armies.find((a) => a.nation === n.id)!;
+    const path = findPath(w, n.id, army.at, p.id);
+    expect(path.length).toBeGreaterThan(0);
+    army.path = path;
+    runGrandDays(w, 200);
+    expect(p.revolt ?? null).toBeNull();
+  });
+
+  it('separatists left alone break free', () => {
+    const w = createGrandWorld(21, cfg);
+    const n = w.nations[0]!;
+    const p = w.provinces.find((x) => x.owner === n.id && x.id !== n.capital)!;
+    p.revolt = { men: 800, since: w.day - cfg.revolt.winMonths * 30, kind: 'separatists' };
+    revoltsMonth(w);
+    expect(p.owner).toBeNull();
+    expect(p.claims).toContain(n.id);
   });
 });

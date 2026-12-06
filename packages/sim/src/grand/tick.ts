@@ -4,7 +4,7 @@ import { buildingsDay } from './actions';
 import { aiThink } from './ai';
 import { diplomacyMonth } from './diplomacy';
 import { eventsDay, eventsMonth } from './events';
-import { armiesDay, lairsYear, warsMonth } from './war';
+import { armiesDay, lairsYear, revoltsMonth, warsMonth } from './war';
 import { charactersYear } from './characters';
 import { nationMonth, provincesYear } from './economy';
 import { factionsMonth, playersMonth } from './player';
@@ -24,6 +24,7 @@ export function grandTick(world: GrandWorld): void {
     factionsMonth(world);
     diplomacyMonth(world);
     warsMonth(world);
+    revoltsMonth(world);
     eventsMonth(world);
   }
   if (world.day % DAYS_PER_YEAR === 0) {

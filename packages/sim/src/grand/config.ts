@@ -302,6 +302,19 @@ export interface GrandConfig {
     /** Gold to settle a cleared wild province. */
     settleCost: number;
   };
+  revolt: {
+    /** Unrest at which rebels may rise, and the monthly chance per point above it. */
+    threshold: number;
+    chancePerUnrest: number;
+    /** Rebels at the start: a base plus men per point of development; monthly growth. */
+    startMen: number;
+    menPerDev: number;
+    growth: number;
+    /** Months until unchecked rebels get what they want. */
+    winMonths: number;
+    /** Days of calm after a rising is crushed. */
+    calmDays: number;
+  };
   war: {
     /** Monthly war score for occupying the war goal, and per battle won. */
     goalScore: number;
@@ -584,6 +597,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     maxRounds: 12,
     settleCost: 40,
   },
+  revolt: { threshold: 5, chancePerUnrest: 0.02, startMen: 600, menPerDev: 90, growth: 0.04, winMonths: 18, calmDays: 720 },
   war: {
     goalScore: 2,
     battleScore: 5,

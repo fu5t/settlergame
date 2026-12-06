@@ -58,6 +58,8 @@ export interface Province {
   fort: number;
   /** Monster lair in an unowned wild province (threat 0 = none). */
   lair: { kind: string; threat: number } | null;
+  /** Rebels holding the province: their numbers, the day they rose, and what they want. */
+  revolt?: { men: number; since: number; kind: 'peasants' | 'separatists' } | null;
 }
 
 export interface Character {

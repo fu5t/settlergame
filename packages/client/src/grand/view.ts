@@ -124,7 +124,7 @@ export class GrandView {
     let html = '';
     switch (this.mode) {
       case 'political':
-        html = sw('#a49e90', 'Capital (castle)', 'sq') + sw('#f2eee2', 'Monster lair (beast)', 'sq') + sw('#a080ff', 'Place of power (crystal)', 'dia') + sw('#5a5a5a', 'Wild land') + sw('#c8402c', 'Your village (house)', 'sq');
+        html = sw('#a49e90', 'Capital (castle)', 'sq') + sw('#f2eee2', 'Monster lair (beast)', 'sq') + sw('#a080ff', 'Place of power (crystal)', 'dia') + sw('#c4c6cc', 'Rebels (pitchfork)', 'sq') + sw('#5a5a5a', 'Wild land') + sw('#c8402c', 'Your village (house)', 'sq');
         break;
       case 'terrain':
         html = [...present((p) => p.terrain)].map((t) => sw(cfg.terrains[t]?.color ?? '#888', cfg.terrains[t]?.name ?? t)).join('');
@@ -140,6 +140,9 @@ export class GrandView {
         break;
       case 'development':
         html = '<span class="lg"><i class="bar"></i>poor → rich</span>';
+        break;
+      case 'unrest':
+        html = `<span class="lg"><i class="bar"></i>restless → calm</span>${sw('#eb281e', 'Rebels hold it')}${sw('#3a3a40', 'Wild land')}`;
         break;
     }
     el.innerHTML = html;
@@ -251,7 +254,7 @@ export class GrandView {
       this.canvas.height = parent.clientHeight;
     }
     // Repaint the map only when what it shows has changed.
-    const key = this.mode + '|' + world.provinces.map((p) => (this.mode === 'development' ? devOf(p) : this.mode === 'political' ? `${p.owner}/${p.controller}` : this.mode === 'faith' ? p.religion : this.mode === 'peoples' ? p.sub : 0)).join(',');
+    const key = this.mode + '|' + world.provinces.map((p) => (this.mode === 'development' ? devOf(p) : this.mode === 'political' ? `${p.owner}/${p.controller}` : this.mode === 'faith' ? p.religion : this.mode === 'peoples' ? p.sub : this.mode === 'unrest' ? `${Math.round(p.unrest)}${p.revolt ? 'r' : ''}` : 0)).join(',');
     if (key !== this.baseKey) {
       this.base = paintMap(world, this.cfg, this.mode);
       this.baseKey = key;
@@ -336,6 +339,7 @@ export class GrandView {
         const big = p.lair.threat >= 8 && sc < 3 ? sc + 1 : sc;
         drawSprite(g, LAIR_SPRITE[p.lair.kind] ?? 'skull', sx(p.cx), sy(p.cy), big);
       }
+      if (p.revolt) drawSprite(g, 'rebels', sx(p.cx) - 6 * sc, sy(p.cy) + 2 * sc, sc + (Math.floor(now / 400) % 2));
     }
     this.drawArmies(g, sx, sy, m, now);
     const me = this.me();
@@ -571,6 +575,7 @@ export class GrandView {
       `Wealth ${devOf(p)} <span class="muted">(tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man})</span> · ${esc(cfg.goods[p.good]?.name ?? p.good)}`,
     ];
     if (p.lair) lines.push(`<span class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}: threat ${p.lair.threat}</span>`);
+    if (p.revolt) lines.push(`<span class="bad">Rebels hold it: ${p.revolt.men} ${p.revolt.kind === 'separatists' ? 'separatists' : 'angry peasants'}</span>`);
     for (const a of w.armies.filter((x) => x.at === p.id)) lines.push(`<span class="dot" style="background:${w.nations[a.nation]!.color}"></span> ${esc(a.name)}: ${armyMen(a)} men${a.battle !== null ? ' <span class="bad">in battle</span>' : a.siege ? ` besieging (${Math.round((a.siege.progress / a.siege.days) * 100)}%)` : a.retreating ? ' retreating' : ''}`);
     if (p.controller !== null && p.controller !== p.owner) lines.push(`<span class="bad">Occupied by ${esc(w.nations[p.controller]?.name ?? '?')}</span>`);
     if (p.site) lines.push(`<span style="color:#c9a0ff">${esc(cfg.wonders[p.site]?.name ?? p.site)}</span>`);
@@ -1069,7 +1074,7 @@ export class GrandView {
         p.unrest > 0 ? `<div class="small ${p.unrest > 5 ? 'bad' : ''}">Unrest ${num(p.unrest)}</div>` : ''
       }${p.devastation > 0 ? `<div class="small bad">Devastation ${Math.round(p.devastation)}</div>` : ''}${magic ? `<div class="small">Magic: ${magic}</div>` : ''}${
         p.site ? `<div class="gcard"><b style="color:#c9a0ff">${esc(cfg.wonders[p.site]?.name ?? p.site)}</b><div class="muted small">${esc(cfg.wonders[p.site]?.desc ?? '')}</div></div>` : ''
-      }${p.lair ? `<div class="den"><b class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}</b> <span class="small">threat ${p.lair.threat}</span><div class="rows">${esc(cfg.lairs[p.lair.kind]?.monsters ?? '')} live here.</div></div>` : ''}</section>`,
+      }${p.revolt ? `<div class="den"><b class="bad">Rising: ${p.revolt.men} rebels</b><div class="rows">${p.revolt.kind === 'separatists' ? 'Its people want to rule themselves. Left alone for a year and a half, they break free.' : 'Peasants angry at taxes and lords. Left alone for a year and a half, they force the crown to give way.'} No taxes or soldiers come from here while they hold it. Send an army to put them down.</div></div>` : ''}${p.lair ? `<div class="den"><b class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}</b> <span class="small">threat ${p.lair.threat}</span><div class="rows">${esc(cfg.lairs[p.lair.kind]?.monsters ?? '')} live here.</div></div>` : ''}</section>`,
     );
     const built = p.buildings.map((b) => `<span class="chip" title="${esc(cfg.buildings[b]?.desc ?? '')}">${esc(cfg.buildings[b]?.name ?? b)}</span>`).join(' ');
     parts.push(`<section><h3>Buildings</h3>${built || '<span class="muted small">None.</span>'}${p.building ? `<div class="small">Building ${esc(cfg.buildings[p.building.type]?.name ?? p.building.type)}: ${Math.max(0, p.building.done - w.day)} days left</div>` : ''}</section>`);

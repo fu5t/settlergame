@@ -57,11 +57,11 @@ export function provinceIncome(world: GrandWorld, nation: Nation, p: Province, m
   const foreignTax = foreign ? e.foreignRaceTax * (1 - Math.max(0, tol)) : 0;
   const faithTax = heretic ? e.foreignFaithTax * (1 - Math.max(0, tol)) : 0;
   const wear = 1 - p.devastation / 100;
-  const occupied = p.controller !== null && p.controller !== p.owner;
+  const occupied = (p.controller !== null && p.controller !== p.owner) || !!p.revolt;
   const tax = occupied ? 0 : p.dev.tax * e.taxPerDev * (1 + mod(mods, 'taxEff') + localMod(world, p, 'localTax')) * control * wear * (1 - foreignTax - faithTax);
   const price = cfg.goods[p.good]?.price ?? 2;
   const prod = occupied ? 0 : p.dev.prod * e.prodPerDev * price * (1 + mod(mods, 'prodEff') + localMod(world, p, 'localProd')) * control * wear;
-  const men = p.dev.man * e.menPerDev * (1 + mod(mods, 'manpower') + localMod(world, p, 'localMan')) * (foreign ? 0.6 : 1);
+  const men = p.revolt ? 0 : p.dev.man * e.menPerDev * (1 + mod(mods, 'manpower') + localMod(world, p, 'localMan')) * (foreign ? 0.6 : 1);
   // Unrest: strangers and heretics (unless tolerated), distance, the nation's troubles; buildings calm it.
   const unrest =
     (foreign ? 2 * (1 - tol) : 0) +

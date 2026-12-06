@@ -7,6 +7,7 @@ import type { UnitDef } from './content/units';
 import { alliesOf, atWar, atWarWith } from './diplomacy';
 import { neighboursOf, relationOf } from './nations';
 import { mod, modsToday } from './mods';
+import { fireEvent } from './events';
 import { cfgOf, charOf, devOf, glog, grandInt, grandRandom } from './world';
 
 // ---- Basics ----
@@ -152,7 +153,7 @@ export function recruit(world: GrandWorld, n: Nation, unit: string, province: nu
   let army = world.armies.find((a) => a.nation === n.id && a.at === province && !a.battle && !a.path.length && !a.retreating);
   if (!army) {
     const count = armiesOf(world, n.id).length;
-    army = { id: world.nextId++, nation: n.id, name: `${['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'][count] ?? 'New'} Host of ${n.adjective}`, at: province, path: [], progress: 0, regiments: [], general: bestGeneral(world, n), siege: null, battle: null, stance: 'aggressive', retreating: false };
+    army = { id: world.nextId++, nation: n.id, name: `${['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'][count] ?? 'New'} ${n.adjective} Host`, at: province, path: [], progress: 0, regiments: [], general: bestGeneral(world, n), siege: null, battle: null, stance: 'aggressive', retreating: false };
     world.armies.push(army);
   }
   army.regiments.push(reg);
@@ -534,6 +535,86 @@ function fightLair(world: GrandWorld, a: Army, p: Province): void {
   if (!a.regiments.length) world.armies = world.armies.filter((x) => x.id !== a.id);
 }
 
+// ---- Rebels ----
+
+/** How strong a rising is, on the same scale as armyPower (rebels fight like levies). */
+export function rebelPower(p: Province): number {
+  return p.revolt ? (p.revolt.men / 1000) * 1.7 : 0;
+}
+
+/** Rebels rise where unrest runs high, grow while left alone, and win if nobody comes. */
+export function revoltsMonth(world: GrandWorld): void {
+  const cfg = cfgOf(world);
+  const rc = cfg.revolt;
+  for (const p of world.provinces) {
+    if (p.owner === null) {
+      p.revolt = null;
+      continue;
+    }
+    const n = world.nations[p.owner]!;
+    if (p.revolt) {
+      p.revolt.men = Math.round(p.revolt.men * (1 + rc.growth));
+      p.devastation = Math.min(100, p.devastation + 2);
+      if (world.day - p.revolt.since >= rc.winMonths * 30) rebelsWin(world, n, p);
+      continue;
+    }
+    if (p.unrest < rc.threshold || (p.controller !== null && p.controller !== p.owner)) continue;
+    if ((n.flags[`calm_${p.id}`] ?? 0) > world.day) continue;
+    if (grandRandom(world) >= (p.unrest - rc.threshold + 1) * rc.chancePerUnrest) continue;
+    const kind = p.race !== n.race || p.religion !== n.religion ? 'separatists' : 'peasants';
+    p.revolt = { men: Math.round(rc.startMen + devOf(p) * rc.menPerDev), since: world.day, kind };
+    glog(world, n.id, 'revolt', kind === 'separatists' ? `${p.name} rises against ${n.name}: its people want to rule themselves (${p.revolt.men} rebels).` : `Peasants rise in ${p.name}, angry at ${n.name}'s lords and taxes (${p.revolt.men} rebels).`, p.id);
+    // Village leaders living there must choose a side.
+    for (const c of world.characters) if (c.player && c.alive && c.village?.province === p.id && c.nation === n.id) fireEvent(world, 'revolt_home', n, p.id, c.id);
+  }
+}
+
+/** Unchecked rebels get their way: separatists break free, peasants force concessions. */
+function rebelsWin(world: GrandWorld, n: Nation, p: Province): void {
+  const kind = p.revolt?.kind;
+  p.revolt = null;
+  p.unrest = 0;
+  n.flags[`calm_${p.id}`] = world.day + cfgOf(world).revolt.calmDays;
+  const hasPlayer = world.characters.some((c) => c.player && c.village?.province === p.id);
+  if (kind === 'separatists' && p.id !== n.capital && !hasPlayer) {
+    p.owner = null;
+    p.controller = null;
+    if (!p.claims.includes(n.id)) p.claims.push(n.id);
+    glog(world, n.id, 'revolt', `${p.name} breaks free of ${n.name}. Its people now rule themselves.`, p.id);
+    return;
+  }
+  n.stability = Math.max(-3, n.stability - 1);
+  n.authority = Math.max(0, n.authority - 30);
+  n.policies.centralisation = Math.max(-100, (n.policies.centralisation ?? 0) - 5);
+  glog(world, n.id, 'revolt', `The rebels of ${p.name} force ${n.name} to give way: lower taxes and fewer royal officials.`, p.id);
+}
+
+/** An army of the realm marches in to put the rising down. */
+function fightRevolt(world: GrandWorld, a: Army, p: Province): void {
+  const cfg = cfgOf(world);
+  if (!p.revolt) return;
+  const n = world.nations[a.nation]!;
+  const count = Math.max(1, Math.round(p.revolt.men / 1000));
+  const per = Math.round(p.revolt.men / count);
+  const rebels: Regiment[] = Array.from({ length: count }, (_, i) => ({ id: -100 - i, unit: 'levy', men: per, morale: 1, xp: 10 }));
+  const mine: BattleSide = { regs: a.regiments, mil: charOf(world, a.general)?.mil ?? 0, defending: false, routed: new Set(a.regiments.filter((r) => r.morale <= 0.01).map((r) => r.id)), lost: 0, mods: battleMods(world, a.nation) };
+  const them: BattleSide = { regs: rebels, mil: 1, defending: true, routed: new Set(), lost: 0 };
+  const res = fightOut(cfg, [mine, them], p.terrain, () => grandRandom(world), [n.adjective, 'rebel']);
+  a.regiments = a.regiments.filter((r) => r.men >= 50);
+  if (res.winner === 0) {
+    glog(world, n.id, 'revolt', `${a.name} crushes the rising in ${p.name} (${mine.lost} men lost).`, p.id);
+    p.revolt = null;
+    p.unrest = Math.max(0, p.unrest - 3);
+    n.flags[`calm_${p.id}`] = world.day + cfg.revolt.calmDays;
+    for (const r of a.regiments) r.xp = Math.min(100, r.xp + 4);
+  } else {
+    p.revolt.men = Math.max(200, rebels.reduce((s, r) => s + r.men, 0));
+    glog(world, n.id, 'revolt', `${a.name} is beaten by the rebels of ${p.name}, losing ${mine.lost} men.`, p.id);
+    retreat(world, a);
+  }
+  if (!a.regiments.length) world.armies = world.armies.filter((x) => x.id !== a.id);
+}
+
 function siegeDay(world: GrandWorld, a: Army): void {
   const cfg = cfgOf(world).army;
   const p = world.provinces[a.at]!;
@@ -582,10 +663,16 @@ export function armiesDay(world: GrandWorld): void {
           fightLair(world, a, next);
           continue;
         }
+        if (next.revolt && next.owner === a.nation && !a.retreating) {
+          fightRevolt(world, a, next);
+          continue;
+        }
         if (!a.retreating && hostileArmiesAt(world, a.nation, a.at).some((h) => !h.retreating)) startBattle(world, a, a.at);
       }
     } else {
-      if (!a.retreating && hostileArmiesAt(world, a.nation, a.at).some((h) => !h.retreating)) startBattle(world, a, a.at);
+      const here = world.provinces[a.at]!;
+      if (here.revolt && here.owner === a.nation && !a.retreating) fightRevolt(world, a, here);
+      else if (!a.retreating && hostileArmiesAt(world, a.nation, a.at).some((h) => !h.retreating)) startBattle(world, a, a.at);
       else siegeDay(world, a);
     }
     const recover = 1 + mod(modsToday(world, world.nations[a.nation]!), 'recover');
@@ -730,7 +817,7 @@ export function aiWar(world: GrandWorld, n: Nation): void {
       }
       if (a.siege) continue;
       // Retake our own land, then take theirs: the war goal first.
-      const lost = world.provinces.filter((p) => p.owner === n.id && p.controller !== null && enemies.has(p.controller));
+      const lost = world.provinces.filter((p) => p.owner === n.id && ((p.controller !== null && enemies.has(p.controller)) || (p.revolt && rebelPower(p) * 1.3 < mePow)));
       const goals = wars.map((w) => w.goal.province).filter((id): id is number => id !== null).map((id) => world.provinces[id]!).filter((p) => p.owner !== null && enemies.has(controllerOf(p)!));
       const theirs = world.provinces.filter((p) => p.owner !== null && enemies.has(p.owner) && enemies.has(controllerOf(p)!));
       const near = (list: Province[]) => list.sort((x, y) => Math.hypot(x.cx - world.provinces[a.at]!.cx, x.cy - world.provinces[a.at]!.cy) - Math.hypot(y.cx - world.provinces[a.at]!.cx, y.cy - world.provinces[a.at]!.cy));
@@ -738,10 +825,13 @@ export function aiWar(world: GrandWorld, n: Nation): void {
     }
     return;
   }
-  // At peace: hunt lairs near home, settle cleared land, otherwise wait at the capital.
+  // At peace: put down risings, hunt lairs near home, settle cleared land, otherwise wait at the capital.
+  const risings = world.provinces.filter((p) => p.owner === n.id && p.revolt);
   for (const a of armies) {
     if (a.path.length) continue;
     const mePow = armyPower(world, a);
+    const rising = risings.find((p) => rebelPower(p) * 1.3 < mePow);
+    if (rising && sendTo(world, a, rising.id)) continue;
     const lair = world.provinces
       .filter((p) => p.lair && p.owner === null && p.neighbors.some((id) => world.provinces[id]!.owner === n.id) && p.lair.threat * 1.1 < mePow)
       .sort((x, y) => x.lair!.threat - y.lair!.threat)[0];
