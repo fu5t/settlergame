@@ -1,5 +1,6 @@
 // Sickness: people fall ill more often when crowded, poorly fed, cold, overworked
 // or in winter. The sick rest instead of working and may die; a Healer treats them.
+import { averageOf } from './peoples';
 import type { Realm } from '@game/shared';
 import { seasonOf, shouldWarn } from './economy';
 import { log } from './log';
@@ -20,6 +21,7 @@ export function sicknessRisk(world: World, realm: Realm, coldToday: boolean): { 
     m *= factor;
     if (factor >= 1.25) reasons.push(why);
   };
+  m *= averageOf(world, realm, (p) => p.frailty);
   note(pop >= housingOf(world, realm.id) ? cfg.crowded : 1, 'crowded housing');
   note(at(cfg.variety, realm.foodVariety), 'little variety in food');
   note(at(cfg.season, seasonOf(world).index), 'winter');

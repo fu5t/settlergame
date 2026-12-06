@@ -142,6 +142,11 @@
       #join h1 { margin: 0; color: var(--accent); font-size: 22px; letter-spacing: 2px; }
       #join input { font: inherit; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
       #join .error { color: var(--bad); min-height: 1em; }
+      #join form { width: 440px; }
+      .chip { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; cursor: help; }
+      #join-peoples { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+      #join-peoples button { padding: 6px 2px; font-size: 11px; }
+      #join-people-desc { min-height: 4.2em; font-size: 12px; }
       .hidden { display: none !important; }
     </style>
   </head>
@@ -151,6 +156,9 @@
         <h1>UNTITLED</h1>
         <div class="muted">Settlement prototype. You start with a hut and 20 villagers.</div>
         <input id="join-name" maxlength="24" placeholder="Your realm's name" autocomplete="off" />
+        <div class="muted small">Your founding people (others may join later):</div>
+        <div id="join-peoples"></div>
+        <div id="join-people-desc" class="muted"></div>
         <button type="submit" class="on">Play</button>
         <div id="join-error" class="error"></div>
         <div id="join-status" class="muted small">Connecting...</div>

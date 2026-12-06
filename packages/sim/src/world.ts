@@ -12,7 +12,7 @@ import { random } from './rng';
 export type World = WorldState<GameConfig>;
 
 /** Save format version. Bump it and add a step to migrateWorld whenever the world's shape changes. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export function createWorld(seed: number, config: GameConfig): World {
   const terrain = generateTerrain(seed, config);
@@ -83,6 +83,9 @@ function newRealmM7(config: GameConfig, day: number): Pick<Realm, 'unrest' | 'un
 export interface NewRealm {
   owner: string;
   name: string;
+  /** Founding race (config.peoples.kinds key) and subrace; defaults from config. */
+  people?: string;
+  sub?: string;
 }
 
 /** Add a realm: one hut and the starting villagers and stockpile. Returns the realm. */
@@ -114,7 +117,12 @@ export function addRealm(world: World, player: NewRealm): Realm {
     ...newRealmM7(config, Math.floor(world.tick / config.time.ticksPerDay)),
     faction: null,
     agents: [],
+    founders: player.people && config.peoples.kinds[player.people] ? player.people : config.peoples.default,
+    foundersSub: '',
+    familiarity: 1,
   };
+  const race = config.peoples.kinds[realm.founders]!;
+  realm.foundersSub = player.sub && race.subraces[player.sub] ? player.sub : Object.keys(race.subraces)[0]!;
   world.realms.push(realm);
   for (let i = 0; i < config.start.villagers; i++) spawnVillager(world, realm, false);
   reconcile(world, realm);
@@ -124,7 +132,7 @@ export function addRealm(world: World, player: NewRealm): Realm {
 }
 
 /** A new villager standing near the realm's hut. Newcomers join the idle pool or the auto-assign group. */
-export function spawnVillager(world: World, realm: Realm, newcomer = true): Villager {
+export function spawnVillager(world: World, realm: Realm, newcomer = true, people?: string, sub?: string): Villager {
   const hut = hutOf(world, realm);
   const spots = tilesWithin(world, hut.x, hut.y, 2).filter((t) => isWalkable(world, t.x, t.y));
   const spot = spots[Math.floor(random(world) * spots.length)] ?? hut;
@@ -154,6 +162,9 @@ export function spawnVillager(world: World, realm: Realm, newcomer = true): Vill
     prevRole: null,
     squadId: null,
     hp: 1,
+    people: people ?? realm.founders,
+    sub: sub ?? (people && people !== realm.founders ? Object.keys(world.config.peoples.kinds[people]?.subraces ?? {})[0] ?? '' : realm.foundersSub),
+    looks: (world.nextId * 7919) % 1000,
   };
   world.villagers.push(villager);
   if (newcomer) welcomeNewcomer(world, realm, villager);
@@ -321,6 +332,21 @@ export function migrateWorld(world: World): World {
       r.unlocked = unlockedAll(world, r);
     }
     world.version = 5;
+  }
+  if (world.version === 5) {
+    // Peoples: everyone so far is human; looks picked from the villager id (no random draws in a migration).
+    const w = world as unknown as { villagers: { id: number; people?: string; sub?: string; looks?: number }[]; realms: { founders?: string; foundersSub?: string; familiarity?: number }[] };
+    for (const v of w.villagers) {
+      v.people ??= 'humans';
+      v.sub ??= 'lowlanders';
+      v.looks ??= (v.id * 7919) % 1000;
+    }
+    for (const r of w.realms) {
+      r.founders ??= 'humans';
+      r.foundersSub ??= 'lowlanders';
+      r.familiarity ??= 1;
+    }
+    world.version = 6;
   }
   if (world.version !== SAVE_VERSION) {
     throw new Error(`Save version ${world.version} is not supported (expected ${SAVE_VERSION}).`);

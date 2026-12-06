@@ -1,5 +1,6 @@
 // The simulation: pure game logic. No networking, no rendering, no clock.
-export { DEFAULT_CONFIG, defaultConfig, resourceIds, jobIds, edibleIds, isFlammable, type GameConfig, type BuildingDef, type ResourceDef, type JobDef, type EventDef, type EventOption } from './config';
+export { DEFAULT_CONFIG, defaultConfig, resourceIds, jobIds, edibleIds, isFlammable, type GameConfig, type BuildingDef, type ResourceDef, type JobDef, type EventDef, type EventOption, type PeopleDef } from './config';
+export { averageOf, cohesion, mixText, peopleDef, peopleLearning, peopleMix, strangersUnrest } from './peoples';
 export { createWorld, addRealm, spawnVillager, addBuilding, migrateWorld, SAVE_VERSION, fullStock, serializeWorld, restoreWorld, getRealm, villagersOf, buildingsOf, housingOf, hutOf, type World, type NewRealm } from './world';
 export { applyCommand, findBuildSpot, placementProblem, canAfford, missingForCost, costText } from './commands';
 export { tick, runTicks } from './tick';

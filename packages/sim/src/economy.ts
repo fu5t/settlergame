@@ -1,5 +1,6 @@
 // Economy rules: seasons, storage limits, eating, spoilage, firewood, coin upkeep,
 // tools and work speed. All numbers come from the config.
+import { averageOf } from './peoples';
 import type { Realm, Villager } from '@game/shared';
 import { edibleIds, resourceIds, type SeasonCurve, type StorageClass } from './config';
 import { log } from './log';
@@ -59,7 +60,8 @@ export function storedNourishment(world: World, realm: Realm): number {
 export function dailyFoodNeed(world: World, people: number, realm?: Realm): number {
   const s = seasonOf(world);
   const rations = realm ? (world.config.policy.rations.eat[realm.policy.rations] ?? 1) : 1;
-  return people * world.config.food.eatPerVillagerPerDay * (world.config.seasons.eatMultiplier[s.index] ?? 1) * rations;
+  const appetite = realm ? averageOf(world, realm, (p) => p.appetite) : 1;
+  return people * appetite * world.config.food.eatPerVillagerPerDay * (world.config.seasons.eatMultiplier[s.index] ?? 1) * rations;
 }
 
 /**
@@ -98,7 +100,7 @@ export function spoil(world: World, realm: Realm): void {
 
 /** Firewood burned per day (mostly in winter). Returns the shortfall. */
 export function burnFuel(world: World, realm: Realm, people: number): number {
-  const need = people * (world.config.seasons.fuelPerVillager[seasonOf(world).index] ?? 0);
+  const need = people * averageOf(world, realm, (p) => p.cold) * (world.config.seasons.fuelPerVillager[seasonOf(world).index] ?? 0);
   const have = realm.stock.wood ?? 0;
   const used = Math.min(need, have);
   realm.stock.wood = have - used;

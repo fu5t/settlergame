@@ -95,3 +95,28 @@ export function costText(cost: { penalty: number; days: number; keep: number }, 
   if (cost.penalty <= 0) return 'no retraining needed';
   return `works at ${Math.round((1 - cost.penalty) * 100)}% speed, back to full over ${cost.days} days${sameGroup ? ', keeps their skill' : `, keeps ${Math.round(cost.keep * 100)}% of their old skill`}`;
 }
+
+/** Plain-language strengths and weaknesses of a people, from its numbers. */
+export function peopleTraits(c: GameConfig, id: string): string {
+  const p = c.peoples.kinds[id];
+  if (!p) return '';
+  const pct = (m: number) => `${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
+  const good: string[] = [];
+  const bad: string[] = [];
+  const add = (m: number, label: string) => {
+    if (m > 1.001) good.push(`${label} ${pct(m)}`);
+    else if (m < 0.999) bad.push(`${label} ${pct(m)}`);
+  };
+  for (const [job, m] of Object.entries(p.work)) add(m, c.jobs[job]?.name ?? job);
+  add(p.might, 'fighting');
+  add(p.growth, 'births');
+  const less = (m: number, what: string) => {
+    if (m < 0.999) good.push(`${what} ${Math.round((1 - m) * 100)}% less`);
+    else if (m > 1.001) bad.push(`${what} ${Math.round((m - 1) * 100)}% more`);
+  };
+  less(p.appetite, 'eat');
+  less(p.cold, 'need firewood');
+  less(p.frailty, 'fall sick');
+  for (const [school, m] of Object.entries(p.learning)) add(m, `${school} learning`);
+  return `${p.name}: ${p.desc}${good.length ? ` Better: ${good.join(', ')}.` : ''}${bad.length ? ` Worse: ${bad.join(', ')}.` : ''}`;
+}

@@ -30,11 +30,12 @@ import {
   type EventOption,
   type GameConfig,
   type World,
+  defaultConfig,
 } from '@game/sim';
 import { connectLocal, connectWebSocket, resetLocal, type Connection } from './connection';
-import { along, drawWorld, paintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
+import { along, drawWorld, setPeopleLooks, paintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
 import { SpeedControl } from './speed';
-import { applyStep, buildCategories, costText as retrainText, lockedCount, openJobs, TAB_INFO, tabForLog, TABS, type Tab } from './ui';
+import { applyStep, buildCategories, costText as retrainText, lockedCount, openJobs, peopleTraits, TAB_INFO, tabForLog, TABS, type Tab } from './ui';
 
 declare const __STANDALONE__: boolean;
 const standalone = __STANDALONE__ || new URLSearchParams(location.search).has('local');
@@ -98,6 +99,21 @@ conn.onStatus((s) => {
     welcome = null;
   }
 });
+let joinPeople = defaultConfig().peoples.default;
+function renderJoinPeoples(): void {
+  const kinds = defaultConfig().peoples.kinds;
+  $('join-peoples').innerHTML = Object.entries(kinds)
+    .map(([id, p]) => `<button type="button" data-people="${id}" class="${id === joinPeople ? 'on' : ''}">${p.name}</button>`)
+    .join('');
+  $('join-people-desc').textContent = kinds[joinPeople]?.desc ?? '';
+}
+$('join-peoples').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-people]');
+  if (!b) return;
+  joinPeople = b.dataset.people!;
+  renderJoinPeoples();
+});
+renderJoinPeoples();
 $('join-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = $<HTMLInputElement>('join-name').value.trim();
@@ -105,7 +121,7 @@ $('join-form').addEventListener('submit', (e) => {
     $('join-error').textContent = 'Pick a name for your realm.';
     return;
   }
-  conn.send({ t: 'join', name });
+  conn.send({ t: 'join', name, people: joinPeople });
 });
 
 conn.onMessage((msg: ServerMessage) => {
@@ -113,6 +129,7 @@ conn.onMessage((msg: ServerMessage) => {
     case 'welcome':
       welcome = msg;
       config = msg.config as GameConfig;
+      setPeopleLooks(Object.fromEntries(Object.entries(config.peoples.kinds).map(([k, p]) => [k, p.look])));
       for (const [r, def] of Object.entries(config.resources)) RESOURCE_COLORS[r] = def.color;
       store?.setItem(tokenKey, msg.token);
       terrainImage = paintTerrain(msg.width, msg.height, msg.terrain);
@@ -531,7 +548,7 @@ function renderPeople(world: World, realm: Realm) {
   const jobs = jobsNow(realm);
   const day = Math.floor(snap!.tick / c.time.ticksPerDay);
   const idle = people.filter((v) => v.role === null).length;
-  const key = `${JSON.stringify(jobs)}|${idle}|${people.length}|${realm.unlocked.length}|${day}|${[...openGroups].join(',')}|${realm.workforce.autoAssign}|${people.map((v) => `${v.role}${v.job}${v.skill}${v.eff}`).join('')}`;
+  const key = `${JSON.stringify(jobs)}|${idle}|${people.length}|${Math.round(realm.familiarity * 100)}|${people.map((v) => v.people[0]).join('')}|${realm.unlocked.length}|${day}|${[...openGroups].join(',')}|${realm.workforce.autoAssign}|${people.map((v) => `${v.role}${v.job}${v.skill}${v.eff}`).join('')}`;
   if (key === peopleKey) return;
   peopleKey = key;
   const total = (g: string) => (c.workforce.groups[g]?.jobs ?? []).reduce((s, j) => s + (jobs[j] ?? 0), 0);
@@ -572,7 +589,19 @@ function renderPeople(world: World, realm: Realm) {
     })
     .join('');
   const auto = realm.workforce.autoAssign;
+  const mix = new Map<string, number>();
+  for (const v of people) mix.set(v.people, (mix.get(v.people) ?? 0) + 1);
+  const mixHtml = [...mix.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, n]) => `<span class="chip" title="${escapeHtml(peopleTraits(c, id))}">${n} ${c.peoples.kinds[id]?.name ?? id}</span>`)
+    .join(' ');
+  const strangers = realm.unrestParts.strangers ?? 0;
   $('people').innerHTML =
+    `<div class="peoples" style="margin-bottom:8px"><div><b>Peoples</b> ${mixHtml}</div>` +
+    (mix.size > 1
+      ? `<div class="small muted" title="A mixed village learns from every people in it, but strangers grumble until they get used to each other (familiarity grows every day).">Getting used to each other: ${Math.round(realm.familiarity * 100)}%${strangers >= 0.5 ? ` · unrest +${strangers.toFixed(0)} from strangers` : ''}</div>`
+      : `<div class="small muted" title="A village of one people learns a little faster (close-knit). Migrant bands of other peoples sometimes ask to join: they bring their own strengths.">One people: close-knit, learns a little faster.</div>`) +
+    `</div>` +
     `<div style="margin-bottom:8px">Idle pool: <b>${idle}</b> <span class="muted small">${idle ? 'waiting for a job: press + somewhere' : 'everyone has a job'}</span></div>` +
     rows +
     `<label class="small" title="Where newborns and newcomers go.">New villagers join: <select id="autoassign">${[`<option value=""${auto === null ? ' selected' : ''}>the idle pool</option>`, ...groups.map((g) => `<option value="${g.group}"${auto === g.group ? ' selected' : ''}>${c.workforce.groups[g.group]!.name}</option>`)].join('')}</select></label>` +

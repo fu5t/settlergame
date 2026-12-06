@@ -4,6 +4,9 @@
 // adding data here, not changing rules code. Values that differ from the brief
 // or roadmap are marked "CHANGED" with a reason.
 
+import { migrantEvents, PEOPLES, type PeoplesConfig } from './content/peoples';
+export type { PeopleDef, PeoplesConfig, PeopleTraits, SubraceDef } from './content/peoples';
+
 export type TerrainName = 'grass' | 'forest' | 'rock' | 'water';
 /** Where a building must be: near forest/rock, or next to water. */
 export type NearbyRule = 'forest' | 'rock' | 'water' | null;
@@ -97,6 +100,8 @@ export interface EventEffects {
   threat?: number;
   /** Share of food and goods stolen, made smaller by guards. */
   steal?: number;
+  /** A band of another people joins (count may be a range filled at random). */
+  joinPeople?: { people: string; sub?: string; count: number };
 }
 
 export interface EventOption {
@@ -134,6 +139,8 @@ export interface EventDef {
     chainOnly?: boolean;
     /** At most once per realm. */
     once?: boolean;
+    /** Only for migrant bands: rolled more often when the realm is near this terrain. */
+    nearTerrain?: string;
   };
   /** Weight multipliers: per flammable (wood-built) building, and when a building type is built. */
   weightMods?: { perFlammable?: number; ifBuilt?: Record<string, number> };
@@ -152,6 +159,7 @@ export interface DenKind {
 }
 
 export interface GameConfig {
+  peoples: PeoplesConfig;
   time: { ticksPerSecond: number; ticksPerDay: number };
   map: { width: number; height: number; tileSizePx: number; waterShare: number; forestShare: number; rockShare: number; minSpawnDistance: number; spawnResourceRadius: number };
   start: { villagers: number; stock: Record<string, number> };
@@ -368,6 +376,7 @@ const b = (d: Partial<BuildingDef> & Pick<BuildingDef, 'name' | 'group' | 'desc'
 });
 
 export const DEFAULT_CONFIG: GameConfig = {
+  peoples: PEOPLES,
   time: {
     /** Simulation ticks per real second at 1x game speed. */
     ticksPerSecond: 10,
@@ -588,6 +597,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       sickness: 'Sickness',
       events: 'Recent events and deaths',
       flags: 'Ongoing troubles',
+      strangers: 'Living among strangers',
     },
   },
   sickness: {
@@ -619,6 +629,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       blight: { output: { food: 0.7 } },
     },
     list: {
+      ...migrantEvents(PEOPLES),
       merchant: {
         title: 'A wandering merchant',
         text: 'A merchant with a mule cart stops at the hut. He sells good iron tools and southern spices, and is in no hurry.',

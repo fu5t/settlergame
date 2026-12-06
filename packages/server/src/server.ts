@@ -98,7 +98,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       const playerId = sockets.get(ws) ?? null;
       if (msg.t === 'join') {
         if (playerId) return send(ws, { t: 'error', error: 'Already joined.' });
-        const result = host.join(msg.name, msg.token);
+        const result = host.join(msg.name, msg.token, msg.people, msg.sub);
         if (!result.ok) return send(ws, { t: 'error', error: result.error });
         const p = result.player;
         sockets.set(ws, p.id);

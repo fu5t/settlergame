@@ -471,6 +471,24 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 }
 
+/** How each people looks (set from the game config on joining). */
+export interface LookDef { skin: string[]; hair: string[]; height: number; build: number; ears: string; tusks: boolean; beard: number }
+let LOOKS: Record<string, LookDef> = {};
+export function setPeopleLooks(looks: Record<string, LookDef>): void {
+  LOOKS = looks;
+}
+/** Skin, hair and features for one villager. */
+export function lookOf(v: { people: string; looks: number }): { skin: string; hair: string; beard: boolean; def: LookDef | undefined } {
+  const def = LOOKS[v.people];
+  if (!def) return { skin: '#f0c8a0', hair: '#5a3a1e', beard: false, def };
+  return {
+    skin: def.skin[v.looks % def.skin.length]!,
+    hair: def.hair[Math.floor(v.looks / 7) % def.hair.length]!,
+    beard: (v.looks % 100) / 100 < def.beard,
+    def,
+  };
+}
+
 function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, squadAt?: { x: number; y: number }) {
   if (v.role === 'guard') return drawSoldier(ctx, v, color, squadAt);
   // Where along the path are we now?
@@ -504,8 +522,15 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   const resting = v.state === 'resting';
   ctx.globalAlpha = resting ? 0.5 : 1;
   const bob = v.path.length && Math.floor((v.mt + sinceTicks) * 2) % 2 ? 1 : 0;
-  px(ctx, x + 1, y + bob, 2, 2, '#f0c8a0'); // head
-  px(ctx, x, y + 2 + bob, 4, 3, v.sick ? '#7aa860' : color); // body (green when sick)
+  const look = lookOf(v);
+  const tall = look.def && look.def.height >= 1.1 ? 1 : 0;
+  const short = look.def && look.def.height <= 0.8 ? 1 : 0;
+  px(ctx, x + 1, y + bob - tall + short, 2, 2, look.skin); // head
+  px(ctx, x + 1, y + bob - tall + short - 1, 2, 1, look.hair); // hair
+  if (look.def?.ears === 'pointed') px(ctx, x, y + bob - tall + short, 1, 1, look.skin);
+  if (look.def?.tusks) px(ctx, x + 1, y + bob - tall + short + 2, 2, 1, '#f4efe0');
+  else if (look.beard) px(ctx, x + 1, y + bob - tall + short + 2, 2, 1, look.hair);
+  px(ctx, x - (look.def && look.def.build >= 1.25 ? 1 : 0), y + 2 + bob, 4 + (look.def && look.def.build >= 1.25 ? 1 : 0), 3 - short, v.sick ? '#7aa860' : color); // body (green when sick)
   px(ctx, x, y + 5, 1, 2, '#3a2a1a'); // legs
   px(ctx, x + 3, y + 5, 1, 2, '#3a2a1a');
   if (v.carrying) px(ctx, x + 3, y + 1 + bob, 3, 3, RESOURCE_COLORS[v.carrying] ?? '#ffffff');

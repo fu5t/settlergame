@@ -59,7 +59,7 @@ export class GameHost {
   }
 
   /** Join with a known token (get your realm back) or a name (new realm). */
-  join(name: string, token?: string): { ok: true; player: Player } | { ok: false; error: string } {
+  join(name: string, token?: string, people?: string, sub?: string): { ok: true; player: Player } | { ok: false; error: string } {
     if (token) {
       const known = this.players.find((p) => p.token === token);
       if (known) return { ok: true, player: known };
@@ -68,7 +68,7 @@ export class GameHost {
     if (!clean) return { ok: false, error: 'Please enter a name.' };
     let realmId: number;
     try {
-      realmId = addRealm(this.world, { owner: '', name: clean }).id;
+      realmId = addRealm(this.world, { owner: '', name: clean, people, sub }).id;
     } catch {
       return { ok: false, error: 'The map is full: no room for another realm.' };
     }
@@ -81,8 +81,8 @@ export class GameHost {
   }
 
   /** Add a computer-run neighbour (in-browser version only). */
-  addBot(name: string): Player {
-    const result = this.join(name);
+  addBot(name: string, people?: string, sub?: string): Player {
+    const result = this.join(name, undefined, people, sub);
     if (!result.ok) throw new Error(result.error);
     result.player.bot = true;
     if (this.hostPlayerId === result.player.id) this.hostPlayerId = null;
@@ -169,6 +169,9 @@ export class GameHost {
         squadId: v.squadId,
         hp: v.hp,
         prevRole: v.prevRole,
+        people: v.people,
+        sub: v.sub,
+        looks: v.looks,
       };
     });
     const players: PlayerView[] = this.players.map((p) => ({ playerId: p.id, name: p.name, realmId: p.realmId, online: p.bot ? true : this.online.has(p.id) }));

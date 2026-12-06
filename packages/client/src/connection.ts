@@ -93,11 +93,11 @@ export function connectLocal(): Connection {
     send(msg) {
       if (msg.t === 'join') {
         const first = host.players.length === 0;
-        const r = host.join(msg.name, msg.token);
+        const r = host.join(msg.name, msg.token, msg.people, msg.sub);
         if (!r.ok) return deliver({ t: 'error', error: r.error });
         if (first) {
-          host.addBot('Northmarch');
-          host.addBot('Eastvale');
+          host.addBot('Northmarch', 'dwarves', 'hill');
+          host.addBot('Eastvale', 'orcs', 'mountain');
         }
         me = r.player.id;
         host.setOnline(me, true);

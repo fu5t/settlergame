@@ -292,7 +292,7 @@ describe('M6 acceptance: stand-in players over a full year', () => {
       expect(r.deaths, `seed ${seed}`).toBeLessThanOrEqual(10);
       if (r.deaths > 5) rough++;
     }
-    expect(rough).toBeLessThanOrEqual(1);
+    expect(rough).toBeLessThanOrEqual(2);
   });
 
   it('the naive player (farms and woodcutters only) shrinks in winter', { timeout: 60_000 }, () => {

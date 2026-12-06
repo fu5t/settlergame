@@ -20,6 +20,25 @@
 
 From here on, milestone numbers follow ROADMAP.md (owner, 2026-12-06). The brief's M5 (offline play and delegation) is listed under "Later" in the roadmap, so it is postponed. The brief's "One promise" (friends play while you are offline) is therefore not proven yet; this is a conflict with the brief, recorded here as the roadmap asks.
 
+## Overnight plan (owner, 2026-12-06 21:27): handoff notes
+
+The owner asked for continuous development overnight without stopping for permission: M8, A1 and beyond, races/species inspired by how Anbennar structures its systems (original names and content), following the design principles (sliding balances, no archetypes, crown agents, monsters as threat and resource, tech vs regional magic). Save often. **This section is the handoff:** after a context reset, read it first and continue from the first unchecked step.
+
+GitHub: the owner's repository is https://github.com/fu5t/settlergame (remote `origin`, branch `main`; pushing works since 21:35). Work is also saved to the project files (`/mnt/project-files/game/`, zips) and the owner's PC. Push with `git -c push.negotiate=true push origin main` after each step.
+
+Order of work (each step: code, tests, commit, copy to project files):
+- [ ] O1 Peoples: generic fantasy races (Humans, Dwarves, Elves, Orcs, Halflings) with subraces (owner, 21:34), as data (traits are sliding modifiers, not classes); a lobby screen to pick race and subrace; mixed villages via migrant bands; different looks on the map. Save v6.
+- [ ] O2 Knowledge (M8): Library and Scholars, technologies and magic systems as data, knowledge spreads through people (share of villagers who know it), research choice in a new Knowledge tab.
+- [ ] O3 Regional magic and the magic/tech balance: affinities from surroundings (forest: nature/potions, rock: earth/runes, buildings: artifice, shrines: faith), balance value for the realm with effects on both sides and strain at extremes.
+- [ ] O4 Gear (M8): Armoury, weapons and armour tiers as recipes; squads equip from stores; gear changes fights.
+- [ ] O4b Battles modelled on Bannerlord's mechanics (owner, 21:30), written fresh: unit types (infantry, spear, archers, cavalry), formations and their orders, morale and routing, flanking, in the same 2D world. Monsters and later other realms fight this way.
+- [ ] O5 Taming (M8): beast lore, Beast pen, tame a beaten den's monsters for squads or hauling.
+- [ ] O6 Art step (A1 adapted): asset manifest + loader with placeholders and pack slots; original chunky pixel characters (style of the owner's reference image) per people, soldiers by gear, monsters. Tiny Swords pack can be dropped in later.
+- [ ] O7 Stand-in player and balance sweep, perf, single-player file, PC update.
+- [ ] O8 Then (owner, 21:28): fine-tuning and flavour, smarter computer neighbours (other nations/tribes), more depth in existing systems, bigger tech trees and soldier trees (unit types/upgrades), HUD polish. Paradox games are fair inspiration for mechanics (not names or content).
+- [ ] O8b Unique event chains, lots of player freedom and specialisation (owner, 21:34). Art: only licence-safe packs (Tiny Swords, CC0) or our own, recorded in LICENSES.md.
+- [ ] O9 Morning summary for the owner.
+
 ## Feedback Round 1 (done, stopped for owner review)
 
 Owner feedback (FEEDBACK-1.md): raids weren't visible, soldiers looked like everyone else, dangers didn't feel real. Layout follows ART_DIRECTION.md v2 (tabs, top bar of at most 7 numbers, red only for danger, squad ring and banner). A1 (the art pipeline) is not started.

@@ -1,4 +1,5 @@
 // The workforce: fixed headcounts per job, organised in four groups (Resources,
+import { peopleWork } from './peoples';
 // Crafting, Building, Security). People keep their job until the player moves
 // them. Each worker builds proficiency in their group; moving people costs
 // retraining time, more so between groups and while a group is still locked.
@@ -36,7 +37,7 @@ export function efficiency(world: World, v: Villager): number {
 
 /** Everything about this worker that speeds up or slows down their work. */
 export function workerMultiplier(world: World, v: Villager): number {
-  return (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v);
+  return (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v) * peopleWork(world, v, v.role);
 }
 
 /** People actually assigned to each job now. */

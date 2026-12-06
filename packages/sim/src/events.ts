@@ -1,6 +1,7 @@
 // Events: story cards with two or three choices, all defined as data in the config.
 // Rolled with the world's seeded random numbers. Undecided cards take their safe
 // default after a few game days (counted in ticks, so a paused game waits too).
+import { birthPeople, joinBand, nearTerrain } from './peoples';
 import type { Building, Realm } from '@game/shared';
 import { isFlammable, type EventDef, type EventEffects } from './config';
 import { addStock, dayNumber, seasonOf } from './economy';
@@ -49,6 +50,7 @@ export function canTrigger(world: World, realm: Realm, id: string, followUp = fa
 
 export function eventWeight(world: World, realm: Realm, def: EventDef): number {
   let w = def.weight;
+  if (def.trigger.nearTerrain) w *= nearTerrain(world, realm, def.trigger.nearTerrain) ? 2 : 0.6;
   const mods = def.weightMods;
   if (!mods) return w;
   const built = buildingsOf(world, realm.id).filter((b) => b.built);
@@ -170,7 +172,11 @@ export function applyEffects(world: World, realm: Realm, def: EventDef, eff: Eve
   for (const [f, days] of Object.entries(eff.setFlags ?? {})) realm.flags[f] = days === 0 ? 0 : day + days;
   for (const f of eff.clearFlags ?? []) delete realm.flags[f];
   if (eff.followUp) realm.scheduled.push({ event: eff.followUp.event, day: day + eff.followUp.inDays });
-  if (eff.villagers && eff.villagers > 0) for (let i = 0; i < eff.villagers; i++) spawnVillager(world, realm);
+  if (eff.villagers && eff.villagers > 0) for (let i = 0; i < eff.villagers; i++) {
+      const kin = birthPeople(world, realm);
+      spawnVillager(world, realm, true, kin.people, kin.sub);
+    }
+  if (eff.joinPeople) joinBand(world, realm, eff.joinPeople.people, eff.joinPeople.count, eff.joinPeople.sub);
   if (eff.villagers && eff.villagers < 0) {
     removePeople(world, realm, pickLeast(world, realm, -eff.villagers));
   }

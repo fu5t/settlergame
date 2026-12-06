@@ -1,4 +1,5 @@
 // Soldiers: villagers assigned to Security, grouped in squads that the player
+import { peopleMight } from './peoples';
 // orders directly (move, attack a den, guard a spot, scout, return to post).
 // Squads walk across the map; fights play out over a short stretch of game time
 // but their outcome is settled, by plain arithmetic, the moment they begin.
@@ -28,7 +29,7 @@ export function isFit(world: World, v: Villager): boolean {
 /** One soldier's fighting power: base, times health, proficiency bonus and retraining. */
 export function soldierPower(world: World, v: Villager): number {
   if (!isFit(world, v)) return 0;
-  return world.config.monsters.guardPower * (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v);
+  return world.config.monsters.guardPower * (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v) * peopleMight(world, v);
 }
 
 export function squadPower(world: World, squad: Squad): number {

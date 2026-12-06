@@ -66,7 +66,7 @@ export interface Building {
  */
 export type BuildingStatus = 'working' | 'idle' | 'noInput' | 'outputFull' | 'waiting' | 'construction' | 'ok';
 
-export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info' | 'season' | 'trade' | 'coin' | 'unrest' | 'sickness' | 'event' | 'raid' | 'den' | 'unlock' | 'squad' | 'work';
+export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info' | 'season' | 'trade' | 'coin' | 'unrest' | 'sickness' | 'event' | 'raid' | 'den' | 'unlock' | 'squad' | 'work' | 'people' | 'knowledge';
 
 export interface LogEntry {
   id: number;
@@ -133,6 +133,11 @@ export interface Villager {
   sick: number;
   /** On strike today (high unrest). */
   striking: boolean;
+  /** Which race they belong to (config.peoples.kinds key) and its subrace. */
+  people: string;
+  sub: string;
+  /** Small number that picks skin, hair and beard from their people's looks. */
+  looks: number;
 }
 
 /** Hooks for later systems (factions, agents of the crown). Unused in this slice. */
@@ -189,6 +194,11 @@ export interface Realm extends RealmExtensions {
   lastEventDay: number;
   /** Day the realm was founded (raids grow with the village's age). */
   founded: number;
+  /** The race and subrace that founded the realm. */
+  founders: string;
+  foundersSub: string;
+  /** 0..1: how used to each other the village's peoples are. */
+  familiarity: number;
 }
 
 export type SquadOrderKind = 'post' | 'move' | 'attack' | 'guard' | 'scout';
@@ -425,7 +435,7 @@ export type ClientCommand =
   | Omit<ClearDenCommand, 'actor'>;
 
 export type ClientMessage =
-  | { t: 'join'; name: string; token?: string }
+  | { t: 'join'; name: string; token?: string; people?: string; sub?: string }
   | { t: 'cmd'; id: number; cmd: ClientCommand }
   | { t: 'setSpeed'; speed: number; id?: number };
 
@@ -453,6 +463,9 @@ export interface VillagerView {
   squadId: number | null;
   hp: number;
   prevRole: JobKind | null;
+  people: string;
+  sub: string;
+  looks: number;
 }
 
 export interface PlayerView {

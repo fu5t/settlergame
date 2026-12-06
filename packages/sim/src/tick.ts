@@ -1,4 +1,5 @@
 // One fixed step of the simulation.
+import { averageOf, birthPeople, peopleDef, peoplesEndOfDay } from './peoples';
 import { assignJobs } from './assign';
 import { calendarStartOfDay, dailyFoodNeed, eat, economyEndOfDay, storedNourishment } from './economy';
 import { log } from './log';
@@ -72,15 +73,17 @@ function endOfDay(world: World): void {
     squadsEndOfDay(world, realm);
     unrestEndOfDay(world, realm, cold);
     eventsEndOfDay(world, realm);
+    peoplesEndOfDay(world, realm);
     // Births: while food is plentiful and there is free housing.
     const pop = villagersOf(world, realm.id).length;
     if (storedNourishment(world, realm) > cfg.births.foodPerVillagerRequired * pop && housingOf(world, realm.id) > pop) {
-      realm.birthProgress += 1;
+      realm.birthProgress += averageOf(world, realm, (p) => p.growth);
       if (realm.birthProgress >= cfg.births.daysPerBirth) {
         realm.birthProgress = 0;
         realm.births += 1;
-        spawnVillager(world, realm);
-        log(world, realm.id, 'birth', `A child was born. Population ${pop + 1}.`);
+        const kin = birthPeople(world, realm);
+        spawnVillager(world, realm, true, kin.people, kin.sub);
+        log(world, realm.id, 'birth', `A ${kin.people === realm.founders ? '' : `${peopleDef(world, kin.people).one.replace(/^an? /, '')} `}child was born. Population ${pop + 1}.`);
       }
     }
     // Daily change in stock, for the resource bar.

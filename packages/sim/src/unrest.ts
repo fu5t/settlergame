@@ -1,6 +1,7 @@
 // Unrest (0..100) and the three policy sliders: tax, rations and work hours.
 // Recalculated once a day from weighted causes in the config. High unrest slows
 // work, then brings strikes, then desertion.
+import { strangersUnrest } from './peoples';
 import type { Policy, Realm } from '@game/shared';
 import { dayNumber, shouldWarn, storedNourishment } from './economy';
 import { log } from './log';
@@ -76,6 +77,7 @@ export function unrestCauses(world: World, realm: Realm, coldToday: boolean): Re
     sickness: pop > 0 ? (people.filter((v) => v.sick > 0).length / pop) * u.sickness : 0,
     events: realm.grievance,
     flags: activeFlags(world, realm).reduce((s, f) => s + (world.config.events.flagEffects[f]?.unrest ?? 0), 0),
+    strangers: strangersUnrest(world, realm),
   };
   for (const k of Object.keys(parts)) parts[k] = Math.round(parts[k]! * 10) / 10;
   return parts;
