@@ -1,6 +1,6 @@
 import { Terrain } from '@game/shared';
 import { describe, expect, it } from 'vitest';
-import { addRealm, applyCommand, botTurn, buildingsOf, createWorld, defaultConfig, findBuildSpot, findPath, housingOf, hutOf, runTicks, villagersOf } from '../src/index';
+import { addBuilding, addRealm, applyCommand, botTurn, buildingsOf, createWorld, defaultConfig, findBuildSpot, findPath, housingOf, hutOf, runTicks, villagersOf } from '../src/index';
 import { distance, hasTerrainNear } from '../src/map';
 import { targetCounts } from '../src/assign';
 import { newWorld } from './helpers';
@@ -74,7 +74,7 @@ describe('commands', () => {
     }
     const r = withCamp.realms[0]!;
     const spot = findBuildSpot(withCamp, r, 'woodcutter')!;
-    withCamp.buildings.push({ id: withCamp.nextId++, realmId: r.id, type: 'woodcutter', x: spot.x, y: spot.y, built: true, workDone: 0, workNeeded: 0, placedAt: 0 });
+    addBuilding(withCamp, r.id, 'woodcutter', spot.x, spot.y, true);
     runTicks(handOnly, day(handOnly) * 4);
     runTicks(withCamp, day(withCamp) * 4);
     const handGain = handOnly.realms[0]!.stock.wood - 30;
@@ -145,7 +145,7 @@ describe('births', () => {
     expect(villagersOf(world, r.id)).toHaveLength(20);
     // Add a finished house by hand.
     const spot = findBuildSpot(world, r, 'house')!;
-    world.buildings.push({ id: world.nextId++, realmId: r.id, type: 'house', x: spot.x, y: spot.y, built: true, workDone: 0, workNeeded: 0, placedAt: world.tick });
+    addBuilding(world, r.id, 'house', spot.x, spot.y, true);
     runTicks(world, day(world) * 6);
     expect(villagersOf(world, r.id)).toHaveLength(23);
     expect(r.births).toBe(3);
@@ -155,7 +155,7 @@ describe('births', () => {
     const world = newWorld(42);
     const r = world.realms[0]!;
     const spot = findBuildSpot(world, r, 'house')!;
-    world.buildings.push({ id: world.nextId++, realmId: r.id, type: 'house', x: spot.x, y: spot.y, built: true, workDone: 0, workNeeded: 0, placedAt: world.tick });
+    addBuilding(world, r.id, 'house', spot.x, spot.y, true);
     applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 0, wood: 1, stone: 0, build: 0 } });
     r.stock.food = 39; // eats 20 a day, never above 40
     runTicks(world, day(world) * 4);

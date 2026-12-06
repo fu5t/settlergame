@@ -9,8 +9,26 @@
 | M2 Server, persistence, game speed | Done |
 | M3 Browser client | Done |
 | M4 Multiplayer | Done, awaiting owner playtest |
-| M5 Offline and delegation | Not started |
-| M6 Art pass (optional) | Not started |
+| Roadmap M5 Speed fix and readability | Done |
+| Roadmap M6 Economy with real choices | Not started |
+| Roadmap M7 Pressure and risk | Not started |
+| Brief M5 Offline and delegation | Moved to "Later" by ROADMAP.md |
+| Brief M6 Art pass (optional) | Not started |
+
+## Numbering note
+
+From here on, milestone numbers follow ROADMAP.md (owner, 2026-12-06). The brief's M5 (offline play and delegation) is listed under "Later" in the roadmap, so it is postponed. The brief's "One promise" (friends play while you are offline) is therefore not proven yet; this is a conflict with the brief, recorded here as the roadmap asks.
+
+## Roadmap M5: Speed fix and readability (done)
+
+- **Speed buttons, root cause:** the buttons were deleted and redrawn on every state update (5 times a second). A click that landed between "mouse down" and "mouse up" on a button that was replaced in between was lost, and the highlight only moved after the next update. Fix: buttons are made once; the clicked button lights up immediately; the server answers every speed request with the speed now in force; the button settles on that, or reverts with a message if refused (non-host). Other players get an update straight away.
+- **Resource bar** shows each stock and its change over the last full game day (green up, red down).
+- **Event log** (bottom left, newest first, game-day timestamps, click a line to jump there). The sim writes structured entries (type, message, tile, building) for: sites placed, buildings finished, buildings idle and why, sites waiting for builders and why, low food, not enough food, starvation deaths, births.
+- **Building status** dot on your buildings (green working, yellow idle/waiting, red blocked, blue being built). Hover any building for a tooltip with the status and reason. "Blocked" states exist now and get used from M6 (inputs, storage).
+- **Tooltips** on the resource bar, speed buttons, build buttons and priority sliders.
+- **Save format version 2** with a migration from version 1 (M1-M4 saves load fine).
+- Tests: speed control (instant highlight, confirm, revert, timeout), server speed round trip incl. non-host refusal and the next tick running at the new speed, deterministic log, idle reasons for farm, woodcutter, quarry, hut, house and sites, daily change, v1 save migration. 47 tests.
+- Performance: 0.32 ms per tick with 200 villagers (M4 baseline 0.335 ms).
 
 ## M2-M4 (done; owner asked to go straight through to a playable build)
 

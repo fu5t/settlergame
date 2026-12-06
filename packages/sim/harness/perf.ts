@@ -1,0 +1,22 @@
+// Measure the time of one sim tick on a 64x64 map with about 200 villagers.
+//   npm run perf
+import { addRealm, botTurn, createWorld, defaultConfig, runTicks, spawnVillager } from '../src/index';
+
+const world = createWorld(42, defaultConfig());
+for (let i = 0; i < 3; i++) addRealm(world, { owner: `p${i}`, name: `R${i}` });
+// Fill up to ~200 villagers (and give them food so nobody starves during the test).
+let r = 0;
+while (world.villagers.length < 200) spawnVillager(world, world.realms[r++ % 3]!);
+for (const realm of world.realms) realm.stock.food = 100000;
+for (let t = 0; t < 600 * 5; t += 60) {
+  for (const realm of world.realms) botTurn(world, realm);
+  runTicks(world, 60);
+}
+const ticks = 3000;
+const start = performance.now();
+for (let t = 0; t < ticks; t += 60) {
+  for (const realm of world.realms) botTurn(world, realm);
+  runTicks(world, 60);
+}
+const ms = (performance.now() - start) / ticks;
+console.log(`${world.villagers.length} villagers: ${ms.toFixed(3)} ms per tick (budget at 16x speed: ${(1000 / 160).toFixed(1)} ms)`);

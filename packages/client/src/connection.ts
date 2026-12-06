@@ -106,7 +106,7 @@ export function connectLocal(): Connection {
         host.submit(me, msg.cmd, (ok, error) => deliver({ t: 'result', id, ok, error }));
       } else if (msg.t === 'setSpeed') {
         const r = host.setSpeed(me, msg.speed);
-        if (!r.ok) deliver({ t: 'error', error: r.error ?? 'Not allowed.' });
+        deliver({ t: 'speed', id: msg.id, ok: r.ok, speed: host.speed, error: r.error });
       }
     },
     onMessage(cb) {

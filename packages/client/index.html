@@ -50,7 +50,20 @@
       .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
       .muted { color: var(--muted); }
       .small { font-size: 11px; }
-      #hint { position: absolute; left: 10px; bottom: 10px; background: rgba(20, 22, 27, 0.85); padding: 6px 10px; border: 1px solid var(--line); pointer-events: none; }
+      .delta { font-size: 11px; margin-left: 2px; }
+      .delta.up { color: var(--good); }
+      .delta.down { color: var(--bad); }
+      #logbox { position: absolute; left: 10px; bottom: 10px; width: 460px; max-width: calc(100% - 20px); background: rgba(20, 22, 27, 0.9); border: 1px solid var(--line); }
+      .loghead { display: flex; justify-content: space-between; padding: 5px 8px; border-bottom: 1px solid var(--line); color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
+      #log { max-height: 170px; overflow-y: auto; font-size: 12px; }
+      #log div { padding: 2px 8px; cursor: default; }
+      #log div[data-x] { cursor: pointer; }
+      #log div:hover { background: var(--panel-2); }
+      #log .d { color: var(--muted); margin-right: 6px; }
+      #log .bad { color: var(--bad); }
+      #log .good { color: var(--good); }
+      #log .warn { color: var(--accent); }
+      #tip { position: fixed; z-index: 5; background: var(--panel); border: 1px solid var(--line); padding: 6px 9px; max-width: 280px; pointer-events: none; font-size: 12px; }
       #toasts { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
       .toast { background: var(--panel); border: 1px solid var(--bad); padding: 6px 12px; }
       .toast.ok { border-color: var(--good); }
@@ -76,11 +89,11 @@
     <div id="app">
       <div id="hud">
         <span class="title" id="realm-name">-</span>
-        <span class="stat">Day <b id="day">1</b></span>
-        <span class="stat" title="Villagers / housing"><span class="swatch" style="background: #e7e3d8"></span>People <b id="pop">0</b><span class="muted" id="housing"></span></span>
-        <span class="stat"><span class="swatch" style="background: #e8c547"></span>Food <b id="food">0</b></span>
-        <span class="stat"><span class="swatch" style="background: #9a6a3a"></span>Wood <b id="wood">0</b></span>
-        <span class="stat"><span class="swatch" style="background: #a7a9ad"></span>Stone <b id="stone">0</b></span>
+        <span class="stat" title="Game days since the world began. One day is one real minute at 1x speed.">Day <b id="day">1</b></span>
+        <span class="stat" title="Villagers / housing. More housing (Houses) lets the village grow when food is plentiful."><span class="swatch" style="background: #e7e3d8"></span>People <b id="pop">0</b><span class="muted" id="housing"></span></span>
+        <span class="stat" title="Food in storage. Each villager eats 1 a day. The small number is the change over the last full day."><span class="swatch" style="background: #e8c547"></span>Food <b id="food">0</b><span class="delta" id="food-delta"></span></span>
+        <span class="stat" title="Wood in storage, used for building. The small number is the change over the last full day."><span class="swatch" style="background: #9a6a3a"></span>Wood <b id="wood">0</b><span class="delta" id="wood-delta"></span></span>
+        <span class="stat" title="Stone in storage, used for houses. The small number is the change over the last full day."><span class="swatch" style="background: #a7a9ad"></span>Stone <b id="stone">0</b><span class="delta" id="stone-delta"></span></span>
         <span class="stat muted small" id="warn"></span>
         <span class="spacer"></span>
         <span class="stat" id="speed"><span class="muted">Speed</span> <span id="speed-label">1x</span></span>
@@ -88,7 +101,11 @@
       <div id="view">
         <canvas id="game"></canvas>
         <div id="toasts"></div>
-        <div id="hint">Drag to move the map. Scroll to zoom. Pick a building on the right, then click the map.</div>
+        <div id="logbox">
+          <div class="loghead"><span>Event log</span><span class="muted small">newest first, click a line to look</span></div>
+          <div id="log"></div>
+        </div>
+        <div id="tip" class="hidden"></div>
       </div>
       <div id="side">
         <section>
@@ -98,7 +115,7 @@
         <section class="prio">
           <h3>Job priorities</h3>
           <div id="prio"></div>
-          <div class="muted small">Share of villagers on each job. With nothing to build, builders do other jobs.</div>
+          <div class="muted small">Share of villagers on each job. With nothing to build, builders do other jobs. Coloured dots on buildings: green working, yellow waiting or idle, red blocked, blue being built.</div>
         </section>
         <section>
           <h3>How to start</h3>
@@ -108,7 +125,7 @@
             2. Build 3 or 4 Farms quickly.<br />
             3. Build a Quarry near rock for stone.<br />
             4. Houses let the village grow. Births need free housing and plenty of food.<br />
-            Press H to jump back to your hut. Right-click or Esc cancels building.
+            Drag or WASD to move the map, scroll to zoom, H to jump home. Hover a building to see what it is doing. Right-click or Esc cancels building.
           </div>
         </section>
         <section>

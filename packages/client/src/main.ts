@@ -4,6 +4,7 @@ import { JOB_KINDS, PLACEABLE_BUILDINGS, type BuildingType, type ClientCommand, 
 import { placementProblem, type GameConfig, type World } from '@game/sim';
 import { connectLocal, connectWebSocket, resetLocal, type Connection } from './connection';
 import { drawWorld, paintTerrain, REALM_COLORS, TILE, type Camera, type Ghost } from './render';
+import { SpeedControl } from './speed';
 
 declare const __STANDALONE__: boolean;
 const standalone = __STANDALONE__ || new URLSearchParams(location.search).has('local');
@@ -12,6 +13,13 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const canvas = $<HTMLCanvasElement>('game');
 const ctx = canvas.getContext('2d')!;
 
+const speed = new SpeedControl();
+const JOB_TIPS: Record<JobKind, string> = {
+  food: 'Villagers working farms, or foraging near the hut when no farm has room.',
+  wood: 'Villagers working woodcutter camps, or chopping forest by hand.',
+  stone: 'Villagers working quarries, or picking stone from rock by hand.',
+  build: 'Villagers building your construction sites, oldest first.',
+};
 const BUILD_INFO: Record<BuildingType, { name: string; desc: string }> = {
   hut: { name: 'Hut', desc: '' },
   farm: { name: 'Farm', desc: '3 workers, 2 food/day each' },
@@ -80,6 +88,7 @@ conn.onMessage((msg: ServerMessage) => {
       terrainImage = paintTerrain(msg.width, msg.height, msg.terrain);
       setSnapshot(msg.snapshot);
       $('join').classList.add('hidden');
+      speedControls();
       buildMenu();
       priorityControls();
       centerOnHut();
@@ -90,6 +99,12 @@ conn.onMessage((msg: ServerMessage) => {
     case 'result':
       if (!msg.ok) toast(msg.error ?? 'That did not work.');
       break;
+    case 'speed': {
+      const error = speed.onReply(msg);
+      if (error) toast(error);
+      updateSpeedButtons();
+      break;
+    }
     case 'error':
       if (!welcome) {
         $('join-error').textContent = msg.error;
@@ -102,6 +117,7 @@ conn.onMessage((msg: ServerMessage) => {
 function setSnapshot(s: Snapshot) {
   snap = s;
   snapAt = performance.now();
+  speed.onSnapshot(s.speed, snapAt);
   updateHud();
 }
 
@@ -137,28 +153,24 @@ function updateHud() {
   const housing = snap.buildings.filter((b) => b.realmId === realm.id && b.built).reduce((s, b) => s + config!.buildings[b.type].housing, 0);
   $('pop').textContent = String(people.length);
   $('housing').textContent = ` / ${housing}`;
-  $('food').textContent = String(Math.floor(realm.stock.food));
-  $('wood').textContent = String(Math.floor(realm.stock.wood));
-  $('stone').textContent = String(Math.floor(realm.stock.stone));
+  for (const r of ['food', 'wood', 'stone'] as const) {
+    $(r).textContent = String(Math.floor(realm.stock[r]));
+    const d = realm.lastDayChange?.[r];
+    const el = $(`${r}-delta`);
+    if (d === undefined) {
+      el.textContent = '';
+    } else {
+      const rounded = Math.round(d * 10) / 10;
+      el.textContent = `${rounded > 0 ? '+' : ''}${rounded}/day`;
+      el.className = `delta ${rounded > 0 ? 'up' : rounded < 0 ? 'down' : ''}`;
+    }
+  }
   const daysOfFood = realm.stock.food / Math.max(1, people.length);
   $('warn').textContent = realm.daysWithoutFood > 0 ? 'Starving!' : daysOfFood < 2 ? 'Food running low' : people.length >= housing && realm.stock.food > 2 * people.length ? 'Housing full: build a House to grow' : '';
   $('warn').style.color = realm.daysWithoutFood > 0 || daysOfFood < 2 ? 'var(--bad)' : 'var(--muted)';
 
-  // Speed
-  const speedEl = $('speed');
-  if (welcome?.isHost) {
-    speedEl.innerHTML = '<span class="muted">Speed</span>';
-    for (const s of [0, 1, 2, 4, 8, 16]) {
-      const b = document.createElement('button');
-      b.textContent = s === 0 ? 'II' : `${s}x`;
-      b.title = s === 0 ? 'Pause' : `${s}x speed`;
-      if (snap.speed === s) b.classList.add('on');
-      b.onclick = () => conn.send({ t: 'setSpeed', speed: s });
-      speedEl.appendChild(b);
-    }
-  } else {
-    speedEl.innerHTML = `<span class="muted">Speed</span> ${snap.speed === 0 ? 'paused' : `${snap.speed}x`}`;
-  }
+  updateSpeedButtons();
+  renderLog();
 
   // Build buttons: dim the ones you cannot afford.
   for (const type of PLACEABLE_BUILDINGS) {
@@ -205,6 +217,63 @@ function updateHud() {
     .join('');
 }
 
+function speedControls() {
+  const el = $('speed');
+  el.innerHTML = '<span class="muted">Speed</span>';
+  if (!welcome?.isHost) {
+    const label = document.createElement('span');
+    label.id = 'speed-label';
+    label.title = 'Only the host (the first player to join this world) can change the speed.';
+    el.appendChild(label);
+    return;
+  }
+  for (const s of [0, 1, 2, 4, 8, 16]) {
+    const b = document.createElement('button');
+    b.textContent = s === 0 ? 'II' : `${s}x`;
+    b.dataset.speed = String(s);
+    b.title = s === 0 ? 'Pause the world' : s === 1 ? 'Normal speed: one game day per real minute' : `${s} times faster`;
+    b.onclick = () => {
+      const id = speed.click(s, performance.now());
+      updateSpeedButtons(); // highlight now, before the server answers
+      conn.send({ t: 'setSpeed', speed: s, id });
+    };
+    el.appendChild(b);
+  }
+}
+
+function updateSpeedButtons() {
+  const shown = speed.displayed();
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#speed button')) b.classList.toggle('on', Number(b.dataset.speed) === shown);
+  const label = document.getElementById('speed-label');
+  if (label) label.textContent = shown === 0 ? 'paused' : `${shown}x`;
+}
+
+let lastLogKey = '';
+function renderLog() {
+  if (!snap || !config || !welcome) return;
+  const mine = snap.log.filter((e) => e.realmId === welcome!.realmId || e.realmId === null);
+  const key = `${mine.length}:${mine[mine.length - 1]?.id ?? 0}`;
+  if (key === lastLogKey) return;
+  lastLogKey = key;
+  const cls: Record<string, string> = { death: 'bad', starvation: 'bad', blocked: 'bad', shortage: 'warn', idle: 'warn', birth: 'good', built: 'good' };
+  const ticksPerDay = config.time.ticksPerDay;
+  $('log').innerHTML = mine
+    .slice()
+    .reverse()
+    .map((e) => {
+      const day = `Day ${Math.floor(e.tick / ticksPerDay) + 1}`;
+      const at = e.x !== undefined ? ` data-x="${e.x}" data-y="${e.y}" title="Click to look"` : '';
+      return `<div${at}><span class="d">${day}</span><span class="${cls[e.type] ?? ''}">${escapeHtml(e.message)}</span></div>`;
+    })
+    .join('');
+}
+$('log').addEventListener('click', (e) => {
+  const line = (e.target as HTMLElement).closest<HTMLElement>('[data-x]');
+  if (!line) return;
+  cam.x = Number(line.dataset.x) * TILE + 8 - canvas.width / 2 / cam.zoom;
+  cam.y = Number(line.dataset.y) * TILE + 8 - canvas.height / 2 / cam.zoom;
+});
+
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
@@ -218,6 +287,7 @@ function buildMenu() {
     const b = document.createElement('button');
     b.id = `build-${type}`;
     b.innerHTML = `<span>${BUILD_INFO[type].name}</span><span class="cost">${cost}</span><span class="desc">${BUILD_INFO[type].desc}</span>`;
+    b.title = `Click, then click a grass tile near your hut. Costs ${cost}, paid when placed. Builders then put it up. Hold Shift to place several.`;
     b.onclick = () => {
       selected = selected === type ? null : type;
       updateHud();
@@ -243,6 +313,7 @@ function priorityControls() {
   for (const k of JOB_KINDS) {
     const label = document.createElement('label');
     label.innerHTML = `<span>${JOB_NAMES[k]}</span><input id="prio-${k}" type="range" min="0" max="100" step="5"><span class="n" id="prio-n-${k}"></span>`;
+    label.title = `${JOB_TIPS[k]} The slider sets this job's share of all villagers compared with the other sliders.`;
     el.appendChild(label);
   }
   let timer = 0;
@@ -305,7 +376,24 @@ window.addEventListener('mousemove', (e) => {
     }
   }
   if (e.target === canvas) hover = tileAt(e.clientX, e.clientY);
+  showBuildingTip(e);
 });
+
+const tip = $('tip');
+const STATUS_LABEL: Record<string, string> = { working: 'Working', idle: 'Idle', noInput: 'Blocked: missing input', outputFull: 'Blocked: storage full', waiting: 'Waiting for builders', construction: 'Under construction', ok: 'OK' };
+function showBuildingTip(e: MouseEvent) {
+  const b = e.target === canvas && hover && !drag?.moved ? snap?.buildings.find((x) => x.x === hover!.x && x.y === hover!.y) : undefined;
+  if (!b) {
+    tip.classList.add('hidden');
+    return;
+  }
+  const owner = snap!.realms.find((r) => r.id === b.realmId);
+  const mine = b.realmId === welcome?.realmId;
+  tip.innerHTML = `<b>${escapeHtml(BUILD_INFO[b.type].name)}</b>${mine ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`}<br>${STATUS_LABEL[b.status] ?? b.status}${mine && b.statusReason ? `<br><span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
+  tip.style.left = `${e.clientX + 14}px`;
+  tip.style.top = `${e.clientY + 14}px`;
+  tip.classList.remove('hidden');
+}
 window.addEventListener('mouseup', (e) => {
   canvas.style.cursor = selected ? 'crosshair' : 'grab';
   const wasClick = drag && !drag.moved && e.target === canvas && e.button === 0;
@@ -322,7 +410,10 @@ window.addEventListener('mouseup', (e) => {
   if (!e.shiftKey) selected = null;
   updateHud();
 });
-canvas.addEventListener('mouseleave', () => (hover = null));
+canvas.addEventListener('mouseleave', () => {
+  hover = null;
+  tip.classList.add('hidden');
+});
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   selected = null;

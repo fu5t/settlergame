@@ -163,7 +163,19 @@ export class GameHost {
       };
     });
     const players: PlayerView[] = this.players.map((p) => ({ playerId: p.id, name: p.name, realmId: p.realmId, online: p.bot ? true : this.online.has(p.id) }));
-    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players };
+    // Newest log lines per realm (plus lines for everyone), oldest first.
+    const perRealm = this.world.config.log.perRealmInSnapshot;
+    const counts = new Map<number | null, number>();
+    const log = [];
+    for (let i = this.world.log.length - 1; i >= 0; i--) {
+      const e = this.world.log[i]!;
+      const n = counts.get(e.realmId) ?? 0;
+      if (n >= perRealm) continue;
+      counts.set(e.realmId, n + 1);
+      log.push(e);
+    }
+    log.reverse();
+    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players, log };
   }
 
   toSave(): HostSave {

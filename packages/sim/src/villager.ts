@@ -1,6 +1,8 @@
 // The villager state machine: walk to work, work, carry home, rest.
 import type { ResourceKind, Villager } from '@game/shared';
+import { log } from './log';
 import { findPath } from './path';
+import { buildingName } from './status';
 import { getBuilding, getRealm, hutOf, type World } from './world';
 
 function walkTo(world: World, v: Villager, to: { x: number; y: number }): boolean {
@@ -96,6 +98,7 @@ function work(world: World, v: Villager): void {
     building.workDone += 1;
     if (building.workDone >= building.workNeeded) {
       building.built = true;
+      log(world, building.realmId, 'built', `${buildingName(building.type)} finished.`, { x: building.x, y: building.y, buildingId: building.id });
       v.job = null;
       v.state = 'idle';
     }

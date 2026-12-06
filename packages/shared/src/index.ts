@@ -42,6 +42,30 @@ export interface Building {
   workNeeded: number;
   /** Tick it was placed (construction order is oldest first). */
   placedAt: number;
+  /** What the building is doing, for the status marker and tooltip. */
+  status: BuildingStatus;
+  statusReason: string;
+}
+
+/**
+ * working: doing its job. idle: no workers. noInput: missing an ingredient.
+ * outputFull: storage for its product is full. waiting: a site with no builders.
+ * construction: being built. ok: needs no workers (huts, houses).
+ */
+export type BuildingStatus = 'working' | 'idle' | 'noInput' | 'outputFull' | 'waiting' | 'construction' | 'ok';
+
+export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info';
+
+export interface LogEntry {
+  id: number;
+  tick: number;
+  /** Realm it concerns, or null for everyone. */
+  realmId: number | null;
+  type: LogType;
+  message: string;
+  x?: number;
+  y?: number;
+  buildingId?: number;
 }
 
 export type VillagerState = 'idle' | 'toWork' | 'working' | 'toStore' | 'toRest' | 'resting';
@@ -95,6 +119,9 @@ export interface Realm extends RealmExtensions {
   /** Running totals, handy for stats and the "while you were away" summary later. */
   births: number;
   deaths: number;
+  /** Stock at the start of the current game day, and the change over the last full day. */
+  dayStartStock: Stock;
+  lastDayChange: Stock | null;
 }
 
 export interface WorldState<C = unknown> {
@@ -114,6 +141,8 @@ export interface WorldState<C = unknown> {
   buildings: Building[];
   villagers: Villager[];
   nextId: number;
+  /** Recent event log, oldest first (capped). */
+  log: LogEntry[];
 }
 
 // ---- Commands (what clients ask for; the sim validates and applies them) ----
@@ -147,7 +176,7 @@ export type ClientCommand = Omit<PlaceBuildingCommand, 'actor'> | Omit<SetPriori
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string }
   | { t: 'cmd'; id: number; cmd: ClientCommand }
-  | { t: 'setSpeed'; speed: number };
+  | { t: 'setSpeed'; speed: number; id?: number };
 
 /** What clients need to draw a villager (no paths or internals). */
 export interface VillagerView {
@@ -178,6 +207,8 @@ export interface Snapshot {
   buildings: Building[];
   villagers: VillagerView[];
   players: PlayerView[];
+  /** Newest log entries (up to a limit per realm), oldest first. */
+  log: LogEntry[];
 }
 
 export interface Welcome {
@@ -199,4 +230,6 @@ export type ServerMessage =
   | Welcome
   | { t: 'state'; snapshot: Snapshot }
   | { t: 'result'; id: number; ok: boolean; error?: string }
+  /** Answer to setSpeed: the speed now in force (the old one if refused). */
+  | { t: 'speed'; id?: number; ok: boolean; speed: number; error?: string }
   | { t: 'error'; error: string };

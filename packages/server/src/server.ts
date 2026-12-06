@@ -113,8 +113,14 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         host.submit(playerId, msg.cmd, (ok, error) => send(ws, { t: 'result', id, ok, error }));
       } else if (msg.t === 'setSpeed') {
         const r = host.setSpeed(playerId, msg.speed);
-        if (!r.ok) send(ws, { t: 'error', error: r.error ?? 'Not allowed.' });
-        else log(`Speed set to ${msg.speed}x.`);
+        // Always answer, so the button can confirm or undo its instant highlight.
+        send(ws, { t: 'speed', id: msg.id, ok: r.ok, speed: host.speed, error: r.error });
+        if (r.ok) {
+          log(`Speed set to ${msg.speed}x.`);
+          // Tell everyone right away rather than waiting for the next update.
+          const update = JSON.stringify({ t: 'state', snapshot: host.snapshot() } satisfies ServerMessage);
+          for (const [other, pid] of sockets) if (pid && other !== ws && other.readyState === other.OPEN) other.send(update);
+        }
       } else {
         send(ws, { t: 'error', error: 'Unknown message.' });
       }

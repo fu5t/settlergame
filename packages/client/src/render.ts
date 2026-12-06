@@ -176,6 +176,15 @@ export function drawWorld(
     }
   }
 
+  // Status dots on your own buildings.
+  const STATUS_COLORS: Record<string, string> = { working: '#7cc46a', idle: '#e0b450', waiting: '#e0b450', noInput: '#e06a5a', outputFull: '#e06a5a', construction: '#4a8fe0' };
+  for (const b of snap.buildings) {
+    const c = b.realmId === myRealmId ? STATUS_COLORS[b.status] : undefined;
+    if (!c) continue;
+    px(ctx, b.x * TILE + 12, b.y * TILE + 1, 3, 3, '#000000');
+    px(ctx, b.x * TILE + 12, b.y * TILE + 1, 2, 2, c);
+  }
+
   // Villagers, smoothly walking along their next few tiles.
   const sorted = [...snap.villagers].sort((a, b) => a.y - b.y);
   for (const v of sorted) drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, ticksPerTile, v.realmId === myRealmId);

@@ -72,6 +72,20 @@ describe('server', () => {
     expect(result).toEqual({ t: 'result', id: 5, ok: true });
     const state = await c.waitFor('state', 3000, (m) => m.snapshot.buildings.some((b) => b.type === 'farm' && b.realmId === w.realmId));
     expect(state.snapshot.players[0]!.online).toBe(true);
+    // Speed: the host gets an immediate confirmation and the sim uses it from the next tick.
+    c.send({ t: 'setSpeed', speed: 4, id: 9 });
+    expect(await c.waitFor('speed')).toEqual({ t: 'speed', id: 9, ok: true, speed: 4 });
+    expect(server.host.speed).toBe(4);
+    const before = server.host.world.tick;
+    server.host.advance(250);
+    expect(server.host.world.tick - before).toBe(10); // 4x: 40 ticks/s, so 10 ticks in 250 ms
+    // A second player is not the host: refused, and told the speed still in force.
+    const d = connect(server.port);
+    await d.opened;
+    d.send({ t: 'join', name: 'Bob' });
+    await d.waitFor('welcome');
+    d.send({ t: 'setSpeed', speed: 16, id: 3 });
+    expect(await d.waitFor('speed')).toEqual({ t: 'speed', id: 3, ok: false, speed: 4, error: 'Only the host can change the game speed.' });
     c.ws.send('not json at all');
     expect((await c.waitFor('error')).error).toBe('Bad message.');
     await server.close();

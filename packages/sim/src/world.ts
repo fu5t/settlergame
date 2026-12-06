@@ -1,12 +1,13 @@
 // Creating worlds and realms, lookups, and save/restore.
-import type { Building, Realm, Tile, Villager, WorldState } from '@game/shared';
-import type { GameConfig } from './config';
+import type { Building, BuildingType, Realm, Tile, Villager, WorldState } from '@game/shared';
+import { defaultConfig, type GameConfig } from './config';
 import { chooseSpawn, generateTerrain, isWalkable, tilesWithin } from './map';
 import { random } from './rng';
 
 export type World = WorldState<GameConfig>;
 
-export const SAVE_VERSION = 1;
+/** Save format version. Bump it and add a step to migrateWorld whenever the world's shape changes. */
+export const SAVE_VERSION = 2;
 
 export function createWorld(seed: number, config: GameConfig): World {
   const terrain = generateTerrain(seed, config);
@@ -24,7 +25,29 @@ export function createWorld(seed: number, config: GameConfig): World {
     buildings: [],
     villagers: [],
     nextId: 1,
+    log: [],
   };
+}
+
+/** Put a building (or construction site) on the map. No checks: callers validate. */
+export function addBuilding(world: World, realmId: number, type: BuildingType, x: number, y: number, built: boolean): Building {
+  const def = world.config.buildings[type];
+  const b: Building = {
+    id: world.nextId++,
+    realmId,
+    type,
+    x,
+    y,
+    built,
+    workDone: 0,
+    workNeeded: built ? 0 : Math.round(def.buildDays * world.config.time.ticksPerDay),
+    placedAt: world.tick,
+    // Starts as 'working' so that, if nobody comes to work, the first update logs it as idle.
+    status: built ? (def.workers > 0 ? 'working' : 'ok') : 'construction',
+    statusReason: '',
+  };
+  world.buildings.push(b);
+  return b;
 }
 
 export interface NewRealm {
@@ -38,18 +61,7 @@ export function addRealm(world: World, player: NewRealm): Realm {
   const others = world.realms.map((r) => hutOf(world, r));
   const spawn = chooseSpawn(world, config, others);
   const realmId = world.nextId++;
-  const hut: Building = {
-    id: world.nextId++,
-    realmId,
-    type: 'hut',
-    x: spawn.x,
-    y: spawn.y,
-    built: true,
-    workDone: 0,
-    workNeeded: 0,
-    placedAt: world.tick,
-  };
-  world.buildings.push(hut);
+  const hut = addBuilding(world, realmId, 'hut', spawn.x, spawn.y, true);
   const realm: Realm = {
     id: realmId,
     name: player.name,
@@ -61,6 +73,8 @@ export function addRealm(world: World, player: NewRealm): Realm {
     birthProgress: 0,
     births: 0,
     deaths: 0,
+    dayStartStock: { food: config.start.food, wood: config.start.wood, stone: config.start.stone },
+    lastDayChange: null,
     faction: null,
     agents: [],
   };
@@ -126,7 +140,27 @@ export function serializeWorld(world: World): string {
 }
 
 export function restoreWorld(json: string): World {
-  const world = JSON.parse(json) as World;
+  return migrateWorld(JSON.parse(json) as World);
+}
+
+/** Bring an older save up to the current format, one version at a time. */
+export function migrateWorld(world: World): World {
+  // Version 1 (milestones 1-4) -> 2 (roadmap M5): event log, building status, daily change.
+  if (world.version === 1) {
+    world.log = [];
+    for (const b of world.buildings) {
+      const def = world.config.buildings[b.type];
+      b.status = b.built ? (def.workers > 0 ? 'idle' : 'ok') : 'construction';
+      b.statusReason = '';
+    }
+    for (const r of world.realms) {
+      r.dayStartStock = { ...r.stock };
+      r.lastDayChange = null;
+    }
+    const d = defaultConfig();
+    world.config.log = d.log;
+    world.version = 2;
+  }
   if (world.version !== SAVE_VERSION) {
     throw new Error(`Save version ${world.version} is not supported (expected ${SAVE_VERSION}).`);
   }

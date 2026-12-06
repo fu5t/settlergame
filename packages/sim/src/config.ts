@@ -74,6 +74,14 @@ export const DEFAULT_CONFIG = {
     quarry: { cost: { food: 0, wood: 20, stone: 0 }, buildDays: 2, workers: 3, outputPerWorkerPerDay: 1.5, produces: 'stone', housing: 0, needsNearby: 'rock' },
     house: { cost: { food: 0, wood: 20, stone: 5 }, buildDays: 3, workers: 0, outputPerWorkerPerDay: 0, produces: null, housing: 6, needsNearby: null },
   },
+  log: {
+    /** Event log lines kept in the world (oldest dropped first). */
+    maxEntries: 400,
+    /** Log lines per realm sent to players with each update. */
+    perRealmInSnapshot: 60,
+    /** Warn about food when fewer than this many days of food are left. */
+    lowFoodDays: 2,
+  },
   placement: {
     /** Buildings must be within this many tiles of the realm's hut. */
     maxDistanceFromHut: 16,

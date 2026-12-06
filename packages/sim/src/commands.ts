@@ -1,7 +1,9 @@
 // Player commands: validate, then apply. The sim never trusts the caller.
 import { JOB_KINDS, PLACEABLE_BUILDINGS, Terrain, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
 import { distance, hasTerrainNear, inBounds, terrainAt, tilesWithin } from './map';
-import { getRealm, hutOf, type World } from './world';
+import { log } from './log';
+import { buildingName } from './status';
+import { addBuilding, getRealm, hutOf, type World } from './world';
 
 const fail = (error: string): CommandResult => ({ ok: false, error });
 
@@ -53,17 +55,9 @@ function placeBuilding(world: World, realm: Realm, type: BuildingType, x: number
   realm.stock.food -= def.cost.food;
   realm.stock.wood -= def.cost.wood;
   realm.stock.stone -= def.cost.stone;
-  world.buildings.push({
-    id: world.nextId++,
-    realmId: realm.id,
-    type,
-    x,
-    y,
-    built: false,
-    workDone: 0,
-    workNeeded: Math.round(def.buildDays * world.config.time.ticksPerDay),
-    placedAt: world.tick,
-  });
+  const site = addBuilding(world, realm.id, type, x, y, false);
+  const paid = [def.cost.wood && `${def.cost.wood} wood`, def.cost.stone && `${def.cost.stone} stone`, def.cost.food && `${def.cost.food} food`].filter(Boolean).join(', ');
+  log(world, realm.id, 'placed', `${buildingName(type)} site placed${paid ? ` (paid ${paid})` : ''}.`, { x, y, buildingId: site.id });
   return { ok: true };
 }
 
