@@ -2,7 +2,7 @@
 // sensible ruler with a personality (builder, conqueror, diplomat, scholar, raider).
 import type { Character, GrandWorld, Nation } from '@game/shared';
 import { buildCost, buildProblem, decisionProblem, develop, developCost, grantPrivilege, startBuilding, takeDecision } from './actions';
-import { aiWar } from './war';
+import { aiWar, warsOf } from './war';
 import { cfgOf, charOf, devOf, grandRandom } from './world';
 
 function focusFor(world: GrandWorld, nation: Nation): string {
@@ -34,7 +34,8 @@ export function aiThink(world: GrandWorld, nation: Nation): void {
   }
   // Keep a reserve for war; spend the rest on buildings and development.
   const reserve = 60 + 40 * pers.war;
-  if (nation.treasury > reserve) {
+  // At war the gold goes to the army unless the chest is overflowing.
+  if (nation.treasury > reserve * (warsOf(world, nation.id).length ? 2.5 : 1)) {
     const mine = world.provinces.filter((p) => p.owner === nation.id && !p.building);
     let best: { p: number; type: string; score: number } | null = null;
     for (const p of mine) {
@@ -57,25 +58,36 @@ export function aiThink(world: GrandWorld, nation: Nation): void {
       }
     }
   }
-  // Occasionally take a decision that suits the personality and the estates.
-  if (grandRandom(world) < 0.15) {
+  // Now and then take a decision that moves the realm toward what this ruler wants:
+  // their personality's values, magic or machines by the realm's learning, and calm estates.
+  if (grandRandom(world) < 0.12) {
+    const goals: Record<string, number> = { ...(pers.values ?? {}) };
+    const magical = nation.focus && cfg.schools[nation.focus]?.kind === 'magic';
+    goals.arcana = magical ? 40 : nation.focus === 'tech' ? -40 : 0;
+    if (nation.stability < 0) goals.authority = Math.min(goals.authority ?? 0, -10);
     const options = Object.keys(cfg.decisions).filter((id) => cfg.decisions[id]!.by === 'ruler' && !decisionProblem(world, ruler, id));
-    if (options.length) {
-      const score = (id: string) => {
-        const d = cfg.decisions[id]!;
-        let s = grandRandom(world);
-        if (d.shift.martial) s += (d.shift.martial / 10) * (pers.war - 1);
-        if (d.shift.tradition) s += (d.shift.tradition / 10) * (pers.learn - 1);
-        if (d.effects.stability && nation.stability < 1) s += 0.6;
-        for (const [eid, ch] of Object.entries(d.effects.estate ?? {})) {
-          const est = nation.estates.find((e) => e.id === eid);
-          if (est && est.loyalty < 40) s += (ch.loyalty ?? 0) / 20;
-        }
-        return s;
-      };
-      const pick = options.sort((a, b) => score(b) - score(a))[0]!;
-      takeDecision(world, ruler, pick);
-    }
+    const score = (id: string) => {
+      const d = cfg.decisions[id]!;
+      let s = grandRandom(world) * 0.3;
+      for (const [k, v] of Object.entries(d.shift)) {
+        if (goals[k] === undefined) continue;
+        const gap = goals[k]! - (nation.policies[k] ?? 0);
+        s += (v / 8) * Math.max(-1, Math.min(1, gap / 30));
+      }
+      if (d.effects.stability && nation.stability < 1) s += 0.6 * d.effects.stability;
+      if (d.effects.stability && d.effects.stability < 0 && nation.stability < 1) s -= 1;
+      for (const [eid, ch] of Object.entries(d.effects.estate ?? {})) {
+        const est = nation.estates.find((e) => e.id === eid);
+        if (!est) continue;
+        const l = ch.loyalty ?? 0;
+        if (est.loyalty < 40) s += l / 20;
+        else if (l < 0 && est.loyalty < 55) s += l / 30;
+      }
+      if ((d.cost.gold ?? 0) > nation.treasury - reserve) s -= 0.4;
+      return s;
+    };
+    const pick = options.map((id) => ({ id, s: score(id) })).sort((a, b) => b.s - a.s)[0];
+    if (pick && pick.s > 0.35) takeDecision(world, ruler, pick.id);
   }
   aiWar(world, nation);
 }

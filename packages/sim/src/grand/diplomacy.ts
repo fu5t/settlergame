@@ -5,7 +5,29 @@
 import type { GrandResult, GrandWorld, Nation } from '@game/shared';
 import { mod, modsToday } from './mods';
 import { neighboursOf, relationOf } from './nations';
-import { cfgOf, charOf, glog, grandRandom } from './world';
+import { cfgOf, charOf, devOf, glog, grandRandom } from './world';
+
+const devCache = new WeakMap<GrandWorld, { day: number; dev: number[] }>();
+/** Total development of each realm, worked out once a day. */
+export function realmDev(world: GrandWorld): number[] {
+  const c = devCache.get(world);
+  if (c && c.day === world.day && c.dev.length === world.nations.length) return c.dev;
+  const dev = world.nations.map(() => 0);
+  for (const p of world.provinces) if (p.owner !== null) dev[p.owner] = (dev[p.owner] ?? 0) + devOf(p);
+  devCache.set(world, { day: world.day, dev });
+  return dev;
+}
+
+/** A big realm that borders both and dwarfs each of them: a reason to stand together. */
+export function commonThreat(world: GrandWorld, a: Nation, b: Nation): Nation | undefined {
+  const dev = realmDev(world);
+  const nb = neighboursOf(world, b.id);
+  const big = Math.max(dev[a.id] ?? 0, dev[b.id] ?? 0) * 1.6;
+  return neighboursOf(world, a.id)
+    .filter((id) => id !== b.id && nb.includes(id) && (dev[id] ?? 0) > big && !relationOf(a, id).alliance && !relationOf(b, id).alliance)
+    .map((id) => world.nations[id]!)
+    .sort((x, y) => (dev[y.id] ?? 0) - (dev[x.id] ?? 0))[0];
+}
 
 export const DIPLO_ACTIONS: Record<string, { name: string; desc: string }> = {
   ally: { name: 'Propose an alliance', desc: 'Each will join the other\'s defensive wars. Needs a good opinion of you.' },
@@ -44,6 +66,8 @@ export function baseOpinion(world: GrandWorld, a: Nation, b: Nation): { value: n
   if (rel.rival || relationOf(b, a.id).rival) reasons.push(['Rivals', -60]);
   if (neighboursOf(world, a.id).includes(b.id)) reasons.push(['Shared border', -10]);
   if (atWarWith(world, a.id, b.id)) reasons.push(['At war', -100]);
+  const threat = commonThreat(world, a, b);
+  if (threat) reasons.push([`Both fear ${threat.name}`, 25]);
   const claims = world.provinces.filter((p) => p.owner === a.id && (p.claims.includes(b.id) || p.cores.includes(b.id))).length;
   if (claims) reasons.push(['Claims on our land', -15 * Math.min(3, claims)]);
   const diplomats = Math.round(mod(modsToday(world, b), 'opinion'));

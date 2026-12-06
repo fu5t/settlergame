@@ -309,6 +309,24 @@ export function peaceCost(world: GrandWorld, provinces: Province[], loserDev: nu
   return provinces.reduce((s, p) => s + Math.max(8, (devOf(p) / Math.max(1, loserDev)) * 150), 0);
 }
 
+/** What a computer winner asks for: land it can hold, or gold if it cannot or would rather. */
+export function aiTerms(world: GrandWorld, war: War, winner: 0 | 1): 'conquer' | 'tribute' {
+  const cfg = cfgOf(world);
+  const w = world.nations[winner === 0 ? war.attackers[0]! : war.defenders[0]!]!;
+  const l = world.nations[winner === 0 ? war.defenders[0]! : war.attackers[0]!]!;
+  const sides = winner === 0 ? war.attackers : war.defenders;
+  const held = world.provinces.filter((p) => p.owner === l.id && p.id !== l.capital && p.controller !== null && sides.includes(p.controller));
+  const near = held.filter((p) => p.neighbors.some((id) => world.provinces[id]!.owner === w.id));
+  if (!held.length) return 'tribute';
+  const pers = cfg.personalities[w.ai] ?? cfg.personalities.builder!;
+  // Claims, the war goal and greedy rulers favour land; a rich loser and a gentle ruler favour gold.
+  let land = 0.4 + 0.3 * (pers.war - 1) + (near.length ? 0.3 : -0.3);
+  if (war.goal.province !== null && held.some((p) => p.id === war.goal.province)) land += 0.4;
+  if (held.some((p) => p.claims.includes(w.id) || p.cores.includes(w.id))) land += 0.3;
+  if (l.treasury > 150) land -= 0.2;
+  return grandRandom(world) < land ? 'conquer' : 'tribute';
+}
+
 /** End a war. `winner` is 0 (attackers) or 1 (defenders) or null for a white peace. */
 export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, terms: 'white' | 'conquer' | 'tribute'): string {
   const cfg = cfgOf(world);
@@ -321,9 +339,10 @@ export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, ter
     if (terms === 'conquer') {
       const loserDev = world.provinces.reduce((s, p) => s + (p.owner === l.id ? devOf(p) : 0), 0);
       const sides = winner === 0 ? war.attackers : war.defenders;
+      const touches = (p: Province) => (p.neighbors.some((id) => world.provinces[id]!.owner === w.id) ? 1 : 0);
       const held = world.provinces
         .filter((p) => p.owner === l.id && p.controller !== null && sides.includes(p.controller) && p.id !== l.capital)
-        .sort((a, b) => (a.id === war.goal.province ? -1 : b.id === war.goal.province ? 1 : devOf(b) - devOf(a)));
+        .sort((a, b) => (a.id === war.goal.province ? -1 : b.id === war.goal.province ? 1 : touches(b) - touches(a) || devOf(b) - devOf(a)));
       const take: Province[] = [];
       for (const p of held) if (peaceCost(world, [...take, p], loserDev) <= Math.max(score, 10)) take.push(p);
       for (const p of take) cede(world, p, w.id);
@@ -588,9 +607,10 @@ export function warsMonth(world: GrandWorld): void {
     const human = (n: Nation) => !!charOf(world, n.ruler)?.player;
     const age = world.day - war.started;
     const want = age > 360 ? 25 : 35;
-    if (war.score >= want && !human(lead[0]!) && (!human(lead[1]!) || war.score >= 80)) makePeace(world, war, 0, 'conquer');
-    else if (war.score <= -want && !human(lead[1]!) && (!human(lead[0]!) || war.score <= -80)) makePeace(world, war, 1, grandRandom(world) < 0.5 ? 'conquer' : 'tribute');
-    else if (age > cfg.war.whitePeaceDays && Math.abs(war.score) < 25 && !human(lead[0]!) && !human(lead[1]!)) makePeace(world, war, null, 'white');
+    const tired = Math.max(lead[0]!.weariness, lead[1]!.weariness) > 8;
+    if (war.score >= want && !human(lead[0]!) && (!human(lead[1]!) || war.score >= 80)) makePeace(world, war, 0, aiTerms(world, war, 0));
+    else if (war.score <= -want && !human(lead[1]!) && (!human(lead[0]!) || war.score <= -80)) makePeace(world, war, 1, aiTerms(world, war, 1));
+    else if ((age > cfg.war.whitePeaceDays || (tired && age > 720)) && Math.abs(war.score) < 25 && !human(lead[0]!) && !human(lead[1]!)) makePeace(world, war, null, 'white');
   }
   // Attrition: armies bigger than the land can feed lose men.
   for (const a of world.armies) {

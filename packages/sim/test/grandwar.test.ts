@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { fightOut, type BattleSide } from '../src/grand/battle';
 import { applyGrandCommand } from '../src/grand/commands';
 import { defaultGrandConfig } from '../src/grand/config';
-import { acceptance, diplomacy } from '../src/grand/diplomacy';
+import { acceptance, baseOpinion, diplomacy } from '../src/grand/diplomacy';
 import { relationOf } from '../src/grand/nations';
 import { spawnPlayer } from '../src/grand/player';
 import { runGrandDays } from '../src/grand/tick';
-import { declareWar, findPath, makePeace, recruit, warProblem } from '../src/grand/war';
+import { aiTerms, declareWar, findPath, makePeace, recruit, warProblem } from '../src/grand/war';
 import { createGrandWorld, serializeGrand } from '../src/grand/world';
 
 const cfg = defaultGrandConfig();
@@ -83,6 +83,32 @@ describe('diplomacy and war', () => {
     expect(relationOf(a, b.id).truceUntil).toBeGreaterThan(w.day);
     expect(warProblem(w, a, b)).toMatch(/truce/);
     expect(w.provinces.every((p) => p.controller === null || p.controller === p.owner || w.wars.length > 0)).toBe(true);
+  });
+
+  it('small realms that both border a giant like each other more', () => {
+    const w = createGrandWorld(21, cfg);
+    // Find two small realms sharing a big neighbour, then make that neighbour huge.
+    for (const a of w.nations) for (const b of w.nations) {
+      if (a.id >= b.id) continue;
+      const nbA = w.provinces.filter((p) => p.owner === a.id).flatMap((p) => p.neighbors.map((x) => w.provinces[x]!.owner));
+      const nbB = w.provinces.filter((p) => p.owner === b.id).flatMap((p) => p.neighbors.map((x) => w.provinces[x]!.owner));
+      const giant = nbA.find((o) => o !== null && o !== a.id && o !== b.id && nbB.includes(o));
+      if (giant === undefined || giant === null) continue;
+      for (const p of w.provinces) if (p.owner === giant) p.dev = { tax: 30, prod: 30, man: 30 };
+      expect(baseOpinion(w, a, b).reasons.some(([r]) => r.startsWith('Both fear'))).toBe(true);
+      return;
+    }
+    throw new Error('no pair found');
+  });
+
+  it('a computer winner with nothing occupied asks for gold', () => {
+    const w = createGrandWorld(21, cfg);
+    const a = w.nations[0]!;
+    const nb = w.provinces.find((p) => p.owner === a.id && p.neighbors.some((x) => w.provinces[x]!.owner !== null && w.provinces[x]!.owner !== a.id))!;
+    const b = w.nations[nb.neighbors.map((x) => w.provinces[x]!.owner).find((o) => o !== null && o !== a.id)!]!;
+    relationOf(a, b.id).alliance = relationOf(b, a.id).alliance = false;
+    expect(declareWar(w, a, b).ok).toBe(true);
+    expect(aiTerms(w, w.wars[0]!, 0)).toBe('tribute');
   });
 
   it('only the ruler commands armies and diplomacy', () => {

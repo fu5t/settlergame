@@ -153,6 +153,8 @@ export interface PersonalityDef {
   build: number;
   ally: number;
   learn: number;
+  /** Where this kind of ruler would like the government values to be (-100..100). */
+  values?: Record<string, number>;
 }
 
 export interface LairDef {
@@ -531,11 +533,11 @@ export const DEFAULT_GRAND: GrandConfig = {
     sickly: { name: 'Sickly', desc: 'Unlikely to live long.', mods: {} },
   },
   personalities: {
-    conqueror: { name: 'Conqueror', war: 1.8, build: 0.7, ally: 0.8, learn: 0.7 },
-    builder: { name: 'Builder', war: 0.6, build: 1.6, ally: 1, learn: 1.1 },
-    diplomat: { name: 'Diplomat', war: 0.7, build: 1, ally: 1.7, learn: 1 },
-    scholar: { name: 'Scholar', war: 0.6, build: 1.1, ally: 1, learn: 1.7 },
-    raider: { name: 'Raider', war: 1.5, build: 0.6, ally: 0.6, learn: 0.6 },
+    conqueror: { name: 'Conqueror', war: 1.8, build: 0.7, ally: 0.8, learn: 0.7, values: { martial: 60, centralisation: 30, authority: 40 } },
+    builder: { name: 'Builder', war: 0.6, build: 1.6, ally: 1, learn: 1.1, values: { centralisation: 30, tradition: 25, martial: -25 } },
+    diplomat: { name: 'Diplomat', war: 0.7, build: 1, ally: 1.7, learn: 1, values: { tolerance: 45, martial: -35, authority: -15 } },
+    scholar: { name: 'Scholar', war: 0.6, build: 1.1, ally: 1, learn: 1.7, values: { tradition: 55, tolerance: 25 } },
+    raider: { name: 'Raider', war: 1.5, build: 0.6, ally: 0.6, learn: 0.6, values: { martial: 65, centralisation: -35, tradition: -35 } },
   },
   lairs: {
     wolves: { name: 'Wolf pack', monsters: 'dire wolves', terrain: ['forest', 'tundra', 'steppe'], unit: 'direwolves', loot: 40 },
