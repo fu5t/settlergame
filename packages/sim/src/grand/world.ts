@@ -1,7 +1,7 @@
 // The grand campaign world: creating it, its random numbers, its log and its calendar.
 import type { Character, GLogEntry, GrandWorld, Nation, Province } from '@game/shared';
 import { nextRandom } from '../rng';
-import type { GrandConfig } from './config';
+import { defaultGrandConfig, type GrandConfig } from './config';
 import { generateMap } from './mapgen';
 import { generateNations } from './nations';
 
@@ -99,9 +99,19 @@ export function serializeGrand(world: GrandWorld): string {
   return JSON.stringify(world);
 }
 
+function fillMissing(into: Record<string, unknown>, from: Record<string, unknown>): void {
+  for (const [k, v] of Object.entries(from)) {
+    const have = into[k];
+    if (have === undefined) into[k] = v;
+    else if (have && v && typeof have === 'object' && typeof v === 'object' && !Array.isArray(have) && !Array.isArray(v)) fillMissing(have as Record<string, unknown>, v as Record<string, unknown>);
+  }
+}
+
 export function restoreGrand(json: string): GrandWorld {
   const world = JSON.parse(json) as GrandWorld;
   if (world.kind !== 'grand') throw new Error('Not a grand campaign save.');
+  // Saves keep their own copy of the rules; anything added to the game since is filled in from today's defaults.
+  fillMissing(world.config as unknown as Record<string, unknown>, defaultGrandConfig() as unknown as Record<string, unknown>);
   world.villageTick0 ??= 0;
   world.scheduled ??= [];
   for (const c of world.characters) c.levy ??= null;

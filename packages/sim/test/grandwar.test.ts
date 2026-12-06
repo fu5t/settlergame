@@ -8,7 +8,7 @@ import { relationOf } from '../src/grand/nations';
 import { spawnPlayer } from '../src/grand/player';
 import { runGrandDays } from '../src/grand/tick';
 import { aiTerms, declareWar, findPath, makePeace, recruit, retrain, retrainOptions, revoltsMonth, warProblem } from '../src/grand/war';
-import { createGrandWorld, serializeGrand } from '../src/grand/world';
+import { createGrandWorld, restoreGrand, serializeGrand } from '../src/grand/world';
 
 const cfg = defaultGrandConfig();
 
@@ -317,5 +317,24 @@ describe('rebels', () => {
     revoltsMonth(w);
     expect(p.owner).toBeNull();
     expect(p.claims).toContain(n.id);
+  });
+});
+
+describe('old saves', () => {
+  it('a save from before new rules gets them filled in and keeps running', () => {
+    const w = createGrandWorld(21, cfg);
+    const old = JSON.parse(serializeGrand(w));
+    delete old.config.revolt;
+    delete old.config.diplomacy.tradeOpinion;
+    delete old.config.units.musketeers;
+    delete old.config.units.footmen.from;
+    delete old.config.events.revolt_home;
+    for (const p of old.provinces) delete p.revolt;
+    const back = restoreGrand(JSON.stringify(old));
+    expect(back.config.revolt.threshold).toBe(cfg.revolt.threshold);
+    expect(back.config.units.footmen!.from).toBe('levy');
+    expect(back.config.events.revolt_home).toBeDefined();
+    runGrandDays(back, 90);
+    expect(back.day).toBeGreaterThan(80);
   });
 });
