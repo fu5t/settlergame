@@ -138,7 +138,8 @@ function applyEffects(world: GrandWorld, n: Nation, p: Province | undefined, c: 
     c.prestige = Math.max(0, c.prestige + (fx.char.prestige ?? 0));
     c.favour = Math.max(-100, Math.min(100, c.favour + (fx.char.favour ?? 0)));
   }
-  if (fx.followUp) world.scheduled.push({ event: fx.followUp.event, nation: n.id, province: p?.id ?? null, character: c?.id ?? null, day: world.day + fx.followUp.days });
+  // A gamble: sometimes the other outcome follows instead.
+  if (fx.followUp) world.scheduled.push({ event: fx.followUp.or && grandRandom(world) < fx.followUp.or.chance ? fx.followUp.or.event : fx.followUp.event, nation: n.id, province: p?.id ?? null, character: c?.id ?? null, day: world.day + fx.followUp.days });
   void event;
 }
 

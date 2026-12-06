@@ -137,6 +137,24 @@ describe('diplomacy and war', () => {
 });
 
 describe('events', () => {
+  it('every event refers to things that exist', () => {
+    const schools = Object.keys(cfg.schools);
+    const estates = Object.keys(cfg.estates);
+    for (const [id, e] of Object.entries(cfg.events)) {
+      for (const o of e.options) {
+        const fx = o.effects;
+        for (const f of [fx.followUp?.event, fx.followUp?.or?.event]) if (f) expect(cfg.events[f], `${id} -> ${f}`).toBeDefined();
+        for (const f of Object.keys(fx.research ?? {})) expect(schools, `${id} research ${f}`).toContain(f);
+        for (const f of Object.keys(o.needs ?? {})) expect(schools, `${id} needs ${f}`).toContain(f);
+        for (const f of Object.keys(fx.estate ?? {})) expect(estates, `${id} estate ${f}`).toContain(f);
+        for (const f of Object.keys(fx.policy ?? {})) expect(cfg.policies[f], `${id} policy ${f}`).toBeDefined();
+        if (fx.lair?.spawn) expect(cfg.lairs[fx.lair.spawn], `${id} lair`).toBeDefined();
+      }
+      for (const f of Object.keys(e.when.levels ?? {})) expect(schools).toContain(f);
+      for (const r of [e.when.minRank, e.when.maxRank]) if (r) expect(cfg.ranks[r], `${id} rank`).toBeDefined();
+    }
+  });
+
   it('players get cards they can answer; the computer answers its own', async () => {
     const { chooseEvent, eventsDay } = await import('../src/grand/events');
     const w = createGrandWorld(7, cfg);

@@ -3,6 +3,7 @@
 // follow-up events days or years later. Text may use {province}, {nation},
 // {ruler}, {leader}, {village}, {people} and {faith}.
 import type { GTerrain } from '@game/shared';
+import { EVENTS_2 } from './events2';
 
 export interface GEventEffect {
   gold?: number;
@@ -22,7 +23,7 @@ export interface GEventEffect {
   /** Flags on the realm with days they last (0 = for good). */
   flags?: Record<string, number>;
   /** Another event after some days. */
-  followUp?: { event: string; days: number };
+  followUp?: { event: string; days: number; or?: { event: string; chance: number } };
   /** The province takes the realm's faith, or the realm takes the province's. */
   convert?: 'province' | 'nation';
   /** Government value shifts. */
@@ -526,4 +527,5 @@ export const EVENTS: Record<string, GEventDef> = {
       { label: 'Pretend you heard nothing', result: 'The visitor leaves.', effects: {}, safe: true, ai: 1 },
     ],
   }),
+  ...EVENTS_2,
 };
