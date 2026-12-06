@@ -789,6 +789,17 @@ export class GrandView {
           .join('')}</div></section>`,
       );
     }
+    // The realm's wars, and your men in them.
+    if (n && n.ruler !== me.id) {
+      const wars = w.wars.filter((x) => x.attackers.includes(n.id) || x.defenders.includes(n.id));
+      if (wars.length) {
+        const serving = me.levy !== null;
+        const btn = serving
+          ? this.btn('Call your men home', { type: 'SendLevy', send: false }, '', 'title="Costs 8 favour"')
+          : this.btn(`Send your men to the war`, { type: 'SendLevy', send: true }, tier < 1 ? 'Become a Reeve first.' : (me.village?.men ?? 0) < 3 ? 'You need at least 3 soldiers in your village (Security tab there).' : '');
+        parts.push(`<section><h3 class="bad">${esc(n.name)} is at war</h3>${wars.map((x) => this.warCard(x)).join('')}<div class="small">${serving ? 'Your village\'s men serve in the realm\'s army: +2 favour and +1 prestige a month.' : 'Each soldier of your village leads about 60 of the province\'s men. Serving earns favour and renown every month.'}</div>${btn}</section>`);
+      }
+    }
     // Decisions a leader of your rank can take.
     const decisions = Object.entries(cfg.decisions).filter(([, d]) => d.by === 'lord' || (n && n.ruler === me.id));
     if (decisions.length) parts.push(`<section><h3>Your decisions</h3>${decisions.map(([id, d]) => this.decisionCard(me, id, d)).join('')}</section>`);

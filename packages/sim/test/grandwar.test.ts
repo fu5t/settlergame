@@ -155,3 +155,44 @@ describe('gear', () => {
     expect(wins / 120).toBeGreaterThan(0.75);
   });
 });
+
+describe('village leaders at war and as counts', () => {
+  it('a reeve can send village men to the realm\'s war and they come home at peace', async () => {
+    const { sendLevy, playersMonth } = await import('../src/grand/player');
+    const w = createGrandWorld(21, cfg);
+    const me = spawnPlayer(w, 'p1', 'Testford');
+    const n = w.nations[me.nation!]!;
+    me.rank = 'reeve';
+    me.village!.men = 6;
+    n.treasury = 500;
+    n.manpower = 20000;
+    recruit(w, n, 'levy', n.capital);
+    const target = w.nations.find((x) => x.alive && x.id !== n.id && !warProblem(w, n, x))!;
+    expect(declareWar(w, n, target).ok).toBe(true);
+    expect(sendLevy(w, me, true).ok).toBe(true);
+    expect(me.levy).not.toBeNull();
+    const favour = me.favour;
+    playersMonth(w);
+    expect(me.favour).toBeGreaterThan(favour);
+    makePeace(w, w.wars[0]!, null, 'white');
+    playersMonth(w);
+    expect(me.levy).toBeNull();
+  });
+
+  it('a lord can become a count and gains lands', async () => {
+    const { petition, petitionProblem } = await import('../src/grand/player');
+    const w = createGrandWorld(21, cfg);
+    const me = spawnPlayer(w, 'p1', 'Testford');
+    const home = w.provinces[me.village!.province]!;
+    home.lord = me.id;
+    me.rank = 'lord';
+    me.prestige = 200;
+    me.favour = 100;
+    for (const id of home.neighbors) if (w.provinces[id]!.owner === me.nation) w.provinces[id]!.lord = null;
+    if (!petitionProblem(w, me, 'count')) {
+      for (let i = 0; i < 20 && me.rank !== 'count'; i++) petition(w, me, 'count');
+      expect(me.rank).toBe('count');
+      expect(w.provinces.filter((p) => p.lord === me.id).length).toBeGreaterThan(1);
+    }
+  });
+});

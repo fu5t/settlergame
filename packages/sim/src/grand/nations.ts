@@ -40,6 +40,7 @@ export function makeCharacter(world: GrandWorld, race: string, sub: string, nati
     village: null,
     faction: null,
     tribute: true,
+    levy: null,
     used: {},
     ...opts,
   };

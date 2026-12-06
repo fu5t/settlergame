@@ -96,6 +96,8 @@ export interface Character {
   tribute: boolean;
   /** Days decisions were last taken (cooldowns), by decision id. */
   used: Record<string, number>;
+  /** Players: the regiment of their village's men serving in the realm's war, or null. */
+  levy: number | null;
 }
 
 export interface Faction {
@@ -336,6 +338,8 @@ export type GrandCommand =
   | { type: 'Tribute'; actor: string; pay: boolean }
   /** Send gold to the ruler for favour. */
   | { type: 'Gift'; actor: string; gold: number }
+  /** Send (or call home) your village's men to fight in the realm's war. */
+  | { type: 'SendLevy'; actor: string; send: boolean }
   | { type: 'ClearLair'; actor: string; province: number }
   /** Ruler: settle a cleared wild province next to the realm. */
   | { type: 'Settle'; actor: string; province: number }

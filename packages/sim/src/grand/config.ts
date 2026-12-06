@@ -361,8 +361,9 @@ export const DEFAULT_GRAND: GrandConfig = {
     elder: { name: 'Village elder', desc: 'You lead one village. The crown barely knows your name.', tier: 0, prestige: 0, favour: -100, taxShare: 0 },
     reeve: { name: 'Reeve', desc: 'The crown recognises you: you collect taxes in your province and may raise a few men.', tier: 1, prestige: 20, favour: 10, taxShare: 0.1 },
     lord: { name: 'Lord', desc: 'You hold a province for the crown: its taxes, its levies and its fort are yours to manage.', tier: 2, prestige: 60, favour: 25, taxShare: 0.35 },
-    councillor: { name: 'Councillor', desc: 'A seat at the ruler\'s table. You speak on policy, war and succession.', tier: 3, prestige: 120, favour: 40, taxShare: 0.4 },
-    ruler: { name: 'Ruler', desc: 'The realm is yours. Now keep it.', tier: 4, prestige: 0, favour: 0, taxShare: 1 },
+    count: { name: 'Count', desc: 'You hold a whole region for the crown: up to two more provinces near your village, and their lords answer to you.', tier: 3, prestige: 90, favour: 30, taxShare: 0.4 },
+    councillor: { name: 'Councillor', desc: 'A seat at the ruler\'s table. You speak on policy, war and succession.', tier: 4, prestige: 140, favour: 45, taxShare: 0.4 },
+    ruler: { name: 'Ruler', desc: 'The realm is yours. Now keep it.', tier: 5, prestige: 0, favour: 0, taxShare: 1 },
   },
   ambitions: {
     loyal: { name: 'Loyal servant', desc: 'Wants to serve the crown well and be rewarded.' },

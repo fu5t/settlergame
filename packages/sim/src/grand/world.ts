@@ -104,6 +104,7 @@ export function restoreGrand(json: string): GrandWorld {
   if (world.kind !== 'grand') throw new Error('Not a grand campaign save.');
   world.villageTick0 ??= 0;
   world.scheduled ??= [];
+  for (const c of world.characters) c.levy ??= null;
   for (const e of world.events) e.character ??= null;
   if (world.version !== GRAND_VERSION) throw new Error(`Grand save version ${world.version} is not supported (expected ${GRAND_VERSION}).`);
   return world;

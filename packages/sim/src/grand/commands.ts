@@ -2,7 +2,7 @@
 // character decides what they may do.
 import type { GrandCommand, GrandResult, GrandWorld } from '@game/shared';
 import { develop, grantPrivilege, startBuilding, takeDecision } from './actions';
-import { clearLair, petition, playerChar, startFaction } from './player';
+import { clearLair, petition, playerChar, sendLevy, startFaction } from './player';
 import { diplomacy } from './diplomacy';
 import { chooseEvent } from './events';
 import { declareWar, findPath, offerPeace, recruit, settle } from './war';
@@ -25,6 +25,8 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       c.tribute = cmd.pay;
       if (c.nation !== null) glog(world, c.nation, 'player', `${c.name} ${cmd.pay ? 'pays tribute to the crown again' : 'withholds tribute from the crown'}.`);
       return { ok: true, message: cmd.pay ? 'You pay tribute: the crown\'s favour grows.' : 'You keep your gold: the crown\'s favour falls each month.' };
+    case 'SendLevy':
+      return sendLevy(world, c, cmd.send);
     case 'ChooseEvent':
       return chooseEvent(world, c, cmd.uid, cmd.option);
     case 'Gift': {

@@ -48,6 +48,7 @@ export function petitionProblem(world: GrandWorld, c: Character, rank: string): 
   if (c.prestige < def.prestige) missing.push(`prestige ${Math.floor(c.prestige)}/${def.prestige}`);
   if (c.favour < def.favour) missing.push(`favour ${Math.floor(c.favour)}/${def.favour}`);
   if (rank === 'lord' && !freeProvinceFor(world, c)) missing.push('a province without a lord near your village');
+  if (rank === 'count' && !countLands(world, c).length) missing.push('crown land without a lord near your province to rule');
   return missing.length ? `You need ${missing.join(', ')}.` : '';
 }
 
@@ -59,6 +60,20 @@ export function freeProvinceFor(world: GrandWorld, c: Character): Province | und
   const ok = (p: Province) => p.owner === c.nation && p.lord === null && p.id !== n.capital;
   if (ok(home)) return home;
   return home.neighbors.map((id) => world.provinces[id]!).find(ok);
+}
+
+/** Crown land a new count would take over: unlorded provinces of the realm next to the count's own (not the capital). */
+export function countLands(world: GrandWorld, c: Character): Province[] {
+  if (!c.village || c.nation === null) return [];
+  const n = world.nations[c.nation]!;
+  const mine = world.provinces.filter((p) => p.lord === c.id);
+  const near = new Set<number>();
+  for (const p of mine) for (const id of p.neighbors) near.add(id);
+  return [...near]
+    .map((id) => world.provinces[id]!)
+    .filter((p) => p.owner === c.nation && p.lord === null && p.id !== n.capital)
+    .sort((a, b) => devOf(b) - devOf(a))
+    .slice(0, 2);
 }
 
 /** The crown's answer to a petition: likelier with more favour. */
@@ -79,6 +94,10 @@ export function petition(world: GrandWorld, c: Character, rank: string): GrandRe
     const p = freeProvinceFor(world, c)!;
     p.lord = c.id;
     glog(world, nation.id, 'player', `${c.name} ${c.dynasty} is made Lord of ${p.name} by ${ruler?.name ?? 'the crown'}.`, p.id);
+  } else if (rank === 'count') {
+    const lands = countLands(world, c);
+    for (const p of lands) p.lord = c.id;
+    glog(world, nation.id, 'player', `${c.name} ${c.dynasty} is raised to Count, with ${lands.map((p) => p.name).join(' and ')} added to the lands they hold.`, lands[0]?.id);
   } else if (rank === 'councillor') {
     const seats = nation.council.map((id) => charOf(world, id)!).filter(Boolean);
     seats.sort((a, b) => a.prestige - b.prestige);
@@ -180,7 +199,7 @@ export function factionsMonth(world: GrandWorld): void {
       }
       continue;
     }
-    if (c.rank !== 'lord' && c.rank !== 'councillor') continue;
+    if (c.rank !== 'lord' && c.rank !== 'count' && c.rank !== 'councillor') continue;
     const nation = world.nations[c.nation]!;
     if (!nation.alive) continue;
     const open = world.factions.filter((f) => f.nation === c.nation);
@@ -246,7 +265,7 @@ function resolveUltimatum(world: GrandWorld, f: Faction): void {
     leader.prestige = Math.max(0, leader.prestige - 20);
     nation.stability = Math.min(3, nation.stability + 1);
     nation.legitimacy = Math.min(100, nation.legitimacy + 10);
-    if (leader.rank === 'lord' || leader.rank === 'councillor') {
+    if (leader.rank === 'lord' || leader.rank === 'count' || leader.rank === 'councillor') {
       for (const p of world.provinces) if (p.lord === leader.id) p.lord = null;
       nation.council = nation.council.filter((id) => id !== leader.id);
       leader.rank = leader.village ? 'elder' : 'lord';
@@ -361,7 +380,56 @@ export function playersMonth(world: GrandWorld): void {
     } else {
       c.gold += income;
     }
+    // Village men serving in the realm's war.
+    if (c.levy !== null) {
+      const reg = world.armies.flatMap((a) => a.regiments).find((r) => r.id === c.levy);
+      const atWarNow = nation && world.wars.some((w) => w.attackers.includes(nation.id) || w.defenders.includes(nation.id));
+      if (!reg) {
+        c.levy = null;
+        c.prestige += 3;
+        c.favour = Math.min(100, c.favour + 3);
+        glog(world, c.nation, 'player', `The men of ${c.village.name} fell in the war. The crown will remember their sacrifice.`);
+      } else if (!atWarNow) {
+        for (const a of world.armies) a.regiments = a.regiments.filter((r) => r.id !== c.levy);
+        world.armies = world.armies.filter((a) => a.regiments.length);
+        c.levy = null;
+        c.prestige += 5;
+        glog(world, c.nation, 'player', `The men of ${c.village.name} come home from the war with stories and scars.`);
+      } else {
+        c.prestige += 1;
+        c.favour = Math.min(100, c.favour + 2);
+      }
+    }
     // A growing village earns renown slowly.
     c.prestige += Math.min(2, c.village.pop / 30);
   }
+}
+
+/** Send your village's men to the realm's war (they join its biggest army), or call them home. */
+export function sendLevy(world: GrandWorld, c: Character, send: boolean): GrandResult {
+  if (c.nation === null || !c.village) return { ok: false, error: 'You serve no realm.' };
+  const n = world.nations[c.nation]!;
+  if (n.ruler === c.id) return { ok: false, error: 'As ruler, raise regiments in the Place tab instead.' };
+  if (!send) {
+    if (c.levy === null) return { ok: false, error: 'Your men are at home.' };
+    for (const a of world.armies) a.regiments = a.regiments.filter((r) => r.id !== c.levy);
+    world.armies = world.armies.filter((a) => a.regiments.length);
+    c.levy = null;
+    c.favour = Math.max(-100, c.favour - 8);
+    return { ok: true, message: 'You call your men home. The crown is displeased.' };
+  }
+  if (c.levy !== null) return { ok: false, error: 'Your men already serve.' };
+  if (!world.wars.some((w) => w.attackers.includes(n.id) || w.defenders.includes(n.id))) return { ok: false, error: 'The realm is at peace.' };
+  if (rankTier(world, c.rank) < 1) return { ok: false, error: 'The crown takes no levies from an elder\'s village. Become a Reeve first.' };
+  if (c.village.men < 3) return { ok: false, error: 'You need at least 3 soldiers in your village (Security).' };
+  const army = world.armies.filter((a) => a.nation === n.id && !a.retreating).sort((a, b) => b.regiments.length - a.regiments.length)[0];
+  if (!army) return { ok: false, error: 'The realm has no army in the field to join.' };
+  const cfg = cfgOf(world);
+  // Each soldier of the village leads a band of the province's men.
+  const unit = c.race === 'orcs' ? 'warband' : c.race === 'halflings' ? 'slingers' : 'levy';
+  const reg = { id: world.nextId++, unit: cfg.units[unit] ? unit : 'levy', men: Math.min(cfg.army.regimentSize, c.village.men * 60), morale: 0.8, xp: 10 };
+  army.regiments.push(reg);
+  c.levy = reg.id;
+  glog(world, n.id, 'player', `${c.name} sends the men of ${c.village.name} (${reg.men}) to join ${army.name}.`);
+  return { ok: true, message: `Your men (${reg.men}) march to join ${army.name}. Favour and renown each month they serve.` };
 }
