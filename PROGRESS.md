@@ -40,10 +40,10 @@ Grand campaign plan (new code lives in `packages/sim/src/grand/`, 1 grand day = 
 - [x] G2 Nations and their people of rank: ~34 computer nations of different races, governments, rulers, heirs, council, and lords holding provinces (characters with skills and ambitions). Monster lairs in the wilds.
 - [x] G3 The living nation: monthly taxes and production, manpower, stability, government sliders, estates, buildings and development, all run by the computer.
 - [x] G4 The player as village leader: spawned in a random province of a nation, linked to their village (the existing village view). Rank ladder: village elder -> reeve -> lord of the province -> count of the region -> councillor -> ruler (or found your own realm). Influence, prestige and favour; actions: pay tribute, serve in wars, clear lairs, petition for titles, join or lead a faction, intrigue, rebel, declare independence.
-- [ ] G5 Knowledge: tech fields and magic schools learned in levels; affinity of the land, races and buildings.
+- [x] G5 Knowledge: tech fields and magic schools learned in levels; affinity of the land, races and buildings.
 - [x] G6 Diplomacy between nations: opinion, alliances, rivals, claims, war declarations; computer diplomacy.
 - [x] G7 Armies and war: unit types by race and tech, armies moving across provinces, battles with morale, flanks and routing (Bannerlord-like rules), sieges, occupation, war score, peace. Player squads and levies join their nation's wars.
-- [ ] G8 Events, chains and decisions with race, faith and magic flavour; faction plots and succession crises.
+- [x] G8 Events, chains and decisions with race, faith and magic flavour; faction plots and succession crises.
 Handoff (G1-G7 state, 2026-12-06 ~22:30):
 - Code: packages/sim/src/grand/ (mapgen, nations, economy, characters, player, actions, ai, diplomacy, battle, war, commands, tick); client packages/client/src/grand/ (map.ts painter, view.ts panels). Press M in the village (or the World map button) to open the map.
 - Calendar: 10 grand days per village day (GrandConfig.time). World.villageTick0 anchors it. Monthly systems every 30 days, yearly every 360.
@@ -51,7 +51,18 @@ Handoff (G1-G7 state, 2026-12-06 ~22:30):
 - G7 battle rules (battle.ts): front/back/horse formation, ranged first 2 days, horse vs horse then spare horse flanks, pikes blunt and punish charges, morale breaks regiments, side breaks at low morale or no line, pursuit by horse. Balance harness: npx tsx packages/sim/harness/battles.ts; world history: npx tsx packages/sim/harness/grand.ts 7 30.
 - Rulers (player): raise regiments in the Place tab, select an army (Realm tab, Give orders) and right-click the map to march, diplomacy and war in the Place tab of a foreign province, peace in the war card.
 - Known gaps: G5 UI is only a list (no tree view yet); no events yet (G8); AI peace mostly tribute; tiny remnant armies get chased down.
-- [ ] G9 HUD and panels: a map view and a village view; tooltips that explain every number; save/load; single-player file; PC update.
+- [x] G9 HUD and panels: a map view and a village view; tooltips that explain every number; save/load; single-player file; PC update.
+
+Night shift part 2 (2026-12-06 22:50-23:20 UTC), all pushed:
+- Gear: knowledge levels (weapons, drill) count in battle; Troops tab shows gear per unit.
+- Count rank (between lord and councillor): holds up to two more provinces near your village. Village levies: a reeve or higher can send village men to the realm's war (You tab, war section) and call them home; they return at peace.
+- Computer realms: personality value goals steer their decisions (no more skew to town charters), peace terms chosen by situation (land they can hold vs gold), land that touches the winner is taken first, war-weary white peace, "Both fear X" opinion bonus for small realms next to a giant, save gold for war.
+- Events: content/events2.ts (map_1, engine_1, pretender_1, caravan_1, bandits_1 chains with gambles via followUp.or, slander, village_wedding, comet, flood, one flavour event per people, tower_mishap, revolt_home). A test checks every event refers to things that exist.
+- Map: short realm names fitted to the realm and never overlapping, legend per map mode, next-rank progress and war badge in the bar, Unrest map mode.
+- Art: own pixel sprites (client/src/grand/sprites.ts: castle, a beast per lair kind, crystal, soldier, swords, house, rebels). LICENSES.md lists all art. Tiny Swords still not downloaded (needs owner OK).
+- Rebels: unrest above 5 can start a rising (war.ts revoltsMonth): no taxes or men from the province, grows 4% a month, after 18 months separatists break free (province goes wild, realm keeps a claim) or peasants force concessions. Armies put them down (fightRevolt); computer armies go there first. A village leader in that province gets the revolt_home card.
+- Trade pacts: diplomacy 'trade'/'untrade'; both earn 12% of the smaller partner's goods income, up to +50% for goods they lack; ledger line "Trade pacts".
+- Ideas next: rebels in the player's favour (a leader who joins a rising could lead it), trade routes on the map, unit upgrade trees per race, Tiny Swords art once the owner OKs the download.
 
 ## Feedback Round 1 (done, stopped for owner review)
 
