@@ -33,7 +33,7 @@ import {
   rankTier,
   type GrandConfig,
 } from '@game/sim';
-import { MAP_MODES, nationLabels, paintHighlight, paintMap, provinceAt, RACE_COLORS, S, type MapCamera, type MapMode } from './map';
+import { MAP_MODES, nationLabels, paintHighlight, paintMap, provinceAt, RACE_COLORS, S, shortName, type MapCamera, type MapMode } from './map';
 
 type GTab = 'you' | 'realm' | 'province' | 'learn' | 'army' | 'world';
 
@@ -108,7 +108,40 @@ export class GrandView {
       this.centerOn(home.cx, home.cy);
     }
     this.renderTabs();
+    this.renderLegend();
     this.panelDirty = true;
+  }
+
+  /** The key for the current map mode, bottom left above the mode buttons. */
+  private renderLegend(): void {
+    const el = document.getElementById('glegend');
+    if (!el || !this.world || !this.cfg) return;
+    const cfg = this.cfg;
+    const world = this.world;
+    const sw = (color: string, label: string, shape = '') => `<span class="lg"><i class="${shape}" style="background:${color}"></i>${esc(label)}</span>`;
+    const present = <T,>(f: (p: GrandWorld['provinces'][number]) => T) => new Set(world.provinces.filter((p) => !p.sea).map(f));
+    let html = '';
+    switch (this.mode) {
+      case 'political':
+        html = sw('#f0d060', 'Capital', 'sq') + sw('#c03a2a', 'Monster lair', 'tri') + sw('#a080ff', 'Place of power', 'dia') + sw('#5a5a5a', 'Wild land') + sw('#fff', 'Your village', 'ring');
+        break;
+      case 'terrain':
+        html = [...present((p) => p.terrain)].map((t) => sw(cfg.terrains[t]?.color ?? '#888', cfg.terrains[t]?.name ?? t)).join('');
+        break;
+      case 'peoples':
+        html = [...present((p) => p.race)].map((r) => sw(RACE_COLORS[r] ?? '#888', cfg.peoples.kinds[r]?.name ?? r)).join('') + '<span class="lg dim">lighter / darker: subraces</span>';
+        break;
+      case 'faith':
+        html = [...present((p) => p.religion)].map((r) => sw(cfg.religions[r]?.color ?? '#888', cfg.religions[r]?.name ?? r)).join('');
+        break;
+      case 'magic':
+        html = Object.entries(cfg.schools).filter(([, d]) => d.kind === 'magic').map(([, d]) => sw(d.color, d.name)).join('') + '<span class="lg dim">brighter = stronger</span>';
+        break;
+      case 'development':
+        html = '<span class="lg"><i class="bar"></i>poor → rich</span>';
+        break;
+    }
+    el.innerHTML = html;
   }
 
   setState(state: GrandState): void {
@@ -245,18 +278,26 @@ export class GrandView {
     if (this.mode === 'political' && z < 11) {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
+      // Biggest realms first; a name that would sit on top of another is left out.
+      const placed: [number, number, number, number][] = [];
       for (const l of this.labels) {
         const n = world.nations[l.nation]!;
-        const size = Math.round(l.size * z * 0.9);
-        if (size < 8) continue;
+        const text = shortName(n.name).toUpperCase();
+        // Fit the name to the realm's width (monospace letters are about 0.62 of the size wide).
+        const size = Math.round(Math.min(l.size * z * 1.1, (l.span * z * 1.05) / (text.length * 0.62 + 1)));
+        if (size < 9) continue;
+        const w = text.length * size * 0.62 * Math.cos(l.angle) + 6;
+        const h = size * (1 + Math.abs(Math.sin(l.angle)) * text.length * 0.4);
+        const box: [number, number, number, number] = [sx(l.x) - w / 2, sy(l.y) - h / 2, w, h];
+        if (placed.some((b) => box[0] < b[0] + b[2] && b[0] < box[0] + box[2] && box[1] < b[1] + b[3] && b[1] < box[1] + box[3])) continue;
+        placed.push(box);
         g.save();
         g.translate(sx(l.x), sy(l.y));
         g.rotate(l.angle);
         g.font = `bold ${size}px ui-monospace, Menlo, Consolas, monospace`;
         g.lineWidth = Math.max(2, size / 6);
         g.strokeStyle = 'rgba(20,16,12,0.7)';
-        g.fillStyle = 'rgba(245,238,220,0.88)';
-        const text = n.name.toUpperCase();
+        g.fillStyle = 'rgba(245,238,220,0.9)';
         g.strokeText(text, 0, 0);
         g.fillText(text, 0, 0);
         g.restore();
@@ -537,12 +578,14 @@ export class GrandView {
       if (!el) return;
       this.mode = el.dataset.mode as MapMode;
       for (const b of modes.querySelectorAll('button')) b.classList.toggle('on', b === el);
+      this.renderLegend();
     });
     modes.querySelector('button')!.classList.add('on');
     document.getElementById('ghud')!.addEventListener('click', (e) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (el?.dataset.act === 'village') this.host.toVillage();
       else if (el?.dataset.act === 'events') this.setTab('you');
+      else if (el?.dataset.act === 'wars') this.setTab('world');
       else if (el?.dataset.act === 'home') this.key(new KeyboardEvent('keydown', { key: 'h' }));
     });
   }
@@ -595,7 +638,8 @@ export class GrandView {
     const n = this.myNation();
     const cal = calendar(w);
     const waiting = this.myEvents().length;
-    const key = `${waiting}|${cal.text}|${me?.rank}|${Math.floor(me?.gold ?? 0)}|${Math.floor(me?.prestige ?? 0)}|${Math.floor(me?.favour ?? 0)}|${n?.id}`;
+    const wars = n ? w.wars.filter((x) => x.attackers.includes(n.id) || x.defenders.includes(n.id)).length : 0;
+    const key = `${waiting}|${wars}|${cal.text}|${me?.rank}|${Math.floor(me?.gold ?? 0)}|${Math.floor(me?.prestige ?? 0)}|${Math.floor(me?.favour ?? 0)}|${n?.id}`;
     if (key === this.hudKey) return;
     this.hudKey = key;
     const rank = me ? this.cfg!.ranks[me.rank]?.name ?? me.rank : '-';
@@ -603,8 +647,25 @@ export class GrandView {
       `<b>${esc(cal.text)}</b>` +
       (n ? `<span><span class="dot" style="background:${n.color}"></span> ${esc(n.name)}</span>` : '<span class="muted">No realm</span>') +
       (me ? `<span title="Your rank">${esc(rank)}</span><span title="Your own gold">Gold <b>${Math.floor(me.gold)}</b></span><span title="Prestige: your renown. Grows with your village, victories and deeds.">Prestige <b>${Math.floor(me.prestige)}</b></span><span title="Favour: how much the ruler likes you (-100 to 100). Tribute, gifts and service raise it.">Favour <b class="${me.favour < 0 ? 'bad' : ''}">${Math.floor(me.favour)}</b></span>` : '') +
+      this.nextRankHtml() +
+      (n && wars ? `<button data-act="wars" class="danger" title="Your realm is at war: see the World tab">⚔ At war (${wars})</button>` : '') +
       (waiting ? `<button data-act="events" class="danger" title="Events waiting for your choice">! ${waiting} waiting</button>` : '') +
       `<button data-act="home" title="Show your village on the map (H)">Find me</button><button data-act="village" title="Back to your village (M)">Village ▸</button>`;
+  }
+
+  /** "Next: Reeve 12/20 prestige, 4/10 favour" so the climb is always in sight. */
+  private nextRankHtml(): string {
+    const me = this.me();
+    if (!me || !this.cfg) return '';
+    const ranks = Object.entries(this.cfg.ranks).sort((a, b) => a[1].tier - b[1].tier);
+    const tier = this.cfg.ranks[me.rank]?.tier ?? 0;
+    const next = ranks.find(([, r]) => r.tier === tier + 1);
+    if (!next || next[0] === 'ruler') return '';
+    const [, r] = next;
+    const pOk = me.prestige >= r.prestige;
+    const fOk = me.favour >= r.favour;
+    const pct = Math.round(100 * Math.min(1, (Math.min(1, me.prestige / Math.max(1, r.prestige)) + Math.min(1, Math.max(0, me.favour) / Math.max(1, r.favour))) / 2));
+    return `<span class="nextrank" title="Next rank: ${esc(r.name)}. Needs prestige ${r.prestige} and favour ${r.favour}, then petition the crown (You tab).">Next: ${esc(r.name)} <span class="minibar"><i style="width:${pct}%"></i></span> <span class="${pOk ? 'good' : 'muted'}">${Math.floor(me.prestige)}/${r.prestige}P</span> <span class="${fOk ? 'good' : 'muted'}">${Math.floor(me.favour)}/${r.favour}F</span></span>`;
   }
 
   private renderPanel(): void {

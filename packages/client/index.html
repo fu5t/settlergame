@@ -156,9 +156,23 @@
       #gmap { cursor: grab; }
       #ghud { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: rgba(20, 22, 27, 0.88); border: 1px solid var(--line); padding: 5px 10px; font-size: 12px; pointer-events: auto; }
       #ghud button { padding: 2px 8px; font-size: 11px; }
+      #ghud .nextrank { color: var(--dim); }
+      #ghud .minibar { display: inline-block; width: 50px; height: 6px; background: #333; vertical-align: middle; border: 1px solid var(--line); }
+      #ghud .minibar i { display: block; height: 100%; background: var(--accent); }
+      #ghud .good { color: #8fd07a; }
       #ghud button[data-act='village'] { margin-left: auto; border-color: var(--accent); }
       #gmodes { position: absolute; bottom: 8px; left: 8px; display: flex; gap: 2px; background: rgba(20, 22, 27, 0.88); padding: 3px; border: 1px solid var(--line); }
       #gmodes button { padding: 3px 8px; font-size: 11px; }
+      #glegend { position: absolute; bottom: 44px; left: 8px; max-width: 520px; display: flex; flex-wrap: wrap; gap: 3px 10px; background: rgba(20, 22, 27, 0.82); padding: 5px 8px; border: 1px solid var(--line); font-size: 11px; pointer-events: none; }
+      #glegend:empty { display: none; }
+      #glegend .lg { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+      #glegend .lg.dim { color: var(--dim); }
+      #glegend i { display: inline-block; width: 10px; height: 10px; border: 1px solid rgba(0,0,0,0.5); }
+      #glegend i.sq { width: 7px; height: 7px; border: 1px solid #000; }
+      #glegend i.tri { width: 0; height: 0; background: none !important; border: 6px solid transparent; border-bottom: 10px solid #c03a2a; border-top: 0; }
+      #glegend i.dia { width: 7px; height: 7px; transform: rotate(45deg); }
+      #glegend i.ring { width: 8px; height: 8px; border-radius: 50%; background: none !important; border: 2px solid #fff; }
+      #glegend i.bar { width: 60px; background: linear-gradient(90deg, #782818, #d2be3c, #3cbe50) !important; }
       #gtoasts { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
       #gtabs { background: var(--panel-2); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
       #gtabs button { border: none; background: none; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted); border-left: 3px solid transparent; }
@@ -302,7 +316,7 @@
       </div>
       <div id="selbar"></div>
       <div id="grand" class="hidden">
-        <div id="gview"><canvas id="gmap"></canvas><div id="ghud"></div><div id="gmodes"></div><div id="gtoasts"></div></div>
+        <div id="gview"><canvas id="gmap"></canvas><div id="ghud"></div><div id="gmodes"></div><div id="glegend"></div><div id="gtoasts"></div></div>
         <div id="gtabs"></div>
         <div id="gpanel"></div>
         <div id="gtip" class="hidden"></div>

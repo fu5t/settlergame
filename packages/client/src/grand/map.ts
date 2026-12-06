@@ -200,8 +200,14 @@ export function paintHighlight(world: GrandWorld, ids: Set<number>, color: strin
 }
 
 /** Where to write each nation's name: the middle of its land, sized by its area. */
-export function nationLabels(world: GrandWorld): { nation: number; x: number; y: number; size: number; angle: number }[] {
-  const out: { nation: number; x: number; y: number; size: number; angle: number }[] = [];
+/** "Kingdom of Redonley" -> "Redonley": the map shows the short name, like a real atlas. */
+export function shortName(name: string): string {
+  const m = /^(?:[A-Z][a-z]+ )+of (?:the )?(.+)$/.exec(name);
+  return m ? m[1]! : name;
+}
+
+export function nationLabels(world: GrandWorld): { nation: number; x: number; y: number; size: number; angle: number; span: number }[] {
+  const out: { nation: number; x: number; y: number; size: number; angle: number; span: number }[] = [];
   for (const n of world.nations) {
     if (!n.alive) continue;
     let sx = 0;
@@ -224,11 +230,11 @@ export function nationLabels(world: GrandWorld): { nation: number; x: number; y:
     if (!cells) continue;
     const wide = maxX - minX;
     const tall = maxY - minY;
-    out.push({ nation: n.id, x: sx / cells, y: sy / cells, size: Math.max(1.6, Math.min(5, Math.sqrt(cells) / 7)), angle: tall > wide * 1.6 ? -0.35 : 0 });
+    out.push({ nation: n.id, x: sx / cells, y: sy / cells, size: Math.max(1.6, Math.min(5, Math.sqrt(cells) / 7)), angle: tall > wide * 1.6 ? -0.35 : 0, span: Math.max(6, tall > wide * 1.6 ? Math.hypot(wide, tall) : wide) });
   }
+  out.sort((a, b) => b.size - a.size);
   return out;
 }
-
 export function provinceAt(world: GrandWorld, cx: number, cy: number): Province | undefined {
   const x = Math.floor(cx);
   const y = Math.floor(cy);
