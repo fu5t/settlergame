@@ -1,9 +1,9 @@
 // The browser client: draws the world, shows the HUD, and sends the player's commands.
 // The server is the boss: everything here is display plus requests.
-import { JOB_KINDS, PLACEABLE_BUILDINGS, type BuildingType, type ClientCommand, type JobKind, type Priorities, type Realm, type ServerMessage, type Snapshot, type Welcome } from '@game/shared';
-import { placementProblem, type GameConfig, type World } from '@game/sim';
+import type { BuildingType, ClientCommand, Priorities, Realm, ServerMessage, Snapshot, Welcome } from '@game/shared';
+import { buyPrice, costText, dailyFoodNeed, dailyUpkeep, missingForCost, placementProblem, seasonOf, sellPrice, storageCap, storedNourishment, tradeable, type GameConfig, type World } from '@game/sim';
 import { connectLocal, connectWebSocket, resetLocal, type Connection } from './connection';
-import { drawWorld, paintTerrain, REALM_COLORS, TILE, type Camera, type Ghost } from './render';
+import { drawWorld, paintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
 import { SpeedControl } from './speed';
 
 declare const __STANDALONE__: boolean;
@@ -14,21 +14,6 @@ const canvas = $<HTMLCanvasElement>('game');
 const ctx = canvas.getContext('2d')!;
 
 const speed = new SpeedControl();
-const JOB_TIPS: Record<JobKind, string> = {
-  food: 'Villagers working farms, or foraging near the hut when no farm has room.',
-  wood: 'Villagers working woodcutter camps, or chopping forest by hand.',
-  stone: 'Villagers working quarries, or picking stone from rock by hand.',
-  build: 'Villagers building your construction sites, oldest first.',
-};
-const BUILD_INFO: Record<BuildingType, { name: string; desc: string }> = {
-  hut: { name: 'Hut', desc: '' },
-  farm: { name: 'Farm', desc: '3 workers, 2 food/day each' },
-  woodcutter: { name: 'Woodcutter camp', desc: '3 workers, 2 wood/day each. Near forest.' },
-  quarry: { name: 'Quarry', desc: '3 workers, 1.5 stone/day each. Near rock.' },
-  house: { name: 'House', desc: '+6 housing, so the village can grow' },
-};
-const JOB_NAMES: Record<JobKind, string> = { food: 'Food', wood: 'Wood', stone: 'Stone', build: 'Build' };
-
 // ---- State ----
 let welcome: Welcome | null = null;
 let config: GameConfig | null = null;
@@ -84,6 +69,7 @@ conn.onMessage((msg: ServerMessage) => {
     case 'welcome':
       welcome = msg;
       config = msg.config as GameConfig;
+      for (const [r, def] of Object.entries(config.resources)) RESOURCE_COLORS[r] = def.color;
       store?.setItem(tokenKey, msg.token);
       terrainImage = paintTerrain(msg.width, msg.height, msg.terrain);
       setSnapshot(msg.snapshot);
@@ -132,7 +118,7 @@ function send(cmd: ClientCommand) {
 // ---- Facade so the client can preview placement with the sim's own rules ----
 function worldView(): World | null {
   if (!welcome || !snap || !config) return null;
-  return { config, terrain: welcome.terrain, width: welcome.width, height: welcome.height, buildings: snap.buildings, realms: snap.realms } as unknown as World;
+  return { config, terrain: welcome.terrain, width: welcome.width, height: welcome.height, buildings: snap.buildings, realms: snap.realms, tick: snap.tick, market: snap.market, harvestQuality: snap.harvestQuality ?? 1, villagers: [] } as unknown as World;
 }
 
 // ---- HUD ----
@@ -148,47 +134,54 @@ function updateHud() {
   if (!realm || !snap || !config) return;
   const ticksPerDay = config.time.ticksPerDay;
   $('realm-name').textContent = realm.name;
-  $('day').textContent = String(Math.floor(snap.tick / ticksPerDay) + 1);
+  const world = worldView()!;
+  const day = Math.floor(snap.tick / ticksPerDay);
+  $('day').textContent = String(day + 1);
+  const season = seasonOf(world, day);
+  $('season').textContent = `${season.name}, year ${season.year}`;
+  const harvest = snap.harvestQuality === null ? 'Farmers will hint at the harvest a few days before autumn.' : `Farmers expect ${snap.harvestQuality >= 1 ? '+' : ''}${Math.round((snap.harvestQuality - 1) * 100)}% grain this harvest.`;
+  $('calendar').title = `Day ${season.dayOfSeason} of 30 of ${season.name}; ${season.daysLeft} days until ${config.seasons.names[(season.index + 1) % 4]}. ${harvest} Winter: farms make almost nothing, people eat ${Math.round((config.seasons.eatMultiplier[3]! - 1) * 100)}% more and burn firewood.`;
   const people = snap.villagers.filter((v) => v.realmId === realm.id);
-  const housing = snap.buildings.filter((b) => b.realmId === realm.id && b.built).reduce((s, b) => s + config!.buildings[b.type].housing, 0);
+  const housing = snap.buildings.filter((b) => b.realmId === realm.id && b.built).reduce((s, b) => s + (config!.buildings[b.type]?.housing ?? 0), 0);
   $('pop').textContent = String(people.length);
   $('housing').textContent = ` / ${housing}`;
-  for (const r of ['food', 'wood', 'stone'] as const) {
-    $(r).textContent = String(Math.floor(realm.stock[r]));
-    const d = realm.lastDayChange?.[r];
-    const el = $(`${r}-delta`);
-    if (d === undefined) {
-      el.textContent = '';
-    } else {
-      const rounded = Math.round(d * 10) / 10;
-      el.textContent = `${rounded > 0 ? '+' : ''}${rounded}/day`;
-      el.className = `delta ${rounded > 0 ? 'up' : rounded < 0 ? 'down' : ''}`;
-    }
-  }
-  const daysOfFood = realm.stock.food / Math.max(1, people.length);
-  $('warn').textContent = realm.daysWithoutFood > 0 ? 'Starving!' : daysOfFood < 2 ? 'Food running low' : people.length >= housing && realm.stock.food > 2 * people.length ? 'Housing full: build a House to grow' : '';
-  $('warn').style.color = realm.daysWithoutFood > 0 || daysOfFood < 2 ? 'var(--bad)' : 'var(--muted)';
+  // Food in days, coin with its daily change
+  const need = dailyFoodNeed(world, people.length);
+  const stored = storedNourishment(world, realm);
+  const days = need > 0 ? stored / need : 0;
+  $('fooddays').textContent = days >= 100 ? '99+' : days.toFixed(1);
+  $('foodstat').title = `All food in store would last about ${days.toFixed(1)} days (${Math.round(stored)} meals for ${people.length} people, ${need.toFixed(0)} a day this season). Food eaten yesterday: ${realm.foodVariety} kinds.`;
+  $('coin').textContent = String(Math.floor(realm.stock.coin ?? 0));
+  setDelta($('coin-delta'), realm.lastDayChange?.coin);
+  $('coinstat').title = `Treasury. Building upkeep: ${dailyUpkeep(world, realm.id)} coin a day. Earn coin by selling at a Market. In debt, all work is slower.`;
+  $('coin').style.color = (realm.stock.coin ?? 0) < 0 ? 'var(--bad)' : '';
+  renderResources(world, realm);
+  const warn = realm.daysWithoutFood > 0 ? 'Starving!' : days < 2 ? 'Food running low' : (realm.stock.coin ?? 0) < 0 ? 'In debt: work is slower' : people.length >= housing && days > 4 ? 'Housing full: build a House to grow' : '';
+  $('warn').textContent = warn;
+  $('warn').style.color = realm.daysWithoutFood > 0 || days < 2 || (realm.stock.coin ?? 0) < 0 ? 'var(--bad)' : 'var(--muted)';
 
   updateSpeedButtons();
   renderLog();
 
   // Build buttons: dim the ones you cannot afford.
-  for (const type of PLACEABLE_BUILDINGS) {
+  for (const type of Object.keys(config.buildings)) {
     const btn = document.getElementById(`build-${type}`) as HTMLButtonElement | null;
     if (!btn) continue;
-    const c = config.buildings[type].cost;
-    btn.disabled = realm.stock.wood < c.wood || realm.stock.stone < c.stone || realm.stock.food < c.food;
+    const missing = missingForCost(world, realm, type);
+    btn.disabled = missing.length > 0;
+    btn.dataset.missing = missing.length ? `Need ${missing.join(', ')} more.` : '';
     btn.classList.toggle('on', selected === type);
   }
+  renderMarket(world, realm);
 
   // Priorities: reflect the server unless the player is dragging.
   if (performance.now() - prioDirty > 1500) {
-    for (const k of JOB_KINDS) {
+    for (const k of Object.keys(config.jobs)) {
       const input = document.getElementById(`prio-${k}`) as HTMLInputElement | null;
-      if (input && document.activeElement !== input) input.value = String(realm.priorities[k]);
+      if (input && document.activeElement !== input) input.value = String(realm.priorities[k] ?? 0);
     }
   }
-  for (const k of JOB_KINDS) {
+  for (const k of Object.keys(config.jobs)) {
     const n = document.getElementById(`prio-n-${k}`);
     if (n) n.textContent = `${people.filter((v) => v.job === k).length} doing`;
   }
@@ -278,26 +271,86 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
+function setDelta(el: HTMLElement, d: number | undefined) {
+  if (d === undefined || Math.abs(d) < 0.05) {
+    el.textContent = '';
+    el.className = 'delta';
+    return;
+  }
+  const rounded = Math.abs(d) >= 10 ? Math.round(d) : Math.round(d * 10) / 10;
+  el.textContent = `${rounded > 0 ? '+' : ''}${rounded}`;
+  el.className = `delta ${rounded > 0 ? 'up' : 'down'}`;
+}
+
+/** The resource strip: every resource you have (or have had), with storage and daily change. */
+function renderResources(world: World, realm: Realm) {
+  const el = $('res');
+  const ids = Object.keys(config!.resources).filter((r) => r !== 'coin');
+  if (el.childElementCount === 0) {
+    el.innerHTML = ids
+      .map((r) => {
+        const def = config!.resources[r]!;
+        const kind = def.nourishment > 0 ? `Food: ${def.nourishment} meal${def.nourishment === 1 ? '' : 's'} each, spoils ${(def.spoilPerDay * 100).toFixed(1)}% a day.` : def.storage === 'food' ? `Kept in food storage, spoils ${(def.spoilPerDay * 100).toFixed(1)}% a day.` : 'Material.';
+        return `<span class="chip" id="chip-${r}" data-help="${escapeHtml(kind)}"><span class="swatch" style="background:${def.color}"></span>${def.name} <b id="res-${r}">0</b><span class="delta" id="res-d-${r}"></span></span>`;
+      })
+      .join('');
+  }
+  for (const r of ids) {
+    const amount = realm.stock[r] ?? 0;
+    const chip = document.getElementById(`chip-${r}`)!;
+    const cap = storageCap(world, realm.id, r);
+    chip.classList.toggle('hidden', amount < 0.5 && !(realm.lastDayChange?.[r]) && !['grain', 'wood', 'stone', 'tools'].includes(r));
+    chip.classList.toggle('full', amount >= cap - 0.5);
+    $(`res-${r}`).textContent = String(Math.floor(amount));
+    if (r === 'tools') {
+      const inUse = snap!.villagers.filter((v) => v.realmId === realm.id && v.hasTool).length;
+      $(`res-${r}`).textContent = `${Math.floor(amount)} +${inUse} in use`;
+    }
+    setDelta($(`res-d-${r}`), realm.lastDayChange?.[r]);
+    chip.title = `${config!.resources[r]!.name}: ${Math.floor(amount)} of ${Math.round(cap)} storage. ${chip.dataset.help} The small number is the change over the last full day.`;
+  }
+}
+
 function buildMenu() {
   const el = $('build');
   el.innerHTML = '';
-  for (const type of PLACEABLE_BUILDINGS) {
-    const c = config!.buildings[type].cost;
-    const cost = [c.wood && `${c.wood} wood`, c.stone && `${c.stone} stone`].filter(Boolean).join(', ');
-    const b = document.createElement('button');
-    b.id = `build-${type}`;
-    b.innerHTML = `<span>${BUILD_INFO[type].name}</span><span class="cost">${cost}</span><span class="desc">${BUILD_INFO[type].desc}</span>`;
-    b.title = `Click, then click a grass tile near your hut. Costs ${cost}, paid when placed. Builders then put it up. Hold Shift to place several.`;
-    b.onclick = () => {
-      selected = selected === type ? null : type;
-      updateHud();
-    };
-    el.appendChild(b);
+  const world = worldView()!;
+  const groups = new Map<string, string[]>();
+  for (const [type, def] of Object.entries(config!.buildings)) {
+    if (!def.placeable) continue;
+    if (!groups.has(def.group)) groups.set(def.group, []);
+    groups.get(def.group)!.push(type);
+  }
+  for (const [group, types] of groups) {
+    const title = document.createElement('div');
+    title.className = 'group-title';
+    title.textContent = group;
+    el.appendChild(title);
+    for (const type of types) {
+      const def = config!.buildings[type]!;
+      const cost = costText(world, type);
+      const b = document.createElement('button');
+      b.id = `build-${type}`;
+      const extra = [def.workers ? `${def.workers} workers` : '', def.upkeep ? `upkeep ${def.upkeep} coin/day` : ''].filter(Boolean).join(', ');
+      b.innerHTML = `<span>${def.name}</span><span class="cost">${cost}</span><span class="desc">${def.desc}${extra ? ` (${extra})` : ''}</span>`;
+      b.title = `Click, then click a grass tile near your hut. Costs ${cost}, paid when placed. Builders then put it up. Hold Shift to place several.`;
+      b.onclick = () => {
+        selected = selected === type ? null : type;
+        updateHud();
+      };
+      // Disabled buttons get no clicks; explain why on hover instead.
+      b.addEventListener('mouseenter', () => {
+        if (b.disabled && b.dataset.missing) b.title = `${def.name}: ${b.dataset.missing}`;
+      });
+      el.appendChild(b);
+    }
   }
   if (standalone) {
     const reset = document.createElement('button');
     reset.textContent = 'Start a new world';
     reset.className = 'small';
+    reset.style.marginTop = '8px';
+    reset.title = 'Throw this world away and start again.';
     reset.onclick = () => {
       resetLocal();
       store?.removeItem(tokenKey);
@@ -310,10 +363,18 @@ function buildMenu() {
 function priorityControls() {
   const el = $('prio');
   el.innerHTML = '';
-  for (const k of JOB_KINDS) {
+  let lastGroup = '';
+  for (const [k, job] of Object.entries(config!.jobs)) {
+    if (job.group !== lastGroup) {
+      lastGroup = job.group;
+      const t = document.createElement('div');
+      t.className = 'group-title';
+      t.textContent = job.group;
+      el.appendChild(t);
+    }
     const label = document.createElement('label');
-    label.innerHTML = `<span>${JOB_NAMES[k]}</span><input id="prio-${k}" type="range" min="0" max="100" step="5"><span class="n" id="prio-n-${k}"></span>`;
-    label.title = `${JOB_TIPS[k]} The slider sets this job's share of all villagers compared with the other sliders.`;
+    label.innerHTML = `<span>${job.name}</span><input id="prio-${k}" type="range" min="0" max="100" step="5"><span class="n" id="prio-n-${k}"></span>`;
+    label.title = `${job.help} The slider sets this job's share of all villagers compared with the other sliders. Jobs with nowhere to work pass their share on.`;
     el.appendChild(label);
   }
   let timer = 0;
@@ -321,11 +382,40 @@ function priorityControls() {
     prioDirty = performance.now();
     clearTimeout(timer);
     timer = window.setTimeout(() => {
-      const priorities = Object.fromEntries(JOB_KINDS.map((k) => [k, Number(($(`prio-${k}`) as HTMLInputElement).value)])) as Priorities;
-      if (JOB_KINDS.every((k) => priorities[k] === 0)) return toast('At least one job needs some priority.');
+      const priorities = Object.fromEntries(Object.keys(config!.jobs).map((k) => [k, Number(($(`prio-${k}`) as HTMLInputElement).value)])) as Priorities;
+      if (Object.values(priorities).every((v) => v === 0)) return toast('At least one job needs some priority.');
       send({ type: 'SetPriorities', realmId: welcome!.realmId, priorities });
     }, 150);
   });
+}
+
+let marketBuilt = false;
+function renderMarket(world: World, realm: Realm) {
+  const has = snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === 'market');
+  $('market-section').classList.toggle('hidden', !has);
+  if (!has) return;
+  const el = $('market');
+  const ids = tradeable(config!);
+  if (!marketBuilt) {
+    marketBuilt = true;
+    el.innerHTML = ids
+      .map((r) => `<div class="mrow" id="m-${r}"><span>${config!.resources[r]!.name} <span class="muted" id="m-t-${r}"></span></span><span class="small" id="m-p-${r}"></span><button data-r="${r}" data-a="-10" title="Sell 10">Sell</button><button data-r="${r}" data-a="10" title="Buy 10">Buy</button></div>`)
+      .join('');
+    el.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-r]');
+      if (b) send({ type: 'Trade', realmId: welcome!.realmId, resource: b.dataset.r!, amount: Number(b.dataset.a) });
+    });
+  }
+  for (const r of ids) {
+    const h = snap!.market.history[r] ?? [];
+    const prev = h.length >= 6 ? h[h.length - 6]! : h[0] ?? 0;
+    const now = snap!.market.prices[r] ?? 0;
+    const trend = $(`m-t-${r}`);
+    trend.textContent = now > prev * 1.03 ? '▲' : now < prev * 0.97 ? '▼' : '–';
+    trend.className = now > prev * 1.03 ? 'up' : now < prev * 0.97 ? 'down' : 'muted';
+    $(`m-p-${r}`).textContent = `${sellPrice(world, r).toFixed(1)} / ${buyPrice(world, r).toFixed(1)}`;
+    $(`m-p-${r}`).title = `Sell for ${sellPrice(world, r).toFixed(2)}, buy for ${buyPrice(world, r).toFixed(2)} coin each. You have ${Math.floor(realm.stock[r] ?? 0)}. Traded today: ${Math.abs(realm.tradedToday[r] ?? 0)} of ${config!.market.dailyLimitPerResource}.`;
+  }
 }
 
 const toasts = $('toasts');
@@ -389,7 +479,7 @@ function showBuildingTip(e: MouseEvent) {
   }
   const owner = snap!.realms.find((r) => r.id === b.realmId);
   const mine = b.realmId === welcome?.realmId;
-  tip.innerHTML = `<b>${escapeHtml(BUILD_INFO[b.type].name)}</b>${mine ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`}<br>${STATUS_LABEL[b.status] ?? b.status}${mine && b.statusReason ? `<br><span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
+  tip.innerHTML = `<b>${escapeHtml(config?.buildings[b.type]?.name ?? b.type)}</b>${mine ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`}<br>${STATUS_LABEL[b.status] ?? b.status}${mine && b.statusReason ? `<br><span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
   tip.style.left = `${e.clientX + 14}px`;
   tip.style.top = `${e.clientY + 14}px`;
   tip.classList.remove('hidden');

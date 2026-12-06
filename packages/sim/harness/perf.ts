@@ -2,12 +2,14 @@
 //   npm run perf
 import { addRealm, botTurn, createWorld, defaultConfig, runTicks, spawnVillager } from '../src/index';
 
-const world = createWorld(42, defaultConfig());
+const config = defaultConfig();
+config.storage.base.food = 1e9; // so nobody starves and the count stays at 200
+const world = createWorld(42, config);
 for (let i = 0; i < 3; i++) addRealm(world, { owner: `p${i}`, name: `R${i}` });
 // Fill up to ~200 villagers (and give them food so nobody starves during the test).
 let r = 0;
 while (world.villagers.length < 200) spawnVillager(world, world.realms[r++ % 3]!);
-for (const realm of world.realms) realm.stock.food = 100000;
+for (const realm of world.realms) realm.stock.grain = 100000;
 for (let t = 0; t < 600 * 5; t += 60) {
   for (const realm of world.realms) botTurn(world, realm);
   runTicks(world, 60);

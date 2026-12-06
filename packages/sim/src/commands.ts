@@ -1,13 +1,14 @@
 // Player commands: validate, then apply. The sim never trusts the caller.
-import { JOB_KINDS, PLACEABLE_BUILDINGS, Terrain, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
-import { distance, hasTerrainNear, inBounds, terrainAt, tilesWithin } from './map';
+import { Terrain, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
+import { jobIds } from './config';
 import { log } from './log';
-import { buildingName } from './status';
+import { distance, hasTerrainNear, inBounds, isShore, terrainAt, tilesWithin } from './map';
+import { trade } from './market';
 import { addBuilding, getRealm, hutOf, type World } from './world';
 
 const fail = (error: string): CommandResult => ({ ok: false, error });
 
-/** Who may act in a realm. In this milestone only the owner; delegation arrives in M5. */
+/** Who may act in a realm. Only the owner for now (delegation comes later). */
 function canAct(realm: Realm, actor: string): boolean {
   return realm.owner === actor;
 }
@@ -20,7 +21,11 @@ export function applyCommand(world: World, command: Command): CommandResult {
     case 'PlaceBuilding':
       return placeBuilding(world, realm, command.building, command.x, command.y);
     case 'SetPriorities':
-      return setPriorities(realm, command.priorities);
+      return setPriorities(world, realm, command.priorities);
+    case 'Trade': {
+      const error = trade(world, realm, command.resource, command.amount);
+      return error ? fail(error) : { ok: true };
+    }
     default:
       return fail('Unknown command.');
   }
@@ -29,55 +34,69 @@ export function applyCommand(world: World, command: Command): CommandResult {
 /** Can this building go on this tile? (Ignores cost.) Returns an error message or null. */
 export function placementProblem(world: World, realm: Realm, type: BuildingType, x: number, y: number): string | null {
   const config = world.config;
-  if (!PLACEABLE_BUILDINGS.includes(type)) return 'That building cannot be placed.';
+  const def = config.buildings[type];
+  if (!def || !def.placeable) return 'That building cannot be placed.';
   if (!Number.isInteger(x) || !Number.isInteger(y) || !inBounds(world, x, y)) return 'That tile is off the map.';
   if (terrainAt(world, x, y) !== Terrain.Grass) return 'Buildings go on grass.';
   if (world.buildings.some((b) => b.x === x && b.y === y)) return 'That tile is taken.';
   if (distance(hutOf(world, realm), { x, y }) > config.placement.maxDistanceFromHut) return 'Too far from your hut.';
-  const needs = config.buildings[type].needsNearby;
   const radius = config.placement.nearbyRadius;
-  if (needs === 'forest' && !hasTerrainNear(world, x, y, radius, Terrain.Forest)) return 'Must be near forest.';
-  if (needs === 'rock' && !hasTerrainNear(world, x, y, radius, Terrain.Rock)) return 'Must be near rock.';
+  if (def.needsNearby === 'forest' && !hasTerrainNear(world, x, y, radius, Terrain.Forest)) return 'Must be near forest.';
+  if (def.needsNearby === 'rock' && !hasTerrainNear(world, x, y, radius, Terrain.Rock)) return 'Must be near rock.';
+  if (def.needsNearby === 'water' && !isShore(world, x, y)) return 'Must be right next to water.';
   return null;
 }
 
+export function missingForCost(world: World, realm: Realm, type: BuildingType): string[] {
+  const cost = world.config.buildings[type]?.cost ?? {};
+  return Object.entries(cost)
+    .filter(([r, n]) => (realm.stock[r] ?? 0) < n)
+    .map(([r, n]) => `${Math.ceil(n - (realm.stock[r] ?? 0))} ${world.config.resources[r]?.name.toLowerCase() ?? r}`);
+}
+
 export function canAfford(world: World, realm: Realm, type: BuildingType): boolean {
-  const cost = world.config.buildings[type].cost;
-  return realm.stock.food >= cost.food && realm.stock.wood >= cost.wood && realm.stock.stone >= cost.stone;
+  return missingForCost(world, realm, type).length === 0;
+}
+
+export function costText(world: World, type: BuildingType): string {
+  return Object.entries(world.config.buildings[type]?.cost ?? {})
+    .filter(([, n]) => n > 0)
+    .map(([r, n]) => `${n} ${world.config.resources[r]?.name.toLowerCase() ?? r}`)
+    .join(', ');
 }
 
 function placeBuilding(world: World, realm: Realm, type: BuildingType, x: number, y: number): CommandResult {
   const problem = placementProblem(world, realm, type, x, y);
   if (problem) return fail(problem);
-  if (!canAfford(world, realm, type)) return fail('Not enough resources.');
-  const def = world.config.buildings[type];
+  const missing = missingForCost(world, realm, type);
+  if (missing.length) return fail(`Not enough resources: need ${missing.join(', ')} more.`);
+  const def = world.config.buildings[type]!;
   // Cost is paid when the site is placed, so a queued site can always be finished.
-  realm.stock.food -= def.cost.food;
-  realm.stock.wood -= def.cost.wood;
-  realm.stock.stone -= def.cost.stone;
+  for (const [r, n] of Object.entries(def.cost)) realm.stock[r] = (realm.stock[r] ?? 0) - n;
   const site = addBuilding(world, realm.id, type, x, y, false);
-  const paid = [def.cost.wood && `${def.cost.wood} wood`, def.cost.stone && `${def.cost.stone} stone`, def.cost.food && `${def.cost.food} food`].filter(Boolean).join(', ');
-  log(world, realm.id, 'placed', `${buildingName(type)} site placed${paid ? ` (paid ${paid})` : ''}.`, { x, y, buildingId: site.id });
+  const paid = costText(world, type);
+  log(world, realm.id, 'placed', `${def.name} site placed${paid ? ` (paid ${paid})` : ''}.`, { x, y, buildingId: site.id });
   return { ok: true };
 }
 
-function setPriorities(realm: Realm, priorities: Record<string, unknown>): CommandResult {
-  const next = { food: 0, wood: 0, stone: 0, build: 0 };
-  for (const kind of JOB_KINDS) {
-    const value = priorities[kind];
+function setPriorities(world: World, realm: Realm, priorities: Record<string, unknown>): CommandResult {
+  if (typeof priorities !== 'object' || priorities === null) return fail('Bad priorities.');
+  const next: Record<string, number> = {};
+  for (const job of jobIds(world.config)) {
+    const value = priorities[job] ?? 0;
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1000) {
       return fail('Priorities must be numbers from 0 to 1000.');
     }
-    next[kind] = value;
+    next[job] = value;
   }
-  if (JOB_KINDS.every((k) => next[k] === 0)) return fail('At least one priority must be above zero.');
+  if (Object.values(next).every((v) => v === 0)) return fail('At least one priority must be above zero.');
   realm.priorities = next;
   return { ok: true };
 }
 
 /**
  * The nearest valid tile for a building, at least 2 tiles from the hut.
- * Used by the test harness bot, and later by Steward standing orders.
+ * Used by the stand-in players, and later by Steward standing orders.
  */
 export function findBuildSpot(world: World, realm: Realm, type: BuildingType): Tile | null {
   const hut = hutOf(world, realm);

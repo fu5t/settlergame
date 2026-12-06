@@ -10,7 +10,7 @@
 | M3 Browser client | Done |
 | M4 Multiplayer | Done, awaiting owner playtest |
 | Roadmap M5 Speed fix and readability | Done |
-| Roadmap M6 Economy with real choices | Not started |
+| Roadmap M6 Economy with real choices | Done |
 | Roadmap M7 Pressure and risk | Not started |
 | Brief M5 Offline and delegation | Moved to "Later" by ROADMAP.md |
 | Brief M6 Art pass (optional) | Not started |
@@ -18,6 +18,34 @@
 ## Numbering note
 
 From here on, milestone numbers follow ROADMAP.md (owner, 2026-12-06). The brief's M5 (offline play and delegation) is listed under "Later" in the roadmap, so it is postponed. The brief's "One promise" (friends play while you are offline) is therefore not proven yet; this is a conflict with the brief, recorded here as the roadmap asks.
+
+## Roadmap M6: Economy with real choices (done)
+
+All content is data in `packages/sim/src/config.ts` (resources, jobs, buildings with recipes). New rules live in `economy.ts` (seasons, storage, eating, spoilage, firewood, upkeep, debt, tools) and `market.ts`.
+
+- **Resources:** grain, berries, fish, flour, bread, wood, planks, stone, ore, metal, tools, coin. "Food" is now any edible: grain 1 meal, berries 1, fish 1.2, bread 2.
+- **Buildings (new):** Fishing hut (next to water), Mine (near rock), Mill (grain to flour), Bakery (flour + a little wood to bread), Sawmill (wood to planks), Smelter (ore + wood to metal), Smithy (metal + wood to tools), Storehouse, Granary, Market. Bakery, Smithy, Granary and Market need planks.
+- **Jobs:** Farming, Fishing, Wood, Stone, Mining, Milling, Baking, Sawing, Smelting, Smithing, Build. Sliders grouped Food / Materials / Crafts / Other. A job never gets more people than it has room for; the rest go to other jobs (no idle villagers because of an empty craft slider).
+- **Recipes:** a worker pays the ingredients for one unit from the store, works it, carries it home. If an ingredient is missing the building shows "blocked: no flour" (red dot) and the log says so; same for full storage.
+- **Tools:** +50% output for gathering/production workers. Each tool lasts 30 work days. Tools are handed out automatically, highest-priority jobs first. Start: 20 tools (one each), so they wear out around day 30 and the log warns about the shortage.
+- **Coin and market:** start with 50 coin. Upkeep: Smithy 1, Market 1, Granary 0.5 a day. Debt slows all work by 0.4% per coin (max 40%) and is logged. The Market trades any good except coin: one price list for the whole world (so players move each other's prices), 20% spread, 40 units per good per day per realm, each unit traded moves the price 0.4%, prices drift back 10% a day with a seeded +/-3% wobble, kept within 0.4x-2.5x base.
+- **Seasons:** 120-day year, 30-day seasons. Farm yield 0.8 / 1.1 / 1.5 / 0.1, fishing 1 / 1.2 / 1 / 0.6, foraging 0.9 / 1.2 / 1.1 / 0.2. Winter: eating x1.15, firewood 0.3 per person per day (0.05 spring/autumn). Harvest quality 0.8-1.2 each year, hinted in the log 5 days before autumn.
+- **Storage:** 120 per food type and 100 per good from the hut; Storehouse +150 per good, Granary +300 per food type and halves spoilage. Daily spoilage: berries 5%, fish 3%, grain 1%, bread 0.5%, flour 0.3%. Meals are spread across all kinds of food in store.
+- **UI:** season and year (tooltip: days to next season and harvest hint), food in days, coin with daily change, a strip with every resource (amount, storage, daily change), build menu grouped with costs and upkeep (hover a greyed button to see what is missing), grouped job sliders, market panel with sell/buy prices, trend arrows and 10-unit buttons, sprites for every building.
+- **Save format version 3**, migrating from 1 and 2 (old food becomes grain; the balance config is replaced with the new defaults).
+
+Balance changes (all in config.ts):
+- **Farm 2 -> 3 grain per worker-day.** With winter almost zero, the brief's 2 could not feed a growing village.
+- **Fishing hut 2 fish per worker-day**, hand fishing 0.7.
+- **Granary +300 per food type** (first tried +200: not enough to bridge winter).
+- **Winter eating x1.15** (first tried x1.25: even good play starved).
+
+Stand-in players (`npm run sim -- --days 120 --bot good|naive`):
+- **Good** (builds the full chain, storage, market; shifts jobs by season; sells surplus; grows only if the store covers winter): seed 42 goes 20 -> 38 people with 0 deaths over a full year. All ten seeds 1-10 survive the winter: 29-38 people at day 120, at most 3 deaths.
+- **Naive** (farms, woodcutters, houses only): grows to 42 by autumn, then loses 28 people in winter and ends the year at 14. Choices matter.
+- Same seed twice: identical (test).
+
+Performance: 0.10 ms per tick with 200 villagers (M5: 0.32 ms; the new job split leaves fewer villagers walking back and forth when crafts have no building).
 
 ## Roadmap M5: Speed fix and readability (done)
 
@@ -27,7 +55,7 @@ From here on, milestone numbers follow ROADMAP.md (owner, 2026-12-06). The brief
 - **Building status** dot on your buildings (green working, yellow idle/waiting, red blocked, blue being built). Hover any building for a tooltip with the status and reason. "Blocked" states exist now and get used from M6 (inputs, storage).
 - **Tooltips** on the resource bar, speed buttons, build buttons and priority sliders.
 - **Save format version 2** with a migration from version 1 (M1-M4 saves load fine).
-- Tests: speed control (instant highlight, confirm, revert, timeout), server speed round trip incl. non-host refusal and the next tick running at the new speed, deterministic log, idle reasons for farm, woodcutter, quarry, hut, house and sites, daily change, v1 save migration. 47 tests.
+- Tests: speed control (instant highlight, confirm, revert, timeout), server speed round trip incl. non-host refusal and the next tick running at the new speed, deterministic log, idle reasons for farm, woodcutter, quarry, hut, house and sites, daily change, v1 save migration.
 - Performance: 0.32 ms per tick with 200 villagers (M4 baseline 0.335 ms).
 
 ## M2-M4 (done; owner asked to go straight through to a playable build)

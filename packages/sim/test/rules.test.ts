@@ -25,7 +25,8 @@ describe('map and spawning', () => {
     for (const realm of world.realms) {
       expect(buildingsOf(world, realm.id).map((b) => b.type)).toEqual(['hut']);
       expect(villagersOf(world, realm.id)).toHaveLength(20);
-      expect(realm.stock.food).toBe(world.config.start.food);
+      expect(realm.stock.grain).toBe(80);
+      expect(realm.stock.coin).toBe(50);
       expect(realm.stock.wood).toBe(30);
       expect(realm.stock.stone).toBe(10);
       expect(housingOf(world, realm.id)).toBe(20);
@@ -87,14 +88,14 @@ describe('commands', () => {
     const world = newWorld(42);
     const realm = world.realms[0]!;
     const hut = hutOf(world, realm);
-    const place = (building: 'farm' | 'house' | 'quarry', x: number, y: number) =>
+    const place = (building: string, x: number, y: number) =>
       applyCommand(world, { type: 'PlaceBuilding', actor: realm.owner, realmId: realm.id, building, x, y });
     expect(place('farm', hut.x, hut.y)).toEqual({ ok: false, error: 'That tile is taken.' });
     expect(place('farm', -1, 0)).toEqual({ ok: false, error: 'That tile is off the map.' });
     expect(place('farm', (hut.x + 32) % 64, (hut.y + 32) % 64).ok).toBe(false);
     const houseSpot = findBuildSpot(world, realm, 'house')!;
     realm.stock.stone = 0;
-    expect(place('house', houseSpot.x, houseSpot.y)).toEqual({ ok: false, error: 'Not enough resources.' });
+    expect(place('house', houseSpot.x, houseSpot.y)).toEqual({ ok: false, error: 'Not enough resources: need 5 stone more.' });
     expect(applyCommand(world, { type: 'PlaceBuilding', actor: realm.owner, realmId: realm.id, building: 'hut', x: houseSpot.x, y: houseSpot.y }).ok).toBe(false);
   });
 
@@ -113,15 +114,23 @@ describe('commands', () => {
     const set = (priorities: never) => applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities });
     expect(set({ food: -1, wood: 0, stone: 0, build: 0 } as never).ok).toBe(false);
     expect(set({ food: 0, wood: 0, stone: 0, build: 0 } as never).ok).toBe(false);
+    expect(set({} as never).ok).toBe(false);
     expect(set({ food: 'x', wood: 0, stone: 0, build: 0 } as never).ok).toBe(false);
   });
 });
 
 describe('priorities', () => {
   it('splits workers by share and always hands out everyone', () => {
-    expect(targetCounts({ food: 60, wood: 20, stone: 5, build: 15 }, 20, ['food', 'wood', 'stone', 'build'])).toEqual({ food: 12, wood: 4, stone: 1, build: 3 });
-    const t = targetCounts({ food: 1, wood: 1, stone: 1, build: 0 }, 20, ['food', 'wood', 'stone']);
-    expect(t.food + t.wood + t.stone).toBe(20);
+    const inf = Infinity;
+    expect(targetCounts({ food: 60, wood: 20, stone: 5, build: 15 }, 20, { food: inf, wood: inf, stone: inf, build: inf })).toEqual({ food: 12, wood: 4, stone: 1, build: 3 });
+    const t = targetCounts({ food: 1, wood: 1, stone: 1, build: 0 }, 20, { food: inf, wood: inf, stone: inf, build: inf });
+    expect(t.food! + t.wood! + t.stone!).toBe(20);
+  });
+
+  it('never gives a job more workers than it has room for; the rest go elsewhere', () => {
+    // Milling has one mill (2 places) but a big priority: the extra people farm instead.
+    const t = targetCounts({ food: 10, milling: 10, smithing: 10 }, 20, { food: Infinity, milling: 2, smithing: 0 });
+    expect(t).toEqual({ food: 18, milling: 2, smithing: 0 });
   });
 
   it('villagers follow the priorities', () => {
@@ -137,9 +146,9 @@ describe('priorities', () => {
 
 describe('births', () => {
   it('one birth every 2 game days while food is plentiful and there is free housing', () => {
-    const world = newWorld(42);
+    const world = newWorld(42, 1, (c) => (c.storage.base.food = 100000));
     const r = world.realms[0]!;
-    r.stock.food = 1000;
+    r.stock.grain = 1000;
     // No free housing yet (hut holds 20): no births.
     runTicks(world, day(world) * 4);
     expect(villagersOf(world, r.id)).toHaveLength(20);
@@ -156,8 +165,8 @@ describe('births', () => {
     const r = world.realms[0]!;
     const spot = findBuildSpot(world, r, 'house')!;
     addBuilding(world, r.id, 'house', spot.x, spot.y, true);
-    applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { food: 0, wood: 1, stone: 0, build: 0 } });
-    r.stock.food = 39; // eats 20 a day, never above 40
+    applyCommand(world, { type: 'SetPriorities', actor: r.owner, realmId: r.id, priorities: { wood: 1 } });
+    r.stock.grain = 39; // eats 20 a day, never above 40
     runTicks(world, day(world) * 4);
     expect(r.births).toBe(0);
   });

@@ -1,17 +1,18 @@
 // Creating worlds and realms, lookups, and save/restore.
 import type { Building, BuildingType, Realm, Tile, Villager, WorldState } from '@game/shared';
-import { defaultConfig, type GameConfig } from './config';
+import { defaultConfig, resourceIds, type GameConfig } from './config';
+import { initialMarket } from './market';
 import { chooseSpawn, generateTerrain, isWalkable, tilesWithin } from './map';
 import { random } from './rng';
 
 export type World = WorldState<GameConfig>;
 
 /** Save format version. Bump it and add a step to migrateWorld whenever the world's shape changes. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export function createWorld(seed: number, config: GameConfig): World {
   const terrain = generateTerrain(seed, config);
-  return {
+  const world: World = {
     version: SAVE_VERSION,
     config: JSON.parse(JSON.stringify(config)) as GameConfig,
     seed,
@@ -26,12 +27,26 @@ export function createWorld(seed: number, config: GameConfig): World {
     villagers: [],
     nextId: 1,
     log: [],
+    market: initialMarket(config),
+    harvestQuality: 1,
+    harvestHinted: false,
   };
+  const [lo, hi] = config.seasons.harvestQuality;
+  world.harvestQuality = lo + random(world) * (hi - lo);
+  return world;
+}
+
+/** A full stockpile record: every resource in the config, at the given amounts or 0. */
+export function fullStock(config: GameConfig, amounts: Record<string, number> = {}): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of resourceIds(config)) out[r] = amounts[r] ?? 0;
+  return out;
 }
 
 /** Put a building (or construction site) on the map. No checks: callers validate. */
 export function addBuilding(world: World, realmId: number, type: BuildingType, x: number, y: number, built: boolean): Building {
   const def = world.config.buildings[type];
+  if (!def) throw new Error(`Unknown building type ${type}`);
   const b: Building = {
     id: world.nextId++,
     realmId,
@@ -45,6 +60,7 @@ export function addBuilding(world: World, realmId: number, type: BuildingType, x
     // Starts as 'working' so that, if nobody comes to work, the first update logs it as idle.
     status: built ? (def.workers > 0 ? 'working' : 'ok') : 'construction',
     statusReason: '',
+    blocked: null,
   };
   world.buildings.push(b);
   return b;
@@ -67,14 +83,17 @@ export function addRealm(world: World, player: NewRealm): Realm {
     name: player.name,
     owner: player.owner,
     hutId: hut.id,
-    stock: { food: config.start.food, wood: config.start.wood, stone: config.start.stone },
+    stock: fullStock(config, config.start.stock),
     priorities: { ...config.defaultPriorities },
     daysWithoutFood: 0,
     birthProgress: 0,
     births: 0,
     deaths: 0,
-    dayStartStock: { food: config.start.food, wood: config.start.wood, stone: config.start.stone },
+    dayStartStock: fullStock(config, config.start.stock),
     lastDayChange: null,
+    tradedToday: {},
+    foodVariety: 0,
+    warnedOn: {},
     faction: null,
     agents: [],
   };
@@ -101,6 +120,9 @@ export function spawnVillager(world: World, realm: Realm): Villager {
     carryAmount: 0,
     // Staggered so the whole village does not rest at the same moment.
     energy: 0.5 + random(world) * 0.5,
+    progress: 0,
+    batchPaid: false,
+    tool: 0,
   };
   world.villagers.push(villager);
   return villager;
@@ -131,7 +153,7 @@ export function buildingsOf(world: World, realmId: number): Building[] {
 export function housingOf(world: World, realmId: number): number {
   return buildingsOf(world, realmId)
     .filter((b) => b.built)
-    .reduce((sum, b) => sum + world.config.buildings[b.type].housing, 0);
+    .reduce((sum, b) => sum + (world.config.buildings[b.type]?.housing ?? 0), 0);
 }
 
 /** The whole world as JSON text. Restoring it gives back an identical world. */
@@ -149,7 +171,7 @@ export function migrateWorld(world: World): World {
   if (world.version === 1) {
     world.log = [];
     for (const b of world.buildings) {
-      const def = world.config.buildings[b.type];
+      const def = world.config.buildings[b.type]!;
       b.status = b.built ? (def.workers > 0 ? 'idle' : 'ok') : 'construction';
       b.statusReason = '';
     }
@@ -157,9 +179,41 @@ export function migrateWorld(world: World): World {
       r.dayStartStock = { ...r.stock };
       r.lastDayChange = null;
     }
-    const d = defaultConfig();
-    world.config.log = d.log;
+    world.config.log = { maxEntries: 400, perRealmInSnapshot: 60, lowFoodDays: 2 };
     world.version = 2;
+  }
+  // Version 2 -> 3 (roadmap M6): many resources, jobs and buildings, coin, market, seasons.
+  // The balance config is replaced with the new defaults (the old one has no recipes).
+  if (world.version === 2) {
+    const config = defaultConfig();
+    const old = world as unknown as { config: { start: { villagers: number } } };
+    config.start.villagers = old.config.start.villagers;
+    world.config = config;
+    const convert = (stock: Record<string, number>, extra: Record<string, number> = {}) => {
+      const { food, ...rest } = stock;
+      return fullStock(config, { ...rest, grain: food ?? 0, ...extra });
+    };
+    for (const r of world.realms) {
+      r.stock = convert(r.stock, { coin: config.start.stock.coin ?? 0, tools: config.start.stock.tools ?? 0 });
+      r.dayStartStock = { ...r.stock };
+      r.lastDayChange = null;
+      const p = r.priorities as Record<string, number>;
+      r.priorities = { ...config.defaultPriorities, food: p.food ?? 0, wood: p.wood ?? 0, stone: p.stone ?? 0, build: p.build ?? 0 };
+      r.tradedToday = {};
+      r.foodVariety = 0;
+      r.warnedOn = {};
+    }
+    for (const v of world.villagers) {
+      if ((v.carrying as string) === 'food') v.carrying = 'grain';
+      v.progress = 0;
+      v.batchPaid = false;
+      v.tool = 0;
+    }
+    for (const b of world.buildings) b.blocked = null;
+    world.market = initialMarket(config);
+    world.harvestQuality = 1;
+    world.harvestHinted = false;
+    world.version = 3;
   }
   if (world.version !== SAVE_VERSION) {
     throw new Error(`Save version ${world.version} is not supported (expected ${SAVE_VERSION}).`);

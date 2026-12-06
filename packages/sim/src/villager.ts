@@ -1,5 +1,6 @@
 // The villager state machine: walk to work, work, carry home, rest.
-import type { ResourceKind, Villager } from '@game/shared';
+import type { Villager } from '@game/shared';
+import { addStock, debtMultiplier, seasonMultiplier, storageCap } from './economy';
 import { log } from './log';
 import { findPath } from './path';
 import { buildingName } from './status';
@@ -28,7 +29,7 @@ function step(world: World, v: Villager): boolean {
 
 function deposit(world: World, v: Villager): void {
   const realm = getRealm(world, v.realmId);
-  if (realm && v.carrying) realm.stock[v.carrying] += v.carryAmount;
+  if (realm && v.carrying) addStock(world, realm, v.carrying, v.carryAmount);
   v.carrying = null;
   v.carryAmount = 0;
 }
@@ -81,6 +82,12 @@ export function updateVillager(world: World, v: Villager): void {
   }
 }
 
+/** Everything that speeds up or slows down a realm's workers (debt now; unrest and work hours from M7). */
+export function realmWorkMultiplier(world: World, realmId: number): number {
+  const realm = getRealm(world, realmId);
+  return realm ? debtMultiplier(world, realm) : 1;
+}
+
 function work(world: World, v: Villager): void {
   const job = v.job;
   if (!job) {
@@ -95,25 +102,52 @@ function work(world: World, v: Villager): void {
       v.state = 'idle';
       return;
     }
-    building.workDone += 1;
+    building.workDone += realmWorkMultiplier(world, v.realmId);
     if (building.workDone >= building.workNeeded) {
+      building.workDone = building.workNeeded;
       building.built = true;
-      log(world, building.realmId, 'built', `${buildingName(building.type)} finished.`, { x: building.x, y: building.y, buildingId: building.id });
+      log(world, building.realmId, 'built', `${buildingName(world, building.type)} finished.`, { x: building.x, y: building.y, buildingId: building.id });
       v.job = null;
       v.state = 'idle';
     }
     return;
   }
-  const kind: ResourceKind = job.kind;
-  const perDay = building ? cfg.buildings[building.type].outputPerWorkerPerDay : cfg.work.handGatherPerDay[kind];
-  if (v.carrying !== kind) {
-    // Switched jobs mid-load: keep what was gathered of the old kind by storing it first.
-    if (v.carryAmount > 0) {
-      goHome(world, v, 'toStore');
+  const def = building ? cfg.buildings[building.type] : undefined;
+  const output = def ? def.output : cfg.jobs[job.kind]?.gather ? { resource: cfg.jobs[job.kind]!.gather!.output, perDay: cfg.jobs[job.kind]!.gather!.perDay, season: cfg.jobs[job.kind]!.gather!.season } : null;
+  const realm = getRealm(world, v.realmId);
+  if (!output || !realm) {
+    v.job = null;
+    v.state = 'idle';
+    return;
+  }
+  const res = output.resource;
+  const unit = cfg.villager.carryCapacity;
+  if (!v.batchPaid) {
+    // Storage full: wait rather than make something that would be thrown away.
+    if ((realm.stock[res] ?? 0) + unit > storageCap(world, realm.id, res) + 1e-9) {
+      if (building) building.blocked = { status: 'outputFull', reason: `${cfg.resources[res]!.name} storage is full. Build more storage or sell some.` };
       return;
     }
-    v.carrying = kind;
+    const inputs = def?.inputs ?? {};
+    const missing = Object.entries(inputs).filter(([r, n]) => (realm.stock[r] ?? 0) < n * unit - 1e-9);
+    if (missing.length > 0) {
+      if (building) building.blocked = { status: 'noInput', reason: `No ${missing.map(([r]) => cfg.resources[r]!.name.toLowerCase()).join(' or ')} in store.` };
+      return;
+    }
+    for (const [r, n] of Object.entries(inputs)) realm.stock[r] = (realm.stock[r] ?? 0) - n * unit;
+    v.batchPaid = true;
   }
-  v.carryAmount += perDay / cfg.time.ticksPerDay;
-  if (v.carryAmount >= cfg.villager.carryCapacity) goHome(world, v, 'toStore');
+  let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId);
+  if (v.tool > 0) {
+    rate *= cfg.tools.bonus;
+    v.tool -= 1;
+  }
+  v.progress += rate / cfg.time.ticksPerDay / unit;
+  if (v.progress >= 1) {
+    v.progress = 0;
+    v.batchPaid = false;
+    v.carrying = res;
+    v.carryAmount = unit;
+    goHome(world, v, 'toStore');
+  }
 }

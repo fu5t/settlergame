@@ -1,0 +1,204 @@
+// Economy rules: seasons, storage limits, eating, spoilage, firewood, coin upkeep,
+// tools and work speed. All numbers come from the config.
+import type { Realm, Villager } from '@game/shared';
+import { edibleIds, resourceIds, type SeasonCurve, type StorageClass } from './config';
+import { log } from './log';
+import { random } from './rng';
+import { buildingsOf, villagersOf, type World } from './world';
+
+// ---- Calendar ----
+
+export function dayNumber(world: World): number {
+  return Math.floor(world.tick / world.config.time.ticksPerDay);
+}
+
+export function seasonOf(world: World, day = dayNumber(world)): { index: number; name: string; dayOfSeason: number; daysLeft: number; year: number } {
+  const per = world.config.seasons.daysPerSeason;
+  const yearLength = per * world.config.seasons.names.length;
+  const inYear = day % yearLength;
+  const index = Math.floor(inYear / per);
+  return { index, name: world.config.seasons.names[index] ?? '?', dayOfSeason: (inYear % per) + 1, daysLeft: per - (inYear % per), year: Math.floor(day / yearLength) + 1 };
+}
+
+/** Yield multiplier from the season (and the harvest quality for farms at harvest time). */
+export function seasonMultiplier(world: World, curve: SeasonCurve): number {
+  if (!curve) return 1;
+  const s = seasonOf(world);
+  let m = world.config.seasons.curves[curve][s.index] ?? 1;
+  if (curve === 'farm' && s.index === world.config.seasons.harvestSeason) m *= world.harvestQuality;
+  return m;
+}
+
+// ---- Storage ----
+
+export function storageCap(world: World, realmId: number, resource: string): number {
+  const cls: StorageClass = world.config.resources[resource]?.storage ?? 'goods';
+  if (cls === 'none') return Infinity;
+  let cap = world.config.storage.base[cls];
+  for (const b of buildingsOf(world, realmId)) if (b.built) cap += world.config.buildings[b.type]?.storage[cls] ?? 0;
+  return cap;
+}
+
+/** Add to a stockpile, never above its storage limit. Returns how much fitted. */
+export function addStock(world: World, realm: Realm, resource: string, amount: number): number {
+  const cap = storageCap(world, realm.id, resource);
+  const before = realm.stock[resource] ?? 0;
+  const after = Math.min(cap, before + amount);
+  realm.stock[resource] = Math.max(before, after);
+  return realm.stock[resource]! - before;
+}
+
+// ---- Food ----
+
+/** Total nourishment in store. */
+export function storedNourishment(world: World, realm: Realm): number {
+  return edibleIds(world.config).reduce((s, r) => s + (realm.stock[r] ?? 0) * world.config.resources[r]!.nourishment, 0);
+}
+
+export function dailyFoodNeed(world: World, people: number): number {
+  const s = seasonOf(world);
+  return people * world.config.food.eatPerVillagerPerDay * (world.config.seasons.eatMultiplier[s.index] ?? 1);
+}
+
+/**
+ * Eat a day's food, spreading it across every kind of food in store (variety).
+ * Returns how much nourishment was missing and how many kinds were eaten.
+ */
+export function eat(world: World, realm: Realm, need: number): { shortfall: number; variety: number } {
+  const foods = edibleIds(world.config);
+  let remaining = need;
+  const eaten = new Set<string>();
+  for (let pass = 0; pass < foods.length && remaining > 1e-9; pass++) {
+    const available = foods.filter((f) => (realm.stock[f] ?? 0) > 1e-9);
+    if (available.length === 0) break;
+    const share = remaining / available.length;
+    for (const f of available) {
+      const n = world.config.resources[f]!.nourishment;
+      const take = Math.min(share, (realm.stock[f] ?? 0) * n);
+      realm.stock[f] = (realm.stock[f] ?? 0) - take / n;
+      if (realm.stock[f]! < 1e-9) realm.stock[f] = 0;
+      remaining -= take;
+      if (take > 0) eaten.add(f);
+    }
+  }
+  return { shortfall: Math.max(0, remaining), variety: eaten.size };
+}
+
+/** Daily spoilage of food (slower with a granary). */
+export function spoil(world: World, realm: Realm): void {
+  const hasGranary = buildingsOf(world, realm.id).some((b) => b.built && b.type === 'granary');
+  const mult = hasGranary ? world.config.storage.granarySpoilageMultiplier : 1;
+  for (const r of resourceIds(world.config)) {
+    const rate = world.config.resources[r]!.spoilPerDay * mult;
+    if (rate > 0 && realm.stock[r]) realm.stock[r] = realm.stock[r]! * (1 - rate);
+  }
+}
+
+/** Firewood burned per day (mostly in winter). Returns the shortfall. */
+export function burnFuel(world: World, realm: Realm, people: number): number {
+  const need = people * (world.config.seasons.fuelPerVillager[seasonOf(world).index] ?? 0);
+  const have = realm.stock.wood ?? 0;
+  const used = Math.min(need, have);
+  realm.stock.wood = have - used;
+  return need - used;
+}
+
+// ---- Coin ----
+
+export function dailyUpkeep(world: World, realmId: number): number {
+  return buildingsOf(world, realmId)
+    .filter((b) => b.built)
+    .reduce((s, b) => s + (world.config.buildings[b.type]?.upkeep ?? 0), 0);
+}
+
+/** Work-speed multiplier from debt: 1 when coin >= 0, lower the deeper the debt. */
+export function debtMultiplier(world: World, realm: Realm): number {
+  const coin = realm.stock.coin ?? 0;
+  if (coin >= 0) return 1;
+  return 1 - Math.min(world.config.coin.maxDebtPenalty, -coin * world.config.coin.debtPenaltyPerCoin);
+}
+
+// ---- Tools ----
+
+export function toolLifeTicks(world: World): number {
+  return world.config.tools.lifeWorkDays * world.config.time.ticksPerDay;
+}
+
+/** Hand out tools from the store to workers without one, highest-priority jobs first. */
+export function distributeTools(world: World, realm: Realm, people: Villager[]): void {
+  if ((realm.stock.tools ?? 0) < 1) return;
+  const needy = people
+    .filter((v) => v.tool <= 0 && v.job && v.job.kind !== 'build')
+    .sort((a, b) => (realm.priorities[b.job!.kind] ?? 0) - (realm.priorities[a.job!.kind] ?? 0) || a.id - b.id);
+  for (const v of needy) {
+    if ((realm.stock.tools ?? 0) < 1) break;
+    realm.stock.tools = (realm.stock.tools ?? 0) - 1;
+    v.tool = toolLifeTicks(world);
+  }
+}
+
+/** Should a repeating warning be logged today? (At most once every `every` days.) */
+export function shouldWarn(world: World, realm: Realm, key: string, every: number): boolean {
+  const day = dayNumber(world);
+  const last = realm.warnedOn[key];
+  if (last !== undefined && day - last < every) return false;
+  realm.warnedOn[key] = day;
+  return true;
+}
+
+/** End-of-day economy for one realm (before eating). */
+export function economyEndOfDay(world: World, realm: Realm): void {
+  const cfg = world.config;
+  const people = villagersOf(world, realm.id);
+  // Coin upkeep (can go negative: debt slows work, no hard stop).
+  const upkeep = dailyUpkeep(world, realm.id);
+  if (upkeep > 0) realm.stock.coin = (realm.stock.coin ?? 0) - upkeep;
+  if ((realm.stock.coin ?? 0) < 0 && shouldWarn(world, realm, 'debt', 3)) {
+    const pct = Math.round((1 - debtMultiplier(world, realm)) * 100);
+    log(world, realm.id, 'coin', `The treasury is in debt (${Math.round(realm.stock.coin!)} coin). Upkeep is ${upkeep} a day. Work is ${pct}% slower until it is paid off: sell goods at a Market.`);
+  }
+  // Firewood
+  const cold = burnFuel(world, realm, people.length);
+  if (cold > 0.01 && shouldWarn(world, realm, 'fuel', 2)) log(world, realm.id, 'shortage', `Not enough firewood: villagers are cold (${cold.toFixed(1)} wood short today). Keep wood for winter.`);
+  // Spoilage
+  spoil(world, realm);
+  // Tools
+  const workers = people.filter((v) => v.job && v.job.kind !== 'build');
+  const without = workers.filter((v) => v.tool <= 0).length;
+  if (without > 0 && (realm.stock.tools ?? 0) < 1 && shouldWarn(world, realm, 'tools', cfg.tools.shortageWarningEveryDays)) {
+    log(world, realm.id, 'shortage', `${without} workers have no tools, so they work slower (tools give +${Math.round((cfg.tools.bonus - 1) * 100)}%). A Smithy makes tools from metal and wood, or buy them at a Market.`);
+  }
+  // Storage full warnings
+  for (const r of resourceIds(cfg)) {
+    const cap = storageCap(world, realm.id, r);
+    if (cap === Infinity || (realm.stock[r] ?? 0) < cap - 0.5) continue;
+    if (shouldWarn(world, realm, `full-${r}`, cfg.storage.fullWarningEveryDays)) {
+      const what = cfg.resources[r]!.storage === 'food' ? 'a Granary' : 'a Storehouse';
+      log(world, realm.id, 'blocked', `${cfg.resources[r]!.name} storage is full (${Math.round(cap)}). Extra is wasted and its workers wait. Build ${what} or sell at a Market.`);
+    }
+  }
+}
+
+/** Start-of-day calendar events for the whole world: new year, harvest hint, new season. */
+export function calendarStartOfDay(world: World): void {
+  const day = dayNumber(world);
+  const cfg = world.config.seasons;
+  const s = seasonOf(world, day);
+  if (s.index === 0 && s.dayOfSeason === 1) {
+    const [lo, hi] = cfg.harvestQuality;
+    world.harvestQuality = lo + random(world) * (hi - lo);
+    world.harvestHinted = false;
+  }
+  const harvestStartDay = cfg.harvestSeason * cfg.daysPerSeason;
+  const inYear = day % (cfg.daysPerSeason * cfg.names.length);
+  if (!world.harvestHinted && inYear >= harvestStartDay - cfg.harvestHintDays && inYear < harvestStartDay + cfg.daysPerSeason) {
+    world.harvestHinted = true;
+    const pct = Math.round((world.harvestQuality - 1) * 100);
+    const word = pct >= 8 ? 'a good' : pct <= -8 ? 'a poor' : 'an ordinary';
+    log(world, null, 'season', `Farmers expect ${word} harvest this ${cfg.names[cfg.harvestSeason]} (${pct >= 0 ? '+' : ''}${pct}% grain).`);
+  }
+  if (s.dayOfSeason === 1 && day > 0) {
+    const tip = s.index === 3 ? ' Farms make almost nothing now and people eat and burn more.' : s.index === cfg.harvestSeason ? ' Harvest time: farms yield the most.' : '';
+    log(world, null, 'season', `${s.name} of year ${s.year} begins.${tip}`);
+  }
+}

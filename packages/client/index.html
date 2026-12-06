@@ -29,6 +29,11 @@
       #hud .stat b { font-size: 15px; }
       #hud .swatch { width: 10px; height: 10px; display: inline-block; }
       #hud .spacer { flex: 1; }
+      #res { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+      #res .chip { display: inline-flex; gap: 4px; align-items: center; }
+      #res .chip b { font-weight: normal; color: var(--text); }
+      #res .chip.full b { color: var(--accent); }
+      #res .sep { color: var(--line); }
       #speed button { min-width: 34px; }
       #view { position: relative; overflow: hidden; background: #0d0f13; }
       canvas { display: block; image-rendering: pixelated; cursor: grab; }
@@ -43,6 +48,11 @@
       .build .cost { color: var(--muted); font-size: 11px; }
       .build .desc { grid-column: 1 / 3; color: var(--muted); font-size: 11px; }
       .build button.on .desc, .build button.on .cost { color: #3a2c08; }
+      .group-title { color: var(--accent); font-size: 11px; margin: 8px 0 4px; }
+      .mrow { display: grid; grid-template-columns: 1fr 70px 48px 48px; gap: 4px; align-items: center; margin-bottom: 3px; font-size: 12px; }
+      .mrow button { padding: 2px 4px; font-size: 11px; }
+      .up { color: var(--good); }
+      .down { color: var(--bad); }
       .prio label { display: grid; grid-template-columns: 52px 1fr 64px; align-items: center; gap: 8px; margin-bottom: 6px; }
       .prio input { width: 100%; accent-color: var(--accent); }
       .prio .n { color: var(--muted); font-size: 11px; text-align: right; }
@@ -89,14 +99,14 @@
     <div id="app">
       <div id="hud">
         <span class="title" id="realm-name">-</span>
-        <span class="stat" title="Game days since the world began. One day is one real minute at 1x speed.">Day <b id="day">1</b></span>
+        <span class="stat" id="calendar" title="">Day <b id="day">1</b> <span id="season" class="muted"></span></span>
         <span class="stat" title="Villagers / housing. More housing (Houses) lets the village grow when food is plentiful."><span class="swatch" style="background: #e7e3d8"></span>People <b id="pop">0</b><span class="muted" id="housing"></span></span>
-        <span class="stat" title="Food in storage. Each villager eats 1 a day. The small number is the change over the last full day."><span class="swatch" style="background: #e8c547"></span>Food <b id="food">0</b><span class="delta" id="food-delta"></span></span>
-        <span class="stat" title="Wood in storage, used for building. The small number is the change over the last full day."><span class="swatch" style="background: #9a6a3a"></span>Wood <b id="wood">0</b><span class="delta" id="wood-delta"></span></span>
-        <span class="stat" title="Stone in storage, used for houses. The small number is the change over the last full day."><span class="swatch" style="background: #a7a9ad"></span>Stone <b id="stone">0</b><span class="delta" id="stone-delta"></span></span>
-        <span class="stat muted small" id="warn"></span>
+        <span class="stat" id="foodstat" title=""><span class="swatch" style="background: #e8c547"></span>Food <b id="fooddays">0</b><span class="muted small">days</span></span>
+        <span class="stat" id="coinstat" title=""><span class="swatch" style="background: #f0d060"></span>Coin <b id="coin">0</b><span class="delta" id="coin-delta"></span></span>
+        <span class="stat small" id="warn"></span>
         <span class="spacer"></span>
         <span class="stat" id="speed"><span class="muted">Speed</span> <span id="speed-label">1x</span></span>
+        <div id="res"></div>
       </div>
       <div id="view">
         <canvas id="game"></canvas>
@@ -112,6 +122,11 @@
           <h3>Build</h3>
           <div class="build" id="build"></div>
         </section>
+        <section id="market-section" class="hidden">
+          <h3>Market</h3>
+          <div class="muted small" style="margin-bottom: 6px">Sell or buy 10 at a time. Prices move with trade; each good has a daily limit.</div>
+          <div id="market"></div>
+        </section>
         <section class="prio">
           <h3>Job priorities</h3>
           <div id="prio"></div>
@@ -121,10 +136,11 @@
           <h3>How to start</h3>
           <div class="muted small">
             Each villager eats 1 food a day, and you start with 4 days of food.<br />
-            1. Build a Woodcutter camp near forest.<br />
-            2. Build 3 or 4 Farms quickly.<br />
-            3. Build a Quarry near rock for stone.<br />
-            4. Houses let the village grow. Births need free housing and plenty of food.<br />
+            1. Woodcutter camp near forest, then 3 or 4 Farms and a Fishing hut.<br />
+            2. Quarry near rock. Houses let the village grow.<br />
+            3. Winter (from day 91) has almost no harvest: fill Granaries in autumn. Bread (Mill + Bakery) is twice as filling and keeps.<br />
+            4. Tools wear out after about 30 days: Mine, Smelter and Smithy, or buy them at a Market.<br />
+            5. Sell surplus at a Market to pay building upkeep.<br />
             Drag or WASD to move the map, scroll to zoom, H to jump home. Hover a building to see what it is doing. Right-click or Esc cancels building.
           </div>
         </section>

@@ -4,25 +4,23 @@
 /** Bumped whenever the client/server message format changes. */
 export const PROTOCOL_VERSION = 1;
 
-export type ResourceKind = 'food' | 'wood' | 'stone';
-export const RESOURCE_KINDS: readonly ResourceKind[] = ['food', 'wood', 'stone'];
+/** Resource ids come from the game config (grain, wood, planks, coin, ...). */
+export type ResourceKind = string;
 
 export type Stock = Record<ResourceKind, number>;
 
-/** Kinds of work the priority system splits villagers between. */
-export type JobKind = 'food' | 'wood' | 'stone' | 'build';
-export const JOB_KINDS: readonly JobKind[] = ['food', 'wood', 'stone', 'build'];
+/** Job ids come from the game config (food, wood, milling, build, ...). */
+export type JobKind = string;
 
-/** Wanted share of workers per job. Any non-negative numbers; they are normalised. */
+/** Wanted share of workers per job. Any non-negative numbers; they are normalised. Missing jobs count as 0. */
 export type Priorities = Record<JobKind, number>;
 
 /** Terrain codes stored in the map. */
 export const Terrain = { Grass: 0, Forest: 1, Rock: 2, Water: 3 } as const;
 export type TerrainCode = (typeof Terrain)[keyof typeof Terrain];
 
-export type BuildingType = 'hut' | 'farm' | 'woodcutter' | 'quarry' | 'house';
-/** Buildings a player may place (the hut comes with the realm). */
-export const PLACEABLE_BUILDINGS: readonly BuildingType[] = ['farm', 'woodcutter', 'quarry', 'house'];
+/** Building type ids come from the game config (hut, farm, mill, ...). */
+export type BuildingType = string;
 
 export interface Tile {
   x: number;
@@ -45,6 +43,8 @@ export interface Building {
   /** What the building is doing, for the status marker and tooltip. */
   status: BuildingStatus;
   statusReason: string;
+  /** Set by a worker who could not start (missing input / storage full); read by the status update. */
+  blocked: { status: 'noInput' | 'outputFull'; reason: string } | null;
 }
 
 /**
@@ -54,7 +54,7 @@ export interface Building {
  */
 export type BuildingStatus = 'working' | 'idle' | 'noInput' | 'outputFull' | 'waiting' | 'construction' | 'ok';
 
-export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info';
+export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info' | 'season' | 'trade' | 'coin';
 
 export interface LogEntry {
   id: number;
@@ -96,6 +96,11 @@ export interface Villager {
   carryAmount: number;
   /** 0..1. Drains while awake; villagers rest at the hut when it runs low. */
   energy: number;
+  /** Progress (0..1) on the unit being made, and whether its ingredients are paid for. */
+  progress: number;
+  batchPaid: boolean;
+  /** Ticks of work left in the villager's tool (0 = no tool). */
+  tool: number;
 }
 
 /** Hooks for later systems (factions, agents of the crown). Unused in this slice. */
@@ -122,6 +127,19 @@ export interface Realm extends RealmExtensions {
   /** Stock at the start of the current game day, and the change over the last full day. */
   dayStartStock: Stock;
   lastDayChange: Stock | null;
+  /** Units bought/sold today at the market, per resource. */
+  tradedToday: Stock;
+  /** How many kinds of food were eaten yesterday. */
+  foodVariety: number;
+  /** Day a repeating warning was last logged, by warning key (so the log is not spammed). */
+  warnedOn: Record<string, number>;
+}
+
+export interface MarketState {
+  /** Current price per resource, in coin. */
+  prices: Record<ResourceKind, number>;
+  /** Daily price history (oldest first) per resource. */
+  history: Record<ResourceKind, number[]>;
 }
 
 export interface WorldState<C = unknown> {
@@ -143,6 +161,10 @@ export interface WorldState<C = unknown> {
   nextId: number;
   /** Recent event log, oldest first (capped). */
   log: LogEntry[];
+  market: MarketState;
+  /** This year's harvest quality multiplier, and whether farmers have hinted it yet. */
+  harvestQuality: number;
+  harvestHinted: boolean;
 }
 
 // ---- Commands (what clients ask for; the sim validates and applies them) ----
@@ -164,14 +186,23 @@ export interface SetPrioritiesCommand {
   priorities: Priorities;
 }
 
-export type Command = PlaceBuildingCommand | SetPrioritiesCommand;
+export interface TradeCommand {
+  type: 'Trade';
+  actor: string;
+  realmId: number;
+  resource: ResourceKind;
+  /** Positive = buy this many units, negative = sell. */
+  amount: number;
+}
+
+export type Command = PlaceBuildingCommand | SetPrioritiesCommand | TradeCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
 // ---- Network protocol (JSON over WebSocket) ----
 
 /** A command as a client sends it. The server fills in who is acting. */
-export type ClientCommand = Omit<PlaceBuildingCommand, 'actor'> | Omit<SetPrioritiesCommand, 'actor'>;
+export type ClientCommand = Omit<PlaceBuildingCommand, 'actor'> | Omit<SetPrioritiesCommand, 'actor'> | Omit<TradeCommand, 'actor'>;
 
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string }
@@ -191,6 +222,7 @@ export interface VillagerView {
   state: VillagerState;
   job: JobKind | null;
   carrying: ResourceKind | null;
+  hasTool: boolean;
 }
 
 export interface PlayerView {
@@ -209,6 +241,9 @@ export interface Snapshot {
   players: PlayerView[];
   /** Newest log entries (up to a limit per realm), oldest first. */
   log: LogEntry[];
+  market: MarketState;
+  /** Known harvest quality (null until farmers have hinted it this year). */
+  harvestQuality: number | null;
 }
 
 export interface Welcome {

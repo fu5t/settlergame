@@ -3,7 +3,8 @@ import { Terrain, type Building, type Snapshot, type TerrainCode, type VillagerV
 
 export const TILE = 16;
 export const REALM_COLORS = ['#e05a4a', '#4a8fe0', '#e0c04a', '#a55ae0', '#4ac48a', '#e0884a', '#e04aa8', '#8ae04a'];
-export const RESOURCE_COLORS = { food: '#e8c547', wood: '#9a6a3a', stone: '#c9cbcf' } as const;
+/** Colours for carried goods (filled in from the game config on join). */
+export const RESOURCE_COLORS: Record<string, string> = {};
 
 /** Small deterministic hash for per-pixel variation. */
 function hash(x: number, y: number, s = 0): number {
@@ -76,6 +77,10 @@ export function paintTerrain(width: number, height: number, terrain: TerrainCode
 
 function drawBuildingSprite(ctx: CanvasRenderingContext2D, b: Building, ox: number, oy: number, color: string) {
   switch (b.type) {
+    default:
+      px(ctx, ox + 2, oy + 2, 12, 12, '#8a7a6a');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
     case 'hut':
     case 'house': {
       const roof = b.type === 'hut' ? '#8a5a2a' : '#a8432f';
@@ -100,6 +105,86 @@ function drawBuildingSprite(ctx: CanvasRenderingContext2D, b: Building, ox: numb
       px(ctx, ox + 1, oy + 2, 9, 2, '#5a3a22');
       for (let i = 0; i < 3; i++) px(ctx, ox + 9, oy + 9 + i * 2, 6, 2, i % 2 ? '#a87a4a' : '#7a5230');
       px(ctx, ox + 9, oy + 9, 1, 6, '#d8b080');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'fishinghut':
+      px(ctx, ox + 2, oy + 5, 9, 7, '#8a6a42');
+      px(ctx, ox + 1, oy + 3, 11, 2, '#5a3a22');
+      px(ctx, ox + 11, oy + 9, 4, 1, '#c8b080');
+      px(ctx, ox + 14, oy + 10, 1, 4, '#c8b080');
+      px(ctx, ox + 4, oy + 12, 5, 2, '#7ab8d8');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'mine':
+      px(ctx, ox + 1, oy + 4, 14, 11, '#6e6a62');
+      px(ctx, ox + 5, oy + 7, 6, 8, '#1a1612');
+      px(ctx, ox + 4, oy + 6, 8, 1, '#8a6a42');
+      px(ctx, ox + 4, oy + 6, 1, 9, '#8a6a42');
+      px(ctx, ox + 11, oy + 6, 1, 9, '#8a6a42');
+      px(ctx, ox + 12, oy + 12, 3, 2, '#8a6a5a');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'mill':
+      px(ctx, ox + 4, oy + 6, 8, 9, '#d8c8a8');
+      px(ctx, ox + 3, oy + 4, 10, 2, '#8a5a2a');
+      px(ctx, ox + 7, oy + 0, 2, 9, '#5a3a22');
+      px(ctx, ox + 2, oy + 4, 12, 1, '#5a3a22');
+      px(ctx, ox + 7, oy + 11, 2, 4, '#4a2f1a');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'bakery':
+      px(ctx, ox + 2, oy + 6, 12, 9, '#c9a878');
+      px(ctx, ox + 1, oy + 4, 14, 2, '#a8432f');
+      px(ctx, ox + 11, oy + 1, 2, 4, '#6e6a62');
+      px(ctx, ox + 5, oy + 9, 6, 4, '#2a1a10');
+      px(ctx, ox + 6, oy + 10, 4, 2, '#e08a30');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'sawmill':
+      px(ctx, ox + 1, oy + 5, 10, 8, '#8a6a42');
+      px(ctx, ox + 0, oy + 3, 12, 2, '#5a3a22');
+      for (let i = 0; i < 3; i++) px(ctx, ox + 11, oy + 7 + i * 3, 5, 2, '#d8a868');
+      px(ctx, ox + 4, oy + 8, 4, 4, '#c9cbcf');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'smelter':
+      px(ctx, ox + 3, oy + 5, 10, 10, '#6e6a62');
+      px(ctx, ox + 5, oy + 1, 4, 4, '#55524b');
+      px(ctx, ox + 6, oy + 9, 4, 4, '#e0602a');
+      px(ctx, ox + 7, oy + 10, 2, 2, '#f0c040');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'smithy':
+      px(ctx, ox + 2, oy + 5, 12, 10, '#7a6a5a');
+      px(ctx, ox + 1, oy + 3, 14, 2, '#3d3b36');
+      px(ctx, ox + 5, oy + 10, 6, 2, '#b8c8d8');
+      px(ctx, ox + 7, oy + 12, 2, 3, '#3d3b36');
+      px(ctx, ox + 12, oy + 1, 2, 3, '#55524b');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'storehouse':
+      px(ctx, ox + 1, oy + 5, 14, 10, '#9a7a4a');
+      px(ctx, ox + 0, oy + 3, 16, 2, '#6a4a2a');
+      px(ctx, ox + 5, oy + 9, 6, 6, '#4a2f1a');
+      px(ctx, ox + 5, oy + 11, 6, 1, '#9a7a4a');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'granary':
+      px(ctx, ox + 3, oy + 4, 10, 11, '#d8c088');
+      px(ctx, ox + 4, oy + 1, 8, 3, '#8a5a2a');
+      px(ctx, ox + 3, oy + 8, 10, 1, '#b89858');
+      px(ctx, ox + 3, oy + 12, 10, 1, '#b89858');
+      px(ctx, ox + 7, oy + 12, 2, 3, '#4a2f1a');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'market':
+      px(ctx, ox + 1, oy + 4, 14, 3, '#c04040');
+      for (let i = 0; i < 4; i++) px(ctx, ox + 1 + i * 4, oy + 4, 2, 3, '#f0e8d0');
+      px(ctx, ox + 2, oy + 7, 1, 8, '#5a3a22');
+      px(ctx, ox + 13, oy + 7, 1, 8, '#5a3a22');
+      px(ctx, ox + 3, oy + 10, 10, 2, '#8a6a42');
+      px(ctx, ox + 4, oy + 9, 2, 1, '#e8c547');
+      px(ctx, ox + 8, oy + 9, 2, 1, '#c0406a');
       px(ctx, ox + 1, oy + 1, 3, 2, color);
       break;
     case 'quarry':
@@ -250,7 +335,7 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   px(ctx, x, y + 2 + bob, 4, 3, color); // body
   px(ctx, x, y + 5, 1, 2, '#3a2a1a'); // legs
   px(ctx, x + 3, y + 5, 1, 2, '#3a2a1a');
-  if (v.carrying) px(ctx, x + 3, y + 1 + bob, 3, 3, RESOURCE_COLORS[v.carrying]);
+  if (v.carrying) px(ctx, x + 3, y + 1 + bob, 3, 3, RESOURCE_COLORS[v.carrying] ?? '#ffffff');
   if (v.state === 'working') px(ctx, x - 1, y + 2 + (Math.floor(sinceTicks) % 2), 1, 2, '#e7e3d8'); // tool
   if (mine && v.state !== 'resting') px(ctx, x + 1, y - 2 + bob, 2, 1, '#ffffffaa');
   ctx.globalAlpha = 1;

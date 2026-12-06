@@ -137,3 +137,14 @@ export function chooseSpawn(world: WorldState, config: GameConfig, others: Tile[
   world.terrain[spot.y * world.width + spot.x] = Terrain.Grass;
   return spot;
 }
+
+/** A land tile with water right next to it (4 directions). */
+export function isShore(world: WorldState, x: number, y: number): boolean {
+  if (!inBounds(world, x, y) || terrainAt(world, x, y) === Terrain.Water) return false;
+  return [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ].some(([dx, dy]) => inBounds(world, x + dx!, y + dy!) && terrainAt(world, x + dx!, y + dy!) === Terrain.Water);
+}

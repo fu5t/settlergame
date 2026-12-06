@@ -1,13 +1,11 @@
 // Building status: what each building is doing and why, for markers, tooltips and the log.
 import type { Building, BuildingStatus, JobKind, Realm, Villager } from '@game/shared';
+import { shouldWarn } from './economy';
 import { log } from './log';
 import { buildingsOf, villagersOf, type World } from './world';
 
-const JOB_NAME: Record<JobKind, string> = { food: 'Food', wood: 'Wood', stone: 'Stone', build: 'Build' };
-const NAME: Record<Building['type'], string> = { hut: 'Hut', farm: 'Farm', woodcutter: 'Woodcutter camp', quarry: 'Quarry', house: 'House' };
-
-export function buildingName(type: Building['type']): string {
-  return NAME[type];
+export function buildingName(world: World, type: Building['type']): string {
+  return world.config.buildings[type]?.name ?? type;
 }
 
 /** Work out a building's status and the reason, from who is assigned to it. */
@@ -21,16 +19,20 @@ export function computeStatus(world: World, realm: Realm, b: Building, people: V
     }
     return { status: 'construction', reason: `Being built by ${assigned.length}: ${pct}% done.` };
   }
-  const def = world.config.buildings[b.type];
-  if (def.workers === 0) {
-    return { status: 'ok', reason: def.housing > 0 ? `Houses ${def.housing} people.` : 'Fine.' };
+  const def = world.config.buildings[b.type]!;
+  if (def.workers === 0 || !def.job) {
+    const parts = [def.housing > 0 ? `Houses ${def.housing} people.` : '', def.storage.food ? `+${def.storage.food} storage for each food.` : '', def.storage.goods ? `+${def.storage.goods} storage for each good.` : '', def.upkeep ? `Upkeep ${def.upkeep} coin a day.` : ''];
+    return { status: 'ok', reason: parts.filter(Boolean).join(' ') || 'Fine.' };
   }
-  const job = def.produces as JobKind;
+  const job: JobKind = def.job;
+  const jobName = world.config.jobs[job]?.name ?? job;
   if (assigned.length === 0) {
-    const why = realm.priorities[job] === 0 ? `the ${JOB_NAME[job]} priority is 0` : `the ${JOB_NAME[job]} job has all the people its priority allows (raise ${JOB_NAME[job]})`;
+    const why = (realm.priorities[job] ?? 0) === 0 ? `the ${jobName} priority is 0` : `the ${jobName} job has all the people its priority allows (raise ${jobName})`;
     return { status: 'idle', reason: `No workers: ${why}.` };
   }
-  return { status: 'working', reason: `${assigned.length} of ${def.workers} workers.` };
+  if (b.blocked) return { status: b.blocked.status, reason: b.blocked.reason };
+  const tools = assigned.filter((v) => v.tool > 0).length;
+  return { status: 'working', reason: `${assigned.length} of ${def.workers} workers${tools < assigned.length ? `, ${assigned.length - tools} without tools` : ''}.` };
 }
 
 /** Refresh every building's status in a realm and log changes for the worse. */
@@ -41,9 +43,12 @@ export function updateStatuses(world: World, realm: Realm): void {
     const changed = status !== b.status;
     b.status = status;
     b.statusReason = reason;
-    if (!changed) continue;
-    if (status === 'idle') log(world, realm.id, 'idle', `${NAME[b.type]} idle. ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
-    if (status === 'waiting') log(world, realm.id, 'idle', `${NAME[b.type]} site: ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
-    if (status === 'noInput' || status === 'outputFull') log(world, realm.id, 'blocked', `${NAME[b.type]} blocked. ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
+    b.blocked = null;
+    if (!changed || status === 'working' || status === 'ok' || status === 'construction') continue;
+    // Do not repeat the same building's complaint more than every 2 days.
+    if (!shouldWarn(world, realm, `b${b.id}-${status}`, 2)) continue;
+    if (status === 'idle') log(world, realm.id, 'idle', `${buildingName(world, b.type)} idle. ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
+    if (status === 'waiting') log(world, realm.id, 'idle', `${buildingName(world, b.type)} site: ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
+    if (status === 'noInput' || status === 'outputFull') log(world, realm.id, 'blocked', `${buildingName(world, b.type)} blocked. ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
   }
 }

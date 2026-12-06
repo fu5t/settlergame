@@ -9,6 +9,7 @@ export default tseslint.config(
     rules: {
       // The sim must be deterministic: Math.random is banned everywhere in sim.
       'no-restricted-properties': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
   {
