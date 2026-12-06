@@ -51,10 +51,21 @@ Prints population and stockpiles for each game day. Extra options: `--realms 3`
 builds anything), `--quiet` (only the last day). Running the same command twice
 prints the same "World fingerprint", which shows the simulation is repeatable.
 
-## Run the game
+## Play
 
-Not playable yet. From M2 the server starts with `npm start -w @game/server`,
-and from M3 the browser client with `npm run dev -w @game/client`.
+```
+npm run play
+```
+
+Then open http://localhost:8080 in your browser. Friends on the same network
+can open http://YOUR-COMPUTER'S-IP:8080. Press Ctrl+C in the terminal to stop;
+the world is saved and continues next time. Options go after `--`, for example
+`npm start -w @game/server -- --speed 4` or `-- --fresh` (start a new world).
+
+The first player to join a world is the host and can change the game speed.
+
+For a single-player version with nothing to install, run
+`npm run build:standalone` and open `packages/client/dist-standalone/game.html`.
 
 ## How the code is laid out
 

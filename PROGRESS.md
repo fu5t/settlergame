@@ -5,12 +5,37 @@
 | Milestone | State |
 | --- | --- |
 | M0 Project setup | Done, reviewed |
-| M1 Headless simulation core | Done, awaiting owner review |
-| M2 Server, persistence, game speed | Not started |
-| M3 Browser client | Not started |
-| M4 Multiplayer | Not started |
+| M1 Headless simulation core | Done, reviewed |
+| M2 Server, persistence, game speed | Done |
+| M3 Browser client | Done |
+| M4 Multiplayer | Done, awaiting owner playtest |
 | M5 Offline and delegation | Not started |
 | M6 Art pass (optional) | Not started |
+
+## M2-M4 (done; owner asked to go straight through to a playable build)
+
+M2, server (`packages/server`):
+- `host.ts`: the game host (world, players, command queue, speed). No Node or browser APIs, so the same code also runs the in-browser version.
+- `server.ts`: HTTP + WebSocket (`/ws`) on one port (default 8080). Fixed tick rate driven by real elapsed time (10 ticks/s x speed). Speed 0 (pause) to 16x. Autosave every 30 s and on Ctrl+C to `saves/world.json` (written to a temp file, then renamed). Loads the save on start. No catch-up after downtime.
+- Also serves the built browser client, so `npm run play` is the only command needed.
+- Checks (automated): 4x speed runs exactly 4x the ticks; stop + restart continues from the saved tick with the same players; reconnect by token returns the same realm.
+
+M3, browser client (`packages/client`):
+- Canvas with placeholder pixel art (terrain, 5 building sprites, walking villagers in realm colours, carried goods shown), drag/WASD to pan, scroll to zoom, H to jump home.
+- HUD: day, people/housing, food/wood/stone, warnings (starving, low food, housing full). Build menu with costs and a green/red placement preview using the sim's own rules. Job priority sliders. Activity summary. Realm list with online/offline.
+- Checked in a headless browser: placed woodcutter, farm, quarry and house, watched them get built, no page errors.
+
+M4, multiplayer:
+- Join with a name; the server returns a secret token stored in the browser; reloading returns you to your realm. Each player gets their own hut and 20 villagers. Everyone sees everyone; you can only act in your own realm (sim rejects it).
+- Checked: 3 separate browser sessions at once, each with its own realm, the host changed speed, one placed a farm, a reload returned to the same realm, closing a tab showed that player offline.
+
+Standalone version: `npm run build:standalone` makes one HTML file (`packages/client/dist-standalone/game.html`) with the whole game inside, plus two computer-run neighbours (they use the test bot). Saves to the browser if allowed.
+
+Decisions:
+- **Host = the first player to join a world.** Only the host sees speed buttons.
+- **Player ids are separate from tokens** (ids are public, tokens are secret).
+- **Clients get the next few path tiles of each villager**, so walking looks smooth even at high speed.
+- Added a short "How to start" tip box (the first realm starves if you build only one farm).
 
 ## M1: Headless simulation core (done)
 
@@ -61,7 +86,7 @@ Acceptance checks (run 2026-12-06):
 
 ## Next
 
-- M2: WebSocket server running the sim at a fixed tick rate, host-settable game speed, autosave snapshots, restore on start.
+- Owner playtest. Then M5: offline policies, delegation, activity log, "While you were away" summary.
 
 ## Known problems
 
@@ -71,5 +96,5 @@ Acceptance checks (run 2026-12-06):
 ## Open questions for the owner
 
 - Game name (README and window title). Asked at M0 review; using "Untitled" until named.
-- Server hosting for always-on play. To be asked once M2 works locally.
+- Server hosting for always-on play. M2 works locally; ask now.
 - Art direction (palette, tile size, mood). To be asked before M6.

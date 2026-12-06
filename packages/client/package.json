@@ -5,7 +5,17 @@
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "dev": "vite", "build": "vite build" },
-  "dependencies": { "@game/shared": "0.0.1" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:standalone": "vite build --mode standalone --outDir dist-standalone && node scripts/inline.mjs"
+  },
+  "dependencies": {
+    "@game/shared": "0.0.1",
+    "@game/sim": "0.0.1",
+    "@game/server": "0.0.1"
+  }
 }

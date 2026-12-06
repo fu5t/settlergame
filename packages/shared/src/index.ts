@@ -155,10 +155,9 @@ export interface VillagerView {
   realmId: number;
   x: number;
   y: number;
-  /** Tile being walked to next (same as x,y when standing still). */
-  nx: number;
-  ny: number;
-  /** Ticks spent walking toward nx,ny. */
+  /** The next few tiles of the walk, flattened [x1, y1, x2, y2, ...]. Empty when standing. */
+  path: number[];
+  /** Ticks spent walking toward the first path tile. */
   mt: number;
   state: VillagerState;
   job: JobKind | null;

@@ -19,7 +19,9 @@
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "sim": "tsx packages/sim/harness/cli.ts"
+    "sim": "tsx packages/sim/harness/cli.ts",
+    "play": "npm run build -w @game/client && npm start -w @game/server",
+    "build:standalone": "npm run build:standalone -w @game/client"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

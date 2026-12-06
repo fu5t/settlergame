@@ -150,14 +150,12 @@ export class GameHost {
 
   snapshot(): Snapshot {
     const villagers: VillagerView[] = this.world.villagers.map((v) => {
-      const next = v.path[0];
       return {
         id: v.id,
         realmId: v.realmId,
         x: v.x,
         y: v.y,
-        nx: next ? next.x : v.x,
-        ny: next ? next.y : v.y,
+        path: v.path.slice(0, 12).flatMap((t) => [t.x, t.y]),
         mt: v.moveTicks,
         state: v.state,
         job: v.job?.kind ?? null,

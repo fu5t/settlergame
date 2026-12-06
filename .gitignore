@@ -4,3 +4,4 @@ dist/
 saves/
 .DS_Store
 dist-harness/
+dist-standalone/
