@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { defaultConfig, findBuildSpot } from '@game/sim';
+import { GameHost } from '../src/host';
+
+let n = 0;
+const token = () => `tok${++n}`;
+const newHost = (speed = 1) => new GameHost({ seed: 42, config: defaultConfig(), speed }, token);
+
+describe('game host', () => {
+  it('runs 10 ticks per real second at 1x', () => {
+    const host = newHost(1);
+    host.advance(1000);
+    expect(host.world.tick).toBe(10);
+  });
+
+  it('4x speed advances the sim four times faster', () => {
+    const slow = newHost(1);
+    const fast = newHost(1);
+    fast.join('Host');
+    slow.join('Host');
+    expect(fast.setSpeed(fast.players[0]!.id, 4).ok).toBe(true);
+    for (let i = 0; i < 40; i++) {
+      slow.advance(25);
+      fast.advance(25);
+    }
+    expect(slow.world.tick).toBe(10);
+    expect(fast.world.tick).toBe(40);
+  });
+
+  it('only the host (first player) can change speed', () => {
+    const host = newHost();
+    const a = host.join('Ann');
+    const b = host.join('Bob');
+    if (!a.ok || !b.ok) throw new Error('join failed');
+    expect(host.setSpeed(b.player.id, 8).ok).toBe(false);
+    expect(host.setSpeed(a.player.id, 8).ok).toBe(true);
+    expect(host.setSpeed(a.player.id, 99).ok).toBe(false);
+  });
+
+  it('commands are queued and applied at the next tick, with a result', () => {
+    const host = newHost();
+    const j = host.join('Ann');
+    if (!j.ok) throw new Error('join failed');
+    const realm = host.world.realms[0]!;
+    const spot = findBuildSpot(host.world, realm, 'farm')!;
+    const results: [boolean, string | undefined][] = [];
+    host.submit(j.player.id, { type: 'PlaceBuilding', realmId: realm.id, building: 'farm', x: spot.x, y: spot.y }, (ok, e) => results.push([ok, e]));
+    expect(results).toEqual([]);
+    host.advance(100);
+    expect(results).toEqual([[true, undefined]]);
+    expect(host.world.buildings.some((b) => b.type === 'farm')).toBe(true);
+  });
+
+  it('reconnecting with the token returns the same realm; a new name gets a new realm', () => {
+    const host = newHost();
+    const a = host.join('Ann');
+    if (!a.ok) throw new Error();
+    const again = host.join('whatever', a.player.token);
+    expect(again.ok && again.player.realmId).toBe(a.player.realmId);
+    const b = host.join('Bob', 'not-a-real-token');
+    expect(b.ok && b.player.realmId).not.toBe(a.player.realmId);
+  });
+
+  it('three players get separate realms and cannot act in each other\'s', () => {
+    const host = newHost();
+    const ps = ['Ann', 'Bob', 'Cat'].map((name) => {
+      const j = host.join(name);
+      if (!j.ok) throw new Error();
+      return j.player;
+    });
+    expect(new Set(ps.map((p) => p.realmId)).size).toBe(3);
+    for (const realm of host.world.realms) {
+      expect(host.world.villagers.filter((v) => v.realmId === realm.id)).toHaveLength(20);
+    }
+    const target = host.world.realms.find((r) => r.id === ps[0]!.realmId)!;
+    const spot = findBuildSpot(host.world, target, 'farm')!;
+    const results: boolean[] = [];
+    host.submit(ps[1]!.id, { type: 'PlaceBuilding', realmId: target.id, building: 'farm', x: spot.x, y: spot.y }, (ok) => results.push(ok));
+    host.submit(ps[1]!.id, { type: 'SetPriorities', realmId: target.id, priorities: { food: 0, wood: 1, stone: 0, build: 0 } }, (ok) => results.push(ok));
+    host.advance(100);
+    expect(results).toEqual([false, false]);
+    expect(target.stock.wood).toBe(30);
+  });
+
+  it('a saved host restores to the same state', () => {
+    const host = newHost(4);
+    host.join('Ann');
+    for (let i = 0; i < 50; i++) host.advance(100);
+    const copy = new GameHost({ save: JSON.parse(JSON.stringify(host.toSave())) }, token);
+    expect(JSON.stringify(copy.toSave())).toBe(JSON.stringify(host.toSave()));
+    copy.advance(1000);
+    host.advance(1000);
+    expect(JSON.stringify(copy.world)).toBe(JSON.stringify(host.world));
+  });
+});

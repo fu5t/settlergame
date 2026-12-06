@@ -138,3 +138,66 @@ export interface SetPrioritiesCommand {
 export type Command = PlaceBuildingCommand | SetPrioritiesCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
+
+// ---- Network protocol (JSON over WebSocket) ----
+
+/** A command as a client sends it. The server fills in who is acting. */
+export type ClientCommand = Omit<PlaceBuildingCommand, 'actor'> | Omit<SetPrioritiesCommand, 'actor'>;
+
+export type ClientMessage =
+  | { t: 'join'; name: string; token?: string }
+  | { t: 'cmd'; id: number; cmd: ClientCommand }
+  | { t: 'setSpeed'; speed: number };
+
+/** What clients need to draw a villager (no paths or internals). */
+export interface VillagerView {
+  id: number;
+  realmId: number;
+  x: number;
+  y: number;
+  /** Tile being walked to next (same as x,y when standing still). */
+  nx: number;
+  ny: number;
+  /** Ticks spent walking toward nx,ny. */
+  mt: number;
+  state: VillagerState;
+  job: JobKind | null;
+  carrying: ResourceKind | null;
+}
+
+export interface PlayerView {
+  playerId: string;
+  name: string;
+  realmId: number;
+  online: boolean;
+}
+
+export interface Snapshot {
+  tick: number;
+  speed: number;
+  realms: Realm[];
+  buildings: Building[];
+  villagers: VillagerView[];
+  players: PlayerView[];
+}
+
+export interface Welcome {
+  t: 'welcome';
+  /** Keep this secret: it is how you get your realm back. */
+  token: string;
+  playerId: string;
+  realmId: number;
+  isHost: boolean;
+  width: number;
+  height: number;
+  terrain: TerrainCode[];
+  /** The world's balance config (costs, placement rules, timing). */
+  config: unknown;
+  snapshot: Snapshot;
+}
+
+export type ServerMessage =
+  | Welcome
+  | { t: 'state'; snapshot: Snapshot }
+  | { t: 'result'; id: number; ok: boolean; error?: string }
+  | { t: 'error'; error: string };

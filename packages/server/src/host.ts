@@ -1,0 +1,174 @@
+// The game host: owns the world, the players, the command queue and game speed.
+// No Node.js or browser APIs here, so the same code runs the real server and the
+// in-browser "play now" version. Real time comes in through advance(ms).
+import type { ClientCommand, Command, PlayerView, Snapshot, VillagerView } from '@game/shared';
+import { addRealm, applyCommand, botTurn, createWorld, restoreWorld, serializeWorld, tick, type GameConfig, type World } from '@game/sim';
+
+export interface Player {
+  id: string;
+  name: string;
+  /** Secret the client stores to reconnect. Never sent to other players. */
+  token: string;
+  realmId: number;
+  /** Computer-run neighbour (only used by the in-browser version). */
+  bot?: boolean;
+}
+
+export interface HostSave {
+  version: 1;
+  world: World;
+  players: Player[];
+  speed: number;
+  hostPlayerId: string | null;
+}
+
+export const MAX_SPEED = 16;
+/** Never run more than this many ticks in one advance() (e.g. after the computer slept). */
+const MAX_TICKS_PER_ADVANCE = 2000;
+
+interface Queued {
+  playerId: string;
+  cmd: ClientCommand;
+  done: (ok: boolean, error?: string) => void;
+}
+
+export class GameHost {
+  world: World;
+  players: Player[];
+  speed: number;
+  hostPlayerId: string | null;
+  private online = new Set<string>();
+  private queue: Queued[] = [];
+  private tickDebt = 0;
+
+  constructor(
+    init: { seed: number; config: GameConfig; speed?: number } | { save: HostSave },
+    private makeToken: () => string,
+  ) {
+    if ('save' in init) {
+      this.world = restoreWorld(JSON.stringify(init.save.world));
+      this.players = init.save.players;
+      this.speed = init.save.speed;
+      this.hostPlayerId = init.save.hostPlayerId;
+    } else {
+      this.world = createWorld(init.seed, init.config);
+      this.players = [];
+      this.speed = init.speed ?? 1;
+      this.hostPlayerId = null;
+    }
+  }
+
+  /** Join with a known token (get your realm back) or a name (new realm). */
+  join(name: string, token?: string): { ok: true; player: Player } | { ok: false; error: string } {
+    if (token) {
+      const known = this.players.find((p) => p.token === token);
+      if (known) return { ok: true, player: known };
+    }
+    const clean = String(name ?? '').trim().slice(0, 24);
+    if (!clean) return { ok: false, error: 'Please enter a name.' };
+    let realmId: number;
+    try {
+      realmId = addRealm(this.world, { owner: '', name: clean }).id;
+    } catch {
+      return { ok: false, error: 'The map is full: no room for another realm.' };
+    }
+    const player: Player = { id: `p${this.players.length + 1}`, name: clean, token: this.makeToken(), realmId };
+    const realm = this.world.realms.find((r) => r.id === realmId)!;
+    realm.owner = player.id;
+    this.players.push(player);
+    if (this.hostPlayerId === null) this.hostPlayerId = player.id;
+    return { ok: true, player };
+  }
+
+  /** Add a computer-run neighbour (in-browser version only). */
+  addBot(name: string): Player {
+    const result = this.join(name);
+    if (!result.ok) throw new Error(result.error);
+    result.player.bot = true;
+    if (this.hostPlayerId === result.player.id) this.hostPlayerId = null;
+    return result.player;
+  }
+
+  setOnline(playerId: string, online: boolean): void {
+    if (online) this.online.add(playerId);
+    else this.online.delete(playerId);
+  }
+
+  isHost(playerId: string): boolean {
+    return this.hostPlayerId === playerId;
+  }
+
+  /** Queue a command; it is applied at the next tick. */
+  submit(playerId: string, cmd: ClientCommand, done: (ok: boolean, error?: string) => void): void {
+    this.queue.push({ playerId, cmd, done });
+  }
+
+  setSpeed(playerId: string, speed: number): { ok: boolean; error?: string } {
+    if (!this.isHost(playerId)) return { ok: false, error: 'Only the host can change the game speed.' };
+    if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 0 || speed > MAX_SPEED) {
+      return { ok: false, error: `Speed must be between 0 and ${MAX_SPEED}.` };
+    }
+    this.speed = speed;
+    return { ok: true };
+  }
+
+  /** Let `ms` of real time pass. Returns how many ticks ran. */
+  advance(ms: number): number {
+    this.applyQueue();
+    this.tickDebt += (ms * this.world.config.time.ticksPerSecond * this.speed) / 1000;
+    let ticks = Math.floor(this.tickDebt);
+    this.tickDebt -= ticks;
+    if (ticks > MAX_TICKS_PER_ADVANCE) ticks = MAX_TICKS_PER_ADVANCE;
+    const botEvery = this.world.config.work.reassignEveryTicks;
+    for (let i = 0; i < ticks; i++) {
+      this.applyQueue();
+      if (this.world.tick % botEvery === 0) {
+        for (const p of this.players) {
+          const realm = p.bot ? this.world.realms.find((r) => r.id === p.realmId) : undefined;
+          if (realm) botTurn(this.world, realm);
+        }
+      }
+      tick(this.world);
+    }
+    return ticks;
+  }
+
+  private applyQueue(): void {
+    const queued = this.queue;
+    this.queue = [];
+    for (const q of queued) {
+      const command = { ...q.cmd, actor: q.playerId } as Command;
+      let result;
+      try {
+        result = applyCommand(this.world, command);
+      } catch {
+        result = { ok: false as const, error: 'Bad command.' };
+      }
+      q.done(result.ok, result.ok ? undefined : result.error);
+    }
+  }
+
+  snapshot(): Snapshot {
+    const villagers: VillagerView[] = this.world.villagers.map((v) => {
+      const next = v.path[0];
+      return {
+        id: v.id,
+        realmId: v.realmId,
+        x: v.x,
+        y: v.y,
+        nx: next ? next.x : v.x,
+        ny: next ? next.y : v.y,
+        mt: v.moveTicks,
+        state: v.state,
+        job: v.job?.kind ?? null,
+        carrying: v.carryAmount > 0 ? v.carrying : null,
+      };
+    });
+    const players: PlayerView[] = this.players.map((p) => ({ playerId: p.id, name: p.name, realmId: p.realmId, online: p.bot ? true : this.online.has(p.id) }));
+    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players };
+  }
+
+  toSave(): HostSave {
+    return { version: 1, world: JSON.parse(serializeWorld(this.world)) as World, players: this.players, speed: this.speed, hostPlayerId: this.hostPlayerId };
+  }
+}
