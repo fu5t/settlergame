@@ -789,6 +789,11 @@ export class GrandView {
     const parts: string[] = [];
     const cards = this.eventCards();
     if (cards) parts.push(`<section><h3>Waiting for your answer</h3>${cards}</section>`);
+    if (home?.revolt) {
+      const months = Math.max(0, Math.ceil((cfg.revolt.winMonths * 30 - (w.day - home.revolt.since)) / 30));
+      const led = home.revolt.leader === me.id;
+      parts.push(`<section><div class="den"><b class="bad">${led ? 'You lead the rising in' : 'Rebels hold'} ${esc(home.name)}</b><div class="rows">${home.revolt.men} rebels (${home.revolt.kind === 'separatists' ? 'they want to rule themselves' : 'angry peasants'}). ${led ? `Hold out ${months} more months and you win${home.revolt.kind === 'separatists' ? ': your own realm' : ''}. If the crown's army comes and wins, you are fined and disgraced.` : `If nobody crushes them, they win in ${months} months.`}</div></div></section>`);
+    }
     const tier = rankTier(w, me.rank);
     parts.push(`<section><h3>You</h3>${this.charLine(me)}<div class="small" style="margin-top:6px">${esc(cfg.ranks[me.rank]?.name ?? me.rank)} of ${home ? `<a data-goto="${home.id}">${esc(home.name)}</a>` : '-'}${n ? ` in <span class="dot" style="background:${n.color}"></span> ${esc(n.name)}` : ''}</div>${
       me.village ? `<div class="muted small">Village of ${esc(me.village.name)}: ${me.village.pop} people, ${me.village.men} soldiers, ${Math.floor(me.village.wealth)} coin in store.</div>` : ''
