@@ -92,6 +92,10 @@ export interface Character {
   village: { province: number; realmId: number | null; name: string; pop: number; men: number; wealth: number } | null;
   /** Faction they lead or belong to, if any. */
   faction: number | null;
+  /** Players: paying tribute to the crown (true) or withholding it. */
+  tribute: boolean;
+  /** Days decisions were last taken (cooldowns), by decision id. */
+  used: Record<string, number>;
 }
 
 export interface Faction {
@@ -309,7 +313,15 @@ export type GrandCommand =
   | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[] }
   | { type: 'EstateAction'; actor: string; estate: string; action: string; privilege?: string }
   | { type: 'ChooseEvent'; actor: string; uid: number; option: number }
-  | { type: 'Decision'; actor: string; decision: string };
+  | { type: 'Decision'; actor: string; decision: string }
+  /** Village leader's actions. */
+  | { type: 'Petition'; actor: string; rank: string }
+  | { type: 'Tribute'; actor: string; pay: boolean }
+  | { type: 'ClearLair'; actor: string; province: number }
+  | { type: 'StartFaction'; actor: string; goal: string }
+  | { type: 'JoinFaction'; actor: string; faction: number }
+  | { type: 'LeaveFaction'; actor: string }
+  | { type: 'PressFaction'; actor: string };
 
 export interface GrandResult {
   ok: boolean;

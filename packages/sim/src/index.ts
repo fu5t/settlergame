@@ -21,3 +21,9 @@ export { isUnlocked, unlockedBuildings, unlockedGroups, unlockedJobs, unlockedAl
 export { DEFAULT_GRAND, defaultGrandConfig, TERRAIN_ORDER, type GrandConfig } from './grand/config';
 export { calendar, cfgOf, charOf, createGrandWorld, devOf, nationOf, provincesOf, restoreGrand, serializeGrand, ageOf, GRAND_VERSION } from './grand/world';
 export { neighboursOf, relationOf } from './grand/nations';
+export { grandTick, runGrandDays } from './grand/tick';
+export { applyGrandCommand } from './grand/commands';
+export { playerChar, spawnPlayer, petitionProblem, freeProvinceFor, crownStrength, factionPower, lairStrength, rankTier } from './grand/player';
+export { buildCost, buildProblem, decisionProblem, decisionCooldown, developCost } from './grand/actions';
+export { nationMods, mod as gmod, type Mods } from './grand/mods';
+export { controlOf, hopsFromCapital, knowledgeCost, knowledgeGain, provinceIncome } from './grand/economy';

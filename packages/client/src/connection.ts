@@ -82,8 +82,13 @@ export function connectLocal(): Connection {
     host.advance(now - last);
     last = now;
   }, 25);
+  let grandSentDay = -1;
   setInterval(() => {
     if (me) deliver({ t: 'state', snapshot: host.snapshot() });
+    if (me && host.grand.day !== grandSentDay) {
+      grandSentDay = host.grand.day;
+      deliver({ t: 'gstate', state: host.grandState() });
+    }
   }, 100);
   const save = () => !resetting && store?.setItem(SAVE_KEY, JSON.stringify(host.toSave()));
   setInterval(save, 10_000);
@@ -102,12 +107,15 @@ export function connectLocal(): Connection {
         me = r.player.id;
         host.setOnline(me, true);
         const w = host.world;
-        deliver({ t: 'welcome', token: r.player.token, playerId: me, realmId: r.player.realmId, isHost: host.isHost(me), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot() });
+        deliver({ t: 'welcome', token: r.player.token, playerId: me, realmId: r.player.realmId, isHost: host.isHost(me), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot(), grand: host.grand, characterId: host.characterOf(me) });
       } else if (!me) {
         deliver({ t: 'error', error: 'Join first.' });
       } else if (msg.t === 'cmd') {
         const id = msg.id;
         host.submit(me, msg.cmd, (ok, error) => deliver({ t: 'result', id, ok, error }));
+      } else if (msg.t === 'gcmd') {
+        const id = msg.id;
+        host.submitGrand(me, msg.cmd, (r) => deliver({ t: 'gresult', id, ok: r.ok, error: r.error, message: r.message }));
       } else if (msg.t === 'setSpeed') {
         const r = host.setSpeed(me, msg.speed);
         deliver({ t: 'speed', id: msg.id, ok: r.ok, speed: host.speed, error: r.error });

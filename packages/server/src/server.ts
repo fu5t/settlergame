@@ -105,12 +105,15 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         host.setOnline(p.id, true);
         log(`${p.name} (${p.id}) joined.`);
         const w = host.world;
-        return send(ws, { t: 'welcome', token: p.token, playerId: p.id, realmId: p.realmId, isHost: host.isHost(p.id), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot() });
+        return send(ws, { t: 'welcome', token: p.token, playerId: p.id, realmId: p.realmId, isHost: host.isHost(p.id), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot(), grand: host.grand, characterId: host.characterOf(p.id) });
       }
       if (!playerId) return send(ws, { t: 'error', error: 'Join first.' });
       if (msg.t === 'cmd') {
         const id = msg.id;
         host.submit(playerId, msg.cmd, (ok, error) => send(ws, { t: 'result', id, ok, error }));
+      } else if (msg.t === 'gcmd') {
+        const id = msg.id;
+        host.submitGrand(playerId, msg.cmd, (r) => send(ws, { t: 'gresult', id, ok: r.ok, error: r.error, message: r.message }));
       } else if (msg.t === 'setSpeed') {
         const r = host.setSpeed(playerId, msg.speed);
         // Always answer, so the button can confirm or undo its instant highlight.
@@ -140,9 +143,15 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     host.advance(now - last);
     last = now;
   }, 25);
+  let grandSentDay = -1;
   const broadcast = setInterval(() => {
     const msg = JSON.stringify({ t: 'state', snapshot: host.snapshot() } satisfies ServerMessage);
     for (const [ws, pid] of sockets) if (pid && ws.readyState === ws.OPEN) ws.send(msg);
+    if (host.grand.day !== grandSentDay) {
+      grandSentDay = host.grand.day;
+      const g = JSON.stringify({ t: 'gstate', state: host.grandState() } satisfies ServerMessage);
+      for (const [ws, pid] of sockets) if (pid && ws.readyState === ws.OPEN) ws.send(g);
+    }
   }, opts.broadcastMs ?? 200);
   const save = () => writeSave(host, opts.savePath);
   const autosave = setInterval(save, opts.autosaveMs ?? 30_000);

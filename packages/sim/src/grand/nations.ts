@@ -39,6 +39,8 @@ export function makeCharacter(world: GrandWorld, race: string, sub: string, nati
     player: null,
     village: null,
     faction: null,
+    tribute: true,
+    used: {},
     ...opts,
   };
   world.characters.push(c);

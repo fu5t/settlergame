@@ -1,8 +1,8 @@
 // The game host: owns the world, the players, the command queue and game speed.
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
-import type { ClientCommand, Command, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { addRealm, applyCommand, botTurn, createWorld, efficiency, proficiency, restoreWorld, serializeWorld, tick, type GameConfig, type World } from '@game/sim';
+import type { ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
+import { addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, dayNumber, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, type GameConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -20,6 +20,8 @@ export interface HostSave {
   players: Player[];
   speed: number;
   hostPlayerId: string | null;
+  /** The grand campaign (missing in saves from before it existed). */
+  grand?: GrandWorld;
 }
 
 export const MAX_SPEED = 16;
@@ -32,8 +34,16 @@ interface Queued {
   done: (ok: boolean, error?: string) => void;
 }
 
+interface QueuedGrand {
+  playerId: string;
+  cmd: GrandCommand;
+  done: (r: GrandResult) => void;
+}
+
 export class GameHost {
   world: World;
+  grand: GrandWorld;
+  private grandQueue: QueuedGrand[] = [];
   players: Player[];
   speed: number;
   hostPlayerId: string | null;
@@ -50,12 +60,51 @@ export class GameHost {
       this.players = init.save.players;
       this.speed = init.save.speed;
       this.hostPlayerId = init.save.hostPlayerId;
+      this.grand = init.save.grand ? restoreGrand(JSON.stringify(init.save.grand)) : createGrandWorld(this.world.seed, defaultGrandConfig());
     } else {
+      this.grand = createGrandWorld(init.seed, defaultGrandConfig());
       this.world = createWorld(init.seed, init.config);
       this.players = [];
       this.speed = init.speed ?? 1;
       this.hostPlayerId = null;
     }
+    // Players from before the grand campaign get a character now.
+    for (const p of this.players) if (!playerChar(this.grand, p.id)) this.placeInGrand(p);
+  }
+
+  /** Give a player their village leader in the grand campaign. */
+  private placeInGrand(p: Player): void {
+    const realm = this.world.realms.find((r) => r.id === p.realmId);
+    spawnPlayer(this.grand, p.id, p.name, realm?.founders, realm?.foundersSub, p.realmId);
+  }
+
+  /** The village view tells the grand campaign how each player's village is doing. */
+  private syncVillages(): void {
+    for (const p of this.players) {
+      const c = playerChar(this.grand, p.id);
+      const realm = this.world.realms.find((r) => r.id === p.realmId);
+      if (!c?.village || !realm) continue;
+      const people = villagersOf(this.world, realm.id);
+      c.village.pop = people.length;
+      c.village.men = people.filter((v) => v.role === 'guard' && v.hp >= 0.3).length;
+      c.village.wealth = Math.max(0, realm.stock.coin ?? 0);
+    }
+  }
+
+  submitGrand(playerId: string, cmd: GrandCommand, done: (r: GrandResult) => void): void {
+    this.grandQueue.push({ playerId, cmd, done });
+  }
+
+  /** The grand campaign without its fixed parts (map, config). */
+  grandState(): GrandState {
+    const { map: _map, config: _config, ...rest } = this.grand;
+    void _map;
+    void _config;
+    return rest;
+  }
+
+  characterOf(playerId: string): number | null {
+    return playerChar(this.grand, playerId)?.id ?? null;
   }
 
   /** Join with a known token (get your realm back) or a name (new realm). */
@@ -77,6 +126,7 @@ export class GameHost {
     realm.owner = player.id;
     this.players.push(player);
     if (this.hostPlayerId === null) this.hostPlayerId = player.id;
+    this.placeInGrand(player);
     return { ok: true, player };
   }
 
@@ -129,11 +179,26 @@ export class GameHost {
         }
       }
       tick(this.world);
+      if (dayNumber(this.world) > this.grand.day) {
+        this.syncVillages();
+        grandTick(this.grand);
+      }
     }
     return ticks;
   }
 
   private applyQueue(): void {
+    const grandQueued = this.grandQueue;
+    this.grandQueue = [];
+    for (const q of grandQueued) {
+      let r: GrandResult;
+      try {
+        r = applyGrandCommand(this.grand, { ...q.cmd, actor: q.playerId } as GrandCommand);
+      } catch {
+        r = { ok: false, error: 'Bad command.' };
+      }
+      q.done(r);
+    }
     const queued = this.queue;
     this.queue = [];
     for (const q of queued) {
@@ -191,6 +256,6 @@ export class GameHost {
   }
 
   toSave(): HostSave {
-    return { version: 1, world: JSON.parse(serializeWorld(this.world)) as World, players: this.players, speed: this.speed, hostPlayerId: this.hostPlayerId };
+    return { version: 1, world: JSON.parse(serializeWorld(this.world)) as World, players: this.players, speed: this.speed, hostPlayerId: this.hostPlayerId, grand: JSON.parse(serializeGrand(this.grand)) as GrandWorld };
   }
 }

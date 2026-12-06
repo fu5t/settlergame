@@ -437,7 +437,8 @@ export type ClientCommand =
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string; people?: string; sub?: string }
   | { t: 'cmd'; id: number; cmd: ClientCommand }
-  | { t: 'setSpeed'; speed: number; id?: number };
+  | { t: 'setSpeed'; speed: number; id?: number }
+  | { t: 'gcmd'; id: number; cmd: GrandCommand };
 
 /** What clients need to draw a villager (no paths or internals). */
 export interface VillagerView {
@@ -508,6 +509,9 @@ export interface Welcome {
   /** The world's balance config (costs, placement rules, timing). */
   config: unknown;
   snapshot: Snapshot;
+  /** The grand campaign as it is now (map, config, nations...), and the player's character in it. */
+  grand: GrandWorld;
+  characterId: number | null;
 }
 
 export type ServerMessage =
@@ -516,5 +520,12 @@ export type ServerMessage =
   | { t: 'result'; id: number; ok: boolean; error?: string }
   /** Answer to setSpeed: the speed now in force (the old one if refused). */
   | { t: 'speed'; id?: number; ok: boolean; speed: number; error?: string }
-  | { t: 'error'; error: string };
+  | { t: 'error'; error: string }
+  /** The grand campaign's changing parts, sent when a day has passed. */
+  | { t: 'gstate'; state: GrandState }
+  | { t: 'gresult'; id: number; ok: boolean; error?: string; message?: string };
 export * from './grand';
+import type { GrandCommand, GrandWorld } from './grand';
+
+/** Everything in the grand world except the fixed map and config. */
+export type GrandState = Omit<GrandWorld, 'map' | 'config'>;

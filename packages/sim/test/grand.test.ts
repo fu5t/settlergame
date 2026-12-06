@@ -71,7 +71,7 @@ describe('grand nations', () => {
       const mine = new Set(world.provinces.filter((p) => p.owner === n.id).map((p) => p.id));
       const seen = new Set([n.capital]);
       const q = [n.capital];
-      while (q.length) for (const x of world.provinces[q.shift()!]!.neighbors) if (mine.has(x) && !seen.has(x)) (seen.add(x), q.push(x));
+      while (q.length) for (const x of world.provinces[q.shift()!]!.neighbors) if (mine.has(x) && !seen.has(x)) { seen.add(x); q.push(x); }
       expect(seen.size).toBe(mine.size);
     }
   });

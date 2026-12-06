@@ -29,8 +29,8 @@ export interface KnowledgeConfig {
 const L = (name: string, desc: string, mods: Record<string, number> = {}): LevelDef => ({ name, desc, mods });
 
 export const KNOWLEDGE: KnowledgeConfig = {
-  base: 60,
-  growth: 1.35,
+  base: 1200,
+  growth: 1.4,
   perTenDev: 1,
   perSkill: 0.6,
   focus: 0.5,
