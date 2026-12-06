@@ -7,7 +7,7 @@ import { acceptance, baseOpinion, diplomacy } from '../src/grand/diplomacy';
 import { relationOf } from '../src/grand/nations';
 import { spawnPlayer } from '../src/grand/player';
 import { runGrandDays } from '../src/grand/tick';
-import { aiTerms, declareWar, findPath, makePeace, recruit, revoltsMonth, warProblem } from '../src/grand/war';
+import { aiTerms, declareWar, findPath, makePeace, recruit, retrain, retrainOptions, revoltsMonth, warProblem } from '../src/grand/war';
 import { createGrandWorld, serializeGrand } from '../src/grand/world';
 
 const cfg = defaultGrandConfig();
@@ -252,6 +252,26 @@ describe('village leaders at war and as counts', () => {
       expect(me.rank).toBe('count');
       expect(w.provinces.filter((p) => p.lord === me.id).length).toBeGreaterThan(1);
     }
+  });
+});
+
+describe('soldier tree', () => {
+  it('every unit grows from a real unit, and knowledge opens retraining', () => {
+    for (const [id, u] of Object.entries(cfg.units)) if (u.from) expect(cfg.units[u.from], `${id} from ${u.from}`).toBeDefined();
+    const w = createGrandWorld(21, cfg);
+    const n = w.nations.find((x) => x.race === 'humans') ?? w.nations[0]!;
+    n.treasury = 500;
+    n.manpower = 20000;
+    expect(recruit(w, n, 'levy', n.capital).ok).toBe(true);
+    const a = w.armies.find((x) => x.nation === n.id)!;
+    const r = a.regiments[0]!;
+    n.levels.warfare = 0;
+    expect(retrainOptions(w, n, 'levy').length).toBe(0);
+    n.levels.warfare = 1;
+    expect(retrainOptions(w, n, 'levy').map(([id]) => id)).toContain('footmen');
+    expect(retrain(w, n, a.id, r.id, 'footmen').ok).toBe(true);
+    expect(r.unit).toBe('footmen');
+    expect(n.treasury).toBeLessThan(500 - 6);
   });
 });
 

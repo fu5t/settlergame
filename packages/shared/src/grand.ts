@@ -332,6 +332,7 @@ export type GrandCommand =
   | { type: 'SplitArmy'; actor: string; army: number }
   | { type: 'MergeArmies'; actor: string; armies: number[] }
   | { type: 'Diplomacy'; actor: string; action: string; target: number }
+  | { type: 'Retrain'; actor: string; army: number; regiment: number; unit: string }
   | { type: 'DeclareWar'; actor: string; target: number; goal: string; province: number | null }
   | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[] }
   | { type: 'EstateAction'; actor: string; estate: string; action: string; privilege?: string }

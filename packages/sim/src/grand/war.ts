@@ -160,6 +160,38 @@ export function recruit(world: GrandWorld, n: Nation, unit: string, province: nu
   return { ok: true, message: `${u.name} raised in ${p.name}.` };
 }
 
+/** Units a regiment of this kind can be retrained into (the next step on the soldier tree). */
+export function retrainOptions(world: GrandWorld, n: Nation, unit: string): [string, UnitDef][] {
+  return unitsFor(world, n).filter(([, u]) => u.from === unit);
+}
+
+/** Price of retraining: the difference in cost, at least a little. */
+export function retrainCost(world: GrandWorld, from: string, to: string): number {
+  const cfg = cfgOf(world);
+  return Math.max(3, Math.round((cfg.units[to]?.cost ?? 0) - (cfg.units[from]?.cost ?? 0) * 0.5));
+}
+
+/** Retrain a regiment into the next unit on its tree: it must stand in a province of its own realm, at peace there. */
+export function retrain(world: GrandWorld, n: Nation, armyId: number, regimentId: number, to: string): GrandResult {
+  const cfg = cfgOf(world);
+  const a = world.armies.find((x) => x.id === armyId && x.nation === n.id);
+  if (!a) return { ok: false, error: 'No such army.' };
+  const r = a.regiments.find((x) => x.id === regimentId);
+  if (!r) return { ok: false, error: 'No such regiment.' };
+  if (a.battle !== null || a.path.length) return { ok: false, error: 'The army must be standing still, out of battle.' };
+  const p = world.provinces[a.at]!;
+  if (p.owner !== n.id || controllerOf(p) !== n.id) return { ok: false, error: 'Retrain in a province you hold.' };
+  if (!retrainOptions(world, n, r.unit).some(([id]) => id === to)) return { ok: false, error: 'They cannot be retrained into that.' };
+  const cost = retrainCost(world, r.unit, to);
+  if (n.treasury < cost) return { ok: false, error: `Costs ${cost} gold.` };
+  n.treasury -= cost;
+  const was = cfg.units[r.unit]?.name ?? r.unit;
+  r.unit = to;
+  r.xp = Math.floor(r.xp / 2);
+  r.morale = Math.min(r.morale, 0.7);
+  return { ok: true, message: `${was} retrained as ${cfg.units[to]!.name}.` };
+}
+
 /** What a computer ruler raises next: a balanced host (foot, shooters, horse, pikes), the best it can afford. */
 function pickUnit(world: GrandWorld, n: Nation): string | null {
   const cfg = cfgOf(world);
@@ -175,7 +207,8 @@ function pickUnit(world: GrandWorld, n: Nation): string | null {
   const role = (Object.keys(want) as (keyof typeof want)[]).sort((a, b) => have[a]! / total - want[a] - (have[b]! / total - want[b]))[0]!;
   const fits = options.filter(([, u]) => (role === 'ranged' ? u.role === 'ranged' || u.role === 'mage' : role === 'cavalry' ? u.role === 'cavalry' : u.role === 'infantry' || u.role === 'spear' || u.role === 'monster'));
   const pool = fits.length ? fits : options;
-  const value = (u: UnitDef) => ((u.melee + u.ranged + u.defence) * u.morale) / (u.cost + 8);
+  // Worth for the gold; a rich realm cares less about price (morale above 1.5 counts no more).
+  const value = (u: UnitDef) => ((u.melee + u.ranged + u.defence) * Math.min(1.5, u.morale)) / (u.cost + 8 + Math.max(0, n.treasury) / 15);
   pool.sort((a, b) => value(b[1]) - value(a[1]));
   return pool[0]![0];
 }
@@ -782,6 +815,17 @@ export function aiWar(world: GrandWorld, n: Nation): void {
     const unit = pickUnit(world, n);
     if (!unit || n.treasury - cfg.units[unit]!.cost < (wars.length ? 0 : 25)) break;
     recruit(world, n, unit, n.capital);
+  }
+  // Retrain one old regiment a month or so, if the purse allows.
+  if (!wars.length && n.treasury > 80 && grandRandom(world) < 0.3) {
+    for (const a of armiesOf(world, n.id)) {
+      if (a.battle !== null || a.path.length) continue;
+      const r = a.regiments.find((x) => retrainOptions(world, n, x.unit).length);
+      if (!r) continue;
+      const best = retrainOptions(world, n, r.unit).sort((x, y) => y[1].cost - x[1].cost)[0]!;
+      if (retrainCost(world, r.unit, best[0]) < n.treasury - 60) retrain(world, n, a.id, r.id, best[0]);
+      break;
+    }
   }
   // Armies standing together join up.
   const mine = armiesOf(world, n.id).filter((a) => !a.battle && !a.retreating && !a.path.length);

@@ -5,7 +5,7 @@ import { develop, grantPrivilege, startBuilding, takeDecision } from './actions'
 import { clearLair, petition, playerChar, sendLevy, startFaction } from './player';
 import { diplomacy } from './diplomacy';
 import { chooseEvent } from './events';
-import { declareWar, findPath, offerPeace, recruit, settle } from './war';
+import { declareWar, findPath, offerPeace, recruit, retrain, settle } from './war';
 import { cfgOf, glog } from './world';
 
 export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandResult {
@@ -76,6 +76,7 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       return { ok: true };
     }
     case 'Diplomacy':
+    case 'Retrain':
     case 'DeclareWar':
     case 'OfferPeace':
     case 'Recruit':
@@ -86,6 +87,7 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       if (c.nation === null || world.nations[c.nation]!.ruler !== c.id) return { ok: false, error: 'Only the ruler can do that.' };
       const n = world.nations[c.nation]!;
       if (cmd.type === 'Diplomacy') return diplomacy(world, n, cmd.target, cmd.action);
+      if (cmd.type === 'Retrain') return retrain(world, n, cmd.army, cmd.regiment, cmd.unit);
       if (cmd.type === 'DeclareWar') {
         const t = world.nations[cmd.target];
         if (!t) return { ok: false, error: 'No such realm.' };

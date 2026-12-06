@@ -13,6 +13,8 @@ import {
   eventText,
   forceLimit,
   regimentCount,
+  retrainCost,
+  retrainOptions,
   unitsFor,
   warProblem,
   buildProblem,
@@ -734,14 +736,23 @@ export class GrandView {
     const stat = (v: number) => '■'.repeat(Math.max(0, Math.round(v * 2))) || '·';
     const groups = roles
       .map(([role, title]) => {
-        const units = Object.entries(cfg.units).filter(([, u]) => !u.wild && u.role === role);
-        if (!units.length) return '';
+        const inRole = Object.entries(cfg.units).filter(([, u]) => !u.wild && u.role === role);
+        if (!inRole.length) return '';
+        // Tree order: each unit followed by what it can be retrained into, indented.
+        const units: [string, (typeof inRole)[number][1], number][] = [];
+        const visit = (id: string, depth: number) => {
+          const u = cfg.units[id]!;
+          units.push([id, u, depth]);
+          for (const [cid] of inRole.filter(([, c]) => c.from === id)) visit(cid, depth + 1);
+        };
+        for (const [id, u] of inRole) if (!u.from || cfg.units[u.from]?.role !== role) visit(id, 0);
         const cards = units
-          .map(([id, u]) => {
+          .map(([id, u, depth]) => {
             const needs = Object.entries(u.needs).map(([f, l]) => `${cfg.schools[f]?.name ?? f} ${l}`);
             const race = u.races.length ? u.races.map((r) => cfg.peoples.kinds[r]?.name ?? r).join(', ') + ' only' : '';
             const ok = can.has(id);
-            return `<div class="gcard unit ${ok ? 'ok' : 'locked'}"><div><b>${esc(u.name)}</b> <span class="muted small">${u.cost} gold, ${u.men} men</span></div><div class="muted small">${esc(u.desc)}</div><div class="ustats small"><span title="Melee">Melee ${stat(u.melee)}</span><span title="Ranged">Shot ${stat(u.ranged)}</span><span title="Defence">Armour ${stat(u.defence)}</span><span title="Morale">Nerve ${stat(Math.min(3, u.morale))}</span></div><div class="small ${ok ? 'up' : 'muted'}">${ok ? 'Your realm can raise these.' : `Needs ${[...needs, race].filter(Boolean).join(', ') || 'nothing'}.`}</div></div>`;
+            const grows = u.from ? `<div class="small muted">↳ retrained from ${esc(cfg.units[u.from]?.name ?? u.from)}</div>` : '';
+            return `<div class="gcard unit ${ok ? 'ok' : 'locked'}" style="margin-left:${depth * 14}px"><div><b>${esc(u.name)}</b> <span class="muted small">${u.cost} gold, ${u.men} men</span></div>${grows}<div class="muted small">${esc(u.desc)}</div><div class="ustats small"><span title="Melee">Melee ${stat(u.melee)}</span><span title="Ranged">Shot ${stat(u.ranged)}</span><span title="Defence">Armour ${stat(u.defence)}</span><span title="Morale">Nerve ${stat(Math.min(3, u.morale))}</span></div><div class="small ${ok ? 'up' : 'muted'}">${ok ? 'Your realm can raise these.' : `Needs ${[...needs, race].filter(Boolean).join(', ') || 'nothing'}.`}</div></div>`;
           })
           .join('');
         return `<details class="cat" open><summary>${esc(title)}</summary>${cards}</details>`;
@@ -1000,9 +1011,23 @@ export class GrandView {
     const gen = w.characters.find((c) => c.id === a.general);
     const state = a.battle !== null ? '<span class="bad">in battle</span>' : a.retreating ? '<span class="bad">retreating</span>' : a.siege ? `besieging ${esc(w.provinces[a.siege.province]!.name)} (${Math.round((a.siege.progress / a.siege.days) * 100)}%)` : a.path.length ? `marching to ${esc(w.provinces[a.path[a.path.length - 1]!]!.name)}` : `at ${esc(w.provinces[a.at]!.name)}`;
     const mine = this.isRuler() && a.nation === this.myNation()!.id;
+    // The soldier tree: retrain a regiment into the next unit when standing at home.
+    let retrainHtml = '';
+    if (mine && a.battle === null && !a.path.length && w.provinces[a.at]!.owner === n.id) {
+      const done = new Set<string>();
+      for (const r of a.regiments) {
+        if (done.has(r.unit)) continue;
+        done.add(r.unit);
+        for (const [id, u] of retrainOptions(w, n, r.unit)) {
+          const cost = retrainCost(w, r.unit, id);
+          retrainHtml += this.btn(`${cfg.units[r.unit]?.name ?? r.unit} → ${u.name} (${cost}g)`, { type: 'Retrain', army: a.id, regiment: r.id, unit: id }, n.treasury < cost ? `Costs ${cost} gold.` : '', `title="${esc(`Retrain one regiment. ${u.desc} Half its experience is lost.`)}"`);
+        }
+      }
+      if (retrainHtml) retrainHtml = `<div class="small muted">Retrain (one regiment each):</div><div class="row-btns">${retrainHtml}</div>`;
+    }
     return `<div class="gcard${a.id === this.army ? ' sel' : ''}"><div><span class="dot" style="background:${n.color}"></span> <b>${esc(a.name)}</b> <span class="small">${armyMen(a).toLocaleString()} men</span></div><div class="small muted">${state}${gen ? ` · general ${esc(gen.name)} (war ${gen.mil})` : ''}</div><div class="small">${Object.entries(counts)
       .map(([u, k]) => `<span class="chip" title="${esc(cfg.units[u]?.desc ?? '')}">${k}× ${esc(cfg.units[u]?.name ?? u)}</span>`)
-      .join(' ')}</div><div class="small muted">Morale</div>${this.bar(morale, 0, 1, morale < 0.3 ? 'var(--bad)' : 'var(--good)')}${mine ? `<button data-army="${a.id}">${a.id === this.army ? 'Selected: right-click the map' : 'Give orders'}</button>` : ''}</div>`;
+      .join(' ')}</div><div class="small muted">Morale</div>${this.bar(morale, 0, 1, morale < 0.3 ? 'var(--bad)' : 'var(--good)')}${retrainHtml}${mine ? `<button data-army="${a.id}">${a.id === this.army ? 'Selected: right-click the map' : 'Give orders'}</button>` : ''}</div>`;
   }
 
   private warCard(war: War): string {
