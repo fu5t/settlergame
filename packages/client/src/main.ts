@@ -113,17 +113,29 @@ conn.onStatus((s) => {
   }
 });
 let joinPeople = defaultConfig().peoples.default;
+let joinSub = '';
 function renderJoinPeoples(): void {
   const kinds = defaultConfig().peoples.kinds;
+  const kind = kinds[joinPeople];
+  const subs = Object.entries(kind?.subraces ?? {});
+  if (!subs.some(([id]) => id === joinSub)) joinSub = subs[0]?.[0] ?? '';
   $('join-peoples').innerHTML = Object.entries(kinds)
     .map(([id, p]) => `<button type="button" data-people="${id}" class="${id === joinPeople ? 'on' : ''}">${p.name}</button>`)
     .join('');
-  $('join-people-desc').textContent = kinds[joinPeople]?.desc ?? '';
+  $('join-subs').innerHTML = subs.map(([id, sub]) => `<button type="button" data-sub="${id}" class="${id === joinSub ? 'on' : ''}">${sub.name}</button>`).join('');
+  $('join-people-desc').textContent = `${kind?.desc ?? ''} ${kind?.subraces[joinSub]?.desc ?? ''}`.trim();
 }
 $('join-peoples').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-people]');
   if (!b) return;
   joinPeople = b.dataset.people!;
+  joinSub = '';
+  renderJoinPeoples();
+});
+$('join-subs').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sub]');
+  if (!b) return;
+  joinSub = b.dataset.sub!;
   renderJoinPeoples();
 });
 renderJoinPeoples();
@@ -131,10 +143,10 @@ $('join-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = $<HTMLInputElement>('join-name').value.trim();
   if (!name) {
-    $('join-error').textContent = 'Pick a name for your realm.';
+    $('join-error').textContent = 'Pick a name for your village.';
     return;
   }
-  conn.send({ t: 'join', name, people: joinPeople });
+  conn.send({ t: 'join', name, people: joinPeople, sub: joinSub });
 });
 
 conn.onMessage((msg: ServerMessage) => {

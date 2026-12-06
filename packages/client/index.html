@@ -146,6 +146,8 @@
       .chip { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; cursor: help; }
       #join-peoples { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
       #join-peoples button { padding: 6px 2px; font-size: 11px; }
+      #join-subs { display: flex; flex-wrap: wrap; gap: 4px; }
+      #join-subs button { padding: 3px 6px; font-size: 11px; }
       #join-people-desc { min-height: 4.2em; font-size: 12px; }
       /* World map */
       #grand { grid-row: 2 / 4; grid-column: 1 / 4; display: grid; grid-template-columns: 1fr 52px 390px; min-height: 0; }
@@ -217,10 +219,11 @@
     <div id="join">
       <form id="join-form">
         <h1>UNTITLED</h1>
-        <div class="muted">Settlement prototype. You start with a hut and 20 villagers.</div>
-        <input id="join-name" maxlength="24" placeholder="Your realm's name" autocomplete="off" />
-        <div class="muted small">Your founding people (others may join later):</div>
+        <div class="muted">You lead a small village of 20 souls somewhere inside one of the realms of the world. Grow it, win the crown's favour, and climb: reeve, lord, councillor, and perhaps one day the throne.</div>
+        <input id="join-name" maxlength="24" placeholder="Your village's name" autocomplete="off" />
+        <div class="muted small">Your people (only where you start: others may join later, and the realm you are born into is chosen by fate):</div>
         <div id="join-peoples"></div>
+        <div id="join-subs"></div>
         <div id="join-people-desc" class="muted"></div>
         <button type="submit" class="on">Play</button>
         <div id="join-error" class="error"></div>
