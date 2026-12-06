@@ -38,6 +38,8 @@ export const DIPLO_ACTIONS: Record<string, { name: string; desc: string }> = {
   rival: { name: 'Declare them a rival', desc: 'Prestige while you outdo them; easier to justify war against them.' },
   unrival: { name: 'Drop the rivalry', desc: 'They are no longer your rival.' },
   access: { name: 'Ask for military access', desc: 'Your armies may march through their land.' },
+  trade: { name: 'Propose a trade pact', desc: 'Merchants of both realms trade freely: both earn gold every month from it, more if they sell goods you lack.' },
+  untrade: { name: 'End the trade pact', desc: 'Closes your markets to them. They will be annoyed.' },
 };
 
 export function atWarWith(world: GrandWorld, a: number, b: number): boolean {
@@ -63,6 +65,7 @@ export function baseOpinion(world: GrandWorld, a: Nation, b: Nation): { value: n
   reasons.push(a.religion === b.religion ? ['Same faith', 20] : ['Other faith', -15]);
   if (rel.alliance) reasons.push(['Allies', 40]);
   if (rel.marriage) reasons.push(['Royal marriage', 20]);
+  if (rel.trade) reasons.push(['Trade pact', 15]);
   if (rel.rival || relationOf(b, a.id).rival) reasons.push(['Rivals', -60]);
   if (neighboursOf(world, a.id).includes(b.id)) reasons.push(['Shared border', -10]);
   if (atWarWith(world, a.id, b.id)) reasons.push(['At war', -100]);
@@ -88,6 +91,10 @@ export function acceptance(world: GrandWorld, from: Nation, to: Nation, action: 
   } else if (action === 'marry') {
     if (op < cfg.marryOpinion) reasons.push(`Their opinion of you is ${Math.round(op)} (needs ${cfg.marryOpinion}).`);
     if (from.religion !== to.religion && op < 60) reasons.push('Different faiths: they need a very good opinion of you.');
+  } else if (action === 'trade') {
+    if (op < cfg.tradeOpinion) reasons.push(`Their opinion of you is ${Math.round(op)} (needs ${cfg.tradeOpinion}).`);
+    if (relationOf(to, from.id).rival) reasons.push('You are their rival.');
+    if (Object.values(to.relations).filter((r) => r.trade).length >= cfg.maxTrade) reasons.push('They have as many trade pacts as they want.');
   } else if (action === 'access') {
     if (op < 0) reasons.push(`Their opinion of you is ${Math.round(op)} (needs 0).`);
   }
@@ -131,6 +138,22 @@ export function diplomacy(world: GrandWorld, from: Nation, targetId: number, act
       glog(world, from.id, 'diplomacy', `A royal wedding joins the houses of ${from.name} and ${to.name}.`);
       return { ok: true, message: 'The houses are joined by marriage.' };
     }
+    case 'trade': {
+      if (mine.trade) return { ok: false, error: 'You already trade freely.' };
+      if (Object.values(from.relations).filter((r) => r.trade).length >= cfg.maxTrade) return { ok: false, error: `You already have ${cfg.maxTrade} trade pacts.` };
+      const a = acceptance(world, from, to, 'trade');
+      if (!a.yes) return { ok: true, message: `${to.name} refuses: ${a.reasons.join(' ')}` };
+      mine.trade = theirs.trade = true;
+      theirs.opinion += 10;
+      mine.opinion += 10;
+      glog(world, from.id, 'diplomacy', `${from.name} and ${to.name} sign a trade pact.`);
+      return { ok: true, message: 'The trade pact is signed: merchants are already on the road.' };
+    }
+    case 'untrade':
+      if (!mine.trade) return { ok: false, error: 'You have no trade pact.' };
+      mine.trade = theirs.trade = false;
+      theirs.opinion -= 15;
+      return { ok: true, message: 'The trade pact is over.' };
     case 'improve':
       if (from.authority < cfg.improveAuthority) return { ok: false, error: `Costs ${cfg.improveAuthority} authority.` };
       from.authority -= cfg.improveAuthority;
@@ -200,6 +223,11 @@ export function diplomacyMonth(world: GrandWorld): void {
       // Court a promising partner with an envoy.
       const court = others.filter((o) => !relationOf(n, o.id).rival && relationOf(o, n.id).opinion > 10 && relationOf(o, n.id).opinion < cfg.diplomacy.allyOpinion).sort((a, b) => relationOf(b, n.id).opinion - relationOf(a, n.id).opinion)[0];
       if (court && n.authority > 80) diplomacy(world, n, court.id, 'improve');
+    }
+    // Trade with anyone friendly enough.
+    if (Object.values(n.relations).filter((r) => r.trade).length < Math.min(cfg.diplomacy.maxTrade, Math.round(1 + pers.build + pers.ally))) {
+      const t = others.find((o) => !relationOf(n, o.id).trade && !atWarWith(world, n.id, o.id) && acceptance(world, n, o, 'trade').yes && !charOf(world, o.ruler)?.player);
+      if (t) diplomacy(world, n, t.id, 'trade');
     }
     // A rival among neighbours we dislike.
     if (!Object.values(n.relations).some((r) => r.rival)) {

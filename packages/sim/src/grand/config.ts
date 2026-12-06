@@ -334,6 +334,11 @@ export interface GrandConfig {
     lairRaid: number;
   };
   diplomacy: {
+    /** Trade pacts: opinion needed, share of the smaller partner's goods income each earns, bonus for goods you lack, most pacts. */
+    tradeOpinion: number;
+    tradeShare: number;
+    tradeNewGood: number;
+    maxTrade: number;
     /** Monthly share by which opinion moves toward what race, faith, borders and treaties make it. */
     drift: number;
     /** Opinion a computer ruler needs to accept an alliance or a marriage. */
@@ -609,7 +614,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     whitePeaceDays: 3 * 360,
     lairRaid: 0.006,
   },
-  diplomacy: { drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
+  diplomacy: { tradeOpinion: 20, tradeShare: 0.12, tradeNewGood: 0.5, maxTrade: 4, drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
   ai: { thinkEvery: 10 },
   time: { daysPerVillageDay: 10 },
 };

@@ -202,6 +202,8 @@ export interface Relation {
   truceUntil: number;
   /** Military access granted to the other. */
   access: boolean;
+  /** A trade pact: merchants of both realms trade freely (both earn from it). */
+  trade?: boolean;
 }
 
 export interface Nation {

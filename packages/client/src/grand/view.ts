@@ -1026,16 +1026,16 @@ export class GrandView {
     const op = rel?.opinion ?? 0;
     const base = baseOpinion(w, other, mine);
     const reasons = base.reasons.map(([r, v]) => `${r}: ${v > 0 ? '+' : ''}${v}`).join('\n');
-    const flags = [rel?.alliance ? 'allies' : '', rel?.rival || mine.relations[String(other.id)]?.rival ? 'rivals' : '', rel?.marriage ? 'royal marriage' : '', atWarWith(w, mine.id, other.id) ? 'AT WAR' : '', (rel?.truceUntil ?? 0) > w.day ? `truce ${(rel?.truceUntil ?? 0) - w.day} days` : ''].filter(Boolean);
+    const flags = [rel?.alliance ? 'allies' : '', rel?.rival || mine.relations[String(other.id)]?.rival ? 'rivals' : '', rel?.marriage ? 'royal marriage' : '', rel?.trade ? 'trade pact' : '', atWarWith(w, mine.id, other.id) ? 'AT WAR' : '', (rel?.truceUntil ?? 0) > w.day ? `truce ${(rel?.truceUntil ?? 0) - w.day} days` : ''].filter(Boolean);
     let actions = '';
     if (this.isRuler()) {
       const myRel = mine.relations[String(other.id)];
       const fits = (id: string) =>
-        id === 'ally' ? !rel?.alliance : id === 'break' ? !!rel?.alliance : id === 'marry' ? !rel?.marriage : id === 'rival' ? !myRel?.rival && !rel?.alliance : id === 'unrival' ? !!myRel?.rival : id === 'access' ? !rel?.access && !rel?.alliance : true;
+        id === 'ally' ? !rel?.alliance : id === 'break' ? !!rel?.alliance : id === 'marry' ? !rel?.marriage : id === 'rival' ? !myRel?.rival && !rel?.alliance : id === 'unrival' ? !!myRel?.rival : id === 'access' ? !rel?.access && !rel?.alliance : id === 'trade' ? !rel?.trade : id === 'untrade' ? !!rel?.trade : true;
       const btns = Object.entries(DIPLO_ACTIONS)
         .filter(([id]) => fits(id) && !atWarWith(w, mine.id, other.id))
         .map(([id, d]) => {
-          const acc = ['ally', 'marry', 'access'].includes(id) ? acceptance(w, mine, other, id) : { yes: true, reasons: [] as string[] };
+          const acc = ['ally', 'marry', 'access', 'trade'].includes(id) ? acceptance(w, mine, other, id) : { yes: true, reasons: [] as string[] };
           return this.btn(d.name, { type: 'Diplomacy', action: id, target: other.id }, '', `title="${esc(d.desc + (acc.yes ? '' : ' They would refuse: ' + acc.reasons.join(' ')))}"`);
         })
         .join('');

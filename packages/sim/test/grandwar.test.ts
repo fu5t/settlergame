@@ -101,6 +101,20 @@ describe('diplomacy and war', () => {
     throw new Error('no pair found');
   });
 
+  it('trade pacts need a friendly partner and earn both sides gold', () => {
+    const w = createGrandWorld(21, cfg);
+    const [a, b] = [w.nations[0]!, w.nations[1]!];
+    relationOf(b, a.id).opinion = -50;
+    diplomacy(w, a, b.id, 'trade');
+    expect(relationOf(a, b.id).trade ?? false).toBe(false);
+    relationOf(b, a.id).opinion = 100;
+    expect(diplomacy(w, a, b.id, 'trade').ok).toBe(true);
+    expect(relationOf(b, a.id).trade).toBe(true);
+    runGrandDays(w, 60);
+    expect(a.ledger?.['Trade pacts'] ?? 0).toBeGreaterThan(0);
+    expect(b.ledger?.['Trade pacts'] ?? 0).toBeGreaterThan(0);
+  });
+
   it('a computer winner with nothing occupied asks for gold', () => {
     const w = createGrandWorld(21, cfg);
     const a = w.nations[0]!;

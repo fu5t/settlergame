@@ -1,6 +1,7 @@
 // The living nation, month by month: taxes and goods, manpower, authority,
 // knowledge, estates, government values drifting, unrest, buildings.
 import type { GrandWorld, Nation, Province } from '@game/shared';
+import { atWarWith } from './diplomacy';
 import { mod, nationMods, skillFor, type Mods } from './mods';
 import { cfgOf, charOf, devOf, glog, grandRandom } from './world';
 
@@ -163,6 +164,18 @@ export function nationMonth(world: GrandWorld, nation: Nation): void {
     // Unrest moves toward its target; development heals and grows slowly in peace.
     p.unrest += (inc.unrest - p.unrest) * 0.25;
     if (p.devastation > 0) p.devastation = Math.max(0, p.devastation - 2);
+  }
+  // Trade pacts: both partners earn from the smaller one's goods, more when the partner sells what we lack.
+  const myGoods = ledger['Goods and trade'] ?? 0;
+  for (const [id, rel] of Object.entries(nation.relations)) {
+    if (!rel.trade) continue;
+    const o = world.nations[Number(id)];
+    if (!o?.alive || atWarWith(world, nation.id, o.id)) continue;
+    const theirs = o.ledger?.['Goods and trade'] ?? myGoods;
+    const mineSet = new Set(world.provinces.filter((p) => p.owner === nation.id).map((p) => p.good));
+    const theirList = world.provinces.filter((p) => p.owner === o.id).map((p) => p.good);
+    const fresh = theirList.length ? theirList.filter((g) => !mineSet.has(g)).length / theirList.length : 0;
+    add('Trade pacts', Math.min(myGoods, theirs) * cfg.diplomacy.tradeShare * (1 + cfg.diplomacy.tradeNewGood * fresh));
   }
   // Upkeep.
   const regiments = world.armies.filter((a) => a.nation === nation.id).reduce((s, a) => s + a.regiments.reduce((t, r) => t + (cfg.units[r.unit]?.upkeep ?? 1), 0), 0);
