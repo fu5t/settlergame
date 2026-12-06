@@ -17,3 +17,7 @@ export { createDens, raid, launchRaid, dealWithDen, defenceOf, defenceAt, raidSt
 export { isSoldier, squadMembers, squadPower, soldierPower, isFit, postOf, syncSquads, orderSquad, freeSquad, updateSquads } from './squads';
 export { groupOfJob, groupName, proficiency, efficiency, currentCounts, groupTotal, lockDaysLeft, moveCost, validateJobs, sharesToHeadcounts, pickLeast, stuckWorkers, groupIds, nextFromIdle, lastJob } from './workforce';
 export { isUnlocked, unlockedBuildings, unlockedGroups, unlockedJobs, unlockedAll } from './unlocks';
+// Grand campaign.
+export { DEFAULT_GRAND, defaultGrandConfig, TERRAIN_ORDER, type GrandConfig } from './grand/config';
+export { calendar, cfgOf, charOf, createGrandWorld, devOf, nationOf, provincesOf, restoreGrand, serializeGrand, ageOf, GRAND_VERSION } from './grand/world';
+export { neighboursOf, relationOf } from './grand/nations';

@@ -31,17 +31,20 @@ Order of work (each step: code, tests, commit, push, copy to project files):
 
 **DIRECTION CHANGE (owner, 21:36):** "it feels more like an Age of Empires clone; I want a more in-depth Anbennar EU4", with nations you are part of; race is only the starting race. So the main game becomes a **grand strategy campaign**: a world map of provinces, many nations (AI and players), nation-level systems. The village simulation is kept as-is (it becomes the capital's town view later) and is no longer the focus. Paradox games are fair inspiration for mechanics (not names, content or code).
 
-Grand campaign plan (new code lives in `packages/sim/src/grand/`, its own world, 1 tick = 1 day, monthly economy):
-- [ ] G1 Map: generated fantasy continent, ~250 provinces with terrain, development, race/culture/religion of the people, trade goods, regional magic affinity; sea zones; regions. Client map with map modes (political, terrain, race, religion, magic).
-- [ ] G2 Nations: ~30 nations of different races/subraces, governments, rulers and heirs (characters with skills), capitals. Lobby: pick a nation on the map (or the race list) before starting.
-- [ ] G3 Nation economy and state: gold, manpower, authority; monthly taxes and production from provinces; development and buildings; stability; government as sliders (centralisation, ruler power vs council, tradition vs innovation); estates with loyalty and influence.
-- [ ] G4 Knowledge: technology tree and magic schools (nature, earth, artifice, faith, plus darker ones), learning speed from provinces' affinity, races and buildings; ideas spread from neighbours; magic/tech balance of the nation.
-- [ ] G5 Diplomacy: opinion, alliances, rivals, royal marriages, claims and reasons for war, visible war preparations, AI diplomacy.
-- [ ] G6 Armies and war: unit types by race and tech (infantry, spears, archers, cavalry, mages, monsters), regiments and armies moving along provinces, battles with morale, flanks and routing (Bannerlord-like rules, resolved in the world), sieges, occupation, war score and peace deals.
-- [ ] G7 Events, chains and decisions, with race, religion and magic flavour.
-- [ ] G8 AI nations that build, ally, fight and grow.
-- [ ] G9 HUD polish, tooltips that explain every number, save/load, single-player file, PC update.
-- [ ] G10 (later) Link the capital province to the existing village view.
+**Correction (owner, 21:48):** players do NOT pick a nation. A player is spawned at a random spot inside an existing computer-run nation, as a **village leader**, and has to take power from there (the faction-inside-a-realm idea of the design plan). Nations are run by the computer (or by a player who has risen to the top).
+
+**Design rule (owner, 21:49):** government values (centralisation, crown vs council, tradition vs innovation, magic vs machines, plough vs sword, faith vs tolerance) are **never set directly**. They move slowly as a result of decisions, laws, events and how you play, and are hard to change. The starting race gives only a slight lean. No direct sliders.
+
+Grand campaign plan (new code lives in `packages/sim/src/grand/`, 1 grand day = 1 village day, monthly economy):
+- [ ] G1 Map: generated fantasy continent, ~230 provinces with terrain, development, race/culture/faith, trade goods, magic affinity, places of power; sea zones; regions. Client map with map modes.
+- [ ] G2 Nations and their people of rank: ~34 computer nations of different races, governments, rulers, heirs, council, and lords holding provinces (characters with skills and ambitions). Monster lairs in the wilds.
+- [ ] G3 The living nation: monthly taxes and production, manpower, stability, government sliders, estates, buildings and development, all run by the computer.
+- [ ] G4 The player as village leader: spawned in a random province of a nation, linked to their village (the existing village view). Rank ladder: village elder -> reeve -> lord of the province -> count of the region -> councillor -> ruler (or found your own realm). Influence, prestige and favour; actions: pay tribute, serve in wars, clear lairs, petition for titles, join or lead a faction, intrigue, rebel, declare independence.
+- [ ] G5 Knowledge: tech fields and magic schools learned in levels; affinity of the land, races and buildings.
+- [ ] G6 Diplomacy between nations: opinion, alliances, rivals, claims, war declarations; computer diplomacy.
+- [ ] G7 Armies and war: unit types by race and tech, armies moving across provinces, battles with morale, flanks and routing (Bannerlord-like rules), sieges, occupation, war score, peace. Player squads and levies join their nation's wars.
+- [ ] G8 Events, chains and decisions with race, faith and magic flavour; faction plots and succession crises.
+- [ ] G9 HUD and panels: a map view and a village view; tooltips that explain every number; save/load; single-player file; PC update.
 
 ## Feedback Round 1 (done, stopped for owner review)
 

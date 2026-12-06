@@ -1,0 +1,319 @@
+// Grand campaign: the world map of provinces and the nations that own them.
+// Plain data only (the server's state is exactly this, saved as JSON).
+
+/** Terrain of a map cell or province. Index into GrandConfig.terrains order. */
+export type GTerrain = 'ocean' | 'lake' | 'plains' | 'farmland' | 'forest' | 'hills' | 'mountains' | 'marsh' | 'desert' | 'steppe' | 'tundra';
+
+export interface GMap {
+  w: number;
+  h: number;
+  /** Province id per cell (land or sea), row by row. */
+  prov: number[];
+  /** Terrain code per cell (index into GrandConfig.terrainOrder). */
+  terrain: number[];
+}
+
+export interface Province {
+  id: number;
+  name: string;
+  /** Sea zones are provinces too (no owner, no people). */
+  sea: boolean;
+  terrain: GTerrain;
+  /** Centre (in cells) and size. */
+  cx: number;
+  cy: number;
+  cells: number;
+  /** Neighbouring land provinces and sea zones. */
+  neighbors: number[];
+  coastal: boolean;
+  region: number;
+  /** Development, EU4-style: tax (taxes), production (goods and trade), manpower (soldiers). */
+  dev: { tax: number; prod: number; man: number };
+  /** The people living here: race and subrace (their culture), and their faith. */
+  race: string;
+  sub: string;
+  religion: string;
+  /** Trade good produced (GrandConfig.goods key). */
+  good: string;
+  /** Magic affinity by school, 0 (none) to 3 (very strong). */
+  magic: Record<string, number>;
+  /** A famous place of power, if any (GrandConfig.wonders key). */
+  site: string | null;
+  owner: number | null;
+  /** The lord who holds it for the owner (a character), or null when it is crown land. */
+  lord: number | null;
+  /** Who holds it now (an occupier in war), or null. */
+  controller: number | null;
+  /** Nations with a core here (they consider it rightfully theirs). */
+  cores: number[];
+  claims: number[];
+  buildings: string[];
+  /** Building being built: type and day it finishes. */
+  building: { type: string; done: number } | null;
+  /** Local unrest; rebels rise from it. */
+  unrest: number;
+  /** 0..100: war damage that lowers taxes and growth until it heals. */
+  devastation: number;
+  /** Fort level from buildings and terrain (sieges take longer). */
+  fort: number;
+  /** Monster lair in an unowned wild province (threat 0 = none). */
+  lair: { kind: string; threat: number } | null;
+}
+
+export interface Character {
+  id: number;
+  name: string;
+  dynasty: string;
+  race: string;
+  sub: string;
+  /** Birth day (world day number; negative = before the campaign began). */
+  born: number;
+  /** Skills 0..6: administration, diplomacy, war, and magic. */
+  adm: number;
+  dip: number;
+  mil: number;
+  mag: number;
+  /** Traits (GrandConfig.traits keys). */
+  traits: string[];
+  /** The nation they serve (or rule), or null for none. */
+  nation: number | null;
+  /** Rank in that nation (GrandConfig.ranks key): elder, reeve, lord, councillor, ruler. */
+  rank: string;
+  /** Personal wealth, renown, and standing with the ruler (-100..100). */
+  gold: number;
+  prestige: number;
+  favour: number;
+  /** What they want (GrandConfig.ambitions key) — drives the computer's lords. */
+  ambition: string;
+  alive: boolean;
+  /** Player id when a person plays this character. */
+  player: string | null;
+  /** Their own village: province it stands in and the village-view realm id (players), or null. */
+  village: { province: number; realmId: number | null; name: string; pop: number; men: number; wealth: number } | null;
+  /** Faction they lead or belong to, if any. */
+  faction: number | null;
+}
+
+export interface Faction {
+  id: number;
+  nation: number;
+  /** What it wants (GrandConfig.factionGoals key): a new ruler, more power for an estate, independence, a policy. */
+  goal: string;
+  /** Who leads it and who backs it. */
+  leader: number;
+  members: number[];
+  /** Candidate for the throne when the goal is a new ruler. */
+  candidate: number | null;
+  /** 0..100: how strong it is against the crown. Over 100 it acts (ultimatum, then revolt). */
+  power: number;
+  /** Day it sent its ultimatum, if any. */
+  ultimatum: number | null;
+}
+
+export interface Estate {
+  id: string;
+  /** 0..100: how happy they are with the crown. */
+  loyalty: number;
+  /** 0..100: how much power they hold. Over 80 with low loyalty is dangerous. */
+  influence: number;
+  /** Privileges granted (GrandConfig.privileges keys). */
+  privileges: string[];
+}
+
+export interface Regiment {
+  id: number;
+  /** Unit type (GrandConfig.units key). */
+  unit: string;
+  /** Soldiers in it (full = GrandConfig.army.regimentSize). */
+  men: number;
+  /** 0..1 */
+  morale: number;
+  /** Experience 0..100 (veterans fight better). */
+  xp: number;
+}
+
+export interface Army {
+  id: number;
+  nation: number;
+  name: string;
+  /** Province it is in, and the path it is marching along (next first). */
+  at: number;
+  path: number[];
+  /** Days spent toward the next province. */
+  progress: number;
+  regiments: Regiment[];
+  general: number | null;
+  /** Holding a siege on the province it stands in. */
+  siege: { province: number; days: number; progress: number } | null;
+  /** Fighting in this battle, or null. */
+  battle: number | null;
+  /** Standing orders when nobody is giving them. */
+  stance: 'hold' | 'defend' | 'aggressive';
+  /** Retreating after a lost battle: cannot be stopped or engaged for a while. */
+  retreating: boolean;
+}
+
+export interface Battle {
+  id: number;
+  province: number;
+  started: number;
+  /** Armies on each side. */
+  attackers: number[];
+  defenders: number[];
+  /** Day of the battle (rounds fought). */
+  round: number;
+  /** Losses so far on each side. */
+  lost: [number, number];
+  /** Short story lines of how it went. */
+  story: string[];
+}
+
+export interface War {
+  id: number;
+  name: string;
+  attackers: number[];
+  defenders: number[];
+  /** Leaders of each side (first in the lists). */
+  goal: { kind: string; province: number | null };
+  started: number;
+  /** -100..100, positive favours the attackers. */
+  score: number;
+  /** Battles won per side, for the war score. */
+  battles: [number, number];
+}
+
+export interface Relation {
+  /** -200..200 */
+  opinion: number;
+  alliance: boolean;
+  rival: boolean;
+  marriage: boolean;
+  /** Truce until this day (no new war). */
+  truceUntil: number;
+  /** Military access granted to the other. */
+  access: boolean;
+}
+
+export interface Nation {
+  id: number;
+  name: string;
+  adjective: string;
+  color: string;
+  /** Founding race and subrace: the "primary culture". Provinces of other peoples are harder to hold. */
+  race: string;
+  sub: string;
+  religion: string;
+  /** Government form (GrandConfig.governments key). */
+  government: string;
+  /** Government values, each -100..100 (GrandConfig.policies keys). Never set directly: decisions, laws and events nudge them, and they drift back slowly toward the nation's lean. */
+  policies: Record<string, number>;
+  capital: number;
+  ruler: number;
+  heir: number | null;
+  treasury: number;
+  /** Men available to recruit, and the maximum. */
+  manpower: number;
+  /** -3..3 */
+  stability: number;
+  /** 0..100 */
+  prestige: number;
+  /** 0..100: how accepted the ruler is. */
+  legitimacy: number;
+  /** Authority: political capital spent on decisions, reforms and diplomacy. */
+  authority: number;
+  /** War-weariness 0..20. */
+  weariness: number;
+  /** Knowledge progress: points toward the next level, and levels, per field (tech and magic schools). */
+  research: Record<string, number>;
+  levels: Record<string, number>;
+  /** The field the nation is focusing on (gets extra points). */
+  focus: string | null;
+  estates: Estate[];
+  /** Relations with other nations by id. */
+  relations: Record<string, Relation>;
+  /** Player id when a person plays this nation, else null (computer-run). */
+  player: string | null;
+  /** Computer personality (GrandConfig.personalities key). */
+  ai: string;
+  /** Last month's income and spending, by item (for the ledger). */
+  ledger: Record<string, number>;
+  /** Flags set by events, with the day they expire (0 = never). */
+  flags: Record<string, number>;
+  /** Nation still exists (false once all provinces are lost). */
+  alive: boolean;
+  /** Council seats: characters who advise the ruler (and lords who hold provinces sit on it when powerful). */
+  council: number[];
+}
+
+export interface GEventChoice {
+  label: string;
+}
+
+export interface GPendingEvent {
+  uid: number;
+  event: string;
+  nation: number;
+  /** Province it concerns, if any. */
+  province: number | null;
+  day: number;
+  deadline: number;
+}
+
+export interface GLogEntry {
+  id: number;
+  day: number;
+  /** Nation it concerns, or null for the whole world. */
+  nation: number | null;
+  kind: string;
+  text: string;
+  province?: number;
+}
+
+export interface GrandWorld {
+  kind: 'grand';
+  /** The grand config this world was made with (a GrandConfig; kept in the save). */
+  config: unknown;
+  version: number;
+  seed: number;
+  rng: number;
+  /** Days since the campaign began. */
+  day: number;
+  /** Year the campaign starts in (shown as the calendar). */
+  startYear: number;
+  nextId: number;
+  map: GMap;
+  provinces: Province[];
+  nations: Nation[];
+  characters: Character[];
+  factions: Faction[];
+  armies: Army[];
+  battles: Battle[];
+  wars: War[];
+  events: GPendingEvent[];
+  log: GLogEntry[];
+}
+
+// ---- Commands from players ----
+
+export type GrandCommand =
+  | { type: 'Build'; actor: string; province: number; building: string }
+  | { type: 'Develop'; actor: string; province: number; kind: 'tax' | 'prod' | 'man' }
+  | { type: 'SetFocus'; actor: string; field: string | null }
+  | { type: 'Recruit'; actor: string; province: number; unit: string; count: number }
+  | { type: 'MoveArmy'; actor: string; army: number; to: number }
+  | { type: 'ArmyStance'; actor: string; army: number; stance: Army['stance'] }
+  | { type: 'SplitArmy'; actor: string; army: number }
+  | { type: 'MergeArmies'; actor: string; armies: number[] }
+  | { type: 'Diplomacy'; actor: string; action: string; target: number }
+  | { type: 'DeclareWar'; actor: string; target: number; goal: string; province: number | null }
+  | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[] }
+  | { type: 'EstateAction'; actor: string; estate: string; action: string; privilege?: string }
+  | { type: 'ChooseEvent'; actor: string; uid: number; option: number }
+  | { type: 'Decision'; actor: string; decision: string };
+
+export interface GrandResult {
+  ok: boolean;
+  error?: string;
+  /** A short message to show (e.g. "Peace accepted"). */
+  message?: string;
+}

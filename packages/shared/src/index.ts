@@ -517,3 +517,4 @@ export type ServerMessage =
   /** Answer to setSpeed: the speed now in force (the old one if refused). */
   | { t: 'speed'; id?: number; ok: boolean; speed: number; error?: string }
   | { t: 'error'; error: string };
+export * from './grand';
