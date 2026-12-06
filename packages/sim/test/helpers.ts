@@ -17,3 +17,11 @@ export function runDays(world: World, days: number, bot: boolean | BotProfile = 
     runTicks(world, step);
   }
 }
+
+/** Switch off the M7 pressures (events, monsters, sickness, tax) for tests of other rules. */
+export function calm(c: GameConfig): void {
+  c.events.dailyChance = 0;
+  c.monsters.densPerRealm = 0;
+  c.sickness.baseChance = 0;
+  c.policy.tax.coinPerVillager = c.policy.tax.coinPerVillager.map(() => 0);
+}

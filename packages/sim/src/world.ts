@@ -2,13 +2,14 @@
 import type { Building, BuildingType, Realm, Tile, Villager, WorldState } from '@game/shared';
 import { defaultConfig, resourceIds, type GameConfig } from './config';
 import { initialMarket } from './market';
+import { createDens } from './monsters';
 import { chooseSpawn, generateTerrain, isWalkable, tilesWithin } from './map';
 import { random } from './rng';
 
 export type World = WorldState<GameConfig>;
 
 /** Save format version. Bump it and add a step to migrateWorld whenever the world's shape changes. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export function createWorld(seed: number, config: GameConfig): World {
   const terrain = generateTerrain(seed, config);
@@ -30,6 +31,8 @@ export function createWorld(seed: number, config: GameConfig): World {
     market: initialMarket(config),
     harvestQuality: 1,
     harvestHinted: false,
+    dens: [],
+    incidents: [],
   };
   const [lo, hi] = config.seasons.harvestQuality;
   world.harvestQuality = lo + random(world) * (hi - lo);
@@ -61,9 +64,15 @@ export function addBuilding(world: World, realmId: number, type: BuildingType, x
     status: built ? (def.workers > 0 ? 'working' : 'ok') : 'construction',
     statusReason: '',
     blocked: null,
+    damaged: null,
   };
   world.buildings.push(b);
   return b;
+}
+
+/** Realm fields added in roadmap M7 (unrest, policies, events). */
+function newRealmM7(config: GameConfig, day: number): Pick<Realm, 'unrest' | 'unrestParts' | 'grievance' | 'policy' | 'flags' | 'events' | 'scheduled' | 'lastEventDay' | 'founded'> {
+  return { unrest: config.unrest.start, unrestParts: {}, grievance: 0, policy: { ...config.policy.default }, flags: {}, events: [], scheduled: [], lastEventDay: -999, founded: day };
 }
 
 export interface NewRealm {
@@ -94,11 +103,13 @@ export function addRealm(world: World, player: NewRealm): Realm {
     tradedToday: {},
     foodVariety: 0,
     warnedOn: {},
+    ...newRealmM7(config, Math.floor(world.tick / config.time.ticksPerDay)),
     faction: null,
     agents: [],
   };
   world.realms.push(realm);
   for (let i = 0; i < config.start.villagers; i++) spawnVillager(world, realm);
+  createDens(world, realm);
   return realm;
 }
 
@@ -123,6 +134,8 @@ export function spawnVillager(world: World, realm: Realm): Villager {
     progress: 0,
     batchPaid: false,
     tool: 0,
+    sick: 0,
+    striking: false,
   };
   world.villagers.push(villager);
   return villager;
@@ -214,6 +227,30 @@ export function migrateWorld(world: World): World {
     world.harvestQuality = 1;
     world.harvestHinted = false;
     world.version = 3;
+  }
+  // Version 3 -> 4 (roadmap M7): unrest and policies, sickness, events, monsters, damage.
+  // The balance config is replaced with the new defaults (it gains the new sections and content).
+  if (world.version === 3) {
+    const config = defaultConfig();
+    const old = world as unknown as { config: { start: { villagers: number } } };
+    config.start.villagers = old.config.start.villagers;
+    world.config = config;
+    for (const r of world.realms) {
+      r.stock = fullStock(config, r.stock);
+      r.dayStartStock = fullStock(config, r.dayStartStock);
+      r.priorities = { ...r.priorities, healing: config.defaultPriorities.healing ?? 0, guard: config.defaultPriorities.guard ?? 0 };
+      Object.assign(r, newRealmM7(config, Math.floor(world.tick / config.time.ticksPerDay)));
+    }
+    for (const v of world.villagers) {
+      v.sick = 0;
+      v.striking = false;
+    }
+    for (const b of world.buildings) b.damaged = null;
+    world.dens = [];
+    world.incidents = [];
+    // Dens appear for every realm; raids start a while after loading, never at once.
+    for (const r of world.realms) createDens(world, r);
+    world.version = 4;
   }
   if (world.version !== SAVE_VERSION) {
     throw new Error(`Save version ${world.version} is not supported (expected ${SAVE_VERSION}).`);

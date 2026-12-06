@@ -1,0 +1,202 @@
+// Events: story cards with two or three choices, all defined as data in the config.
+// Rolled with the world's seeded random numbers. Undecided cards take their safe
+// default after a few game days (counted in ticks, so a paused game waits too).
+import type { Building, Realm } from '@game/shared';
+import { isFlammable, type EventDef, type EventEffects } from './config';
+import { addStock, dayNumber, seasonOf } from './economy';
+import { log } from './log';
+import { damageBuilding, guardsOnDuty } from './monsters';
+import { random } from './rng';
+import { sicken } from './sickness';
+import { activeFlags } from './unrest';
+import { buildingsOf, spawnVillager, villagersOf, type World } from './world';
+
+export function eventDef(world: World, id: string): EventDef | undefined {
+  return world.config.events.list[id];
+}
+
+export function safeOption(def: EventDef): number {
+  return Math.max(0, def.options.findIndex((o) => o.safe));
+}
+
+/** Can this event happen to this realm today? Follow-ups skip the random-only rules. */
+export function canTrigger(world: World, realm: Realm, id: string, followUp = false): boolean {
+  const def = eventDef(world, id);
+  if (!def) return false;
+  const t = def.trigger;
+  if (t.chainOnly && !followUp) return false;
+  const flags = activeFlags(world, realm);
+  if (t.flags && !t.flags.every((f) => flags.includes(f))) return false;
+  if (followUp) return true;
+  const day = dayNumber(world);
+  const pop = villagersOf(world, realm.id).length;
+  if (t.once && realm.flags[`seen_${id}`] !== undefined) return false;
+  if (t.seasons && !t.seasons.includes(seasonOf(world).index)) return false;
+  if (t.minPop !== undefined && pop < t.minPop) return false;
+  if (t.maxPop !== undefined && pop > t.maxPop) return false;
+  if (t.minDay !== undefined && day < t.minDay) return false;
+  if (t.minUnrest !== undefined && realm.unrest < t.minUnrest) return false;
+  if (t.maxUnrest !== undefined && realm.unrest > t.maxUnrest) return false;
+  if (t.notFlags && t.notFlags.some((f) => flags.includes(f))) return false;
+  if (t.sick && !villagersOf(world, realm.id).some((v) => v.sick > 0)) return false;
+  if (t.buildings) {
+    const built = new Set(buildingsOf(world, realm.id).filter((b) => b.built).map((b) => b.type));
+    if (!t.buildings.every((b) => built.has(b))) return false;
+  }
+  return true;
+}
+
+export function eventWeight(world: World, realm: Realm, def: EventDef): number {
+  let w = def.weight;
+  const mods = def.weightMods;
+  if (!mods) return w;
+  const built = buildingsOf(world, realm.id).filter((b) => b.built);
+  if (mods.perFlammable) w *= 1 + mods.perFlammable * built.filter((b) => isFlammable(world.config, b.type)).length;
+  for (const [type, factor] of Object.entries(mods.ifBuilt ?? {})) if (built.some((b) => b.type === type)) w *= factor;
+  return w;
+}
+
+/** Put an event card in front of the realm. */
+export function openEvent(world: World, realm: Realm, id: string): void {
+  const def = eventDef(world, id);
+  if (!def) return;
+  const cfg = world.config;
+  realm.events.push({ uid: world.nextId++, event: id, tick: world.tick, deadline: world.tick + cfg.events.decideDays * cfg.time.ticksPerDay });
+  realm.lastEventDay = dayNumber(world);
+  if (def.trigger.once) realm.flags[`seen_${id}`] = 0;
+  log(world, realm.id, 'event', `${def.title}: a decision is needed. If nobody decides within ${cfg.events.decideDays} days: "${def.options[safeOption(def)]!.label}".`);
+}
+
+/** Daily: flags run out, follow-ups arrive, and sometimes a new event. */
+export function eventsEndOfDay(world: World, realm: Realm): void {
+  const cfg = world.config.events;
+  const day = dayNumber(world);
+  for (const [f, until] of Object.entries(realm.flags)) if (until !== 0 && day + 1 >= until) delete realm.flags[f];
+  const due = realm.scheduled.filter((s) => s.day <= day + 1);
+  realm.scheduled = realm.scheduled.filter((s) => s.day > day + 1);
+  for (const s of due) if (canTrigger(world, realm, s.event, true)) openEvent(world, realm, s.event);
+  if (realm.events.length > 0 || day + 1 < cfg.firstDay || day - realm.lastEventDay < cfg.minGapDays) return;
+  if (random(world) >= cfg.dailyChance) return;
+  const options = Object.keys(cfg.list)
+    .filter((id) => canTrigger(world, realm, id))
+    .map((id) => ({ id, w: eventWeight(world, realm, cfg.list[id]!) }))
+    .filter((o) => o.w > 0);
+  const total = options.reduce((s, o) => s + o.w, 0);
+  if (total <= 0) return;
+  let roll = random(world) * total;
+  for (const o of options) {
+    roll -= o.w;
+    if (roll < 0) {
+      openEvent(world, realm, o.id);
+      return;
+    }
+  }
+}
+
+function resName(world: World, r: string): string {
+  return world.config.resources[r]?.name.toLowerCase() ?? r;
+}
+
+/** What is missing to pay for an option, or an empty list. */
+export function missingForOption(world: World, realm: Realm, def: EventDef, option: number): string[] {
+  const cost = def.options[option]?.cost ?? {};
+  return Object.entries(cost)
+    .filter(([r, n]) => (realm.stock[r] ?? 0) < n)
+    .map(([r, n]) => `${Math.ceil(n - (realm.stock[r] ?? 0))} ${resName(world, r)}`);
+}
+
+/** Decide an event. First answer wins. Returns an error or null. */
+export function chooseEvent(world: World, realm: Realm, uid: number, option: number, auto = false): string | null {
+  const pending = realm.events.find((e) => e.uid === uid);
+  if (!pending) return 'That event has already been decided.';
+  const def = eventDef(world, pending.event);
+  if (!def) {
+    realm.events = realm.events.filter((e) => e.uid !== uid);
+    return 'Unknown event.';
+  }
+  const opt = def.options[option];
+  if (!Number.isInteger(option) || !opt) return 'No such choice.';
+  const missing = missingForOption(world, realm, def, option);
+  if (missing.length) return `Not enough for that: need ${missing.join(', ')} more.`;
+  for (const [r, n] of Object.entries(opt.cost ?? {})) realm.stock[r] = (realm.stock[r] ?? 0) - n;
+  realm.events = realm.events.filter((e) => e.uid !== uid);
+  const where = applyEffects(world, realm, def, opt.effects);
+  const note = auto ? ' (Nobody decided in time, so the safe choice was taken.)' : '';
+  log(world, realm.id, 'event', `${def.title}: ${opt.result}${note}`, where ?? undefined);
+  return null;
+}
+
+/** Undecided events past their deadline take the safe default. */
+export function resolveOverdue(world: World): void {
+  for (const realm of world.realms) {
+    for (const e of [...realm.events]) {
+      if (world.tick < e.deadline) continue;
+      const def = eventDef(world, e.event);
+      chooseEvent(world, realm, e.uid, def ? safeOption(def) : 0, true);
+    }
+  }
+}
+
+function pickDamageTarget(world: World, realm: Realm, def: EventDef): Building | undefined {
+  const built = buildingsOf(world, realm.id).filter((b) => b.built && b.type !== 'hut');
+  const preferred = built.filter((b) => def.trigger.buildings?.includes(b.type));
+  const pool = preferred.length ? preferred : def.incident === 'fire' ? built.filter((b) => isFlammable(world.config, b.type)) : built;
+  if (pool.length === 0) return undefined;
+  return pool[Math.floor(random(world) * pool.length)];
+}
+
+/** Apply an option's effects. Returns where it happened on the map, if anywhere. */
+export function applyEffects(world: World, realm: Realm, def: EventDef, eff: EventEffects): { x: number; y: number } | null {
+  const day = dayNumber(world);
+  let where: { x: number; y: number } | null = null;
+  for (const [r, n] of Object.entries(eff.resources ?? {})) {
+    if (n >= 0) addStock(world, realm, r, n);
+    else realm.stock[r] = r === 'coin' ? (realm.stock[r] ?? 0) + n : Math.max(0, (realm.stock[r] ?? 0) + n);
+  }
+  for (const [key, share] of Object.entries(eff.loseShare ?? {})) {
+    const keys = key.startsWith('*') ? Object.keys(realm.stock).filter((r) => world.config.resources[r]?.storage === key.slice(1)) : [key];
+    for (const r of keys) realm.stock[r] = (realm.stock[r] ?? 0) * (1 - share);
+  }
+  if (eff.steal) {
+    const guards = guardsOnDuty(world, realm).length;
+    const share = eff.steal * Math.max(0.2, 1 - guards * 0.15);
+    for (const r of Object.keys(realm.stock)) {
+      const cls = world.config.resources[r]?.storage;
+      if (cls === 'food' || cls === 'goods') realm.stock[r] = (realm.stock[r] ?? 0) * (1 - share);
+    }
+  }
+  if (eff.unrest) realm.grievance += eff.unrest;
+  for (const [f, days] of Object.entries(eff.setFlags ?? {})) realm.flags[f] = days === 0 ? 0 : day + days;
+  for (const f of eff.clearFlags ?? []) delete realm.flags[f];
+  if (eff.followUp) realm.scheduled.push({ event: eff.followUp.event, day: day + eff.followUp.inDays });
+  if (eff.villagers && eff.villagers > 0) for (let i = 0; i < eff.villagers; i++) spawnVillager(world, realm);
+  if (eff.villagers && eff.villagers < 0) {
+    const leaving = villagersOf(world, realm.id)
+      .sort((a, b) => b.id - a.id)
+      .slice(0, -eff.villagers);
+    const ids = new Set(leaving.map((v) => v.id));
+    world.villagers = world.villagers.filter((v) => !ids.has(v.id));
+  }
+  if (eff.sicken) sicken(world, realm, eff.sicken);
+  if (eff.cure) {
+    let n = eff.cure;
+    for (const v of villagersOf(world, realm.id)) {
+      if (n <= 0) break;
+      if (v.sick > 0) {
+        v.sick = 0;
+        n--;
+      }
+    }
+  }
+  for (let i = 0; i < (eff.damage ?? 0); i++) {
+    const b = pickDamageTarget(world, realm, def);
+    if (!b) break;
+    damageBuilding(world, b, def.incident === 'fire' ? 'fire' : def.incident === 'storm' ? 'the storm' : 'trouble');
+    where = { x: b.x, y: b.y };
+  }
+  if (def.incident && where) world.incidents.push({ kind: def.incident, realmId: realm.id, x: where.x, y: where.y, tick: world.tick });
+  if (eff.threat) {
+    for (const den of world.dens) if (den.realmId === realm.id) den.threat = Math.max(0, Math.min(world.config.monsters.maxThreat, den.threat + eff.threat));
+  }
+  return where;
+}

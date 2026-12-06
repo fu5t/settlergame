@@ -4,6 +4,7 @@ import { addRealm, botTurn, createWorld, defaultConfig, runTicks, spawnVillager 
 
 const config = defaultConfig();
 config.storage.base.food = 1e9; // so nobody starves and the count stays at 200
+config.unrest.desertAt = 101; // 200 people in 60 beds would otherwise leave
 const world = createWorld(42, config);
 for (let i = 0; i < 3; i++) addRealm(world, { owner: `p${i}`, name: `R${i}` });
 // Fill up to ~200 villagers (and give them food so nobody starves during the test).

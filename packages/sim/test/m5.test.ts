@@ -1,6 +1,6 @@
 // Roadmap M5: event log, building status, daily change, save migration.
 import { describe, expect, it } from 'vitest';
-import { addBuilding, applyCommand, findBuildSpot, restoreWorld, runTicks, serializeWorld, villagersOf } from '../src/index';
+import { addBuilding, applyCommand, findBuildSpot, restoreWorld, runTicks, SAVE_VERSION, serializeWorld, villagersOf } from '../src/index';
 import { newWorld, runDays } from './helpers';
 
 const DAY = 600;
@@ -157,7 +157,7 @@ describe('save migration', () => {
       for (const k of ['progress', 'batchPaid', 'tool']) delete v[k];
     }
     const restored = restoreWorld(JSON.stringify(old));
-    expect(restored.version).toBe(3);
+    expect(restored.version).toBe(SAVE_VERSION);
     const r = restored.realms[0]!;
     expect(r.stock.grain).toBe(55);
     expect(r.stock.wood).toBe(12);

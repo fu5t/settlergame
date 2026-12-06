@@ -83,6 +83,21 @@
       #join input { font: inherit; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
       #join .error { color: var(--bad); min-height: 1em; }
       .hidden { display: none !important; }
+      #eventcard { position: absolute; top: 12px; right: 12px; width: 340px; max-width: calc(100% - 24px); background: rgba(29, 32, 40, 0.97); border: 1px solid var(--accent); padding: 12px; z-index: 3; }
+      #eventcard h4 { margin: 0 0 6px; color: var(--accent); font-size: 14px; }
+      #eventcard p { margin: 0 0 10px; line-height: 1.4; }
+      #eventcard .opts { display: flex; flex-direction: column; gap: 6px; }
+      #eventcard .opts button { text-align: left; }
+      #eventcard .opts .c { color: var(--muted); font-size: 11px; display: block; }
+      #eventcard .opts button.safe { border-style: dashed; }
+      #eventcard .more { margin-top: 8px; font-size: 11px; }
+      .pol label { display: grid; grid-template-columns: 78px 1fr 70px; align-items: center; gap: 8px; margin-bottom: 4px; }
+      .pol input { width: 100%; accent-color: var(--accent); }
+      .pol .lv { font-size: 11px; text-align: right; }
+      .pol .fx { color: var(--muted); font-size: 11px; margin: -2px 0 8px; }
+      .den { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: center; margin-bottom: 6px; font-size: 12px; }
+      .den button { padding: 2px 6px; font-size: 11px; }
+      .den .muted { grid-column: 1 / 3; font-size: 11px; }
     </style>
   </head>
   <body>
@@ -103,6 +118,7 @@
         <span class="stat" title="Villagers / housing. More housing (Houses) lets the village grow when food is plentiful."><span class="swatch" style="background: #e7e3d8"></span>People <b id="pop">0</b><span class="muted" id="housing"></span></span>
         <span class="stat" id="foodstat" title=""><span class="swatch" style="background: #e8c547"></span>Food <b id="fooddays">0</b><span class="muted small">days</span></span>
         <span class="stat" id="coinstat" title=""><span class="swatch" style="background: #f0d060"></span>Coin <b id="coin">0</b><span class="delta" id="coin-delta"></span></span>
+        <span class="stat" id="unreststat" title=""><span class="swatch" style="background: #e06a5a"></span>Unrest <b id="unrest">0</b><span class="delta" id="unrest-delta"></span></span>
         <span class="stat small" id="warn"></span>
         <span class="spacer"></span>
         <span class="stat" id="speed"><span class="muted">Speed</span> <span id="speed-label">1x</span></span>
@@ -116,6 +132,7 @@
           <div id="log"></div>
         </div>
         <div id="tip" class="hidden"></div>
+        <div id="eventcard" class="hidden"></div>
       </div>
       <div id="side">
         <section>
@@ -126,6 +143,14 @@
           <h3>Market</h3>
           <div class="muted small" style="margin-bottom: 6px">Sell or buy 10 at a time. Prices move with trade; each good has a daily limit.</div>
           <div id="market"></div>
+        </section>
+        <section class="pol">
+          <h3>Policies</h3>
+          <div id="policy"></div>
+        </section>
+        <section>
+          <h3>Defence</h3>
+          <div id="defence" class="small"></div>
         </section>
         <section class="prio">
           <h3>Job priorities</h3>
@@ -141,6 +166,7 @@
             3. Winter (from day 91) has almost no harvest: fill Granaries in autumn. Bread (Mill + Bakery) is twice as filling and keeps.<br />
             4. Tools wear out after about 30 days: Mine, Smelter and Smithy, or buy them at a Market.<br />
             5. Sell surplus at a Market to pay building upkeep.<br />
+            6. Watch Unrest (top bar): high taxes, long hours, hunger and crowding make it rise; above 70 people strike. Monster raids start around day 25: post Guards, build a Watchtower, and clear dens once you find them. A Healer saves the sick; a Well prevents fires.<br />
             Drag or WASD to move the map, scroll to zoom, H to jump home. Hover a building to see what it is doing. Right-click or Esc cancels building.
           </div>
         </section>

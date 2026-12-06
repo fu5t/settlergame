@@ -161,6 +161,8 @@ export class GameHost {
         job: v.job?.kind ?? null,
         carrying: v.carryAmount > 0 ? v.carrying : null,
         hasTool: v.tool > 0,
+        sick: v.sick > 0,
+        striking: v.striking,
       };
     });
     const players: PlayerView[] = this.players.map((p) => ({ playerId: p.id, name: p.name, realmId: p.realmId, online: p.bot ? true : this.online.has(p.id) }));
@@ -176,7 +178,7 @@ export class GameHost {
       log.push(e);
     }
     log.reverse();
-    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players, log, market: this.world.market, harvestQuality: this.world.harvestHinted ? this.world.harvestQuality : null };
+    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players, log, market: this.world.market, harvestQuality: this.world.harvestHinted ? this.world.harvestQuality : null, dens: this.world.dens, incidents: this.world.incidents };
   }
 
   toSave(): HostSave {

@@ -1,6 +1,7 @@
 // The villager state machine: walk to work, work, carry home, rest.
 import type { Villager } from '@game/shared';
 import { addStock, debtMultiplier, seasonMultiplier, storageCap } from './economy';
+import { flagOutputMultiplier, unrestMultiplier, workHoursMultiplier } from './unrest';
 import { log } from './log';
 import { findPath } from './path';
 import { buildingName } from './status';
@@ -43,7 +44,9 @@ function goHome(world: World, v: Villager, state: 'toStore' | 'toRest'): void {
 export function updateVillager(world: World, v: Villager): void {
   const cfg = world.config;
   if (v.state !== 'resting') v.energy = Math.max(0, v.energy - cfg.villager.energyDrainPerTick);
-  if (v.energy < cfg.villager.restThreshold && v.state !== 'toRest' && v.state !== 'resting') {
+  // Tired or sick: go home and rest. The sick stay in bed until they are well.
+  if ((v.energy < cfg.villager.restThreshold || v.sick > 0) && v.state !== 'toRest' && v.state !== 'resting') {
+    if (v.sick > 0) v.job = null;
     goHome(world, v, 'toRest');
   }
 
@@ -74,7 +77,7 @@ export function updateVillager(world: World, v: Villager): void {
       return;
     case 'resting':
       v.energy = Math.min(1, v.energy + cfg.villager.energyRestorePerTick);
-      if (v.energy >= 1) v.state = 'idle';
+      if (v.energy >= 1 && v.sick === 0) v.state = 'idle';
       return;
     case 'working':
       work(world, v);
@@ -82,10 +85,10 @@ export function updateVillager(world: World, v: Villager): void {
   }
 }
 
-/** Everything that speeds up or slows down a realm's workers (debt now; unrest and work hours from M7). */
+/** Everything that speeds up or slows down a realm's workers: debt, unrest and the work hours slider. */
 export function realmWorkMultiplier(world: World, realmId: number): number {
   const realm = getRealm(world, realmId);
-  return realm ? debtMultiplier(world, realm) : 1;
+  return realm ? debtMultiplier(world, realm) * unrestMultiplier(world, realm) * workHoursMultiplier(world, realm) : 1;
 }
 
 function work(world: World, v: Villager): void {
@@ -106,12 +109,16 @@ function work(world: World, v: Villager): void {
     if (building.workDone >= building.workNeeded) {
       building.workDone = building.workNeeded;
       building.built = true;
-      log(world, building.realmId, 'built', `${buildingName(world, building.type)} finished.`, { x: building.x, y: building.y, buildingId: building.id });
+      const what = building.damaged ? 'repaired' : 'finished';
+      building.damaged = null;
+      log(world, building.realmId, 'built', `${buildingName(world, building.type)} ${what}.`, { x: building.x, y: building.y, buildingId: building.id });
       v.job = null;
       v.state = 'idle';
     }
     return;
   }
+  // Duties: guards stand watch (their defence counts while they are on the job).
+  if (cfg.jobs[job.kind]?.duty) return;
   const def = building ? cfg.buildings[building.type] : undefined;
   const output = def ? def.output : cfg.jobs[job.kind]?.gather ? { resource: cfg.jobs[job.kind]!.gather!.output, perDay: cfg.jobs[job.kind]!.gather!.perDay, season: cfg.jobs[job.kind]!.gather!.season } : null;
   const realm = getRealm(world, v.realmId);
@@ -137,7 +144,7 @@ function work(world: World, v: Villager): void {
     for (const [r, n] of Object.entries(inputs)) realm.stock[r] = (realm.stock[r] ?? 0) - n * unit;
     v.batchPaid = true;
   }
-  let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId);
+  let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId) * flagOutputMultiplier(world, realm, job.kind);
   if (v.tool > 0) {
     rate *= cfg.tools.bonus;
     v.tool -= 1;

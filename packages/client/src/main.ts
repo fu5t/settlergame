@@ -1,7 +1,7 @@
 // The browser client: draws the world, shows the HUD, and sends the player's commands.
 // The server is the boss: everything here is display plus requests.
 import type { BuildingType, ClientCommand, Priorities, Realm, ServerMessage, Snapshot, Welcome } from '@game/shared';
-import { buyPrice, costText, dailyFoodNeed, dailyUpkeep, missingForCost, placementProblem, seasonOf, sellPrice, storageCap, storedNourishment, tradeable, type GameConfig, type World } from '@game/sim';
+import { buyPrice, costText, dailyFoodNeed, dailyUpkeep, denName, denStrength, missingForCost, missingForOption, placementProblem, raidStrength, seasonOf, sellPrice, storageCap, storedNourishment, tradeable, unrestMultiplier, type EventOption, type GameConfig, type World } from '@game/sim';
 import { connectLocal, connectWebSocket, resetLocal, type Connection } from './connection';
 import { drawWorld, paintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
 import { SpeedControl } from './speed';
@@ -77,6 +77,7 @@ conn.onMessage((msg: ServerMessage) => {
       speedControls();
       buildMenu();
       priorityControls();
+      policyControls();
       centerOnHut();
       break;
     case 'state':
@@ -118,7 +119,7 @@ function send(cmd: ClientCommand) {
 // ---- Facade so the client can preview placement with the sim's own rules ----
 function worldView(): World | null {
   if (!welcome || !snap || !config) return null;
-  return { config, terrain: welcome.terrain, width: welcome.width, height: welcome.height, buildings: snap.buildings, realms: snap.realms, tick: snap.tick, market: snap.market, harvestQuality: snap.harvestQuality ?? 1, villagers: [] } as unknown as World;
+  return { config, terrain: welcome.terrain, width: welcome.width, height: welcome.height, buildings: snap.buildings, realms: snap.realms, tick: snap.tick, market: snap.market, harvestQuality: snap.harvestQuality ?? 1, villagers: [], dens: snap.dens, incidents: snap.incidents } as unknown as World;
 }
 
 // ---- HUD ----
@@ -146,7 +147,7 @@ function updateHud() {
   $('pop').textContent = String(people.length);
   $('housing').textContent = ` / ${housing}`;
   // Food in days, coin with its daily change
-  const need = dailyFoodNeed(world, people.length);
+  const need = dailyFoodNeed(world, people.length, realm);
   const stored = storedNourishment(world, realm);
   const days = need > 0 ? stored / need : 0;
   $('fooddays').textContent = days >= 100 ? '99+' : days.toFixed(1);
@@ -156,9 +157,16 @@ function updateHud() {
   $('coinstat').title = `Treasury. Building upkeep: ${dailyUpkeep(world, realm.id)} coin a day. Earn coin by selling at a Market. In debt, all work is slower.`;
   $('coin').style.color = (realm.stock.coin ?? 0) < 0 ? 'var(--bad)' : '';
   renderResources(world, realm);
-  const warn = realm.daysWithoutFood > 0 ? 'Starving!' : days < 2 ? 'Food running low' : (realm.stock.coin ?? 0) < 0 ? 'In debt: work is slower' : people.length >= housing && days > 4 ? 'Housing full: build a House to grow' : '';
+  renderUnrest(world, realm);
+  const sick = people.filter((v) => v.sick).length;
+  const striking = people.filter((v) => v.striking).length;
+  $('housing').textContent = ` / ${housing}${sick ? `, ${sick} sick` : ''}`;
+  const warn = striking > 0 ? `Strike! ${striking} refuse to work` : realm.daysWithoutFood > 0 ? 'Starving!' : days < 2 ? 'Food running low' : (realm.stock.coin ?? 0) < 0 ? 'In debt: work is slower' : people.length >= housing && days > 4 ? 'Housing full: build a House to grow' : '';
   $('warn').textContent = warn;
-  $('warn').style.color = realm.daysWithoutFood > 0 || days < 2 || (realm.stock.coin ?? 0) < 0 ? 'var(--bad)' : 'var(--muted)';
+  $('warn').style.color = striking > 0 || realm.daysWithoutFood > 0 || days < 2 || (realm.stock.coin ?? 0) < 0 ? 'var(--bad)' : 'var(--muted)';
+  renderEvent(world, realm);
+  renderPolicy(realm);
+  renderDefence(world, realm);
 
   updateSpeedButtons();
   renderLog();
@@ -187,9 +195,11 @@ function updateHud() {
   }
 
   // Activity
-  const counts = { working: 0, walking: 0, carrying: 0, resting: 0, idle: 0 };
+  const counts = { working: 0, walking: 0, carrying: 0, resting: 0, idle: 0, sick: 0, striking: 0 };
   for (const v of people) {
-    if (v.state === 'working') counts.working++;
+    if (v.sick) counts.sick++;
+    else if (v.striking) counts.striking++;
+    else if (v.state === 'working') counts.working++;
     else if (v.state === 'toStore') counts.carrying++;
     else if (v.state === 'resting' || v.state === 'toRest') counts.resting++;
     else if (v.state === 'toWork') counts.walking++;
@@ -197,7 +207,7 @@ function updateHud() {
   }
   const sites = snap.buildings.filter((b) => b.realmId === realm.id && !b.built).length;
   $('activity').innerHTML =
-    `${counts.working} working, ${counts.walking} walking to work, ${counts.carrying} carrying goods home, ${counts.resting} resting, ${counts.idle} idle.` +
+    `${counts.working} working, ${counts.walking} walking to work, ${counts.carrying} carrying goods home, ${counts.resting} resting, ${counts.idle} idle${counts.sick ? `, <span class="down">${counts.sick} sick</span>` : ''}${counts.striking ? `, <span class="down">${counts.striking} on strike</span>` : ''}.` +
     `<br><span class="muted">${sites ? `${sites} building site(s) waiting for builders.` : 'Nothing under construction.'} Births so far: ${realm.births}. Deaths: ${realm.deaths}.</span>`;
 
   // Players
@@ -248,7 +258,7 @@ function renderLog() {
   const key = `${mine.length}:${mine[mine.length - 1]?.id ?? 0}`;
   if (key === lastLogKey) return;
   lastLogKey = key;
-  const cls: Record<string, string> = { death: 'bad', starvation: 'bad', blocked: 'bad', shortage: 'warn', idle: 'warn', birth: 'good', built: 'good' };
+  const cls: Record<string, string> = { death: 'bad', starvation: 'bad', blocked: 'bad', raid: 'bad', shortage: 'warn', idle: 'warn', unrest: 'warn', sickness: 'warn', den: 'warn', event: 'warn', birth: 'good', built: 'good' };
   const ticksPerDay = config.time.ticksPerDay;
   $('log').innerHTML = mine
     .slice()
@@ -418,6 +428,167 @@ function renderMarket(world: World, realm: Realm) {
   }
 }
 
+// ---- Unrest, policies, events, defence (M7) ----
+function renderUnrest(world: World, realm: Realm) {
+  const u = Math.round(realm.unrest);
+  const target = Object.values(realm.unrestParts).reduce((s, v) => s + v, 0);
+  $('unrest').textContent = String(u);
+  $('unrest').style.color = u >= config!.unrest.strikeAt ? 'var(--bad)' : u >= config!.unrest.penaltyFrom ? 'var(--accent)' : '';
+  const d = $('unrest-delta');
+  d.textContent = target > realm.unrest + 1 ? '▲' : target < realm.unrest - 1 ? '▼' : '';
+  d.className = `delta ${target > realm.unrest + 1 ? 'down' : 'up'}`;
+  const parts = Object.entries(realm.unrestParts)
+    .filter(([, v]) => Math.abs(v) >= 0.5)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `${config!.unrest.labels[k] ?? k} ${v > 0 ? '+' : ''}${Math.round(v)}`);
+  const slow = Math.round((1 - unrestMultiplier(world, realm)) * 100);
+  $('unreststat').title =
+    `Unrest ${u} of 100, moving toward ${Math.round(Math.max(0, Math.min(100, target)))}. ` +
+    `${parts.length ? `Causes (biggest first): ${parts.join(', ')}. ` : ''}` +
+    `${slow > 0 ? `Work is ${slow}% slower. ` : `From ${config!.unrest.penaltyFrom} work slows down. `}Strikes from ${config!.unrest.strikeAt}, people leave from ${config!.unrest.desertAt}. Lower it with lower taxes, shorter work hours, bigger rations, varied food, houses and festivals.`;
+}
+
+const POLICY_INFO = {
+  tax: { name: 'Tax rate', fx: (i: number) => `${config!.policy.tax.coinPerVillager[i]} coin per person a day, unrest ${signed(config!.policy.tax.unrest[i]!)}` },
+  rations: { name: 'Rations', fx: (i: number) => `people eat ${Math.round(config!.policy.rations.eat[i]! * 100)}%, unrest ${signed(config!.policy.rations.unrest[i]!)}, sickness x${config!.policy.rations.sickness[i]}` },
+  workHours: { name: 'Work hours', fx: (i: number) => `work ${Math.round(config!.policy.workHours.output[i]! * 100)}%, unrest ${signed(config!.policy.workHours.unrest[i]!)}, sickness x${config!.policy.workHours.sickness[i]}` },
+} as const;
+type PolicyKey = keyof typeof POLICY_INFO;
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+let policyDirty = 0;
+
+function policyControls() {
+  const el = $('policy');
+  el.innerHTML = (Object.keys(POLICY_INFO) as PolicyKey[])
+    .map((k) => `<label title="${POLICY_INFO[k].name}: drag to change. Effects show below."><span>${POLICY_INFO[k].name}</span><input id="pol-${k}" type="range" min="0" max="${config!.policy.levels.length - 1}" step="1"><span class="lv" id="pol-l-${k}"></span></label><div class="fx" id="pol-f-${k}"></div>`)
+    .join('');
+  el.addEventListener('input', () => {
+    policyDirty = performance.now();
+    const policy = { tax: 0, rations: 0, workHours: 0 };
+    for (const k of Object.keys(POLICY_INFO) as PolicyKey[]) policy[k] = Number(($(`pol-${k}`) as HTMLInputElement).value);
+    showPolicy(policy);
+    send({ type: 'SetPolicy', realmId: welcome!.realmId, policy });
+  });
+}
+
+function showPolicy(policy: Realm['policy']) {
+  for (const k of Object.keys(POLICY_INFO) as PolicyKey[]) {
+    $(`pol-l-${k}`).textContent = config!.policy.levels[policy[k]] ?? '';
+    $(`pol-f-${k}`).textContent = POLICY_INFO[k].fx(policy[k]);
+  }
+}
+
+function renderPolicy(realm: Realm) {
+  if (!document.getElementById('pol-tax') || performance.now() - policyDirty < 1500) return;
+  for (const k of Object.keys(POLICY_INFO) as PolicyKey[]) {
+    const input = $(`pol-${k}`) as HTMLInputElement;
+    if (document.activeElement !== input) input.value = String(realm.policy[k]);
+  }
+  showPolicy(realm.policy);
+}
+
+/** The plain, visible effects of an event option (story twists stay a surprise). */
+function effectsText(e: EventOption['effects']): string {
+  const out: string[] = [];
+  for (const [r, n] of Object.entries(e.resources ?? {})) out.push(`${n > 0 ? '+' : ''}${n} ${config!.resources[r]?.name.toLowerCase() ?? r}`);
+  if (e.unrest) out.push(e.unrest < 0 ? 'calms people' : 'people grumble');
+  if (e.villagers) out.push(e.villagers > 0 ? `+${e.villagers} villager` : `${e.villagers} villager`);
+  if (e.sicken) out.push(`${e.sicken} may fall sick`);
+  if (e.cure) out.push('cures the sick');
+  if (e.damage) out.push('a building will need repair');
+  if (e.steal || e.loseShare) out.push('some stores lost');
+  const text = out.join(', ');
+  return text ? `${text[0]!.toUpperCase()}${text.slice(1)}.` : '';
+}
+
+let eventKey = '';
+function renderEvent(world: World, realm: Realm) {
+  const card = $('eventcard');
+  const pending = realm.events[0];
+  if (!pending) {
+    card.classList.add('hidden');
+    eventKey = '';
+    return;
+  }
+  const def = config!.events.list[pending.event];
+  if (!def) return;
+  const daysLeft = Math.max(0, (pending.deadline - snap!.tick) / config!.time.ticksPerDay);
+  // Rebuild the buttons only when something on them changes (rebuilding eats clicks).
+  const key = `${pending.uid}:${def.options.map((_, i) => missingForOption(world, realm, def, i).join(',')).join('|')}`;
+  if (key !== eventKey) {
+    eventKey = key;
+    const cost = (c: Record<string, number> | undefined) =>
+      Object.entries(c ?? {})
+        .map(([r, n]) => `${n} ${config!.resources[r]?.name.toLowerCase() ?? r}`)
+        .join(', ');
+    card.innerHTML =
+      `<h4>${escapeHtml(def.title)}</h4><p>${escapeHtml(def.text)}</p><div class="opts">` +
+      def.options
+        .map((o, i) => {
+          const missing = missingForOption(world, realm, def, i);
+          const c = cost(o.cost);
+          const note = [c ? `Costs ${c}.` : 'Free.', effectsText(o.effects), o.safe ? 'Safe choice: taken by itself if nobody decides.' : '', missing.length ? `Need ${missing.join(', ')} more.` : ''].filter(Boolean).join(' ');
+          return `<button data-opt="${i}" class="${o.safe ? 'safe' : ''}"${missing.length ? ' disabled' : ''}>${escapeHtml(o.label)}<span class="c">${escapeHtml(note)}</span></button>`;
+        })
+        .join('') +
+      `</div><div class="more muted" id="event-left"></div>`;
+    card.onclick = (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-opt]');
+      if (b && !b.disabled) send({ type: 'ChooseEvent', realmId: welcome!.realmId, uid: pending.uid, option: Number(b.dataset.opt) });
+    };
+  }
+  card.classList.remove('hidden');
+  const left = document.getElementById('event-left');
+  if (left) left.textContent = `${daysLeft.toFixed(1)} game days to decide${snap!.speed === 0 ? ' (paused: the clock is stopped)' : ''}.${realm.events.length > 1 ? ` ${realm.events.length - 1} more waiting.` : ''}`;
+}
+
+function renderDefence(world: World, realm: Realm) {
+  const people = snap!.villagers.filter((v) => v.realmId === realm.id);
+  const guards = people.filter((v) => v.job === 'guard' && !v.sick && !v.striking).length;
+  let fromBuildings = 0;
+  let warned = false;
+  for (const b of snap!.buildings) {
+    if (b.realmId !== realm.id || !b.built) continue;
+    fromBuildings += config!.buildings[b.type]?.defence ?? 0;
+    if (config!.buildings[b.type]?.earlyWarning) warned = true;
+  }
+  const power = guards * config!.monsters.guardPower;
+  const total = power + fromBuildings;
+  const day = Math.floor(snap!.tick / config!.time.ticksPerDay);
+  const dens = snap!.dens.filter((d) => d.discoveredBy.includes(realm.id));
+  const rows = dens
+    .map((d) => {
+      const quiet = day < d.quietUntil;
+      const strength = denStrength(world, d);
+      const raid = raidStrength(world, d);
+      const status = quiet ? `cleared, quiet for ${d.quietUntil - day} more days` : `raids hit with about ${raid.toFixed(0)} (you defend with ${total})`;
+      const btn = quiet ? '' : `<button data-den="${d.id}" title="Send your ${guards} guards (power ${power}) against the den (strength ${strength.toFixed(0)}). If they are too few, some come back hurt."${guards === 0 ? ' disabled' : ''}>Clear (${power} vs ${strength.toFixed(0)})</button>`;
+      return `<div class="den" data-x="${d.x}" data-y="${d.y}"><span>${escapeHtml(denName(world, d))}, threat ${d.threat.toFixed(0)}</span>${btn}<span class="muted">${status}</span></div>`;
+    })
+    .join('');
+  const html =
+    `<div>Defence <b>${total}</b>: ${guards} guard${guards === 1 ? '' : 's'} x ${config!.monsters.guardPower}${fromBuildings ? ` + towers ${fromBuildings}` : ''}${warned ? ', early warning' : ''}.</div>` +
+    `<div class="muted" style="margin:4px 0 8px">Raids steal stores, damage buildings and kill people when they beat your defence. Raise the Guard priority, build Watchtowers, clear dens.</div>` +
+    (rows || `<div class="muted">No dens found yet. Villagers find them when they wander near; raids also leave tracks.</div>`);
+  const el = $('defence');
+  if (el.dataset.html !== html) {
+    el.dataset.html = html;
+    el.innerHTML = html;
+  }
+}
+$('defence').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-den]');
+  if (b) {
+    send({ type: 'ClearDen', realmId: welcome!.realmId, denId: Number(b.dataset.den) });
+    return;
+  }
+  const row = (e.target as HTMLElement).closest<HTMLElement>('.den[data-x]');
+  if (row) {
+    cam.x = Number(row.dataset.x) * TILE + 8 - canvas.width / 2 / cam.zoom;
+    cam.y = Number(row.dataset.y) * TILE + 8 - canvas.height / 2 / cam.zoom;
+  }
+});
+
 const toasts = $('toasts');
 function toast(text: string, ok = false) {
   const t = document.createElement('div');
@@ -470,7 +641,7 @@ window.addEventListener('mousemove', (e) => {
 });
 
 const tip = $('tip');
-const STATUS_LABEL: Record<string, string> = { working: 'Working', idle: 'Idle', noInput: 'Blocked: missing input', outputFull: 'Blocked: storage full', waiting: 'Waiting for builders', construction: 'Under construction', ok: 'OK' };
+const STATUS_LABEL: Record<string, string> = { damaged: 'Damaged: needs repair', working: 'Working', idle: 'Idle', noInput: 'Blocked: missing input', outputFull: 'Blocked: storage full', waiting: 'Waiting for builders', construction: 'Under construction', ok: 'OK' };
 function showBuildingTip(e: MouseEvent) {
   const b = e.target === canvas && hover && !drag?.moved ? snap?.buildings.find((x) => x.x === hover!.x && x.y === hover!.y) : undefined;
   if (!b) {
@@ -479,7 +650,7 @@ function showBuildingTip(e: MouseEvent) {
   }
   const owner = snap!.realms.find((r) => r.id === b.realmId);
   const mine = b.realmId === welcome?.realmId;
-  tip.innerHTML = `<b>${escapeHtml(config?.buildings[b.type]?.name ?? b.type)}</b>${mine ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`}<br>${STATUS_LABEL[b.status] ?? b.status}${mine && b.statusReason ? `<br><span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
+  tip.innerHTML = `<b>${escapeHtml(config?.buildings[b.type]?.name ?? b.type)}</b>${mine ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`}<br>${b.damaged ? STATUS_LABEL.damaged : STATUS_LABEL[b.status] ?? b.status}${mine && b.statusReason ? `<br><span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
   tip.style.left = `${e.clientX + 14}px`;
   tip.style.top = `${e.clientY + 14}px`;
   tip.classList.remove('hidden');

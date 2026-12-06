@@ -11,13 +11,44 @@
 | M4 Multiplayer | Done, awaiting owner playtest |
 | Roadmap M5 Speed fix and readability | Done |
 | Roadmap M6 Economy with real choices | Done |
-| Roadmap M7 Pressure and risk | Not started |
+| Roadmap M7 Pressure and risk | Done, stopped for owner review (M8+ waits for approval) |
 | Brief M5 Offline and delegation | Moved to "Later" by ROADMAP.md |
 | Brief M6 Art pass (optional) | Not started |
 
 ## Numbering note
 
 From here on, milestone numbers follow ROADMAP.md (owner, 2026-12-06). The brief's M5 (offline play and delegation) is listed under "Later" in the roadmap, so it is postponed. The brief's "One promise" (friends play while you are offline) is therefore not proven yet; this is a conflict with the brief, recorded here as the roadmap asks.
+
+## Roadmap M7: Pressure and risk (done)
+
+New rules: `unrest.ts`, `sickness.ts`, `events.ts`, `monsters.ts`. All numbers and all content (events, dens, new buildings) are data in `config.ts`.
+
+- **Unrest 0-100**, recalculated each day: today's target is the sum of weighted causes (config `unrest`), and unrest moves a quarter of the way toward it each day so it changes smoothly. Causes: everyday grumbling (+8), tax, rations, work hours (the three sliders), hunger (+25; +6 when under 2 days of food), food variety (0 kinds +10, 1 +6, 2 +2, 3 0, 4+ -3), crowding (+4 when every bed is taken, +3 per person without a bed), cold (+8), debt (0.15 per coin, max 15), sickness (share sick x30), and lingering anger from events, deaths (+4 each) and raids, which fades 8% a day (festivals and good events push it negative). Shown in the top bar with a tooltip listing every cause, biggest first, and an arrow showing where it is heading.
+- **Effects:** work slows from unrest 30, smoothly down to -35% at 100. **Strikes from 70** (25% of people at 70 up to 60% at 100; who strikes is re-drawn daily, seeded; the strike ends below 65). **Desertion from 90:** one person a day leaves for good, plus one per 5 points above 90. Every step is logged with the top causes.
+- **Policy sliders** (5 levels, Very low to Very high; Normal is the default): **Tax** 0 / 0.05 / 0.1 / 0.2 / 0.3 coin per person per day, unrest -6 / -3 / 0 / +12 / +28. **Rations** eat 75% / 90% / 100% / 115% / 130%, unrest +18 / +7 / 0 / -4 / -8, sickness x1.8 / 1.3 / 1 / 0.85 / 0.75. **Work hours** output 75% / 90% / 100% / 115% / 130%, unrest -6 / -3 / 0 / +12 / +28, sickness x0.8 / 0.9 / 1 / 1.4 / 1.9. The side panel shows each slider's effects in words.
+- **Sickness:** each healthy person has a 0.4% daily chance, multiplied by crowding x1.3, poor variety (up to x2), winter x2.5, cold x1.5, rations, work hours, a Well x0.85 and story flags. Sick people go home to bed and do not work (green on the map) for 3-6 days; 5% chance a day to die untreated. **Healer** (new building, 1 worker who grows herbs): treats up to 6 at once for 0.5 herbs (or 1 coin) a day each; treated patients recover twice as fast and only 0.8% die.
+- **Events:** 18 events defined as data (14 that can happen at random, 4 that only come as follow-ups) (id, trigger: season, population, buildings, unrest range, flags, day, someone sick; weight with modifiers; text; 2-3 options with costs and effects: resources, share lost, unrest, flags with a duration, follow-up events, people joining or leaving, sickness, cures, building damage, den threat, theft). The 12 roadmap starters plus village fire and storm (roadmap 7.5), and chains: humming stone -> the stone glows -> something wakes in the stone; pilgrim -> old ways and new; deserter -> soldiers at the gate. Rolled with the seeded RNG (20% a day after day 6, at least 4 days apart, one card at a time). **Each event has exactly one "safe" option, always free and never catastrophic** (checked by a test); it is taken automatically after **3 game days** (roadmap default), counted in game time, so a paused game waits. First answer wins; a second answer is refused. Shown as a card at the top right with what each option costs and does, and how long is left.
+- **Monsters:** each realm gets 2 dens on fitting terrain 9-18 tiles from its hut, chosen by the map seed: Wolf den (forest), Troll cave (rock), Drowner nest (next to water). A den is found when a villager comes within 6 tiles, or by following the tracks after its first raid. Threat grows 0.12 a day since last cleared (max 30). **First raid around day 25** (roadmap default), the second den 12 days later, then every 12-18 days per den. Raid strength = 3 + threat + 0.03 per day since the village was founded (about 8 at day 25). Defence = 3 per guard on duty + 6 per Watchtower. If defence wins, the raid is driven off and drops are collected (hide, bone, essence). If not: up to 25% of food and goods lost (2% per point the raid wins by), 1 building damaged per 6 points (max 2), 1 death per 6 points (max 3 and never more than 15% of the village), halved with a Watchtower's early warning. People near the attack run home and go back to work afterwards. No dice: combat is plain arithmetic.
+- **Defence panel:** your defence, known dens with their threat, how hard their raids hit compared with your defence, and a "Clear" button: guards (3 each) against den strength (4 + 1.5 x threat). Win: drops, threat 0, quiet for 30 days. Lose: some guards come back hurt (sick) and the den gets angrier.
+- **New job and buildings:** Guard (a duty: guards stand at Watchtowers or the hut, no tools needed), Healing. Watchtower (20 wood, 5 stone; defence +6, early warning, posts for 2 guards), Healer (15 wood, 5 planks), Well (10 stone, 5 wood; fire chance x0.35, sickness x0.85). New resources: herbs, hide, bone, essence (all sellable).
+- **Fire and storms** (7.5) are events: fire is likelier with more wood-built buildings (+8-10% weight each) and much less likely with a Well; a storm damages a roof unless you pay 10 wood, and cuts fishing to 50% and farming to 80% for 3 days.
+- **Damaged buildings** stop working until builders repair them (half the build work; repairs go before new sites), shown with a red cross, "Damaged: needs repair" in the tooltip, and "Farm repaired." in the log.
+- **Map:** dens you have found, pulsing rings where a raid, fire or storm hit in the last day, sick villagers in green, strikers with a red mark.
+- **Save format version 4**, migrating from 1, 2 and 3. On loading an old save, dens are placed and the first raid comes 25 days later.
+
+Balance decisions (all in config.ts):
+- Unrest starts at 20, starting coin 50, first raid around day 25: roadmap defaults.
+- Normal tax is 0.1 coin per person a day (2 coin a day at the start), so upkeep is easier to pay than in M6.
+- Default priorities now include Guard 5 and Healing 5, so a new player has about one guard by the first raid. The first raid (strength ~8 against ~3) steals about 10% of stores and kills nobody.
+- Sickness was first 0.5% a day with crowding x1.5; that made early villages too sick, so 0.4% and x1.3.
+- Watchtower was first 15 wood + 15 stone and Well 15 stone; stone is scarce early and the good stand-in player stalled, so 20 wood + 5 stone and 10 stone + 5 wood.
+
+Stand-in players over 120 days, seeds 1-10 (`npx tsx packages/sim/harness/sweep.ts`; the test runs seeds 1-3):
+- **Good** (also posts enough guards before raids, builds Watchtower, Well and Healer, clears dens, picks the best event option, keeps tax normal): every seed thrives, 32-38 people at day 120, 1-4 deaths, unrest never above 21, no strikes.
+- **Neglect** (same economy, but no guards, Healer, Well or Watchtower, never decides events, never clears dens): every seed declines, from a peak of 32-38 to 1-23 people, 33-47 deaths. The log explains it: raids grow from strength 8 at day 25 to about 21 by day 113, each stealing up to a quarter of the stores, damaging two buildings and killing 1-3; deaths and losses push unrest into the 60s-90s with strikes. Some starve at the very end of winter, after raids took the stores, but raid and sickness deaths outnumber starvation deaths on every seed (checked by a test).
+- **Greedy** (good economy and defence, but tax and work hours at maximum): unrest settles at 71-95, strikes on 31-93 of 120 days on every seed; seed 3 collapses through desertion. It earns far more coin (around 700 by winter).
+
+Performance: 0.09 ms per tick with about 200 villagers (M6: 0.10 ms). No regression.
 
 ## Roadmap M6: Economy with real choices (done)
 
@@ -132,7 +163,7 @@ Acceptance checks (run 2026-12-06):
 
 ## Next
 
-- Owner playtest. Then M5: offline policies, delegation, activity log, "While you were away" summary.
+- Owner playtest of M5-M7. Roadmap M8 and later only on the owner's go-ahead.
 
 ## Known problems
 
@@ -143,4 +174,4 @@ Acceptance checks (run 2026-12-06):
 
 - Game name (README and window title). Asked at M0 review; using "Untitled" until named.
 - Server hosting for always-on play. M2 works locally; ask now.
-- Art direction (palette, tile size, mood). To be asked before M6.
+- Art direction (palette, tile size, mood). Still placeholder pixel art.

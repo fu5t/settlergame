@@ -88,6 +88,11 @@ function findWorkplace(world: World, realm: Realm, v: Villager, job: JobKind, vi
     .filter((b) => villagers.filter((o) => o.job?.buildingId === b.id).length < world.config.buildings[b.type]!.workers)
     .sort((a, b) => distance(a, v) - distance(b, v) || a.id - b.id)[0];
   if (open) return { kind: job, buildingId: open.id, x: open.x, y: open.y };
+  // Duties (guards) with no free post stand watch by the hut.
+  if (world.config.jobs[job]?.duty) {
+    const hut = hutOf(world, realm);
+    return { kind: job, buildingId: null, x: hut.x, y: hut.y };
+  }
   // Hand-gather: nearest free tile of the right terrain within reach of the hut.
   if (!gatherCache.has(job)) gatherCache.set(job, gatherTiles(world, realm, job));
   const taken = new Set(villagers.filter((o) => o.job && o.job.buildingId === null).map((o) => `${o.job!.x},${o.job!.y}`));
@@ -102,6 +107,10 @@ export function jobCapacity(world: World, realm: Realm, gatherCache: Map<JobKind
   for (const job of jobIds(world.config)) {
     if (job === 'build') {
       cap[job] = buildings.some((b) => !b.built) ? Infinity : 0;
+      continue;
+    }
+    if (world.config.jobs[job]!.duty) {
+      cap[job] = Infinity;
       continue;
     }
     let n = 0;
@@ -167,7 +176,7 @@ export function assignJobs(world: World, realm: Realm): void {
   distributeTools(world, realm, able);
 }
 
-/** Can this villager be given work? (Sickness and strikes arrive in M7.) */
-export function canWork(_world: World, _v: Villager): boolean {
-  return true;
+/** Can this villager be given work? Not while sick or on strike. */
+export function canWork(_world: World, v: Villager): boolean {
+  return v.sick === 0 && !v.striking;
 }

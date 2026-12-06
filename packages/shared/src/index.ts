@@ -45,6 +45,8 @@ export interface Building {
   statusReason: string;
   /** Set by a worker who could not start (missing input / storage full); read by the status update. */
   blocked: { status: 'noInput' | 'outputFull'; reason: string } | null;
+  /** Damaged by a raid, fire or storm: it works again once builders repair it (built is false meanwhile). */
+  damaged: string | null;
 }
 
 /**
@@ -54,7 +56,7 @@ export interface Building {
  */
 export type BuildingStatus = 'working' | 'idle' | 'noInput' | 'outputFull' | 'waiting' | 'construction' | 'ok';
 
-export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info' | 'season' | 'trade' | 'coin';
+export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info' | 'season' | 'trade' | 'coin' | 'unrest' | 'sickness' | 'event' | 'raid' | 'den';
 
 export interface LogEntry {
   id: number;
@@ -101,6 +103,10 @@ export interface Villager {
   batchPaid: boolean;
   /** Ticks of work left in the villager's tool (0 = no tool). */
   tool: number;
+  /** Days of sickness left (0 = healthy). Sick villagers rest and do not work. */
+  sick: number;
+  /** On strike today (high unrest). */
+  striking: boolean;
 }
 
 /** Hooks for later systems (factions, agents of the crown). Unused in this slice. */
@@ -133,6 +139,67 @@ export interface Realm extends RealmExtensions {
   foodVariety: number;
   /** Day a repeating warning was last logged, by warning key (so the log is not spammed). */
   warnedOn: Record<string, number>;
+  /** 0..100. Recalculated each day from the parts below. */
+  unrest: number;
+  /** What pushes unrest up (positive) or down (negative), by cause. */
+  unrestParts: Record<string, number>;
+  /** Lingering anger (or goodwill, when negative) from recent events, deaths and raids. Fades each day. */
+  grievance: number;
+  /** The three policy sliders, each a level from 0 (very low) to 4 (very high). */
+  policy: Policy;
+  /** Story flags, with the day they run out (0 = never). */
+  flags: Record<string, number>;
+  /** Events waiting for a decision. */
+  events: PendingEvent[];
+  /** Follow-up events booked for a later day. */
+  scheduled: { event: string; day: number }[];
+  /** Day the last event card appeared. */
+  lastEventDay: number;
+  /** Day the realm was founded (raids grow with the village's age). */
+  founded: number;
+}
+
+export interface Policy {
+  tax: number;
+  rations: number;
+  workHours: number;
+}
+
+export interface PendingEvent {
+  uid: number;
+  /** Event id in the config. */
+  event: string;
+  /** Tick it appeared, and the tick it decides itself with the safe default. */
+  tick: number;
+  deadline: number;
+}
+
+/** A monster lair near a realm. */
+export interface Den {
+  id: number;
+  /** Kind id in the config (wolves, trolls, drowners). */
+  kind: string;
+  x: number;
+  y: number;
+  /** The realm it preys on. */
+  realmId: number;
+  /** Grows each day since it was last cleared. */
+  threat: number;
+  /** Realms that know where it is. */
+  discoveredBy: number[];
+  /** No raids before this day. */
+  nextRaidDay: number;
+  /** Cleared: quiet until this day. */
+  quietUntil: number;
+}
+
+/** A recent raid or fire, for the map. */
+export interface Incident {
+  kind: 'raid' | 'fire' | 'storm';
+  realmId: number;
+  x: number;
+  y: number;
+  tick: number;
 }
 
 export interface MarketState {
@@ -165,6 +232,8 @@ export interface WorldState<C = unknown> {
   /** This year's harvest quality multiplier, and whether farmers have hinted it yet. */
   harvestQuality: number;
   harvestHinted: boolean;
+  dens: Den[];
+  incidents: Incident[];
 }
 
 // ---- Commands (what clients ask for; the sim validates and applies them) ----
@@ -195,14 +264,43 @@ export interface TradeCommand {
   amount: number;
 }
 
-export type Command = PlaceBuildingCommand | SetPrioritiesCommand | TradeCommand;
+export interface SetPolicyCommand {
+  type: 'SetPolicy';
+  actor: string;
+  realmId: number;
+  policy: Policy;
+}
+
+export interface ChooseEventCommand {
+  type: 'ChooseEvent';
+  actor: string;
+  realmId: number;
+  /** PendingEvent.uid */
+  uid: number;
+  option: number;
+}
+
+export interface ClearDenCommand {
+  type: 'ClearDen';
+  actor: string;
+  realmId: number;
+  denId: number;
+}
+
+export type Command = PlaceBuildingCommand | SetPrioritiesCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
 // ---- Network protocol (JSON over WebSocket) ----
 
 /** A command as a client sends it. The server fills in who is acting. */
-export type ClientCommand = Omit<PlaceBuildingCommand, 'actor'> | Omit<SetPrioritiesCommand, 'actor'> | Omit<TradeCommand, 'actor'>;
+export type ClientCommand =
+  | Omit<PlaceBuildingCommand, 'actor'>
+  | Omit<SetPrioritiesCommand, 'actor'>
+  | Omit<TradeCommand, 'actor'>
+  | Omit<SetPolicyCommand, 'actor'>
+  | Omit<ChooseEventCommand, 'actor'>
+  | Omit<ClearDenCommand, 'actor'>;
 
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string }
@@ -223,6 +321,8 @@ export interface VillagerView {
   job: JobKind | null;
   carrying: ResourceKind | null;
   hasTool: boolean;
+  sick: boolean;
+  striking: boolean;
 }
 
 export interface PlayerView {
@@ -244,6 +344,10 @@ export interface Snapshot {
   market: MarketState;
   /** Known harvest quality (null until farmers have hinted it this year). */
   harvestQuality: number | null;
+  /** Monster dens (clients show only the ones their realm has found). */
+  dens: Den[];
+  /** Raids and fires of the last day. */
+  incidents: Incident[];
 }
 
 export interface Welcome {

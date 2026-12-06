@@ -41,7 +41,7 @@ const report = (day: number) => {
       `day ${String(day).padStart(3)} ${s.name.slice(0, 3)} ${realm.name.padEnd(7)} pop ${String(pop).padStart(3)}/${String(housingOf(world, realm.id)).padEnd(3)} ` +
         `food ${n(storedNourishment(world, realm))} (gr${n(st.grain)} be${n(st.berries)} fi${n(st.fish)} fl${n(st.flour)} br${n(st.bread)}) ` +
         `wood${n(st.wood)} pl${n(st.planks)} st${n(st.stone)} ore${n(st.ore)} met${n(st.metal)} tools${n(st.tools)} coin${n(st.coin)}  ` +
-        `b ${realm.births} d ${realm.deaths}  ${Object.entries(counts).map(([k, v]) => `${k}:${v}`).join(' ')}`,
+        `b ${realm.births} d ${realm.deaths} unrest ${n(realm.unrest)} sick ${villagersOf(world, realm.id).filter((v) => v.sick > 0).length} strike ${villagersOf(world, realm.id).filter((v) => v.striking).length} guards ${villagersOf(world, realm.id).filter((v) => v.job?.kind === 'guard').length}  ${Object.entries(counts).map(([k, v]) => `${k}:${v}`).join(' ')}`,
     );
   }
 };

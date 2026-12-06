@@ -187,6 +187,32 @@ function drawBuildingSprite(ctx: CanvasRenderingContext2D, b: Building, ox: numb
       px(ctx, ox + 8, oy + 9, 2, 1, '#c0406a');
       px(ctx, ox + 1, oy + 1, 3, 2, color);
       break;
+    case 'healer':
+      px(ctx, ox + 3, oy + 7, 10, 8, '#d8d0b8');
+      px(ctx, ox + 2, oy + 5, 12, 2, '#5a7a4a');
+      px(ctx, ox + 4, oy + 3, 8, 2, '#5a7a4a');
+      px(ctx, ox + 7, oy + 9, 2, 5, '#c04040');
+      px(ctx, ox + 5, oy + 11, 6, 2, '#c04040');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'well':
+      px(ctx, ox + 4, oy + 8, 8, 6, '#8a857b');
+      px(ctx, ox + 5, oy + 9, 6, 3, '#2a4a6a');
+      px(ctx, ox + 4, oy + 3, 1, 5, '#5a3a22');
+      px(ctx, ox + 11, oy + 3, 1, 5, '#5a3a22');
+      px(ctx, ox + 3, oy + 2, 10, 2, '#8a5a2a');
+      px(ctx, ox + 1, oy + 1, 3, 2, color);
+      break;
+    case 'watchtower':
+      px(ctx, ox + 5, oy + 5, 6, 10, '#7a5a3a');
+      px(ctx, ox + 6, oy + 7, 1, 8, '#5a3a22');
+      px(ctx, ox + 9, oy + 7, 1, 8, '#5a3a22');
+      px(ctx, ox + 3, oy + 2, 10, 3, '#9a7a52');
+      px(ctx, ox + 4, oy + 1, 2, 1, '#9a7a52');
+      px(ctx, ox + 10, oy + 1, 2, 1, '#9a7a52');
+      px(ctx, ox + 12, oy, 1, 4, '#2a2a2a');
+      px(ctx, ox + 13, oy, 3, 2, color);
+      break;
     case 'quarry':
       px(ctx, ox + 1, oy + 3, 14, 11, '#55524b');
       px(ctx, ox + 3, oy + 5, 10, 7, '#3d3b36');
@@ -258,7 +284,43 @@ export function drawWorld(
       const p = b.workNeeded > 0 ? b.workDone / b.workNeeded : 0;
       px(ctx, ox + 1, oy + TILE - 3, TILE - 2, 2, '#000000aa');
       px(ctx, ox + 1, oy + TILE - 3, Math.round((TILE - 2) * p), 2, '#7cc46a');
+      if (b.damaged) {
+        // Scorch marks and a red cross: needs repair.
+        px(ctx, ox + 3, oy + 4, 3, 2, '#1a1a1a');
+        px(ctx, ox + 9, oy + 7, 4, 2, '#1a1a1a');
+        for (let i = 0; i < 5; i++) {
+          px(ctx, ox + 1 + i, oy + 1 + i, 1, 1, '#e06a5a');
+          px(ctx, ox + 5 - i, oy + 1 + i, 1, 1, '#e06a5a');
+        }
+      }
     }
+  }
+
+  // Monster dens your villagers have found.
+  for (const d of snap.dens) {
+    if (!d.discoveredBy.includes(myRealmId)) continue;
+    const ox = d.x * TILE;
+    const oy = d.y * TILE;
+    px(ctx, ox + 2, oy + 5, 12, 10, '#2a2420');
+    px(ctx, ox + 4, oy + 3, 8, 2, '#2a2420');
+    px(ctx, ox + 5, oy + 8, 6, 7, '#0a0806');
+    px(ctx, ox + 6, oy + 10, 1, 1, '#ff4030');
+    px(ctx, ox + 9, oy + 10, 1, 1, '#ff4030');
+    for (let i = 0; i < 3; i++) px(ctx, ox + 3 + i * 4, oy + 14, 2, 1, '#e8e0c8');
+  }
+
+  // Raids, fires and storms of the last day: pulsing rings.
+  const pulse = (performance.now() / 600) % 1;
+  for (const inc of snap.incidents) {
+    if (inc.realmId !== myRealmId) continue;
+    const color = inc.kind === 'raid' ? '#e06a5a' : inc.kind === 'fire' ? '#ff9a30' : '#6ab0e8';
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 1 - pulse;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(inc.x * TILE + 8, inc.y * TILE + 8, 6 + pulse * 18, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   // Status dots on your own buildings.
@@ -332,11 +394,12 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   ctx.globalAlpha = resting ? 0.5 : 1;
   const bob = v.path.length && Math.floor((v.mt + sinceTicks) * 2) % 2 ? 1 : 0;
   px(ctx, x + 1, y + bob, 2, 2, '#f0c8a0'); // head
-  px(ctx, x, y + 2 + bob, 4, 3, color); // body
+  px(ctx, x, y + 2 + bob, 4, 3, v.sick ? '#7aa860' : color); // body (green when sick)
   px(ctx, x, y + 5, 1, 2, '#3a2a1a'); // legs
   px(ctx, x + 3, y + 5, 1, 2, '#3a2a1a');
   if (v.carrying) px(ctx, x + 3, y + 1 + bob, 3, 3, RESOURCE_COLORS[v.carrying] ?? '#ffffff');
   if (v.state === 'working') px(ctx, x - 1, y + 2 + (Math.floor(sinceTicks) % 2), 1, 2, '#e7e3d8'); // tool
-  if (mine && v.state !== 'resting') px(ctx, x + 1, y - 2 + bob, 2, 1, '#ffffffaa');
+  if (mine && v.state !== 'resting') px(ctx, x + 1, y - 2 + bob, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
+  if (v.striking) px(ctx, x + 4, y - 3, 1, 4, '#e06a5a'); // a raised fist
   ctx.globalAlpha = 1;
 }

@@ -32,11 +32,13 @@ export interface JobDef {
   help: string;
   /** Hand-gathering when no building has room: terrain to work on, what it yields. */
   gather: { terrain: (TerrainName | 'shore')[]; output: string; perDay: number; season: SeasonCurve } | null;
+  /** A duty, not production: workers stand at a post (a building of this job, else the hut). Guards. */
+  duty?: boolean;
 }
 
 export interface BuildingDef {
   name: string;
-  group: 'Food' | 'Materials' | 'Crafts' | 'Storage & trade' | 'Homes';
+  group: 'Food' | 'Materials' | 'Crafts' | 'Storage & trade' | 'Homes' | 'Safety';
   desc: string;
   cost: Record<string, number>;
   /** Villager-days of work to build. */
@@ -56,6 +58,93 @@ export interface BuildingDef {
   upkeep: number;
   needsNearby: NearbyRule;
   placeable: boolean;
+  /** Added to the village's defence against raids while built. */
+  defence: number;
+  /** Warns of raids early: fewer people are caught outside. */
+  earlyWarning: boolean;
+  /** Sick villagers a built one can treat at once. */
+  treats: number;
+  /** Multiplies the chance of fire in the village while built (a Well lowers it). */
+  fireRisk: number;
+  /** Multiplies the chance of falling sick while built. */
+  sicknessRisk: number;
+}
+
+/** What choosing an event option does. Negative resources are losses (never below zero, except coin). */
+export interface EventEffects {
+  resources?: Record<string, number>;
+  /** Lose this share of each resource. Keys '*food' and '*goods' mean every resource of that storage class. */
+  loseShare?: Record<string, number>;
+  /** Added to lingering unrest (negative calms people). */
+  unrest?: number;
+  /** Flags to set, with how many days they last (0 = for good). */
+  setFlags?: Record<string, number>;
+  clearFlags?: string[];
+  /** Another event that will follow after some days (a chain). */
+  followUp?: { event: string; inDays: number };
+  /** People who join (+) or leave (-). */
+  villagers?: number;
+  /** People who fall sick, and sick people cured. */
+  sicken?: number;
+  cure?: number;
+  /** Random buildings damaged (never the hut). */
+  damage?: number;
+  /** Added to the threat of the realm's monster dens. */
+  threat?: number;
+  /** Share of food and goods stolen, made smaller by guards. */
+  steal?: number;
+}
+
+export interface EventOption {
+  label: string;
+  /** Log line when chosen. */
+  result: string;
+  /** Must be paid to pick this option. */
+  cost?: Record<string, number>;
+  effects: EventEffects;
+  /** The safe default: chosen automatically when nobody decides in time. Exactly one per event, always free. */
+  safe?: boolean;
+}
+
+export interface EventDef {
+  title: string;
+  text: string;
+  /** Relative chance among the events that can happen today. */
+  weight: number;
+  trigger: {
+    /** Season indexes (0 spring .. 3 winter). */
+    seasons?: number[];
+    minPop?: number;
+    maxPop?: number;
+    /** Built buildings needed (all of them). */
+    buildings?: string[];
+    minUnrest?: number;
+    maxUnrest?: number;
+    /** Flags that must be set / must not be set. */
+    flags?: string[];
+    notFlags?: string[];
+    minDay?: number;
+    /** Only when someone is sick. */
+    sick?: boolean;
+    /** Never rolled at random: only arrives as a follow-up. */
+    chainOnly?: boolean;
+    /** At most once per realm. */
+    once?: boolean;
+  };
+  /** Weight multipliers: per flammable (wood-built) building, and when a building type is built. */
+  weightMods?: { perFlammable?: number; ifBuilt?: Record<string, number> };
+  /** Shown on the map where it happens. */
+  incident?: 'fire' | 'storm';
+  options: EventOption[];
+}
+
+export interface DenKind {
+  name: string;
+  /** Monsters' name in log lines. */
+  monsters: string;
+  terrain: TerrainName | 'shore';
+  /** Drops per point of raid or den strength. */
+  drops: Record<string, number>;
 }
 
 export interface GameConfig {
@@ -91,6 +180,124 @@ export interface GameConfig {
   market: { spread: number; dailyLimitPerResource: number; priceImpactPerUnit: number; meanReversion: number; dailyDrift: number; minFactor: number; maxFactor: number; historyDays: number };
   log: { maxEntries: number; perRealmInSnapshot: number; lowFoodDays: number };
   placement: { maxDistanceFromHut: number; nearbyRadius: number };
+  policy: {
+    levels: string[];
+    default: { tax: number; rations: number; workHours: number };
+    /** Coin each villager pays per day, and its unrest, per level. */
+    tax: { coinPerVillager: number[]; unrest: number[] };
+    /** Food eaten (share of normal), unrest and sickness multiplier per level. */
+    rations: { eat: number[]; unrest: number[]; sickness: number[] };
+    /** Work output (share of normal), unrest and sickness multiplier per level. */
+    workHours: { output: number[]; unrest: number[]; sickness: number[] };
+  };
+  unrest: {
+    start: number;
+    /** Share of the gap to today's target closed each day (smooths it). */
+    approach: number;
+    base: number;
+    hunger: number;
+    lowFood: number;
+    /** By kinds of food eaten yesterday (0, 1, 2, 3, 4+). */
+    variety: number[];
+    /** When every bed is taken, and per person without a bed. */
+    crowded: number;
+    perHomeless: number;
+    cold: number;
+    debtPerCoin: number;
+    maxDebt: number;
+    /** Times the share of people who are sick. */
+    sickness: number;
+    /** Lingering unrest added per death (any cause), and the share of grievance kept each day. */
+    perDeath: number;
+    grievanceKeep: number;
+    grievanceMin: number;
+    grievanceMax: number;
+    /** Work slows from this unrest, down to (1 - maxPenalty) at 100. */
+    penaltyFrom: number;
+    maxPenalty: number;
+    /** Strikes from this unrest (ending 5 below it): share of workers who strike at the threshold and at 100. */
+    strikeAt: number;
+    strikeShare: [number, number];
+    /** Desertion from this unrest: people leaving per day, plus one more per this many points above. */
+    desertAt: number;
+    desertPer: number;
+    labels: Record<string, string>;
+  };
+  sickness: {
+    /** Daily chance for each person to fall sick, before the multipliers. */
+    baseChance: number;
+    /** Multiplier when every bed is taken, rising by `crowdingPerHomeless` per person without one. */
+    crowded: number;
+    /** By kinds of food eaten yesterday (0, 1, 2, 3, 4+). */
+    variety: number[];
+    /** Per season. */
+    season: number[];
+    cold: number;
+    days: [number, number];
+    /** Daily chance a sick person dies, untreated and treated by a Healer. */
+    deathChance: number;
+    treatedDeathChance: number;
+    /** A treated patient uses this many herbs a day, or this much coin when there are no herbs. */
+    herbsPerPatient: number;
+    coinPerPatient: number;
+    /** Days of sickness a treated patient recovers per day. */
+    treatedRecovery: number;
+  };
+  events: {
+    /** Daily chance of a new event card when none is waiting and the gap has passed. */
+    dailyChance: number;
+    minGapDays: number;
+    firstDay: number;
+    /** Days before an undecided event picks its safe default. */
+    decideDays: number;
+    list: Record<string, EventDef>;
+    /** What story flags do while set. */
+    flagEffects: Record<string, { sickness?: number; output?: Record<string, number>; unrest?: number }>;
+  };
+  monsters: {
+    densPerRealm: number;
+    kinds: Record<string, DenKind>;
+    /** Den distance from the hut. */
+    minDistance: number;
+    maxDistance: number;
+    /** A villager this close finds a den. */
+    discoverRadius: number;
+    threatPerDay: number;
+    maxThreat: number;
+    /** The first den's first raid, then each other den this many days later. */
+    firstRaidDay: number;
+    staggerDays: number;
+    /** Days between a den's raids: at least this, plus a random 0..raidJitter. */
+    raidEvery: number;
+    raidJitter: number;
+    /** Raid strength = base + threat + days since the village was founded x perVillageDay. */
+    raidBase: number;
+    perVillageDay: number;
+    /** Defence per guard on duty. */
+    guardPower: number;
+    /** Losses by how much the raid beats the defence. */
+    stealPerPoint: number;
+    maxSteal: number;
+    damagePerPoints: number;
+    maxDamage: number;
+    deathPerPoints: number;
+    maxDeaths: number;
+    /** Never more than this share of the village dies in one raid. */
+    maxDeathShare: number;
+    /** With early warning (a Watchtower): deaths and theft are multiplied by this. */
+    warnedLossFactor: number;
+    /** Strength of a den when your guards attack it. */
+    denBase: number;
+    denPerThreat: number;
+    /** After clearing: quiet for this many days, threat back to 0. */
+    quietDays: number;
+    /** Guards hurt (fall sick) per this many points by which an attack on a den fails. */
+    hurtPerPoints: number;
+    /** Villagers within this many tiles of a raid flee home. */
+    fleeRadius: number;
+    /** A damaged building needs this share of its build work to repair. */
+    repairShare: number;
+  };
 }
 
 const b = (d: Partial<BuildingDef> & Pick<BuildingDef, 'name' | 'group' | 'desc' | 'cost' | 'buildDays'>): BuildingDef => ({
@@ -103,6 +310,11 @@ const b = (d: Partial<BuildingDef> & Pick<BuildingDef, 'name' | 'group' | 'desc'
   upkeep: 0,
   needsNearby: null,
   placeable: true,
+  defence: 0,
+  earlyWarning: false,
+  treats: 0,
+  fireRisk: 1,
+  sicknessRisk: 1,
   ...d,
 });
 
@@ -164,6 +376,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     ore: { name: 'Ore', nourishment: 0, spoilPerDay: 0, storage: 'goods', basePrice: 3, color: '#8a6a5a' },
     metal: { name: 'Metal', nourishment: 0, spoilPerDay: 0, storage: 'goods', basePrice: 8, color: '#b8c8d8' },
     tools: { name: 'Tools', nourishment: 0, spoilPerDay: 0, storage: 'goods', basePrice: 15, color: '#d0d0e8' },
+    herbs: { name: 'Herbs', nourishment: 0, spoilPerDay: 0.01, storage: 'goods', basePrice: 2, color: '#6ab86a' },
+    hide: { name: 'Hide', nourishment: 0, spoilPerDay: 0, storage: 'goods', basePrice: 4, color: '#a8784a' },
+    bone: { name: 'Bone', nourishment: 0, spoilPerDay: 0, storage: 'goods', basePrice: 3, color: '#e8e0c8' },
+    essence: { name: 'Essence', nourishment: 0, spoilPerDay: 0, storage: 'goods', basePrice: 12, color: '#b070e0' },
     coin: { name: 'Coin', nourishment: 0, spoilPerDay: 0, storage: 'none', basePrice: 0, color: '#f0d060' },
   },
   jobs: {
@@ -177,10 +393,12 @@ export const DEFAULT_CONFIG: GameConfig = {
     sawing: { name: 'Sawing', group: 'Crafts', help: 'Sawmill workers: wood into planks.', gather: null },
     smelting: { name: 'Smelting', group: 'Crafts', help: 'Smelter workers: ore and wood into metal.', gather: null },
     smithing: { name: 'Smithing', group: 'Crafts', help: 'Smithy workers: metal and wood into tools.', gather: null },
-    build: { name: 'Build', group: 'Other', help: 'Builders for your construction sites, oldest first.', gather: null },
+    healing: { name: 'Healing', group: 'Other', help: 'Healer workers: grow herbs. A built Healer treats the sick (herbs, or coin when there are none).', gather: null },
+    guard: { name: 'Guard', group: 'Other', help: 'Guards stand watch at Watchtowers (or the hut). Each adds defence against monster raids, and they can clear dens.', gather: null, duty: true },
+    build: { name: 'Build', group: 'Other', help: 'Builders for your construction sites, repairs first, then oldest first.', gather: null },
   },
   /** Starting priorities. Jobs with nowhere to work are skipped, so their share goes to the others. */
-  defaultPriorities: { food: 50, fishing: 10, wood: 20, stone: 5, mining: 5, milling: 5, baking: 5, sawing: 5, smelting: 5, smithing: 5, build: 15 },
+  defaultPriorities: { food: 50, fishing: 10, wood: 20, stone: 5, mining: 5, milling: 5, baking: 5, sawing: 5, smelting: 5, smithing: 5, healing: 5, guard: 5, build: 15 },
   buildings: {
     hut: b({ name: 'Hut', group: 'Homes', desc: 'Your first home and the village store.', cost: {}, buildDays: 0, housing: 20, placeable: false }),
     house: b({ name: 'House', group: 'Homes', desc: '+6 housing, so the village can grow.', cost: { wood: 20, stone: 5 }, buildDays: 3, housing: 6 }),
@@ -198,6 +416,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     storehouse: b({ name: 'Storehouse', group: 'Storage & trade', desc: '+150 storage for each material and craft good.', cost: { wood: 25, stone: 10 }, buildDays: 2, storage: { goods: 150 } }),
     granary: b({ name: 'Granary', group: 'Storage & trade', desc: '+300 storage for each kind of food, and food spoils half as fast.', cost: { wood: 15, planks: 15, stone: 10 }, buildDays: 3, storage: { food: 300 }, upkeep: 0.5 }),
     market: b({ name: 'Market', group: 'Storage & trade', desc: 'Buy and sell with travelling traders. Prices move with supply and demand.', cost: { wood: 20, planks: 15, stone: 10 }, buildDays: 3, upkeep: 1 }),
+    healer: b({ name: 'Healer', group: 'Safety', desc: 'Treats up to 6 sick at a time, so far fewer die and they recover faster. Its worker grows herbs.', cost: { wood: 15, planks: 5 }, buildDays: 2, workers: 1, job: 'healing', output: { resource: 'herbs', perDay: 2, season: 'forage' }, treats: 6 }),
+    well: b({ name: 'Well', group: 'Safety', desc: 'Clean water: fires much less likely, a little less sickness.', cost: { stone: 10, wood: 5 }, buildDays: 1, fireRisk: 0.35, sicknessRisk: 0.85 }),
+    watchtower: b({ name: 'Watchtower', group: 'Safety', desc: 'Defence +6 against raids and early warning (fewer caught outside). Posts for 2 guards.', cost: { wood: 20, stone: 5 }, buildDays: 2, workers: 2, job: 'guard', defence: 6, earlyWarning: true }),
   },
   seasons: {
     daysPerSeason: 30,
@@ -255,6 +476,311 @@ export const DEFAULT_CONFIG: GameConfig = {
     maxDistanceFromHut: 16,
     nearbyRadius: 3,
   },
+  policy: {
+    levels: ['Very low', 'Low', 'Normal', 'High', 'Very high'],
+    default: { tax: 2, rations: 2, workHours: 2 },
+    tax: { coinPerVillager: [0, 0.05, 0.1, 0.2, 0.3], unrest: [-6, -3, 0, 12, 28] },
+    rations: { eat: [0.75, 0.9, 1, 1.15, 1.3], unrest: [18, 7, 0, -4, -8], sickness: [1.8, 1.3, 1, 0.85, 0.75] },
+    workHours: { output: [0.75, 0.9, 1, 1.15, 1.3], unrest: [-6, -3, 0, 12, 28], sickness: [0.8, 0.9, 1, 1.4, 1.9] },
+  },
+  unrest: {
+    /** Roadmap default: start at 20. */
+    start: 20,
+    approach: 0.25,
+    base: 8,
+    hunger: 25,
+    lowFood: 6,
+    variety: [10, 6, 2, 0, -3],
+    crowded: 4,
+    perHomeless: 3,
+    cold: 8,
+    debtPerCoin: 0.15,
+    maxDebt: 15,
+    sickness: 30,
+    perDeath: 4,
+    grievanceKeep: 0.92,
+    grievanceMin: -25,
+    grievanceMax: 50,
+    penaltyFrom: 30,
+    maxPenalty: 0.35,
+    strikeAt: 70,
+    strikeShare: [0.25, 0.6],
+    desertAt: 90,
+    desertPer: 5,
+    labels: {
+      base: 'Everyday grumbling',
+      tax: 'Tax rate',
+      rations: 'Rations',
+      workHours: 'Work hours',
+      hunger: 'Hunger',
+      variety: 'Food variety',
+      housing: 'Crowded housing',
+      cold: 'Cold (no firewood)',
+      debt: 'Treasury in debt',
+      sickness: 'Sickness',
+      events: 'Recent events and deaths',
+      flags: 'Ongoing troubles',
+    },
+  },
+  sickness: {
+    baseChance: 0.004,
+    crowded: 1.3,
+    variety: [2, 1.8, 1.3, 1, 0.8],
+    season: [1, 0.8, 1, 2.5],
+    cold: 1.5,
+    days: [3, 6],
+    deathChance: 0.05,
+    treatedDeathChance: 0.008,
+    herbsPerPatient: 0.5,
+    coinPerPatient: 1,
+    treatedRecovery: 2,
+  },
+  events: {
+    dailyChance: 0.2,
+    minGapDays: 4,
+    firstDay: 6,
+    /** Roadmap default: an undecided event takes its mildest option after 3 game days. */
+    decideDays: 3,
+    flagEffects: {
+      quarantine: { sickness: 0.5, unrest: 4 },
+      plague_near: { sickness: 1.8 },
+      storm: { output: { fishing: 0.5, food: 0.8 } },
+      stone_blessing: { unrest: -4 },
+      schism: { unrest: 6 },
+      shrine: { unrest: -3 },
+      blight: { output: { food: 0.7 } },
+    },
+    list: {
+      merchant: {
+        title: 'A wandering merchant',
+        text: 'A merchant with a mule cart stops at the hut. He sells good iron tools and southern spices, and is in no hurry.',
+        weight: 3,
+        trigger: { minDay: 5 },
+        options: [
+          { label: 'Buy 4 tools', result: 'You bought 4 tools from the merchant.', cost: { coin: 40 }, effects: { resources: { tools: 4 } } },
+          { label: 'Buy spices for a feast', result: 'Spiced stew for everyone. Spirits lift.', cost: { coin: 15 }, effects: { unrest: -8 } },
+          { label: 'Send him on his way', result: 'The merchant moved on.', effects: {}, safe: true },
+        ],
+      },
+      plague_rumour: {
+        title: 'Rumour of plague',
+        text: 'Travellers say a coughing sickness is spreading in the next valley. People are frightened.',
+        weight: 2,
+        trigger: { minDay: 12, minPop: 15, notFlags: ['plague_near', 'quarantine'] },
+        options: [
+          { label: 'Close the roads (10 days)', result: 'The roads are closed. Fewer will fall sick, but people chafe at it.', effects: { setFlags: { quarantine: 10 } } },
+          { label: 'Carry on as usual', result: 'Life goes on, and the sickness creeps closer.', effects: { setFlags: { plague_near: 10 }, sicken: 2 } },
+          { label: 'Boil water and wait', result: 'People boil their water and keep apart a little.', effects: { setFlags: { plague_near: 5 }, unrest: 2 }, safe: true },
+        ],
+      },
+      bumper_harvest: {
+        title: 'A bumper harvest',
+        text: 'The fields are heavy with grain this year. There is more than the farmers can carry in.',
+        weight: 3,
+        trigger: { seasons: [2], buildings: ['farm'] },
+        options: [
+          { label: 'Bring it all in', result: 'Extra grain brought into store.', effects: { resources: { grain: 50 } }, safe: true },
+          { label: 'Hold a harvest feast', result: 'A great feast. Everyone is in good spirits.', effects: { resources: { grain: 20 }, unrest: -12 } },
+          { label: 'Sell the surplus to traders', result: 'Traders paid well for the surplus.', effects: { resources: { coin: 40 } } },
+        ],
+      },
+      blight: {
+        title: 'Blight in the fields',
+        text: 'Black spots are spreading across the crops. If it is not stopped, more of the harvest will rot.',
+        weight: 2,
+        trigger: { seasons: [1, 2], buildings: ['farm'], notFlags: ['blight'] },
+        options: [
+          { label: 'Burn the sick fields', result: 'The sick fields were burned. The blight is stopped.', effects: { resources: { grain: -15 } }, safe: true },
+          { label: 'Hope it passes', result: 'The blight spread: farms yield less for 15 days.', effects: { setFlags: { blight: 15 } } },
+          { label: 'Hire a hedge-witch', result: 'The hedge-witch muttered over the fields, and the blight withered.', cost: { coin: 25 }, effects: {} },
+        ],
+      },
+      humming_stone: {
+        title: 'The humming stone',
+        text: 'Quarry workers have broken into a hollow. A pale stone inside hums when you touch it, and nobody wants to work near it.',
+        weight: 2,
+        trigger: { buildings: ['quarry'], once: true, minDay: 10 },
+        options: [
+          { label: 'Dig it out', result: 'The stone was carried to the hut. It still hums at night.', effects: { setFlags: { stone_dug: 0 }, unrest: 3, followUp: { event: 'stone_glows', inDays: 5 } } },
+          { label: 'Sell it to a scholar', result: 'A scholar from the city paid well for the stone and took it away.', effects: { resources: { coin: 30 } } },
+          { label: 'Wall up the hollow', result: 'The hollow was walled up. The quarry goes quiet.', effects: { unrest: -2 }, safe: true },
+        ],
+      },
+      stone_glows: {
+        title: 'The stone glows',
+        text: 'The humming stone has begun to glow. Children say it whispers. Some want it gone; others want to listen.',
+        weight: 1,
+        trigger: { chainOnly: true, flags: ['stone_dug'] },
+        options: [
+          { label: 'Study it', result: 'Your wisest people sit with the stone through the night.', cost: { coin: 10 }, effects: { followUp: { event: 'stone_awakens', inDays: 6 } } },
+          { label: 'Bury it in the forest', result: 'The stone was buried deep in the forest.', effects: { clearFlags: ['stone_dug'], threat: 2 }, safe: true },
+        ],
+      },
+      stone_awakens: {
+        title: 'Something wakes in the stone',
+        text: 'A calm voice speaks from the stone: it was a guardian of this land, and it offers its blessing in return for a home.',
+        weight: 1,
+        trigger: { chainOnly: true, flags: ['stone_dug'] },
+        options: [
+          { label: 'Accept the blessing', result: 'The guardian is pleased. The village feels safer, and the monsters stay back.', effects: { setFlags: { stone_blessing: 0 }, threat: -6, resources: { essence: 5 } }, safe: true },
+          { label: 'Break the stone', result: 'The stone shattered. A shard of pure essence was left behind, and the forest howled.', effects: { clearFlags: ['stone_dug'], resources: { essence: 15 }, threat: 5, unrest: 6 } },
+        ],
+      },
+      bandits: {
+        title: 'Bandits demand tribute',
+        text: 'A band of armed men waits at the edge of the fields. They want coin, or they will take what they like.',
+        weight: 2,
+        trigger: { minDay: 20, minPop: 22 },
+        options: [
+          { label: 'Pay 25 coin', result: 'The bandits took the coin and left.', cost: { coin: 25 }, effects: { unrest: 3 } },
+          { label: 'Refuse: guards to the fields', result: 'The bandits raided the stores. Guards kept the losses down.', effects: { steal: 0.12, unrest: 2 }, safe: true },
+        ],
+      },
+      travelling_healer: {
+        title: 'A travelling healer',
+        text: 'A healer with a bag of roots and bottles offers to see your sick.',
+        weight: 3,
+        trigger: { sick: true },
+        options: [
+          { label: 'Pay her to treat everyone', result: 'The healer treated everyone who was sick.', cost: { coin: 15 }, effects: { cure: 99 } },
+          { label: 'Buy her herbs', result: 'You bought a bag of herbs.', cost: { coin: 10 }, effects: { resources: { herbs: 12 } } },
+          { label: 'Thank her and decline', result: 'The healer went on her way.', effects: {}, safe: true },
+        ],
+      },
+      storehouse_fire: {
+        title: 'Fire!',
+        text: 'Smoke is pouring from a storehouse. Wooden roofs nearby could catch.',
+        weight: 1.5,
+        trigger: { buildings: ['storehouse'], minDay: 15 },
+        weightMods: { perFlammable: 0.08, ifBuilt: { well: 0.35 } },
+        incident: 'fire',
+        options: [
+          { label: 'Bucket line!', result: 'A bucket line saved most of it. Some goods burned and the storehouse needs repair.', effects: { loseShare: { '*goods': 0.08 }, damage: 1, sicken: 1 }, safe: true },
+          { label: 'Pull it down to stop the spread', result: 'The storehouse was pulled down before the fire spread. Much was lost.', effects: { loseShare: { '*goods': 0.2 }, damage: 1 } },
+        ],
+      },
+      village_fire: {
+        title: 'Fire in the village',
+        text: 'A cooking fire got out of hand. Flames are climbing a wooden wall.',
+        weight: 1,
+        trigger: { minDay: 15 },
+        weightMods: { perFlammable: 0.1, ifBuilt: { well: 0.35 } },
+        incident: 'fire',
+        options: [
+          { label: 'Everyone to the buckets', result: 'The fire is out. One building needs repair.', effects: { damage: 1, unrest: 2 }, safe: true },
+          { label: 'Pay neighbours to help', result: 'Neighbours helped put it out fast. Nothing was badly damaged.', cost: { coin: 15 }, effects: {} },
+        ],
+      },
+      storm: {
+        title: 'A storm is coming',
+        text: 'Black clouds over the hills. Fishermen say it will be a bad one.',
+        weight: 2,
+        trigger: { seasons: [1, 2, 3], minDay: 8, notFlags: ['storm'] },
+        incident: 'storm',
+        options: [
+          { label: 'Tie down the roofs', result: 'Roofs held. Fishing and fields are poor for a few days.', cost: { wood: 10 }, effects: { setFlags: { storm: 3 } } },
+          { label: 'Shelter and wait', result: 'The storm tore at a roof. Fishing and fields are poor for a few days.', effects: { setFlags: { storm: 3 }, damage: 1 }, safe: true },
+        ],
+      },
+      festival: {
+        title: 'The people want a festival',
+        text: 'It has been a long season. The villagers ask for a festival with music and food.',
+        weight: 2,
+        trigger: { seasons: [1, 2], minPop: 15, minDay: 20 },
+        options: [
+          { label: 'A grand festival', result: 'A grand festival! People will talk of it for weeks.', cost: { grain: 25, coin: 10 }, effects: { unrest: -18 } },
+          { label: 'A small one', result: 'A modest evening of songs.', cost: { grain: 10 }, effects: { unrest: -7 } },
+          { label: 'No time for that', result: 'No festival this year. People grumble.', effects: { unrest: 5 }, safe: true },
+        ],
+      },
+      pilgrim: {
+        title: 'A pilgrim with a new belief',
+        text: 'A pilgrim preaches of the Lantern, a god who rewards honest work. Some villagers listen closely.',
+        weight: 2,
+        trigger: { minDay: 15, once: true },
+        options: [
+          { label: 'Let her preach', result: 'The Lantern faith spreads. People feel hopeful, for now.', effects: { unrest: -6, setFlags: { new_faith: 0 }, followUp: { event: 'faith_schism', inDays: 20 } } },
+          { label: 'Give her bread and send her on', result: 'The pilgrim moved on.', effects: {}, safe: true },
+          { label: 'Drive her out', result: 'The pilgrim was driven out. Some villagers think that was cruel.', effects: { unrest: 4 } },
+        ],
+      },
+      faith_schism: {
+        title: 'Old ways and new',
+        text: 'Lantern followers and those of the old ways are quarrelling in the fields.',
+        weight: 1,
+        trigger: { chainOnly: true, flags: ['new_faith'] },
+        options: [
+          { label: 'Build a shared shrine', result: 'A shrine for both faiths. The quarrel cools.', cost: { stone: 15, coin: 10 }, effects: { setFlags: { shrine: 0 } } },
+          { label: 'Let them argue it out', result: 'The quarrel drags on for a while.', effects: { setFlags: { schism: 12 } }, safe: true },
+        ],
+      },
+      deserter: {
+        title: 'A deserter asks for shelter',
+        text: 'A soldier who ran from a lord\'s army begs to stay. He is strong and willing to work.',
+        weight: 2,
+        trigger: { minDay: 10, once: true },
+        options: [
+          { label: 'Take him in', result: 'The deserter joined the village.', effects: { villagers: 1, setFlags: { deserter: 0 }, followUp: { event: 'deserter_hunted', inDays: 10 } } },
+          { label: 'Turn him away', result: 'The deserter went on alone.', effects: {}, safe: true },
+        ],
+      },
+      deserter_hunted: {
+        title: 'Soldiers at the gate',
+        text: 'Riders from the lord\'s army are looking for a deserter. They know he is here.',
+        weight: 1,
+        trigger: { chainOnly: true, flags: ['deserter'] },
+        options: [
+          { label: 'Pay them to leave', result: 'The riders took the coin and forgot what they saw.', cost: { coin: 20 }, effects: { clearFlags: ['deserter'] } },
+          { label: 'Hand him over', result: 'The deserter was taken away. People are uneasy.', effects: { villagers: -1, unrest: 4, clearFlags: ['deserter'] }, safe: true },
+        ],
+      },
+      lost_child: {
+        title: 'A child lost in the forest',
+        text: 'A girl went berry-picking and has not come back. It is getting dark.',
+        weight: 2,
+        trigger: { minDay: 8, minPop: 12 },
+        options: [
+          { label: 'Send a search party', result: 'The search party found her by a stream, and some herbs on the way.', effects: { unrest: -4, resources: { herbs: 4 } } },
+          { label: 'Light fires and wait', result: 'She found her own way home at dawn, cold and frightened.', effects: { unrest: 3 }, safe: true },
+        ],
+      },
+    },
+  },
+  monsters: {
+    densPerRealm: 2,
+    kinds: {
+      wolves: { name: 'Wolf den', monsters: 'Dire wolves', terrain: 'forest', drops: { hide: 0.4, bone: 0.2 } },
+      trolls: { name: 'Troll cave', monsters: 'Cave trolls', terrain: 'rock', drops: { bone: 0.4, essence: 0.08 } },
+      drowners: { name: 'Drowner nest', monsters: 'Drowners', terrain: 'shore', drops: { essence: 0.12, hide: 0.2 } },
+    },
+    minDistance: 9,
+    maxDistance: 18,
+    discoverRadius: 6,
+    threatPerDay: 0.12,
+    maxThreat: 30,
+    /** Roadmap default: the first raid around day 25, and weak. */
+    firstRaidDay: 25,
+    staggerDays: 12,
+    raidEvery: 12,
+    raidJitter: 6,
+    raidBase: 3,
+    perVillageDay: 0.03,
+    guardPower: 3,
+    stealPerPoint: 0.02,
+    maxSteal: 0.25,
+    damagePerPoints: 6,
+    maxDamage: 2,
+    deathPerPoints: 6,
+    maxDeaths: 3,
+    maxDeathShare: 0.15,
+    warnedLossFactor: 0.5,
+    denBase: 4,
+    denPerThreat: 1.5,
+    quietDays: 30,
+    hurtPerPoints: 4,
+    fleeRadius: 8,
+    repairShare: 0.5,
+  },
 };
 
 /** A fresh, editable copy of the default config. */
@@ -265,3 +791,9 @@ export function defaultConfig(): GameConfig {
 export const resourceIds = (c: GameConfig): string[] => Object.keys(c.resources);
 export const jobIds = (c: GameConfig): string[] => Object.keys(c.jobs);
 export const edibleIds = (c: GameConfig): string[] => resourceIds(c).filter((r) => c.resources[r]!.nourishment > 0);
+
+/** A building that burns easily: built with more wood than stone. */
+export const isFlammable = (c: GameConfig, type: string): boolean => {
+  const cost = c.buildings[type]?.cost ?? {};
+  return type !== 'hut' && (cost.wood ?? 0) + (cost.planks ?? 0) > (cost.stone ?? 0);
+};

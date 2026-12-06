@@ -55,9 +55,11 @@ export function storedNourishment(world: World, realm: Realm): number {
   return edibleIds(world.config).reduce((s, r) => s + (realm.stock[r] ?? 0) * world.config.resources[r]!.nourishment, 0);
 }
 
-export function dailyFoodNeed(world: World, people: number): number {
+/** Food eaten in a day by this many people, this season (times the rations slider, when given a realm). */
+export function dailyFoodNeed(world: World, people: number, realm?: Realm): number {
   const s = seasonOf(world);
-  return people * world.config.food.eatPerVillagerPerDay * (world.config.seasons.eatMultiplier[s.index] ?? 1);
+  const rations = realm ? (world.config.policy.rations.eat[realm.policy.rations] ?? 1) : 1;
+  return people * world.config.food.eatPerVillagerPerDay * (world.config.seasons.eatMultiplier[s.index] ?? 1) * rations;
 }
 
 /**
@@ -128,7 +130,7 @@ export function toolLifeTicks(world: World): number {
 export function distributeTools(world: World, realm: Realm, people: Villager[]): void {
   if ((realm.stock.tools ?? 0) < 1) return;
   const needy = people
-    .filter((v) => v.tool <= 0 && v.job && v.job.kind !== 'build')
+    .filter((v) => v.tool <= 0 && v.job && v.job.kind !== 'build' && !world.config.jobs[v.job.kind]?.duty)
     .sort((a, b) => (realm.priorities[b.job!.kind] ?? 0) - (realm.priorities[a.job!.kind] ?? 0) || a.id - b.id);
   for (const v of needy) {
     if ((realm.stock.tools ?? 0) < 1) break;
@@ -146,10 +148,13 @@ export function shouldWarn(world: World, realm: Realm, key: string, every: numbe
   return true;
 }
 
-/** End-of-day economy for one realm (before eating). */
-export function economyEndOfDay(world: World, realm: Realm): void {
+/** End-of-day economy for one realm (before eating). Returns whether people went cold. */
+export function economyEndOfDay(world: World, realm: Realm): boolean {
   const cfg = world.config;
   const people = villagersOf(world, realm.id);
+  // Tax (the tax slider): every villager pays a little coin each day.
+  const rate = cfg.policy.tax.coinPerVillager[realm.policy.tax] ?? 0;
+  if (rate > 0) realm.stock.coin = (realm.stock.coin ?? 0) + rate * people.length;
   // Coin upkeep (can go negative: debt slows work, no hard stop).
   const upkeep = dailyUpkeep(world, realm.id);
   if (upkeep > 0) realm.stock.coin = (realm.stock.coin ?? 0) - upkeep;
@@ -163,7 +168,7 @@ export function economyEndOfDay(world: World, realm: Realm): void {
   // Spoilage
   spoil(world, realm);
   // Tools
-  const workers = people.filter((v) => v.job && v.job.kind !== 'build');
+  const workers = people.filter((v) => v.job && v.job.kind !== 'build' && !cfg.jobs[v.job.kind]?.duty);
   const without = workers.filter((v) => v.tool <= 0).length;
   if (without > 0 && (realm.stock.tools ?? 0) < 1 && shouldWarn(world, realm, 'tools', cfg.tools.shortageWarningEveryDays)) {
     log(world, realm.id, 'shortage', `${without} workers have no tools, so they work slower (tools give +${Math.round((cfg.tools.bonus - 1) * 100)}%). A Smithy makes tools from metal and wood, or buy them at a Market.`);
@@ -177,6 +182,7 @@ export function economyEndOfDay(world: World, realm: Realm): void {
       log(world, realm.id, 'blocked', `${cfg.resources[r]!.name} storage is full (${Math.round(cap)}). Extra is wasted and its workers wait. Build ${what} or sell at a Market.`);
     }
   }
+  return cold > 0.01;
 }
 
 /** Start-of-day calendar events for the whole world: new year, harvest hint, new season. */

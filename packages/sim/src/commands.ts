@@ -3,7 +3,10 @@ import { Terrain, type BuildingType, type Command, type CommandResult, type Real
 import { jobIds } from './config';
 import { log } from './log';
 import { distance, hasTerrainNear, inBounds, isShore, terrainAt, tilesWithin } from './map';
+import { chooseEvent } from './events';
 import { trade } from './market';
+import { clearDen } from './monsters';
+import { validPolicy } from './unrest';
 import { addBuilding, getRealm, hutOf, type World } from './world';
 
 const fail = (error: string): CommandResult => ({ ok: false, error });
@@ -24,6 +27,22 @@ export function applyCommand(world: World, command: Command): CommandResult {
       return setPriorities(world, realm, command.priorities);
     case 'Trade': {
       const error = trade(world, realm, command.resource, command.amount);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'SetPolicy': {
+      if (!validPolicy(world, command.policy)) return fail(`Each policy must be a level from 0 to ${world.config.policy.levels.length - 1}.`);
+      const changed = (['tax', 'rations', 'workHours'] as const).filter((k) => realm.policy[k] !== command.policy[k]);
+      realm.policy = { tax: command.policy.tax, rations: command.policy.rations, workHours: command.policy.workHours };
+      const names = { tax: 'Tax rate', rations: 'Rations', workHours: 'Work hours' };
+      for (const k of changed) log(world, realm.id, 'unrest', `${names[k]} set to ${world.config.policy.levels[realm.policy[k]]!.toLowerCase()}.`);
+      return { ok: true };
+    }
+    case 'ChooseEvent': {
+      const error = chooseEvent(world, realm, command.uid, command.option);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'ClearDen': {
+      const error = clearDen(world, realm, command.denId);
       return error ? fail(error) : { ok: true };
     }
     default:

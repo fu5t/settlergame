@@ -3,13 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { addBuilding, applyCommand, buyPrice, findBuildSpot, runTicks, seasonOf, sellPrice, serializeWorld, storageCap, villagersOf, type World } from '../src/index';
 import { eat, spoil } from '../src/economy';
 import { marketEndOfDay } from '../src/market';
-import { newWorld, runDays } from './helpers';
+import { calm, newWorld, runDays } from './helpers';
 
 const DAY = 600;
 
 /** A realm with one finished building of `type` and everyone's priority on its job. */
 function withBuilding(type: string, stock: Record<string, number> = {}) {
   const world = newWorld(42, 1, (c) => {
+    calm(c);
     c.storage.base.food = 5000;
     c.storage.base.goods = 5000;
     c.coin.debtPenaltyPerCoin = 0;

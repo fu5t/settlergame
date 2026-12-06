@@ -2,7 +2,11 @@
 import { assignJobs } from './assign';
 import { calendarStartOfDay, dailyFoodNeed, eat, economyEndOfDay, storedNourishment } from './economy';
 import { log } from './log';
+import { eventsEndOfDay, resolveOverdue } from './events';
 import { marketEndOfDay } from './market';
+import { discoverDens, monstersEndOfDay } from './monsters';
+import { sicknessEndOfDay } from './sickness';
+import { unrestEndOfDay } from './unrest';
 import { updateStatuses } from './status';
 import { updateVillager } from './villager';
 import { housingOf, spawnVillager, villagersOf, type World } from './world';
@@ -11,6 +15,8 @@ export function tick(world: World): void {
   const cfg = world.config;
   if (world.tick % cfg.time.ticksPerDay === 0) calendarStartOfDay(world);
   if (world.tick % cfg.work.reassignEveryTicks === 0) {
+    resolveOverdue(world);
+    discoverDens(world);
     for (const realm of world.realms) {
       assignJobs(world, realm);
       updateStatuses(world, realm);
@@ -31,9 +37,9 @@ function endOfDay(world: World): void {
   // Still "today" for the calendar: the day that just ended.
   world.tick -= 1;
   for (const realm of world.realms) {
-    economyEndOfDay(world, realm);
+    const cold = economyEndOfDay(world, realm);
     const people = villagersOf(world, realm.id);
-    const need = dailyFoodNeed(world, people.length);
+    const need = dailyFoodNeed(world, people.length, realm);
     // Eating, spread over every kind of food in store.
     const { shortfall, variety } = eat(world, realm, need);
     realm.foodVariety = variety;
@@ -41,7 +47,7 @@ function endOfDay(world: World): void {
       realm.daysWithoutFood = 0;
     } else {
       realm.daysWithoutFood += 1;
-      log(world, realm.id, 'starvation', `Not enough food! ${people.length} people needed ${need.toFixed(0)}, ${shortfall.toFixed(0)} short. Day ${realm.daysWithoutFood} without enough food.`);
+      log(world, realm.id, 'starvation', `Not enough food! ${people.length} people needed ${need.toFixed(0)}, ${shortfall < 1 ? shortfall.toFixed(1) : shortfall.toFixed(0)} short. Day ${realm.daysWithoutFood} without enough food.`);
     }
     // Starvation: after the grace period, lose villagers (newest first).
     if (realm.daysWithoutFood > cfg.food.starvationGraceDays) {
@@ -49,10 +55,15 @@ function endOfDay(world: World): void {
       const ids = new Set(dying.map((v) => v.id));
       world.villagers = world.villagers.filter((v) => !ids.has(v.id));
       realm.deaths += dying.length;
+      realm.grievance += cfg.unrest.perDeath * dying.length;
       log(world, realm.id, 'death', `${dying.length === 1 ? 'A villager' : `${dying.length} villagers`} starved to death.`);
     } else if (realm.daysWithoutFood === 0 && need > 0 && storedNourishment(world, realm) < need * cfg.log.lowFoodDays) {
       log(world, realm.id, 'shortage', `Food is running low: about ${(storedNourishment(world, realm) / need).toFixed(1)} days left. Build farms or raise the Farming priority.`);
     }
+    // Sickness, unrest (with strikes and desertion), then events.
+    sicknessEndOfDay(world, realm, cold);
+    unrestEndOfDay(world, realm, cold);
+    eventsEndOfDay(world, realm);
     // Births: while food is plentiful and there is free housing.
     const pop = villagersOf(world, realm.id).length;
     if (storedNourishment(world, realm) > cfg.births.foodPerVillagerRequired * pop && housingOf(world, realm.id) > pop) {
@@ -70,6 +81,7 @@ function endOfDay(world: World): void {
     realm.lastDayChange = change;
     realm.dayStartStock = { ...realm.stock };
   }
+  monstersEndOfDay(world);
   marketEndOfDay(world);
   world.tick += 1;
 }
