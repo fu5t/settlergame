@@ -56,6 +56,23 @@ export function nationMods(world: GrandWorld, nation: Nation): Mods {
   return { total, sources };
 }
 
+const cache = new WeakMap<GrandWorld, { day: number; byNation: Map<number, Mods> }>();
+
+/** nationMods, worked out at most once a day per realm (armies and battles ask often). */
+export function modsToday(world: GrandWorld, nation: Nation): Mods {
+  let c = cache.get(world);
+  if (!c || c.day !== world.day) {
+    c = { day: world.day, byNation: new Map() };
+    cache.set(world, c);
+  }
+  let m = c.byNation.get(nation.id);
+  if (!m) {
+    m = nationMods(world, nation);
+    c.byNation.set(nation.id, m);
+  }
+  return m;
+}
+
 export function mod(m: Mods, key: string): number {
   return m.total[key] ?? 0;
 }

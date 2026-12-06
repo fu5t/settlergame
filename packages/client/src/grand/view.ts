@@ -26,6 +26,7 @@ import {
   hopsFromCapital,
   knowledgeCost,
   lairStrength,
+  gmod,
   nationMods,
   controlOf,
   petitionProblem,
@@ -724,7 +725,25 @@ export class GrandView {
         return `<details class="cat" open><summary>${esc(title)}</summary>${cards}</details>`;
       })
       .join('');
-    return `<section><h3>Troops</h3><div class="muted small">How battles go: shooters do most of the killing on the first two days, then the lines meet. Spare horsemen ride round the flank, where they hurt and frighten more, unless pikes stand in the line. Regiments break when their nerve runs out, and a side whose line breaks runs; the winner's horse cuts down the fleeing. Hills, forests and mountains help the defender.</div></section>${groups}`;
+    let gear = '';
+    if (n) {
+      const m = nationMods(w, n);
+      const pct = (k: string) => Math.round(gmod(m, k) * 100);
+      const rows: [string, string, number][] = [
+        ['melee', 'Weapons (melee damage)', pct('melee')],
+        ['ranged', 'Bows and guns (ranged damage)', pct('ranged')],
+        ['defence', 'Armour (losses taken)', pct('defence')],
+        ['morale', 'Drill and nerve (morale)', pct('morale')],
+        ['enemyMorale', 'Terror (enemy morale)', -pct('enemyMorale')],
+        ['move', 'Marching speed', pct('move')],
+        ['siege', 'Siege craft', pct('siege')],
+        ['recover', 'Recovery after battle', pct('recover')],
+      ];
+      gear = `<section><h3>Gear and drill of ${esc(n.name)}</h3><div class="muted small" style="margin-bottom:4px">From knowledge levels, government and rulers. Hover for where each comes from.</div>${rows
+        .map(([k, label, v]) => `<div class="small" style="display:flex;justify-content:space-between" title="${esc((m.sources[k] ?? []).map(([src, a]) => `${src}: ${a > 0 ? '+' : ''}${Math.round(a * 100)}%`).join('\n') || 'Nothing yet.')}"><span>${label}</span><b class="${v > 0 ? 'up' : v < 0 ? 'bad' : 'muted'}">${v > 0 ? '+' : ''}${v}%</b></div>`)
+        .join('')}</section>`;
+    }
+    return `${gear}<section><h3>Troops</h3><div class="muted small">How battles go: shooters do most of the killing on the first two days, then the lines meet. Spare horsemen ride round the flank, where they hurt and frighten more, unless pikes stand in the line. Regiments break when their nerve runs out, and a side whose line breaks runs; the winner's horse cuts down the fleeing. Hills, forests and mountains help the defender.</div></section>${groups}`;
   }
 
   private youPane(): string {

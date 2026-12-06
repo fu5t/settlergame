@@ -3,6 +3,7 @@
 // gift or an insult fades with time. Computer rulers make friends with those
 // who like them, take rivals among their equals and marry into allied houses.
 import type { GrandResult, GrandWorld, Nation } from '@game/shared';
+import { mod, modsToday } from './mods';
 import { neighboursOf, relationOf } from './nations';
 import { cfgOf, charOf, glog, grandRandom } from './world';
 
@@ -45,6 +46,8 @@ export function baseOpinion(world: GrandWorld, a: Nation, b: Nation): { value: n
   if (atWarWith(world, a.id, b.id)) reasons.push(['At war', -100]);
   const claims = world.provinces.filter((p) => p.owner === a.id && (p.claims.includes(b.id) || p.cores.includes(b.id))).length;
   if (claims) reasons.push(['Claims on our land', -15 * Math.min(3, claims)]);
+  const diplomats = Math.round(mod(modsToday(world, b), 'opinion'));
+  if (diplomats) reasons.push([diplomats > 0 ? 'Their envoys and embassies' : 'Their spies', diplomats]);
   return { value: reasons.reduce((s, [, v]) => s + v, 0), reasons };
 }
 

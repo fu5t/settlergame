@@ -6,6 +6,7 @@ import { fightOut, fightRound, pursue, sideMen, type BattleSide } from './battle
 import type { UnitDef } from './content/units';
 import { alliesOf, atWar, atWarWith } from './diplomacy';
 import { neighboursOf, relationOf } from './nations';
+import { mod, modsToday } from './mods';
 import { cfgOf, charOf, devOf, glog, grandInt, grandRandom } from './world';
 
 // ---- Basics ----
@@ -69,9 +70,19 @@ export function canEnter(world: GrandWorld, nation: number, p: Province): boolea
   return rel.alliance || rel.access;
 }
 
-export function daysToEnter(world: GrandWorld, p: Province): number {
+export function daysToEnter(world: GrandWorld, p: Province, nation?: number): number {
   const cfg = cfgOf(world);
-  return Math.max(2, Math.round(cfg.army.daysPerProvince * (cfg.terrains[p.terrain]?.move ?? 1)));
+  const n = nation === undefined ? undefined : world.nations[nation];
+  const speed = n ? 1 + mod(modsToday(world, n), 'move') : 1;
+  return Math.max(2, Math.round((cfg.army.daysPerProvince * (cfg.terrains[p.terrain]?.move ?? 1)) / speed));
+}
+
+/** The realm's battle modifiers from knowledge and rulers (gear, drill, terror). */
+export function battleMods(world: GrandWorld, nation: number): NonNullable<BattleSide['mods']> {
+  const n = world.nations[nation];
+  if (!n) return {};
+  const m = modsToday(world, n);
+  return { melee: mod(m, 'melee'), ranged: mod(m, 'ranged'), defence: mod(m, 'defence'), morale: mod(m, 'morale'), enemyMorale: mod(m, 'enemyMorale') };
 }
 
 /** Quickest path (by days) for a realm's army; next province first. Empty when there is no way. */
@@ -89,7 +100,7 @@ export function findPath(world: GrandWorld, nation: number, from: number, to: nu
       const q = world.provinces[nb]!;
       if (!canEnter(world, nation, q) && nb !== to) continue;
       if (q.sea) continue;
-      const d = dist.get(cur)! + daysToEnter(world, q);
+      const d = dist.get(cur)! + daysToEnter(world, q, nation);
       if (d < (dist.get(nb) ?? Infinity)) {
         dist.set(nb, d);
         prev.set(nb, cur);
@@ -432,7 +443,7 @@ function battleDay(world: GrandWorld, b: Battle): void {
   const general = (armies: Army[]) => Math.max(0, ...armies.map((a) => charOf(world, a.general)?.mil ?? 0));
   const side = (armies: Army[], defending: boolean): BattleSide => {
     const regs = armies.flatMap((a) => a.regiments);
-    return { regs, mil: general(armies), defending, routed: new Set(regs.filter((r) => r.morale <= 0.01).map((r) => r.id)), lost: 0 };
+    return { regs, mil: general(armies), defending, routed: new Set(regs.filter((r) => r.morale <= 0.01).map((r) => r.id)), lost: 0, mods: armies[0] ? battleMods(world, armies[0].nation) : {} };
   };
   const homeSide = def.length && controllerOf(p) !== null && def.some((a) => a.nation === controllerOf(p));
   const sides: [BattleSide, BattleSide] = [side(att, !homeSide), side(def, !!homeSide)];
@@ -484,7 +495,7 @@ function fightLair(world: GrandWorld, a: Army, p: Province): void {
   const lair = cfg.lairs[p.lair.kind]!;
   const count = Math.max(1, Math.round(p.lair.threat / 3));
   const monsters: Regiment[] = Array.from({ length: count }, (_, i) => ({ id: -1 - i, unit: lair.unit, men: Math.round(300 + p.lair!.threat * 60), morale: 1, xp: 20 }));
-  const mine: BattleSide = { regs: a.regiments, mil: charOf(world, a.general)?.mil ?? 0, defending: false, routed: new Set(a.regiments.filter((r) => r.morale <= 0.01).map((r) => r.id)), lost: 0 };
+  const mine: BattleSide = { regs: a.regiments, mil: charOf(world, a.general)?.mil ?? 0, defending: false, routed: new Set(a.regiments.filter((r) => r.morale <= 0.01).map((r) => r.id)), lost: 0, mods: battleMods(world, a.nation) };
   const them: BattleSide = { regs: monsters, mil: 2, defending: true, routed: new Set(), lost: 0 };
   const n = world.nations[a.nation]!;
   const res = fightOut(cfg, [mine, them], p.terrain, () => grandRandom(world), [n.adjective, lair.monsters]);
@@ -514,10 +525,11 @@ function siegeDay(world: GrandWorld, a: Army): void {
     return;
   }
   if (hostileArmiesAt(world, a.nation, p.id).some((h) => !h.retreating)) return;
-  const fort = p.fort + (world.nations[p.owner ?? -1]?.capital === p.id ? 1 : 0);
+  const owner = p.owner === null ? undefined : world.nations[p.owner];
+  const fort = p.fort + (owner?.capital === p.id ? 1 : 0) + (owner && p.fort > 0 ? Math.floor(mod(modsToday(world, owner), 'fort')) : 0);
   const need = fort > 0 ? cfg.siegeDays + fort * cfg.siegePerFort : Math.round(cfg.siegeDays / 3);
   if (!a.siege || a.siege.province !== p.id) a.siege = { province: p.id, days: need, progress: 0 };
-  a.siege.progress += Math.min(1, a.regiments.length / 3);
+  a.siege.progress += Math.min(1, a.regiments.length / 3) * (1 + mod(modsToday(world, world.nations[a.nation]!), 'siege'));
   if (a.siege.progress < need) return;
   a.siege = null;
   p.controller = reclaim ? null : a.nation;
@@ -542,7 +554,7 @@ export function armiesDay(world: GrandWorld): void {
         a.retreating = false;
         continue;
       }
-      if (a.progress >= daysToEnter(world, next)) {
+      if (a.progress >= daysToEnter(world, next, a.nation)) {
         a.at = next.id;
         a.path.shift();
         a.progress = 0;
@@ -557,7 +569,8 @@ export function armiesDay(world: GrandWorld): void {
       if (!a.retreating && hostileArmiesAt(world, a.nation, a.at).some((h) => !h.retreating)) startBattle(world, a, a.at);
       else siegeDay(world, a);
     }
-    for (const r of a.regiments) r.morale = Math.min(1, r.morale + cfg.army.moraleRecover * 0.25);
+    const recover = 1 + mod(modsToday(world, world.nations[a.nation]!), 'recover');
+    for (const r of a.regiments) r.morale = Math.min(1, r.morale + cfg.army.moraleRecover * 0.25 * recover);
   }
 }
 
@@ -582,9 +595,11 @@ export function warsMonth(world: GrandWorld): void {
   // Attrition: armies bigger than the land can feed lose men.
   for (const a of world.armies) {
     const p = world.provinces[a.at]!;
-    const supply = Math.max(2, Math.round((cfg.terrains[p.terrain]?.supply ?? 1) * (3 + devOf(p) / 3)));
-    if (a.regiments.length > supply) for (const r of a.regiments) r.men = Math.max(0, Math.round(r.men * (1 - cfg.army.attrition * (a.regiments.length / supply))));
-    if (p.owner !== a.nation) for (const r of a.regiments) r.men = Math.max(0, Math.round(r.men * (1 - cfg.army.attrition * 0.5)));
+    const am = modsToday(world, world.nations[a.nation]!);
+    const supply = Math.max(2, Math.round((cfg.terrains[p.terrain]?.supply ?? 1) * (3 + devOf(p) / 3) * (1 + mod(am, 'supply'))));
+    const attr = cfg.army.attrition * Math.max(0, 1 + mod(am, 'attrition'));
+    if (a.regiments.length > supply) for (const r of a.regiments) r.men = Math.max(0, Math.round(r.men * (1 - attr * (a.regiments.length / supply))));
+    if (p.owner !== a.nation) for (const r of a.regiments) r.men = Math.max(0, Math.round(r.men * (1 - attr * 0.5)));
     // Regiments at home slowly refill from manpower.
     const n = world.nations[a.nation]!;
     if (p.owner === a.nation && !a.battle) {

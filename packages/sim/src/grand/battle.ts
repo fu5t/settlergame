@@ -18,6 +18,8 @@ export interface BattleSide {
   routed: Set<number>;
   /** Men lost so far. */
   lost: number;
+  /** Gear and drill from the realm's knowledge: shares added to melee, ranged, defence and morale; enemyMorale (negative) frightens the foe. */
+  mods?: { melee?: number; ranged?: number; defence?: number; morale?: number; enemyMorale?: number };
 }
 
 export interface RoundResult {
@@ -83,7 +85,8 @@ export function fightRound(cfg: GrandConfig, sides: [BattleSide, BattleSide], ro
     const them = forms[b];
     if (!them.front.length && !them.back.length && !them.horse.length) continue;
     const roll = 0.7 + Math.floor(rand() * 6) * 0.1 + sides[a].mil * 0.05;
-    const theirDefence = sides[b].defending ? 1 + (t?.defence ?? 0) : 1;
+    const gear = sides[a].mods ?? {};
+    const theirDefence = (sides[b].defending ? 1 + (t?.defence ?? 0) : 1) * (1 + (sides[b].mods?.defence ?? 0));
     const spread = (targets: Regiment[], dmg: number, moraleExtra: number) => {
       if (!targets.length) return;
       const total = targets.reduce((s, r) => s + r.men, 0) || 1;
@@ -103,13 +106,13 @@ export function fightRound(cfg: GrandConfig, sides: [BattleSide, BattleSide], ro
       if (u.role === 'mage') mages++;
     }
     for (const r of me.front) ranged += strength(r) * unitOf(cfg, r).ranged * 0.3;
-    spread(them.front.length ? them.front : them.back.length ? them.back : them.horse, ranged * roll, volley ? 0.02 : 0);
+    spread(them.front.length ? them.front : them.back.length ? them.back : them.horse, ranged * roll * (1 + (gear.ranged ?? 0)), volley ? 0.02 : 0);
     if (round === 0 && mages && rand() < 0.7) story.push(`The ${names[a]} battle mages open with fire and lightning.`);
     else if (round === 0 && me.back.length >= 2) story.push(`${names[a]} arrows darken the sky.`);
     // The lines meet.
     let melee = 0;
     for (const r of me.front) melee += strength(r) * unitOf(cfg, r).melee * (volley ? 0.35 : 1);
-    spread(them.front.length ? them.front : them.back.length ? them.back : them.horse, melee * roll, volley ? 0 : 0.01);
+    spread(them.front.length ? them.front : them.back.length ? them.back : them.horse, melee * roll * (1 + (gear.melee ?? 0)), volley ? 0 : 0.01);
     // Horse against horse first; any spare horsemen ride round the flank.
     const myHorse = me.horse.reduce((s, r) => s + strength(r), 0);
     const theirHorse = them.horse.reduce((s, r) => s + strength(r), 0);
@@ -118,7 +121,7 @@ export function fightRound(cfg: GrandConfig, sides: [BattleSide, BattleSide], ro
       let flank = 0;
       for (const r of me.horse) {
         const u = unitOf(cfg, r);
-        cav += strength(r) * u.melee;
+        cav += strength(r) * u.melee * (1 + (gear.melee ?? 0));
         flank += u.flank;
       }
       flank /= me.horse.length;
@@ -151,7 +154,8 @@ export function fightRound(cfg: GrandConfig, sides: [BattleSide, BattleSide], ro
       const share = r.men > 0 ? killed / r.men : 1;
       r.men -= killed;
       side.lost += killed;
-      r.morale -= ((share * cfg.army.moraleLoss + h.morale + 0.015) * steady) / u.morale;
+      const fear = 1 - (sides[1 - s]!.mods?.enemyMorale ?? 0);
+      r.morale -= ((share * cfg.army.moraleLoss + h.morale + 0.015) * steady * fear) / (u.morale * (1 + (side.mods?.morale ?? 0)));
       if (r.morale <= 0 || r.men < 50) {
         r.morale = Math.max(0, r.morale);
         side.routed.add(r.id);

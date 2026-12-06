@@ -140,3 +140,18 @@ describe('events', () => {
     expect(w.scheduled.length + w.log.length).toBeGreaterThan(0);
   });
 });
+
+describe('gear', () => {
+  it('better weapons and drill win battles between equal armies', () => {
+    let seed = 5;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let wins = 0;
+    for (let t = 0; t < 120; t++) {
+      const mk = (s: number) => [...rep('footmen', 6), ...rep('archers', 3), 'riders'].map((unit, i) => ({ id: s + i, unit, men: 1000, morale: 1, xp: 0 }));
+      const A: BattleSide = { regs: mk(0), mil: 2, defending: false, routed: new Set(), lost: 0, mods: { melee: 0.2, morale: 0.2, defence: 0.1 } };
+      const B: BattleSide = { regs: mk(100), mil: 2, defending: false, routed: new Set(), lost: 0 };
+      if (fightOut(cfg, [A, B], 'plains', rand, ['A', 'B']).winner === 0) wins++;
+    }
+    expect(wins / 120).toBeGreaterThan(0.75);
+  });
+});
