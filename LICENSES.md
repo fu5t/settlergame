@@ -1,0 +1,14 @@
+# Art and asset licences
+
+Every picture in the game must be either our own or from a pack whose licence
+allows use in this game. List each one here before it goes in.
+
+| What | Where in the code | Source | Licence |
+|---|---|---|---|
+| World map sprites (castle, beasts, crystal, soldier, swords, house) | packages/client/src/grand/sprites.ts | Drawn for this game as text grids | Our own |
+| Map painting (terrain relief, borders, stripes) | packages/client/src/grand/map.ts | Generated in code | Our own |
+| Village view tiles and people | packages/client/src (canvas drawing) | Generated in code | Our own |
+
+Not yet added (needs the owner's go-ahead to download): the Tiny Swords pack
+(Pixel Frog, free licence) named in ART_DIRECTION.md. When added, record its
+licence text and the files used here.

@@ -33,6 +33,7 @@ import {
   rankTier,
   type GrandConfig,
 } from '@game/sim';
+import { drawSprite, LAIR_SPRITE } from './sprites';
 import { MAP_MODES, nationLabels, paintHighlight, paintMap, provinceAt, RACE_COLORS, S, shortName, type MapCamera, type MapMode } from './map';
 
 type GTab = 'you' | 'realm' | 'province' | 'learn' | 'army' | 'world';
@@ -123,7 +124,7 @@ export class GrandView {
     let html = '';
     switch (this.mode) {
       case 'political':
-        html = sw('#f0d060', 'Capital', 'sq') + sw('#c03a2a', 'Monster lair', 'tri') + sw('#a080ff', 'Place of power', 'dia') + sw('#5a5a5a', 'Wild land') + sw('#fff', 'Your village', 'ring');
+        html = sw('#a49e90', 'Capital (castle)', 'sq') + sw('#f2eee2', 'Monster lair (beast)', 'sq') + sw('#a080ff', 'Place of power (crystal)', 'dia') + sw('#5a5a5a', 'Wild land') + sw('#c8402c', 'Your village (house)', 'sq');
         break;
       case 'terrain':
         html = [...present((p) => p.terrain)].map((t) => sw(cfg.terrains[t]?.color ?? '#888', cfg.terrains[t]?.name ?? t)).join('');
@@ -320,53 +321,20 @@ export class GrandView {
         g.fillText(p.name, x, y);
       }
     }
-    // Markers: capitals, places of power, lairs, your village.
+    // Markers: capitals, places of power, lairs, your village, as little pixel sprites.
     const m = Math.max(4, Math.round(z * 0.9));
+    const sc = z < 4 ? 1 : z < 10 ? 2 : 3;
     for (const n of world.nations) {
       if (!n.alive) continue;
       const p = world.provinces[n.capital]!;
-      const x = Math.round(sx(p.cx) - m / 2);
-      const y = Math.round(sy(p.cy) - m / 2);
-      g.fillStyle = '#1a140a';
-      g.fillRect(x - 1, y - 1, m + 2, m + 2);
-      g.fillStyle = '#e8c252';
-      g.fillRect(x, y, m, m);
-      g.fillStyle = '#fff3c0';
-      g.fillRect(x + 1, y + 1, Math.max(1, m / 3), Math.max(1, m / 3));
+      drawSprite(g, 'castle', sx(p.cx), sy(p.cy), sc, n.color);
     }
     for (const p of world.provinces) {
-      if (p.site) {
-        const x = sx(p.cx) + m;
-        const y = sy(p.cy) - m;
-        g.fillStyle = this.cfg.schools[this.cfg.wonders[p.site]?.school ?? '']?.color ?? '#b07cff';
-        g.beginPath();
-        g.moveTo(x, y - m * 0.7);
-        g.lineTo(x + m * 0.5, y);
-        g.lineTo(x, y + m * 0.7);
-        g.lineTo(x - m * 0.5, y);
-        g.closePath();
-        g.fill();
-        g.strokeStyle = '#120a1a';
-        g.lineWidth = 1;
-        g.stroke();
-      }
+      if (p.site) drawSprite(g, 'crystal', sx(p.cx) + 6 * sc, sy(p.cy) - 4 * sc, sc, this.cfg.schools[this.cfg.wonders[p.site]?.school ?? '']?.color ?? '#b07cff');
       if (p.lair) {
-        const x = sx(p.cx);
-        const y = sy(p.cy);
-        const r = m * (0.7 + Math.min(1, p.lair.threat / 10) * 0.6);
-        g.fillStyle = '#e06a5a';
-        g.strokeStyle = '#2a0c08';
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.moveTo(x, y - r);
-        g.lineTo(x + r, y + r * 0.8);
-        g.lineTo(x - r, y + r * 0.8);
-        g.closePath();
-        g.fill();
-        g.stroke();
-        g.fillStyle = '#2a0c08';
-        g.fillRect(Math.round(x - 1), Math.round(y - r * 0.4), 2, Math.max(2, r * 0.6));
-        g.fillRect(Math.round(x - 1), Math.round(y + r * 0.35), 2, 2);
+        // Bigger threat, bigger beast.
+        const big = p.lair.threat >= 8 && sc < 3 ? sc + 1 : sc;
+        drawSprite(g, LAIR_SPRITE[p.lair.kind] ?? 'skull', sx(p.cx), sy(p.cy), big);
       }
     }
     this.drawArmies(g, sx, sy, m, now);
@@ -381,10 +349,9 @@ export class GrandView {
       g.beginPath();
       g.arc(x, y, m * 1.4 * pulse, 0, Math.PI * 2);
       g.stroke();
-      g.fillStyle = '#ffffff';
-      g.beginPath();
-      g.arc(x, y, Math.max(3, m * 0.45), 0, Math.PI * 2);
-      g.fill();
+      // Your village: a little house (beside the castle if you share the province with the capital).
+      const isCap = world.nations.some((o) => o.alive && o.capital === p.id);
+      drawSprite(g, 'house', x + (isCap ? 8 * sc : 0), y + (isCap ? 3 * sc : 0), sc);
       g.font = `bold 12px ui-monospace, Menlo, Consolas, monospace`;
       g.textAlign = 'center';
       g.textBaseline = 'bottom';
@@ -458,9 +425,10 @@ export class GrandView {
       g.lineWidth = 3;
       g.strokeText(label, px + bw / 2, py + bh / 2 + 1);
       g.fillText(label, px + bw / 2, py + bh / 2 + 1);
-      // A little pole down to the province.
+      // A little pole down to a soldier in the realm's colours.
       g.fillStyle = '#120e0a';
       g.fillRect(Math.round(sx(x)) - 1, py + bh, 2, Math.max(2, m * 2.2 - k * (bh + 2)));
+      if (k === 0) drawSprite(g, 'soldier', sx(x), sy(y) - 2, z < 4 ? 1 : 2, n.color);
       if (a.siege) {
         const t = a.siege.progress / Math.max(1, a.siege.days);
         g.strokeStyle = '#e8c252';
@@ -470,23 +438,11 @@ export class GrandView {
         g.stroke();
       }
     }
-    // Battles: crossed swords that flash.
+    // Battles: crossed swords that bob.
+    const bsc = z < 4 ? 2 : 3;
     for (const b of w.battles) {
       const p = w.provinces[b.province]!;
-      const x = sx(p.cx);
-      const y = sy(p.cy);
-      const r = Math.max(6, z * 1.1) * (1 + Math.sin(now / 150) * 0.1);
-      g.lineWidth = 3;
-      g.strokeStyle = '#2a0c08';
-      g.beginPath();
-      g.moveTo(x - r, y - r);
-      g.lineTo(x + r, y + r);
-      g.moveTo(x + r, y - r);
-      g.lineTo(x - r, y + r);
-      g.stroke();
-      g.lineWidth = 1.5;
-      g.strokeStyle = '#ffd7a0';
-      g.stroke();
+      drawSprite(g, 'swords', sx(p.cx), sy(p.cy) - Math.round(Math.sin(now / 150) * 2), bsc);
     }
   }
 
@@ -665,7 +621,7 @@ export class GrandView {
     const pOk = me.prestige >= r.prestige;
     const fOk = me.favour >= r.favour;
     const pct = Math.round(100 * Math.min(1, (Math.min(1, me.prestige / Math.max(1, r.prestige)) + Math.min(1, Math.max(0, me.favour) / Math.max(1, r.favour))) / 2));
-    return `<span class="nextrank" title="Next rank: ${esc(r.name)}. Needs prestige ${r.prestige} and favour ${r.favour}, then petition the crown (You tab).">Next: ${esc(r.name)} <span class="minibar"><i style="width:${pct}%"></i></span> <span class="${pOk ? 'good' : 'muted'}">${Math.floor(me.prestige)}/${r.prestige}P</span> <span class="${fOk ? 'good' : 'muted'}">${Math.floor(me.favour)}/${r.favour}F</span></span>`;
+    return `<span class="nextrank" title="Next rank: ${esc(r.name)}. Needs prestige ${r.prestige} and favour ${r.favour}, then petition the crown (You tab).">▲ ${esc(r.name)} <span class="minibar"><i style="width:${pct}%"></i></span> <span class="${pOk ? 'good' : 'muted'}">${Math.floor(me.prestige)}/${r.prestige}P</span> <span class="${fOk ? 'good' : 'muted'}">${Math.floor(me.favour)}/${r.favour}F</span></span>`;
   }
 
   private renderPanel(): void {
