@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, dayNumber, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, type GameConfig, type World } from '@game/sim';
+import { addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -60,7 +60,11 @@ export class GameHost {
       this.players = init.save.players;
       this.speed = init.save.speed;
       this.hostPlayerId = init.save.hostPlayerId;
-      this.grand = init.save.grand ? restoreGrand(JSON.stringify(init.save.grand)) : createGrandWorld(this.world.seed, defaultGrandConfig());
+      if (init.save.grand) this.grand = restoreGrand(JSON.stringify(init.save.grand));
+      else {
+        this.grand = createGrandWorld(this.world.seed, defaultGrandConfig());
+        this.grand.villageTick0 = this.world.tick;
+      }
     } else {
       this.grand = createGrandWorld(init.seed, defaultGrandConfig());
       this.world = createWorld(init.seed, init.config);
@@ -97,10 +101,11 @@ export class GameHost {
 
   /** The grand campaign without its fixed parts (map, config). */
   grandState(): GrandState {
-    const { map: _map, config: _config, ...rest } = this.grand;
+    const { map: _map, config: _config, log, ...rest } = this.grand;
     void _map;
     void _config;
-    return rest;
+    // Only recent news: the full log stays in the save.
+    return { ...rest, log: log.slice(-200) };
   }
 
   characterOf(playerId: string): number | null {
@@ -179,12 +184,20 @@ export class GameHost {
         }
       }
       tick(this.world);
-      if (dayNumber(this.world) > this.grand.day) {
-        this.syncVillages();
-        grandTick(this.grand);
-      }
+      this.grandCatchUp();
     }
     return ticks;
+  }
+
+  /** The world map's calendar runs several days for every village day (GrandConfig.time). */
+  private grandCatchUp(): void {
+    const perDay = (this.grand.config as GrandConfig).time.daysPerVillageDay;
+    const target = Math.floor(((this.world.tick - this.grand.villageTick0) * perDay) / this.world.config.time.ticksPerDay);
+    // Catch up a little at a time so one slow moment never freezes the game.
+    for (let i = 0; i < 20 && this.grand.day < target; i++) {
+      if (i === 0) this.syncVillages();
+      grandTick(this.grand);
+    }
   }
 
   private applyQueue(): void {

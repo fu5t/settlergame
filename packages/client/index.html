@@ -147,6 +147,51 @@
       #join-peoples { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
       #join-peoples button { padding: 6px 2px; font-size: 11px; }
       #join-people-desc { min-height: 4.2em; font-size: 12px; }
+      /* World map */
+      #grand { grid-row: 2 / 4; grid-column: 1 / 4; display: grid; grid-template-columns: 1fr 52px 340px; min-height: 0; }
+      body.grand #view, body.grand #tabs, body.grand #panel, body.grand #selbar { display: none; }
+      #gview { position: relative; overflow: hidden; background: #0b1622; }
+      #gmap { cursor: grab; }
+      #ghud { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: rgba(20, 22, 27, 0.88); border: 1px solid var(--line); padding: 5px 10px; font-size: 12px; pointer-events: auto; }
+      #ghud button { padding: 2px 8px; font-size: 11px; }
+      #ghud button[data-act='village'] { margin-left: auto; border-color: var(--accent); }
+      #gmodes { position: absolute; bottom: 8px; left: 8px; display: flex; gap: 2px; background: rgba(20, 22, 27, 0.88); padding: 3px; border: 1px solid var(--line); }
+      #gmodes button { padding: 3px 8px; font-size: 11px; }
+      #gtoasts { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+      #gtabs { background: var(--panel-2); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
+      #gtabs button { border: none; background: none; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted); border-left: 3px solid transparent; }
+      #gtabs button .ic { font-size: 18px; line-height: 18px; color: var(--text); }
+      #gtabs button.on { border-left-color: var(--accent); color: var(--accent); background: var(--panel); }
+      #gpanel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+      #gpanel a { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
+      #gtip { position: fixed; z-index: 5; background: var(--panel); border: 1px solid var(--line); padding: 6px 9px; max-width: 300px; pointer-events: none; font-size: 12px; line-height: 1.45; }
+      .gchar { padding: 4px 0; border-bottom: 1px solid #262a35; }
+      .gcard { border: 1px solid var(--line); padding: 6px; margin-bottom: 6px; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+      .gcard.danger { border-color: var(--bad); }
+      .gcard .bar, .gcard .pbar { align-self: stretch; }
+      .rung { border-left: 3px solid var(--line); padding: 3px 0 6px 8px; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+      .rung.here { border-left-color: var(--accent); }
+      .rung.here b { color: var(--accent); }
+      .rung.past { opacity: 0.6; }
+      .row-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+      .row-btns button { padding: 3px 6px; font-size: 11px; }
+      .gstats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; }
+      .gstat { display: flex; justify-content: space-between; border: 1px solid var(--line); padding: 3px 6px; font-size: 12px; cursor: help; }
+      .gval { margin-bottom: 6px; cursor: help; }
+      .gval .ends { display: flex; justify-content: space-between; }
+      .pbar { position: relative; height: 6px; background: #000; margin: 3px 0; }
+      .pbar i { position: absolute; top: 0; bottom: 0; }
+      .pbar i.mid { width: 1px; background: var(--muted); }
+      .kfield { margin-bottom: 8px; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+      .kfield .bar { align-self: stretch; }
+      .kfield button { padding: 2px 6px; font-size: 10px; }
+      .nrow { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 6px; align-items: center; padding: 3px 2px; cursor: pointer; font-size: 12px; }
+      .nrow:hover { background: var(--panel-2); }
+      .nrow.mine { outline: 1px solid var(--accent); }
+      #glog div { padding: 3px 0; border-bottom: 1px solid #262a35; font-size: 12px; display: flex; gap: 6px; align-items: flex-start; }
+      #glog .d { color: var(--muted); white-space: nowrap; }
+      #glog .m { flex: 1; }
+      #glog button { padding: 0 5px; font-size: 10px; }
       .hidden { display: none !important; }
     </style>
   </head>
@@ -177,6 +222,7 @@
         <button id="more-goods" class="small" title="All goods, storage and prices (Economy tab, E)">All goods ▸</button>
         <span class="stat small" id="warn"></span>
         <span class="spacer"></span>
+        <button id="to-map" title="The world map: the realm your village belongs to, and your climb to power (M)">World map (M)</button>
         <span class="stat" id="speed"><span class="muted">Speed</span> <span id="speed-label">1x</span></span>
       </div>
       <div id="view">
@@ -234,6 +280,12 @@
         </div>
       </div>
       <div id="selbar"></div>
+      <div id="grand" class="hidden">
+        <div id="gview"><canvas id="gmap"></canvas><div id="ghud"></div><div id="gmodes"></div><div id="gtoasts"></div></div>
+        <div id="gtabs"></div>
+        <div id="gpanel"></div>
+        <div id="gtip" class="hidden"></div>
+      </div>
     </div>
     <div id="modal" class="hidden"></div>
     <script type="module" src="/src/main.ts"></script>

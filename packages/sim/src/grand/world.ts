@@ -76,6 +76,7 @@ export function createGrandWorld(seed: number, config: GrandConfig): GrandWorld 
     rng: (seed * 2654435761) | 0,
     day: 0,
     startYear: config.nations.startYear,
+    villageTick0: 0,
     nextId: 1,
     map,
     provinces,
@@ -100,6 +101,7 @@ export function serializeGrand(world: GrandWorld): string {
 export function restoreGrand(json: string): GrandWorld {
   const world = JSON.parse(json) as GrandWorld;
   if (world.kind !== 'grand') throw new Error('Not a grand campaign save.');
+  world.villageTick0 ??= 0;
   if (world.version !== GRAND_VERSION) throw new Error(`Grand save version ${world.version} is not supported (expected ${GRAND_VERSION}).`);
   return world;
 }

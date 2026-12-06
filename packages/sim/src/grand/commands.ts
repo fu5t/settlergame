@@ -22,6 +22,21 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       c.tribute = cmd.pay;
       if (c.nation !== null) glog(world, c.nation, 'player', `${c.name} ${cmd.pay ? 'pays tribute to the crown again' : 'withholds tribute from the crown'}.`);
       return { ok: true, message: cmd.pay ? 'You pay tribute: the crown\'s favour grows.' : 'You keep your gold: the crown\'s favour falls each month.' };
+    case 'Gift': {
+      const gold = Math.floor(Number(cmd.gold));
+      if (!(gold >= 5)) return { ok: false, error: 'Give at least 5 gold.' };
+      if (c.gold < gold) return { ok: false, error: `You only have ${Math.floor(c.gold)} gold.` };
+      if (c.nation === null || world.nations[c.nation]!.ruler === c.id) return { ok: false, error: 'There is nobody above you to give gifts to.' };
+      const n = world.nations[c.nation]!;
+      c.gold -= gold;
+      n.treasury += gold;
+      // Gifts help less the more the crown already likes you.
+      const gain = (gold * cfg.player.giftFavour) * (c.favour > 30 ? 0.5 : 1);
+      c.favour = Math.min(100, c.favour + gain);
+      c.prestige += gold * 0.05;
+      glog(world, n.id, 'player', `${c.name} sends a gift of ${gold} gold to the crown.`);
+      return { ok: true, message: `The crown thanks you: +${gain.toFixed(1)} favour.` };
+    }
     case 'ClearLair':
       return clearLair(world, c, cmd.province);
     case 'StartFaction':

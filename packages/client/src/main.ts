@@ -35,6 +35,7 @@ import {
 import { connectLocal, connectWebSocket, resetLocal, type Connection } from './connection';
 import { along, drawWorld, setPeopleLooks, paintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
 import { SpeedControl } from './speed';
+import { GrandView } from './grand/view';
 import { applyStep, buildCategories, costText as retrainText, lockedCount, openJobs, peopleTraits, TAB_INFO, tabForLog, TABS, type Tab } from './ui';
 
 declare const __STANDALONE__: boolean;
@@ -45,6 +46,19 @@ const canvas = $<HTMLCanvasElement>('game');
 const ctx = canvas.getContext('2d')!;
 
 const speed = new SpeedControl();
+const conn: Connection = standalone ? connectLocal() : connectWebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+const grandView = new GrandView({
+  send: (id, cmd) => conn.send({ t: 'gcmd', id, cmd }),
+  toVillage: () => toggleMap(false),
+});
+/** Switch between the village and the world map (M). */
+function toggleMap(show = !grandView.visible) {
+  if (show) grandView.show();
+  else {
+    grandView.hide();
+    window.dispatchEvent(new Event('resize'));
+  }
+}
 // ---- State ----
 let welcome: Welcome | null = null;
 let config: GameConfig | null = null;
@@ -81,7 +95,6 @@ const store = (() => {
   }
 })();
 
-const conn: Connection = standalone ? connectLocal() : connectWebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
 
 // ---- Joining ----
 const joinStatus = $('join-status');
@@ -141,6 +154,14 @@ conn.onMessage((msg: ServerMessage) => {
       seenLogId = Math.max(-1, ...msg.snapshot.log.map((e) => e.id));
       setSnapshot(msg.snapshot);
       centerOnHut();
+      grandView.setWorld(msg.grand, msg.playerId);
+      $('to-map').onclick = () => toggleMap(true);
+      break;
+    case 'gstate':
+      grandView.setState(msg.state);
+      break;
+    case 'gresult':
+      grandView.onResult(msg.ok, msg.error, msg.message);
       break;
     case 'state':
       setSnapshot(msg.snapshot);
@@ -1163,6 +1184,17 @@ function setSpeed(s: number) {
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || !welcome) return;
   const k = e.key.toLowerCase();
+  if (k === 'm' && !e.ctrlKey && !e.metaKey) return toggleMap();
+  if (grandView.visible) {
+    if (e.key === ' ') {
+      e.preventDefault();
+      const now = speed.displayed();
+      if (now > 0) lastSpeed = now;
+      setSpeed(now > 0 ? 0 : lastSpeed);
+    } else if (k === '1' || k === '2' || k === '3') setSpeed({ '1': 1, '2': 2, '3': 4 }[k]);
+    else if (grandView.key(e)) e.preventDefault();
+    return;
+  }
   keys.add(k);
   if (e.key === 'Escape') {
     placing = null;
@@ -1191,6 +1223,11 @@ let lastFrame = performance.now();
 function frame(now: number) {
   const dt = (now - lastFrame) / 1000;
   lastFrame = now;
+  if (grandView.visible) {
+    grandView.frame(now);
+    requestAnimationFrame(frame);
+    return;
+  }
   const pan = (600 * dt) / cam.zoom;
   if (keys.has('arrowleft')) cam.x -= pan;
   if (keys.has('arrowright')) cam.x += pan;

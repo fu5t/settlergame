@@ -1,0 +1,794 @@
+// The world map screen: the continent, its realms, and you (a village leader
+// inside one of them). Everything here is display plus requests to the server.
+import type { Character, GrandCommand, GrandState, GrandWorld, Nation, Province } from '@game/shared';
+import {
+  ageOf,
+  buildCost,
+  buildProblem,
+  calendar,
+  crownStrength,
+  decisionCooldown,
+  decisionProblem,
+  developCost,
+  devOf,
+  factionPower,
+  hopsFromCapital,
+  knowledgeCost,
+  lairStrength,
+  nationMods,
+  controlOf,
+  petitionProblem,
+  rankTier,
+  type GrandConfig,
+} from '@game/sim';
+import { MAP_MODES, nationLabels, paintHighlight, paintMap, provinceAt, RACE_COLORS, S, type MapCamera, type MapMode } from './map';
+
+type GTab = 'you' | 'realm' | 'province' | 'world';
+
+const TABS: { id: GTab; icon: string; name: string; key: string }[] = [
+  { id: 'you', icon: '☗', name: 'You', key: 'Y' },
+  { id: 'realm', icon: '♛', name: 'Realm', key: 'R' },
+  { id: 'province', icon: '⌖', name: 'Place', key: 'I' },
+  { id: 'world', icon: '◎', name: 'World', key: 'W' },
+];
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const num = (n: number) => (Math.abs(n) >= 100 ? Math.round(n).toString() : (Math.round(n * 10) / 10).toString());
+const signed = (n: number) => (n > 0 ? '+' : '') + num(n);
+const SKILLS: [keyof Character & ('adm' | 'dip' | 'mil' | 'mag'), string][] = [
+  ['adm', 'Rule'],
+  ['dip', 'Talk'],
+  ['mil', 'War'],
+  ['mag', 'Magic'],
+];
+
+export interface GrandViewHost {
+  send(id: number, cmd: GrandCommand): void;
+  /** Leave the map and go back to the village. */
+  toVillage(): void;
+}
+
+export class GrandView {
+  world: GrandWorld | null = null;
+  cfg: GrandConfig | null = null;
+  playerId = '';
+  visible = false;
+  private mode: MapMode = 'political';
+  private base: HTMLCanvasElement | null = null;
+  private baseKey = '';
+  private highlight: { id: number; img: HTMLCanvasElement } | null = null;
+  private labels: ReturnType<typeof nationLabels> = [];
+  private cam: MapCamera = { x: 0, y: 0, zoom: 6 };
+  private selected: number | null = null;
+  private tab: GTab = 'you';
+  private nextId = 1;
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private panel: HTMLElement;
+  private tip: HTMLElement;
+  private drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
+  private hover: { x: number; y: number } | null = null;
+  private panelDirty = true;
+
+  constructor(private host: GrandViewHost) {
+    this.canvas = document.getElementById('gmap') as HTMLCanvasElement;
+    this.ctx = this.canvas.getContext('2d')!;
+    this.panel = document.getElementById('gpanel')!;
+    this.tip = document.getElementById('gtip')!;
+    this.wire();
+  }
+
+  // ---- Data ----
+
+  setWorld(world: GrandWorld, playerId: string): void {
+    this.world = world;
+    this.cfg = world.config as GrandConfig;
+    this.playerId = playerId;
+    this.baseKey = '';
+    const me = this.me();
+    const home = me?.village ? world.provinces[me.village.province] : undefined;
+    if (home) {
+      this.selected = home.id;
+      this.centerOn(home.cx, home.cy);
+    }
+    this.renderTabs();
+    this.panelDirty = true;
+  }
+
+  setState(state: GrandState): void {
+    if (!this.world) return;
+    Object.assign(this.world, state);
+    this.panelDirty = true;
+  }
+
+  me(): Character | undefined {
+    return this.world?.characters.find((c) => c.player === this.playerId && c.alive);
+  }
+
+  myNation(): Nation | undefined {
+    const c = this.me();
+    return c && c.nation !== null ? this.world!.nations[c.nation] : undefined;
+  }
+
+  private command(cmd: Omit<GrandCommand, 'actor'> & { type: GrandCommand['type'] }): void {
+    this.host.send(this.nextId++, { ...cmd, actor: '' } as GrandCommand);
+  }
+
+  onResult(ok: boolean, error?: string, message?: string): void {
+    this.toast(ok ? message ?? 'Done.' : error ?? 'That did not work.', ok);
+    this.panelDirty = true;
+  }
+
+  toast(text: string, ok = false): void {
+    const box = document.getElementById('gtoasts')!;
+    const el = document.createElement('div');
+    el.className = 'toast' + (ok ? ' ok' : '');
+    el.textContent = text;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 4500);
+  }
+
+  // ---- Showing ----
+
+  show(): void {
+    this.visible = true;
+    document.body.classList.add('grand');
+    document.getElementById('grand')!.classList.remove('hidden');
+    this.panelDirty = true;
+  }
+
+  hide(): void {
+    this.visible = false;
+    document.body.classList.remove('grand');
+    document.getElementById('grand')!.classList.add('hidden');
+    this.tip.classList.add('hidden');
+  }
+
+  private centerOn(cx: number, cy: number): void {
+    const w = this.canvas.clientWidth || 800;
+    const h = this.canvas.clientHeight || 600;
+    this.cam.x = cx - w / this.cam.zoom / 2;
+    this.cam.y = cy - h / this.cam.zoom / 2;
+  }
+
+  select(id: number | null, focus = false): void {
+    this.selected = id;
+    if (id !== null) {
+      this.setTab('province');
+      if (focus) {
+        const p = this.world!.provinces[id]!;
+        this.centerOn(p.cx, p.cy);
+      }
+    }
+    this.panelDirty = true;
+  }
+
+  setTab(tab: GTab): void {
+    this.tab = tab;
+    this.renderTabs();
+    this.panelDirty = true;
+  }
+
+  /** Keys while the map is open. Returns true when handled. */
+  key(e: KeyboardEvent): boolean {
+    const k = e.key.toLowerCase();
+    const step = 40 / this.cam.zoom;
+    if (k === 'arrowleft') this.cam.x -= step;
+    else if (k === 'arrowright') this.cam.x += step;
+    else if (k === 'arrowup') this.cam.y -= step;
+    else if (k === 'arrowdown') this.cam.y += step;
+    else if (k === 'h') {
+      const p = this.me()?.village;
+      if (p) this.select(p.province, true);
+    } else if (k === 'escape') this.select(null);
+    else {
+      const t = TABS.find((x) => x.key.toLowerCase() === k);
+      if (!t) return false;
+      this.setTab(t.id);
+    }
+    return true;
+  }
+
+  // ---- Drawing ----
+
+  frame(now: number): void {
+    if (!this.visible || !this.world || !this.cfg) return;
+    const world = this.world;
+    const parent = this.canvas.parentElement!;
+    if (this.canvas.width !== parent.clientWidth || this.canvas.height !== parent.clientHeight) {
+      this.canvas.width = parent.clientWidth;
+      this.canvas.height = parent.clientHeight;
+    }
+    // Repaint the map only when what it shows has changed.
+    const key = this.mode + '|' + world.provinces.map((p) => (this.mode === 'development' ? devOf(p) : this.mode === 'political' ? p.owner : this.mode === 'faith' ? p.religion : this.mode === 'peoples' ? p.sub : 0)).join(',');
+    if (key !== this.baseKey) {
+      this.base = paintMap(world, this.cfg, this.mode);
+      this.baseKey = key;
+      this.labels = nationLabels(world);
+    }
+    const g = this.ctx;
+    const z = this.cam.zoom;
+    // Keep the map in view, and never smaller than the screen.
+    const minZoom = Math.max(this.canvas.width / world.map.w, this.canvas.height / world.map.h);
+    if (this.cam.zoom < minZoom) this.cam.zoom = minZoom;
+    this.cam.x = Math.max(0, Math.min(world.map.w - this.canvas.width / this.cam.zoom, this.cam.x));
+    this.cam.y = Math.max(0, Math.min(world.map.h - this.canvas.height / this.cam.zoom, this.cam.y));
+    g.fillStyle = this.cfg.terrains.ocean?.color ?? '#0b1622';
+    g.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    g.imageSmoothingEnabled = z < S;
+    const sx = (cx: number) => (cx - this.cam.x) * z;
+    const sy = (cy: number) => (cy - this.cam.y) * z;
+    g.drawImage(this.base!, sx(0), sy(0), world.map.w * z, world.map.h * z);
+    if (this.selected !== null) {
+      if (this.highlight?.id !== this.selected) this.highlight = { id: this.selected, img: paintHighlight(world, new Set([this.selected]), '#fff6d0') };
+      g.drawImage(this.highlight.img, sx(0), sy(0), world.map.w * z, world.map.h * z);
+    }
+    g.imageSmoothingEnabled = false;
+    // Realm names.
+    if (this.mode === 'political' && z < 11) {
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      for (const l of this.labels) {
+        const n = world.nations[l.nation]!;
+        const size = Math.round(l.size * z * 0.9);
+        if (size < 8) continue;
+        g.save();
+        g.translate(sx(l.x), sy(l.y));
+        g.rotate(l.angle);
+        g.font = `bold ${size}px ui-monospace, Menlo, Consolas, monospace`;
+        g.lineWidth = Math.max(2, size / 6);
+        g.strokeStyle = 'rgba(20,16,12,0.7)';
+        g.fillStyle = 'rgba(245,238,220,0.88)';
+        const text = n.name.toUpperCase();
+        g.strokeText(text, 0, 0);
+        g.fillText(text, 0, 0);
+        g.restore();
+      }
+    }
+    // Province names when close.
+    if (z >= 11) {
+      g.font = `${Math.min(13, Math.round(z * 0.9))}px ui-monospace, Menlo, Consolas, monospace`;
+      g.textAlign = 'center';
+      g.textBaseline = 'top';
+      for (const p of world.provinces) {
+        if (p.sea && z < 16) continue;
+        const x = sx(p.cx);
+        const y = sy(p.cy) + z * 0.9;
+        if (x < -80 || y < -20 || x > this.canvas.width + 80 || y > this.canvas.height + 20) continue;
+        g.lineWidth = 3;
+        g.strokeStyle = 'rgba(0,0,0,0.6)';
+        g.fillStyle = p.sea ? '#9fc3e0' : '#f3ecd8';
+        g.strokeText(p.name, x, y);
+        g.fillText(p.name, x, y);
+      }
+    }
+    // Markers: capitals, places of power, lairs, your village.
+    const m = Math.max(4, Math.round(z * 0.9));
+    for (const n of world.nations) {
+      if (!n.alive) continue;
+      const p = world.provinces[n.capital]!;
+      const x = Math.round(sx(p.cx) - m / 2);
+      const y = Math.round(sy(p.cy) - m / 2);
+      g.fillStyle = '#1a140a';
+      g.fillRect(x - 1, y - 1, m + 2, m + 2);
+      g.fillStyle = '#e8c252';
+      g.fillRect(x, y, m, m);
+      g.fillStyle = '#fff3c0';
+      g.fillRect(x + 1, y + 1, Math.max(1, m / 3), Math.max(1, m / 3));
+    }
+    for (const p of world.provinces) {
+      if (p.site) {
+        const x = sx(p.cx) + m;
+        const y = sy(p.cy) - m;
+        g.fillStyle = this.cfg.schools[this.cfg.wonders[p.site]?.school ?? '']?.color ?? '#b07cff';
+        g.beginPath();
+        g.moveTo(x, y - m * 0.7);
+        g.lineTo(x + m * 0.5, y);
+        g.lineTo(x, y + m * 0.7);
+        g.lineTo(x - m * 0.5, y);
+        g.closePath();
+        g.fill();
+        g.strokeStyle = '#120a1a';
+        g.lineWidth = 1;
+        g.stroke();
+      }
+      if (p.lair) {
+        const x = sx(p.cx);
+        const y = sy(p.cy);
+        const r = m * (0.7 + Math.min(1, p.lair.threat / 10) * 0.6);
+        g.fillStyle = '#e06a5a';
+        g.strokeStyle = '#2a0c08';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(x, y - r);
+        g.lineTo(x + r, y + r * 0.8);
+        g.lineTo(x - r, y + r * 0.8);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#2a0c08';
+        g.fillRect(Math.round(x - 1), Math.round(y - r * 0.4), 2, Math.max(2, r * 0.6));
+        g.fillRect(Math.round(x - 1), Math.round(y + r * 0.35), 2, 2);
+      }
+    }
+    const me = this.me();
+    if (me?.village) {
+      const p = world.provinces[me.village.province]!;
+      const x = sx(p.cx);
+      const y = sy(p.cy);
+      const pulse = 1 + Math.sin(now / 300) * 0.15;
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(x, y, m * 1.4 * pulse, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.arc(x, y, Math.max(3, m * 0.45), 0, Math.PI * 2);
+      g.fill();
+      g.font = `bold 12px ui-monospace, Menlo, Consolas, monospace`;
+      g.textAlign = 'center';
+      g.textBaseline = 'bottom';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(0,0,0,0.75)';
+      g.fillStyle = '#ffffff';
+      const label = `${me.village.name} (you)`;
+      g.strokeText(label, x, y - m * 1.6);
+      g.fillText(label, x, y - m * 1.6);
+    }
+    this.renderHud();
+    if (this.panelDirty) {
+      this.panelDirty = false;
+      this.renderPanel();
+    }
+  }
+
+  // ---- Input ----
+
+  private toCell(e: MouseEvent): { x: number; y: number } {
+    const r = this.canvas.getBoundingClientRect();
+    return { x: this.cam.x + (e.clientX - r.left) / this.cam.zoom, y: this.cam.y + (e.clientY - r.top) / this.cam.zoom };
+  }
+
+  private wire(): void {
+    const c = this.canvas;
+    c.addEventListener('mousedown', (e) => {
+      this.drag = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y, moved: false };
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!this.visible) return;
+      if (this.drag) {
+        const dx = e.clientX - this.drag.x;
+        const dy = e.clientY - this.drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
+        if (this.drag.moved) {
+          this.cam.x = this.drag.cx - dx / this.cam.zoom;
+          this.cam.y = this.drag.cy - dy / this.cam.zoom;
+        }
+      }
+      if (e.target === c) {
+        this.hover = { x: e.clientX, y: e.clientY };
+        this.showTip(e);
+      } else if (this.hover) {
+        this.hover = null;
+        this.tip.classList.add('hidden');
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (!this.visible || !this.drag) return;
+      const moved = this.drag.moved;
+      this.drag = null;
+      if (!moved && e.target === c && this.world) {
+        const cell = this.toCell(e);
+        const p = provinceAt(this.world, cell.x, cell.y);
+        this.select(p ? p.id : null);
+      }
+    });
+    c.addEventListener('mouseleave', () => {
+      this.hover = null;
+      this.tip.classList.add('hidden');
+    });
+    c.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const before = this.toCell(e);
+        const z = Math.max(2, Math.min(24, this.cam.zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+        this.cam.zoom = z;
+        const r = c.getBoundingClientRect();
+        this.cam.x = before.x - (e.clientX - r.left) / z;
+        this.cam.y = before.y - (e.clientY - r.top) / z;
+      },
+      { passive: false },
+    );
+    this.panel.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd],[data-goto],[data-tab]');
+      if (!el || (el as HTMLButtonElement).disabled) return;
+      if (el.dataset.cmd) this.command(JSON.parse(el.dataset.cmd) as GrandCommand);
+      else if (el.dataset.goto) this.select(Number(el.dataset.goto), true);
+      else if (el.dataset.tab) this.setTab(el.dataset.tab as GTab);
+    });
+    document.getElementById('gtabs')!.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]');
+      if (el) this.setTab(el.dataset.tab as GTab);
+    });
+    const modes = document.getElementById('gmodes')!;
+    modes.innerHTML = MAP_MODES.map((m) => `<button data-mode="${m.id}" title="${esc(m.desc)}">${m.name}</button>`).join('');
+    modes.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-mode]');
+      if (!el) return;
+      this.mode = el.dataset.mode as MapMode;
+      for (const b of modes.querySelectorAll('button')) b.classList.toggle('on', b === el);
+    });
+    modes.querySelector('button')!.classList.add('on');
+    document.getElementById('ghud')!.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (el?.dataset.act === 'village') this.host.toVillage();
+      else if (el?.dataset.act === 'home') this.key(new KeyboardEvent('keydown', { key: 'h' }));
+    });
+  }
+
+  private showTip(e: MouseEvent): void {
+    if (!this.world || !this.cfg || this.drag?.moved) return this.tip.classList.add('hidden');
+    const cell = this.toCell(e);
+    const p = provinceAt(this.world, cell.x, cell.y);
+    if (!p) return this.tip.classList.add('hidden');
+    this.tip.innerHTML = this.provinceTip(p);
+    this.tip.classList.remove('hidden');
+    const r = this.tip.getBoundingClientRect();
+    this.tip.style.left = Math.min(window.innerWidth - r.width - 8, e.clientX + 14) + 'px';
+    this.tip.style.top = Math.min(window.innerHeight - r.height - 8, e.clientY + 14) + 'px';
+  }
+
+  private provinceTip(p: Province): string {
+    const cfg = this.cfg!;
+    const w = this.world!;
+    if (p.sea) return `<b>${esc(p.name)}</b><div class="muted">Sea</div>`;
+    const owner = p.owner === null ? null : w.nations[p.owner]!;
+    const people = cfg.peoples.kinds[p.race];
+    const lines = [
+      `<b>${esc(p.name)}</b> <span class="muted">${cfg.terrains[p.terrain]?.name ?? p.terrain}</span>`,
+      owner ? `<span class="dot" style="background:${owner.color}"></span> ${esc(owner.name)}${owner.capital === p.id ? ' (capital)' : ''}` : '<span class="muted">Wild land: no realm rules here</span>',
+      `${esc(people?.subraces[p.sub]?.name ?? p.race)}, ${esc(cfg.religions[p.religion]?.name ?? p.religion)}`,
+      `Wealth ${devOf(p)} <span class="muted">(tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man})</span> · ${esc(cfg.goods[p.good]?.name ?? p.good)}`,
+    ];
+    if (p.lair) lines.push(`<span class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}: threat ${p.lair.threat}</span>`);
+    if (p.site) lines.push(`<span style="color:#c9a0ff">${esc(cfg.wonders[p.site]?.name ?? p.site)}</span>`);
+    const me = this.me();
+    if (me?.village?.province === p.id) lines.push(`<b>Your village: ${esc(me.village.name)}</b>`);
+    return lines.join('<br>');
+  }
+
+  // ---- HUD and panels ----
+
+  private renderTabs(): void {
+    const box = document.getElementById('gtabs')!;
+    box.innerHTML = TABS.map((t) => `<button data-tab="${t.id}" class="${t.id === this.tab ? 'on' : ''}" title="${t.name} (${t.key})"><span class="ic">${t.icon}</span>${t.name}</button>`).join('');
+  }
+
+  private hudKey = '';
+  private renderHud(): void {
+    const w = this.world!;
+    const me = this.me();
+    const n = this.myNation();
+    const cal = calendar(w);
+    const key = `${cal.text}|${me?.rank}|${Math.floor(me?.gold ?? 0)}|${Math.floor(me?.prestige ?? 0)}|${Math.floor(me?.favour ?? 0)}|${n?.id}`;
+    if (key === this.hudKey) return;
+    this.hudKey = key;
+    const rank = me ? this.cfg!.ranks[me.rank]?.name ?? me.rank : '-';
+    document.getElementById('ghud')!.innerHTML =
+      `<b>${esc(cal.text)}</b>` +
+      (n ? `<span><span class="dot" style="background:${n.color}"></span> ${esc(n.name)}</span>` : '<span class="muted">No realm</span>') +
+      (me ? `<span title="Your rank">${esc(rank)}</span><span title="Your own gold">Gold <b>${Math.floor(me.gold)}</b></span><span title="Prestige: your renown. Grows with your village, victories and deeds.">Prestige <b>${Math.floor(me.prestige)}</b></span><span title="Favour: how much the ruler likes you (-100 to 100). Tribute, gifts and service raise it.">Favour <b class="${me.favour < 0 ? 'bad' : ''}">${Math.floor(me.favour)}</b></span>` : '') +
+      `<button data-act="home" title="Show your village on the map (H)">Find me</button><button data-act="village" title="Back to your village (M)">Village ▸</button>`;
+  }
+
+  private renderPanel(): void {
+    if (!this.world) return;
+    let html: string;
+    if (this.tab === 'you') html = this.youPane();
+    else if (this.tab === 'realm') html = this.realmPane(this.myNation());
+    else if (this.tab === 'province') html = this.provincePane();
+    else html = this.worldPane();
+    const scroll = this.panel.scrollTop;
+    this.panel.innerHTML = html;
+    this.panel.scrollTop = scroll;
+  }
+
+  private btn(label: string, cmd: object | null, problem = '', extra = ''): string {
+    const data = cmd ? ` data-cmd="${esc(JSON.stringify(cmd))}"` : '';
+    return `<button${data}${problem ? ` disabled title="${esc(problem)}"` : ''} ${extra}>${label}</button>`;
+  }
+
+  private charLine(c: Character | undefined, role = ''): string {
+    if (!c) return '<span class="muted">nobody</span>';
+    const cfg = this.cfg!;
+    const skills = SKILLS.map(([k, name]) => `${name} ${c[k]}`).join(' · ');
+    const traits = c.traits.map((t) => `<span class="chip" title="${esc(cfg.traits[t]?.desc ?? '')}">${esc(cfg.traits[t]?.name ?? t)}</span>`).join(' ');
+    return `<div class="gchar"><b>${esc(c.name)} ${esc(c.dynasty)}</b>${role ? ` <span class="muted">${role}</span>` : ''}${c.player ? ' <span class="chip">player</span>' : ''}<div class="muted small">${esc(cfg.peoples.kinds[c.race]?.subraces[c.sub]?.name ?? c.race)}, age ${ageOf(this.world!, c)} · ${skills}</div>${traits ? `<div>${traits}</div>` : ''}</div>`;
+  }
+
+  private youPane(): string {
+    const w = this.world!;
+    const cfg = this.cfg!;
+    const me = this.me();
+    if (!me) return '<div class="muted">You have no character on the world map yet. Wait a moment.</div>';
+    const n = this.myNation();
+    const home = me.village ? w.provinces[me.village.province]! : undefined;
+    const parts: string[] = [];
+    const tier = rankTier(w, me.rank);
+    parts.push(`<section><h3>You</h3>${this.charLine(me)}<div class="small" style="margin-top:6px">${esc(cfg.ranks[me.rank]?.name ?? me.rank)} of ${home ? `<a data-goto="${home.id}">${esc(home.name)}</a>` : '-'}${n ? ` in <span class="dot" style="background:${n.color}"></span> ${esc(n.name)}` : ''}</div>${
+      me.village ? `<div class="muted small">Village of ${esc(me.village.name)}: ${me.village.pop} people, ${me.village.men} soldiers, ${Math.floor(me.village.wealth)} coin in store.</div>` : ''
+    }</section>`);
+    if (tier === 0)
+      parts.push(
+        `<div class="hint">You are a village elder: the crown barely knows your name. To rise:<br>· grow your village (prestige every month)<br>· pay tribute or send gifts (favour)<br>· clear monster lairs nearby (prestige, favour and loot)<br>Then petition the crown to be made Reeve, then Lord, then a seat on the council. The throne itself is won through a faction.</div>`,
+      );
+    // The ladder.
+    const ranks = Object.entries(cfg.ranks).sort((a, b) => a[1].tier - b[1].tier);
+    const ladder = ranks
+      .map(([id, r]) => {
+        const here = id === me.rank;
+        const next = r.tier === tier + 1;
+        let action = '';
+        if (next && id !== 'ruler') {
+          const problem = petitionProblem(w, me, id);
+          action = `<div class="small ${problem ? 'muted' : ''}">${problem ? esc(problem) : 'You may petition now. More favour makes a yes likelier.'}</div>` + this.btn('Petition the crown', { type: 'Petition', rank: id }, problem);
+        }
+        return `<div class="rung ${here ? 'here' : r.tier < tier ? 'past' : ''}"><b>${esc(r.name)}</b> <span class="muted small">${r.tier > 0 && id !== 'ruler' ? `prestige ${r.prestige}, favour ${r.favour}` : ''}</span><div class="muted small">${esc(r.desc)}</div>${action}</div>`;
+      })
+      .join('');
+    parts.push(`<section><h3>Your climb</h3>${ladder}</section>`);
+    // Tribute and gifts.
+    if (n && n.ruler !== me.id) {
+      parts.push(
+        `<section><h3>The crown</h3>${this.charLine(w.characters.find((c) => c.id === n.ruler), this.cfg!.governments[n.government]?.ruler ?? 'Ruler')}<div class="small" style="margin:6px 0">${
+          me.tribute ? `You pay tribute (${Math.round(cfg.player.tribute * 100)}% of your income): +${cfg.player.tributeFavour} favour a month.` : `<span class="bad">You withhold tribute: -${cfg.player.withholdFavour} favour a month.</span>`
+        }</div><div class="row-btns">${this.btn(me.tribute ? 'Stop paying tribute' : 'Pay tribute again', { type: 'Tribute', pay: !me.tribute })}${[10, 25, 50]
+          .map((g) => this.btn(`Gift ${g} gold`, { type: 'Gift', gold: g }, me.gold < g ? `You have ${Math.floor(me.gold)} gold.` : '', `title="+${num(g * cfg.player.giftFavour)} favour (half when favour is over 30)"`))
+          .join('')}</div></section>`,
+      );
+    }
+    // Decisions a leader of your rank can take.
+    const decisions = Object.entries(cfg.decisions).filter(([, d]) => d.by === 'lord' || (n && n.ruler === me.id));
+    if (decisions.length) parts.push(`<section><h3>Your decisions</h3>${decisions.map(([id, d]) => this.decisionCard(me, id, d)).join('')}</section>`);
+    // Lairs nearby.
+    if (home) {
+      const near = w.provinces.filter((p) => p.lair && Math.hypot(p.cx - home.cx, p.cy - home.cy) <= 40).sort((a, b) => Math.hypot(a.cx - home.cx, a.cy - home.cy) - Math.hypot(b.cx - home.cx, b.cy - home.cy));
+      const power = me.village ? me.village.men * 10 * (1 + me.mil * 0.08) : 0;
+      const rows = near
+        .map((p) => {
+          const need = lairStrength(w, p);
+          const odds = power > 0 ? Math.max(0.05, Math.min(0.95, (power / (power + need)) * 1.2 - 0.1)) : 0;
+          const lair = cfg.lairs[p.lair!.kind]!;
+          return `<div class="den"><div class="top"><a data-goto="${p.id}">${esc(lair.name)}, ${esc(p.name)}</a><span class="bad">threat ${p.lair!.threat}</span></div><div class="rows">${esc(lair.monsters)} · loot about ${lair.loot} gold · your odds ${Math.round(odds * 100)}%</div>${this.btn('Send your soldiers', { type: 'ClearLair', province: p.id }, me.village && me.village.men > 0 ? '' : 'You have no soldiers. In your village, build a Watchtower and put people into Security.')}</div>`;
+        })
+        .join('');
+      parts.push(`<section><h3>Monster lairs near you</h3>${rows || '<div class="muted small">None within reach. The wild land on the map is where they live.</div>'}</section>`);
+    }
+    // Factions.
+    if (n) parts.push(this.factionsSection(me, n));
+    return parts.join('');
+  }
+
+  private decisionCard(me: Character, id: string, d: GrandConfig['decisions'][string]): string {
+    const cfg = this.cfg!;
+    const w = this.world!;
+    const problem = decisionProblem(w, me, id);
+    const cost = [d.cost.gold ? `${d.cost.gold} gold` : '', d.cost.authority ? `${d.cost.authority} authority` : '', d.cost.prestige ? `${d.cost.prestige} prestige` : ''].filter(Boolean).join(', ');
+    const shift = Object.entries(d.shift)
+      .map(([pid, v]) => {
+        const p = cfg.policies[pid];
+        return p ? `${p.name} toward "${v > 0 ? p.high : p.low}" (${signed(v)})` : '';
+      })
+      .filter(Boolean)
+      .join('; ');
+    const cd = decisionCooldown(w, me, id);
+    return `<div class="gcard"><b>${esc(d.name)}</b><div class="muted small">${esc(d.desc)}</div>${shift ? `<div class="small">Shifts: ${esc(shift)}</div>` : ''}<div class="small muted">${cost ? `Costs ${cost}. ` : ''}${cd ? `Again in ${cd} days.` : ''}</div>${this.btn('Decide', { type: 'Decision', decision: id }, problem)}</div>`;
+  }
+
+  private factionsSection(me: Character, n: Nation): string {
+    const w = this.world!;
+    const cfg = this.cfg!;
+    const crown = crownStrength(w, n);
+    const list = w.factions.filter((f) => f.nation === n.id);
+    const rows = list
+      .map((f) => {
+        const leader = w.characters.find((c) => c.id === f.leader);
+        const power = factionPower(w, f);
+        const mine = me.faction === f.id;
+        return `<div class="gcard"><b>${esc(cfg.factionGoals[f.goal]?.name ?? f.goal)}</b> <span class="muted small">led by ${esc(leader ? `${leader.name} ${leader.dynasty}` : '?')}, ${f.members.length + 1} members</span><div class="bar"><i style="width:${Math.min(100, (power / crown) * 100)}%;background:var(--accent)"></i></div><div class="small muted">Strength ${Math.round(power)} against the crown's ${Math.round(crown)}. ${f.ultimatum !== null ? '<span class="bad">Ultimatum sent!</span>' : 'At full strength it sends the ruler an ultimatum.'}</div>${
+          mine ? this.btn('Leave faction', { type: 'LeaveFaction' }) : me.faction === null ? this.btn('Join', { type: 'JoinFaction', faction: f.id }, '', 'title="Joining costs 5 favour"') : ''
+        }</div>`;
+      })
+      .join('');
+    const canStart = me.faction === null && rankTier(w, me.rank) >= 1 && n.ruler !== me.id;
+    const start = canStart
+      ? `<details class="cat"><summary>Start a faction</summary>${Object.entries(cfg.factionGoals)
+          .map(([id, g]) => `<div class="gcard"><b>${esc(g.name)}</b><div class="muted small">${esc(g.desc)} If the crown gives in: ${esc(g.concession)}</div>${this.btn('Gather supporters', { type: 'StartFaction', goal: id }, '', 'title="Costs 10 favour"')}</div>`)
+          .join('')}</details>`
+      : `<div class="muted small">${rankTier(w, me.rank) < 1 ? 'Nobody follows a village elder: become a Reeve to start a faction.' : ''}</div>`;
+    return `<section><h3>Factions in ${esc(n.name)}</h3>${rows || '<div class="muted small">No factions right now: the lords are content.</div>'}${start}</section>`;
+  }
+
+  private bar(v: number, min: number, max: number, color = 'var(--accent)'): string {
+    const t = Math.max(0, Math.min(1, (v - min) / (max - min)));
+    if (min < 0) {
+      const mid = (0 - min) / (max - min);
+      const left = Math.min(t, mid) * 100;
+      const width = Math.abs(t - mid) * 100;
+      return `<div class="pbar"><i class="mid" style="left:${mid * 100}%"></i><i style="left:${left}%;width:${width}%;background:${color}"></i></div>`;
+    }
+    return `<div class="bar"><i style="width:${t * 100}%;background:${color}"></i></div>`;
+  }
+
+  private realmPane(n: Nation | undefined): string {
+    const w = this.world!;
+    const cfg = this.cfg!;
+    if (!n) return '<div class="muted">You serve no realm: you are free.</div>';
+    const me = this.me();
+    const ruler = w.characters.find((c) => c.id === n.ruler);
+    const heir = w.characters.find((c) => c.id === n.heir);
+    const gov = cfg.governments[n.government];
+    const provs = w.provinces.filter((p) => p.owner === n.id);
+    const dev = provs.reduce((s, p) => s + devOf(p), 0);
+    const mods = nationMods(w, n);
+    const parts: string[] = [];
+    parts.push(
+      `<section><h3><span class="dot" style="background:${n.color}"></span> ${esc(n.name)}</h3><div class="small">${esc(gov?.name ?? n.government)} of the ${esc(cfg.peoples.kinds[n.race]?.subraces[n.sub]?.name ?? n.race)}, faith: ${esc(cfg.religions[n.religion]?.name ?? n.religion)}</div><div class="muted small">${esc(gov?.desc ?? '')}</div><div class="small">${provs.length} provinces, wealth ${dev}. Capital <a data-goto="${n.capital}">${esc(w.provinces[n.capital]!.name)}</a>.</div></section>`,
+    );
+    parts.push(`<section><h3>Court</h3>${this.charLine(ruler, gov?.ruler ?? 'Ruler')}${heir ? this.charLine(heir, 'Heir') : '<div class="muted small">No heir: if the ruler dies, the realm faces a crisis.</div>'}${n.council.map((id) => this.charLine(w.characters.find((c) => c.id === id), 'Council')).join('')}</section>`);
+    const stat = (label: string, v: string, tip: string) => `<div class="gstat" title="${esc(tip)}"><span class="muted">${label}</span><b>${v}</b></div>`;
+    parts.push(
+      `<section><h3>State of the realm</h3><div class="gstats">${stat('Treasury', num(n.treasury), 'Gold in the crown\'s purse.')}${stat('Manpower', num(n.manpower), 'Men who could be called to arms.')}${stat('Stability', signed(n.stability), '-3 to +3. Low stability means unrest and rebels.')}${stat('Legitimacy', num(n.legitimacy), 'How accepted the ruler is (0-100). Factions grow when it is low.')}${stat('Authority', num(n.authority), 'Political capital the ruler spends on decisions.')}${stat('Prestige', num(n.prestige), 'The realm\'s standing among nations.')}</div>${this.ledger(n)}</section>`,
+    );
+    // Government values: never set directly.
+    const lean = (pid: string) => cfg.policies[pid]?.raceLean[n.race] ?? 0;
+    const values = Object.entries(n.policies)
+      .map(([pid, v]) => {
+        const p = cfg.policies[pid];
+        if (!p) return '';
+        return `<div class="gval" title="${esc(p.desc)} Your people lean ${signed(lean(pid))}. Values change only through decisions and events, and drift slowly back toward that lean."><div class="small"><b>${esc(p.name)}</b> <span class="muted">${Math.round(v)}</span></div>${this.bar(v, -100, 100)}<div class="ends muted small"><span>${esc(p.low)}</span><span>${esc(p.high)}</span></div></div>`;
+      })
+      .join('');
+    parts.push(`<section><h3>Government values</h3><div class="muted small" style="margin-bottom:6px">Nobody sets these directly. Decisions and events push them; over time they drift back toward what the founding people lean to.</div>${values}</section>`);
+    // Estates.
+    const estates = n.estates
+      .map((e) => {
+        const def = cfg.estates[e.id];
+        const danger = e.influence > 80 && e.loyalty < 40;
+        return `<div class="gcard${danger ? ' danger' : ''}"><b>${esc(def?.name ?? e.id)}</b> <span class="muted small">${esc(def?.desc ?? '')}</span><div class="small">Loyalty ${Math.round(e.loyalty)}</div>${this.bar(e.loyalty, 0, 100, e.loyalty < 30 ? 'var(--bad)' : 'var(--good)')}<div class="small">Influence ${Math.round(e.influence)}</div>${this.bar(e.influence, 0, 100)}${
+          e.privileges.length ? `<div class="small muted">Privileges: ${e.privileges.map((pr) => esc(cfg.privileges[pr]?.name ?? pr)).join(', ')}</div>` : ''
+        }</div>`;
+      })
+      .join('');
+    parts.push(`<section><h3>Estates</h3>${estates}</section>`);
+    // Knowledge.
+    const fields = Object.entries(cfg.schools)
+      .map(([id, s]) => {
+        const lvl = n.levels[id] ?? 0;
+        const levels = cfg.knowledge.fields[id] ?? [];
+        const next = levels[lvl];
+        const cost = knowledgeCost(w, lvl);
+        const pts = n.research[id] ?? 0;
+        return `<div class="kfield" title="${esc(s.desc)}"><div class="small"><span class="dot" style="background:${s.color}"></span> <b>${esc(s.name)}</b> level ${lvl}/${levels.length}${n.focus === id ? ' <span class="chip">focus</span>' : ''}</div>${next ? `${this.bar(pts, 0, cost, s.color)}<div class="muted small">Next: ${esc(next.name)}: ${esc(next.desc)}</div>` : '<div class="muted small">All learned.</div>'}${
+          me && me.id === n.ruler ? this.btn(n.focus === id ? 'Stop focusing' : 'Focus here', { type: 'SetFocus', field: n.focus === id ? null : id }) : ''
+        }</div>`;
+      })
+      .join('');
+    parts.push(`<section><h3>Knowledge</h3><div class="muted small" style="margin-bottom:6px">Tech fields on one side, schools of magic on the other. Magic grows where the land is attuned to it.</div>${fields}</section>`);
+    // Ruler's decisions (read only unless it is you).
+    const rulerDecisions = Object.entries(cfg.decisions).filter(([, d]) => d.by === 'ruler');
+    if (me && me.id === n.ruler) parts.push(`<section><h3>Decisions of the crown</h3>${rulerDecisions.map(([id, d]) => this.decisionCard(me, id, d)).join('')}</section>`);
+    else parts.push(`<details class="cat"><summary>What the crown may decide</summary><div class="muted small">${rulerDecisions.map(([, d]) => `<b>${esc(d.name)}</b>: ${esc(d.desc)}`).join('<br>')}</div></details>`);
+    // Neighbours.
+    const rel = Object.entries(n.relations)
+      .map(([id, r]) => ({ o: w.nations[Number(id)]!, r }))
+      .filter((x) => x.o?.alive)
+      .sort((a, b) => b.r.opinion - a.r.opinion)
+      .map(({ o, r }) => `<div class="small"><span class="dot" style="background:${o.color}"></span> <a data-goto="${o.capital}">${esc(o.name)}</a> <span class="${r.opinion < 0 ? 'bad' : 'up'}">${signed(Math.round(r.opinion))}</span>${r.alliance ? ' <span class="chip">ally</span>' : ''}${r.rival ? ' <span class="chip bad">rival</span>' : ''}</div>`)
+      .join('');
+    parts.push(`<section><h3>Neighbours</h3>${rel || '<div class="muted small">None.</div>'}</section>`);
+    const modRows = Object.entries(mods.total)
+      .filter(([, v]) => Math.abs(v) > 0.001)
+      .map(([k, v]) => `<div class="small" title="${esc((mods.sources[k] ?? []).map(([s, a]) => `${s}: ${signed(a)}`).join('\n'))}">${esc(k)} <b>${signed(Math.round(v * 100) / 100)}</b></div>`)
+      .join('');
+    parts.push(`<details class="cat"><summary>All modifiers (hover for sources)</summary>${modRows}</details>`);
+    return parts.join('');
+  }
+
+  private ledger(n: Nation): string {
+    const entries = Object.entries(n.ledger).filter(([, v]) => Math.abs(v) >= 0.05);
+    if (!entries.length) return '';
+    const total = entries.reduce((s, [, v]) => s + v, 0);
+    return `<details class="cat"><summary>Last month: ${signed(Math.round(total * 10) / 10)} gold</summary>${entries
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `<div class="small" style="display:flex;justify-content:space-between"><span>${esc(k)}</span><span class="${v < 0 ? 'bad' : 'up'}">${signed(Math.round(v * 10) / 10)}</span></div>`)
+      .join('')}</details>`;
+  }
+
+  private provincePane(): string {
+    const w = this.world!;
+    const cfg = this.cfg!;
+    if (this.selected === null) return '<div class="muted">Click a province on the map.</div>';
+    const p = w.provinces[this.selected]!;
+    if (p.sea) return `<section><h3>${esc(p.name)}</h3><div class="muted small">Open sea.</div></section>`;
+    const owner = p.owner === null ? undefined : w.nations[p.owner];
+    const lord = w.characters.find((c) => c.id === p.lord);
+    const people = cfg.peoples.kinds[p.race];
+    const parts: string[] = [];
+    const magic = Object.entries(p.magic)
+      .filter(([, v]) => v > 0)
+      .map(([s, v]) => `<span class="chip" style="border-color:${cfg.schools[s]?.color}">${esc(cfg.schools[s]?.name ?? s)} ${'●'.repeat(v)}</span>`)
+      .join(' ');
+    let control = '';
+    if (owner) {
+      const hops = hopsFromCapital(w, owner).get(p.id);
+      control = `Crown control ${Math.round(controlOf(w, nationMods(w, owner), hops) * 100)}% <span class="muted">(${hops ?? '?'} provinces from the capital: orders arrive late and taxes thin out)</span>`;
+    }
+    parts.push(
+      `<section><h3>${esc(p.name)}</h3><div class="small">${esc(cfg.terrains[p.terrain]?.name ?? p.terrain)}${p.coastal ? ', on the coast' : ''}</div><div class="small">${
+        owner ? `<span class="dot" style="background:${owner.color}"></span> <a data-goto="${owner.capital}">${esc(owner.name)}</a>${owner.capital === p.id ? ' (capital)' : ''}` : '<span class="muted">Wild land: no realm rules here.</span>'
+      }</div>${owner ? `<div class="small">${lord ? `Held by Lord ${esc(lord.name)} ${esc(lord.dynasty)}${lord.player ? ' (player)' : ''}` : 'Crown land (no lord)'}</div><div class="small">${control}</div>` : ''}</section>`,
+    );
+    parts.push(
+      `<section><h3>Land and people</h3><div class="small"><span class="dot" style="background:${RACE_COLORS[p.race] ?? '#888'}"></span> ${esc(people?.subraces[p.sub]?.name ?? p.race)} <span class="muted">(${esc(people?.name ?? p.race)})</span></div><div class="small">Faith: ${esc(cfg.religions[p.religion]?.name ?? p.religion)}</div><div class="small">Produces ${esc(cfg.goods[p.good]?.name ?? p.good)}</div><div class="small">Wealth ${devOf(p)}: tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man}</div>${
+        p.unrest > 0 ? `<div class="small ${p.unrest > 5 ? 'bad' : ''}">Unrest ${num(p.unrest)}</div>` : ''
+      }${p.devastation > 0 ? `<div class="small bad">Devastation ${Math.round(p.devastation)}</div>` : ''}${magic ? `<div class="small">Magic: ${magic}</div>` : ''}${
+        p.site ? `<div class="gcard"><b style="color:#c9a0ff">${esc(cfg.wonders[p.site]?.name ?? p.site)}</b><div class="muted small">${esc(cfg.wonders[p.site]?.desc ?? '')}</div></div>` : ''
+      }${p.lair ? `<div class="den"><b class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}</b> <span class="small">threat ${p.lair.threat}</span><div class="rows">${esc(cfg.lairs[p.lair.kind]?.monsters ?? '')} live here.</div></div>` : ''}</section>`,
+    );
+    const built = p.buildings.map((b) => `<span class="chip" title="${esc(cfg.buildings[b]?.desc ?? '')}">${esc(cfg.buildings[b]?.name ?? b)}</span>`).join(' ');
+    parts.push(`<section><h3>Buildings</h3>${built || '<span class="muted small">None.</span>'}${p.building ? `<div class="small">Building ${esc(cfg.buildings[p.building.type]?.name ?? p.building.type)}: ${Math.max(0, p.building.done - w.day)} days left</div>` : ''}</section>`);
+    // Actions for whoever holds it.
+    const me = this.me();
+    if (me && owner && (owner.ruler === me.id || p.lord === me.id)) {
+      const pays = owner.ruler === me.id ? `the treasury (${Math.floor(owner.treasury)} gold)` : `your own gold (${Math.floor(me.gold)})`;
+      const dc = developCost(w, p);
+      const dev = (['tax', 'prod', 'man'] as const).map((k) => this.btn(`+1 ${k === 'tax' ? 'tax' : k === 'prod' ? 'goods' : 'men'}`, { type: 'Develop', province: p.id, kind: k })).join('');
+      const builds = Object.entries(cfg.buildings)
+        .filter(([id]) => !p.buildings.includes(id))
+        .map(([id, b]) => {
+          const problem = buildProblem(w, owner, p, id);
+          return `<div class="gcard"><b>${esc(b.name)}</b> <span class="muted small">${buildCost(w, owner, id)} gold, ${b.days} days</span><div class="muted small">${esc(b.desc)}</div>${this.btn('Build', { type: 'Build', province: p.id, building: id }, problem)}</div>`;
+        })
+        .join('');
+      parts.push(`<section><h3>Your orders here</h3><div class="muted small">Paid from ${pays}.</div><div class="small">Develop (${dc} gold each):</div><div class="row-btns">${dev}</div><details class="cat"><summary>Build</summary>${builds}</details></section>`);
+    }
+    return parts.join('');
+  }
+
+  private worldPane(): string {
+    const w = this.world!;
+    const cfg = this.cfg!;
+    const me = this.me();
+    const nations = w.nations
+      .filter((n) => n.alive)
+      .map((n) => {
+        const provs = w.provinces.filter((p) => p.owner === n.id);
+        return { n, provs: provs.length, dev: provs.reduce((s, p) => s + devOf(p), 0) };
+      })
+      .sort((a, b) => b.dev - a.dev);
+    const rows = nations
+      .map(
+        ({ n, provs, dev }) =>
+          `<div class="nrow${me?.nation === n.id ? ' mine' : ''}" data-goto="${n.capital}"><span class="dot" style="background:${n.color}"></span><span class="nm">${esc(n.name)}</span><span class="muted small">${esc(cfg.peoples.kinds[n.race]?.name ?? n.race)}</span><span class="small">${provs}p · ${dev}</span></div>`,
+      )
+      .join('');
+    const log = w.log
+      .slice(-80)
+      .reverse()
+      .map((e) => {
+        const mine = me && (e.nation === me.nation || e.kind === 'player');
+        return `<div class="${mine ? '' : 'muted'}"><span class="d">${esc(this.dateOf(e.day))}</span><span class="m">${esc(e.text)}</span>${e.province !== undefined ? `<button data-goto="${e.province}">Locate</button>` : ''}</div>`;
+      })
+      .join('');
+    return `<section><h3>Realms of the world</h3><div class="muted small" style="margin-bottom:4px">By wealth. Click one to see it.</div>${rows}</section><section><h3>News</h3><div id="glog">${log}</div></section>`;
+  }
+
+  private dateOf(day: number): string {
+    const y = this.world!.startYear + Math.floor(day / 360);
+    const m = Math.floor((day % 360) / 30) + 1;
+    return `${y}.${m}`;
+  }
+}

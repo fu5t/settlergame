@@ -205,6 +205,8 @@ export interface GrandConfig {
     /** Favour gained per month while paying tribute, lost while withholding. */
     tributeFavour: number;
     withholdFavour: number;
+    /** Favour per gold given to the crown as a gift. */
+    giftFavour: number;
   };
   map: {
     w: number;
@@ -306,6 +308,8 @@ export interface GrandConfig {
     /** Days between computer decisions per nation. */
     thinkEvery: number;
   };
+  /** How fast the world map's calendar runs against the village: grand days per village day. */
+  time: { daysPerVillageDay: number };
 }
 
 export const TERRAIN_ORDER: GTerrain[] = ['ocean', 'lake', 'plains', 'farmland', 'forest', 'hills', 'mountains', 'marsh', 'desert', 'steppe', 'tundra'];
@@ -348,7 +352,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     faith: { name: 'True faith', desc: 'Make the realm convert to their faith.', concession: 'The realm converts.' },
     lowtax: { name: 'Lower taxes', desc: 'Cut the crown\'s taxes on lords.', concession: 'Lords keep more of their taxes.' },
   },
-  player: { gold: 25, prestige: 0, favour: 0, villagePop: 20, tribute: 0.2, tributeFavour: 1, withholdFavour: 3 },
+  player: { gold: 25, prestige: 0, favour: 0, villagePop: 20, tribute: 0.2, tributeFavour: 1, withholdFavour: 3, giftFavour: 0.25 },
   map: { w: 200, h: 130, seaLevel: 0.47, provinceSpacing: 6.5, seaSpacing: 17, minProvinceCells: 10, regionSize: 12 },
   terrainOrder: TERRAIN_ORDER,
   terrains,
@@ -553,6 +557,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     mobiliseWarnDays: 30,
   },
   ai: { thinkEvery: 10 },
+  time: { daysPerVillageDay: 10 },
 };
 
 export function defaultGrandConfig(): GrandConfig {

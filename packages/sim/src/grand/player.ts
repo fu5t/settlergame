@@ -362,6 +362,6 @@ export function playersMonth(world: GrandWorld): void {
       c.gold += income;
     }
     // A growing village earns renown slowly.
-    c.prestige += Math.min(1, c.village.pop / 100);
+    c.prestige += Math.min(2, c.village.pop / 30);
   }
 }

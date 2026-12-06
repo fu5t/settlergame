@@ -284,6 +284,8 @@ export interface GrandWorld {
   day: number;
   /** Year the campaign starts in (shown as the calendar). */
   startYear: number;
+  /** Village tick when the campaign began (the map's calendar runs from there). */
+  villageTick0: number;
   nextId: number;
   map: GMap;
   provinces: Province[];
@@ -317,6 +319,8 @@ export type GrandCommand =
   /** Village leader's actions. */
   | { type: 'Petition'; actor: string; rank: string }
   | { type: 'Tribute'; actor: string; pay: boolean }
+  /** Send gold to the ruler for favour. */
+  | { type: 'Gift'; actor: string; gold: number }
   | { type: 'ClearLair'; actor: string; province: number }
   | { type: 'StartFaction'; actor: string; goal: string }
   | { type: 'JoinFaction'; actor: string; faction: number }
