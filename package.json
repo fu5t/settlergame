@@ -2,7 +2,7 @@
   "name": "settlement-game",
   "private": true,
   "version": "0.0.1",
-  "description": "Persistent 2D settlement prototype (slice 1). Working title: none yet.",
+  "description": "Persistent 2D settlement prototype (slice 1). Working title: Untitled.",
   "type": "module",
   "workspaces": [
     "packages/shared",
@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "lint": "eslint .",
     "typecheck": "tsc -b",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "sim": "tsx packages/sim/harness/cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

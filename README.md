@@ -1,6 +1,6 @@
 # Settlement prototype (slice 1)
 
-Working title: none yet.
+Working title: Untitled.
 
 A multiplayer, persistent, top-down 2D settlement game. This repository holds the
 first playable slice: a hut, 20 villagers, a few buildings, and the ability for
@@ -39,6 +39,17 @@ This runs every automated test. To also run the type checker and the linter:
 ```
 npm run check
 ```
+
+## Run the simulation with no screen (headless)
+
+```
+npm run sim -- --days 30 --seed 42
+```
+
+Prints population and stockpiles for each game day. Extra options: `--realms 3`
+(three realms), `--map` (draws the final map as text), `--no-bot` (nobody
+builds anything), `--quiet` (only the last day). Running the same command twice
+prints the same "World fingerprint", which shows the simulation is repeatable.
 
 ## Run the game
 

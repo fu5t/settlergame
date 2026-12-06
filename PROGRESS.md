@@ -4,13 +4,32 @@
 
 | Milestone | State |
 | --- | --- |
-| M0 Project setup | Done, awaiting owner review |
-| M1 Headless simulation core | Not started |
+| M0 Project setup | Done, reviewed |
+| M1 Headless simulation core | Done, awaiting owner review |
 | M2 Server, persistence, game speed | Not started |
 | M3 Browser client | Not started |
 | M4 Multiplayer | Not started |
 | M5 Offline and delegation | Not started |
 | M6 Art pass (optional) | Not started |
+
+## M1: Headless simulation core (done)
+
+What works (all in `packages/sim`, pure logic, no network/screen/clock):
+- **Map**: 64x64 seeded terrain (grass, forest, rock, water). Spawns are on grass, at least 20 tiles apart, with forest and rock within 10 tiles (if a spot lacks them, a small patch is painted in).
+- **Villagers**: individually simulated, A* pathfinding (water blocks), state machine idle -> walk to work -> work -> carry home -> back, plus resting at the hut when tired.
+- **Resources and buildings**: food, wood, stone; hut, farm, woodcutter camp, quarry, house with the brief's costs, build times, worker slots and output. Cost is paid on placement; builders then finish the site.
+- **Hand-gathering** within 12 tiles of the hut when no building has a free slot.
+- **Hunger** (1 food per villager per day, 1-day grace, then 1 death per day), **births** (every 2 days while food > 2x population and housing is free).
+- **Priority system**: shares of workers on food/wood/stone/build; the sim assigns villagers to match, nearest workplace first. With no construction queued, the build share goes to other jobs.
+- **Commands**: `PlaceBuilding`, `SetPriorities`, validated (owner only, placement rules, affordability).
+- **API**: `createWorld(seed, config)`, `addRealm(world, player)`, `applyCommand(world, command)`, `tick(world)`, `serializeWorld` / `restoreWorld`.
+- **Extension points**: each realm has `owner`, `faction`, `agents` (unused).
+- **Headless harness**: `npm run sim -- --days 30 --seed 42` (also `--realms 3`, `--no-bot`, `--quiet`, `--map`). Prints daily stats and a world fingerprint.
+
+Acceptance checks (run 2026-12-06, `npm test`, 23 tests pass, plus `npm run check` for types and lint):
+- 30 game days, seed 42, default config and priorities: population 20 -> 28, no deaths, food never runs out. Same result on 10 other seeds tried (27-29).
+- Two runs with the same seed are byte-identical (test compares the saved JSON; the CLI fingerprint matches across runs). Save, restore and continue gives the same world as running straight through.
+- Starvation test: at zero food, population goes 20, 19, 18, 17, 16, 15 over six days, as specified.
 
 ## M0: Project setup (done)
 
@@ -30,17 +49,27 @@ Acceptance checks (run 2026-12-06):
 - **npm workspaces instead of pnpm/yarn.** npm comes with Node, so the owner installs one thing. Simplest option.
 - **Packages point straight at TypeScript source** (no separate build step between packages). `tsx`, Vite and Vitest all read TypeScript directly. Simpler to run; can add a build step later if hosting needs one.
 - **Node 20+** required (22 recommended, pinned in `.nvmrc`).
+- **Starting food 40 -> 80 (balance change, flagged to owner).** With 40, the realm ran out of food on day 5-6 before farms were up, lost 2-3 villagers, and on one seed never grew. With 80 it grows on every seed tried with no deaths. One-line revert in `config.ts`.
+- **Default priorities: food 60, wood 20, stone 5, build 15.** The brief does not set these; picked from harness runs.
+- **Villagers carry 1 unit per trip** so walking back to the hut is visible and frequent.
+- **The 30-day check uses a simple scripted test player** (`packages/sim/src/bot.ts`). Players place all buildings in this game, so without one nothing is ever built and growth is impossible (the hut is full at 20). The bot only uses normal player commands. It is not part of the game; it may later inform Steward standing orders (M5).
+- **Eating is a daily deduction from the stockpile**, not a walk to the hut. Resting is a walk to the hut.
+- **Births pause rather than reset** when conditions stop being met.
+- **Buildings are one tile and can be walked over.** Only on grass, within 16 tiles of the realm's hut. "Near forest/rock" means within 3 tiles.
+- **Starvation removes the newest villager first** (deterministic).
+- **The world's config is saved inside the world**, so a save file is self-contained.
 
 ## Next
 
-- M1: headless simulation core (map generation, villagers, pathfinding, resources, buildings, hunger, births, priorities, CLI harness).
+- M2: WebSocket server running the sim at a fixed tick rate, host-settable game speed, autosave snapshots, restore on start.
 
 ## Known problems
 
-- None yet.
+- Growth in 30 days is modest (20 -> 28) because births are capped at one per 2 days. That is the brief's rule; tune in `config.ts` if it feels slow.
+- Wood piles up in the second half of a run with the scripted player; a real player would build more. Not a sim bug.
 
 ## Open questions for the owner
 
-- Game name (README and window title). Asked at M0 review.
+- Game name (README and window title). Asked at M0 review; using "Untitled" until named.
 - Server hosting for always-on play. To be asked once M2 works locally.
 - Art direction (palette, tile size, mood). To be asked before M6.

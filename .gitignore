@@ -3,3 +3,4 @@ dist/
 *.tsbuildinfo
 saves/
 .DS_Store
+dist-harness/
