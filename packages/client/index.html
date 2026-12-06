@@ -148,7 +148,7 @@
       #join-peoples button { padding: 6px 2px; font-size: 11px; }
       #join-people-desc { min-height: 4.2em; font-size: 12px; }
       /* World map */
-      #grand { grid-row: 2 / 4; grid-column: 1 / 4; display: grid; grid-template-columns: 1fr 52px 340px; min-height: 0; }
+      #grand { grid-row: 2 / 4; grid-column: 1 / 4; display: grid; grid-template-columns: 1fr 52px 390px; min-height: 0; }
       body.grand #view, body.grand #tabs, body.grand #panel, body.grand #selbar { display: none; }
       #gview { position: relative; overflow: hidden; background: #0b1622; }
       #gmap { cursor: grab; }
@@ -196,6 +196,20 @@
       #glog .d { color: var(--muted); white-space: nowrap; }
       #glog .m { flex: 1; }
       #glog button { padding: 0 5px; font-size: 10px; }
+      .ktree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .kcol { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+      .kh { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+      .knode { border: 1px solid var(--line); padding: 3px 4px; font-size: 10px; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; cursor: help; }
+      .knode .kl { color: var(--muted); }
+      .knode .kn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .knode .ko { color: var(--accent); font-size: 9px; }
+      .knode .bar { flex-basis: 100%; margin: 1px 0 0; }
+      .knode.done { background: #2b3326; border-color: #4c6a3c; }
+      .knode.next { border-color: var(--accent); }
+      .knode.later { opacity: 0.55; }
+      .unit.locked { opacity: 0.6; }
+      .unit.ok { border-color: #4c6a3c; }
+      .ustats { display: flex; gap: 8px; flex-wrap: wrap; color: var(--accent); }
       .hidden { display: none !important; }
     </style>
   </head>

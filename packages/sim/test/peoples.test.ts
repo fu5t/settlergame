@@ -123,3 +123,23 @@ describe('peoples', () => {
     expect(run()).toBe(run());
   });
 });
+
+describe('old saves', () => {
+  it('a version 5 save without peoples gets them and keeps running', async () => {
+    const { createWorld, restoreWorld, serializeWorld, tick } = await import('../src/index');
+    const { defaultConfig } = await import('../src/config');
+    const w = createWorld(3, defaultConfig());
+    const old = JSON.parse(serializeWorld(w));
+    old.version = 5;
+    delete old.config.peoples;
+    for (const v of old.villagers) {
+      delete v.people;
+      delete v.sub;
+      delete v.looks;
+    }
+    const back = restoreWorld(JSON.stringify(old));
+    expect(back.config.peoples).toBeDefined();
+    for (let i = 0; i < 50; i++) tick(back);
+    expect(back.villagers.every((v) => v.people === 'humans')).toBe(true);
+  });
+});

@@ -34,12 +34,14 @@ import {
 } from '@game/sim';
 import { MAP_MODES, nationLabels, paintHighlight, paintMap, provinceAt, RACE_COLORS, S, type MapCamera, type MapMode } from './map';
 
-type GTab = 'you' | 'realm' | 'province' | 'world';
+type GTab = 'you' | 'realm' | 'province' | 'learn' | 'army' | 'world';
 
 const TABS: { id: GTab; icon: string; name: string; key: string }[] = [
   { id: 'you', icon: '☗', name: 'You', key: 'Y' },
   { id: 'realm', icon: '♛', name: 'Realm', key: 'R' },
   { id: 'province', icon: '⌖', name: 'Place', key: 'I' },
+  { id: 'learn', icon: '✦', name: 'Learn', key: 'K' },
+  { id: 'army', icon: '⚔', name: 'Troops', key: 'T' },
   { id: 'world', icon: '◎', name: 'World', key: 'W' },
 ];
 
@@ -610,6 +612,8 @@ export class GrandView {
     if (this.tab === 'you') html = this.youPane();
     else if (this.tab === 'realm') html = this.realmPane(this.myNation());
     else if (this.tab === 'province') html = this.provincePane();
+    else if (this.tab === 'learn') html = this.learnPane();
+    else if (this.tab === 'army') html = this.troopsPane();
     else html = this.worldPane();
     const scroll = this.panel.scrollTop;
     this.panel.innerHTML = html;
@@ -653,6 +657,74 @@ export class GrandView {
         return `<div class="card"><h4>${esc(eventText(w, ev, def.title))}</h4><p>${esc(eventText(w, ev))}</p><div class="opts">${opts}</div><div class="left muted">${left} days to decide, then the dashed choice is taken for you.</div></div>`;
       })
       .join('');
+  }
+
+  /** What each knowledge level opens: buildings, units, decisions. */
+  private unlocks(field: string, level: number): string[] {
+    const cfg = this.cfg!;
+    const out: string[] = [];
+    for (const b of Object.values(cfg.buildings)) if (b.needs[field] === level) out.push(`building: ${b.name}`);
+    for (const u of Object.values(cfg.units)) if (!u.wild && u.needs[field] === level) out.push(`troops: ${u.name}${u.races.length ? ` (${u.races.map((r) => cfg.peoples.kinds[r]?.name ?? r).join(', ')})` : ''}`);
+    for (const d of Object.values(cfg.decisions)) if (d.needs?.levels?.[field] === level) out.push(`decision: ${d.name}`);
+    for (const e of Object.values(cfg.events)) for (const o of e.options) if (o.needs?.[field] === level) out.push(`choice in "${e.title.replace(/\{.*?\}/g, '...')}"`);
+    return out;
+  }
+
+  private learnPane(): string {
+    const w = this.world!;
+    const cfg = this.cfg!;
+    const n = this.myNation();
+    const fieldsOf = (kind: 'tech' | 'magic') => Object.entries(cfg.schools).filter(([, s]) => s.kind === kind);
+    const tree = (kind: 'tech' | 'magic') =>
+      fieldsOf(kind)
+        .map(([id, sch]) => {
+          const lvl = n ? (n.levels[id] ?? 0) : 0;
+          const levels = cfg.knowledge.fields[id] ?? [];
+          const cost = knowledgeCost(w, lvl);
+          const pts = n ? (n.research[id] ?? 0) : 0;
+          const rows = levels
+            .map((l, i) => {
+              const state = i < lvl ? 'done' : i === lvl ? 'next' : 'later';
+              const opens = this.unlocks(id, i + 1);
+              return `<div class="knode ${state}" title="${esc(l.desc + (opens.length ? '\nOpens ' + opens.join(', ') : ''))}"><span class="kl">${i + 1}</span><span class="kn">${esc(l.name)}</span>${opens.length ? `<span class="ko">${opens.length} new</span>` : ''}${state === 'next' ? this.bar(pts, 0, cost, sch.color) : ''}</div>`;
+            })
+            .join('');
+          return `<div class="kcol"><div class="kh" title="${esc(sch.desc)}"><span class="dot" style="background:${sch.color}"></span> <b>${esc(sch.name)}</b>${n?.focus === id ? ' <span class="chip">focus</span>' : ''}</div>${rows}</div>`;
+        })
+        .join('');
+    return `<section><h3>Knowledge of ${esc(n?.name ?? 'your realm')}</h3><div class="muted small">Levels come with time: from the realm's wealth, its ruler, libraries and estates. Magic grows only where the land is attuned to it, so each corner of the world learns different schools. Hover a level for what it does and what it opens. The ruler can choose a focus in the Realm tab.</div></section><section><h3>Learning and craft</h3><div class="ktree">${tree('tech')}</div></section><section><h3>Schools of magic</h3><div class="ktree">${tree('magic')}</div></section>`;
+  }
+
+  private troopsPane(): string {
+    const cfg = this.cfg!;
+    const w = this.world!;
+    const n = this.myNation();
+    const can = new Set(n ? unitsFor(w, n).map(([id]) => id) : []);
+    const roles: [string, string][] = [
+      ['infantry', 'Foot: the battle line'],
+      ['spear', 'Spears: the wall against horse'],
+      ['ranged', 'Shooters: behind the line'],
+      ['cavalry', 'Horse: flanks and pursuit'],
+      ['mage', 'Mages: fire from the rear, or faith that steadies the line'],
+      ['monster', 'Beasts and constructs'],
+    ];
+    const stat = (v: number) => '■'.repeat(Math.max(0, Math.round(v * 2))) || '·';
+    const groups = roles
+      .map(([role, title]) => {
+        const units = Object.entries(cfg.units).filter(([, u]) => !u.wild && u.role === role);
+        if (!units.length) return '';
+        const cards = units
+          .map(([id, u]) => {
+            const needs = Object.entries(u.needs).map(([f, l]) => `${cfg.schools[f]?.name ?? f} ${l}`);
+            const race = u.races.length ? u.races.map((r) => cfg.peoples.kinds[r]?.name ?? r).join(', ') + ' only' : '';
+            const ok = can.has(id);
+            return `<div class="gcard unit ${ok ? 'ok' : 'locked'}"><div><b>${esc(u.name)}</b> <span class="muted small">${u.cost} gold, ${u.men} men</span></div><div class="muted small">${esc(u.desc)}</div><div class="ustats small"><span title="Melee">Melee ${stat(u.melee)}</span><span title="Ranged">Shot ${stat(u.ranged)}</span><span title="Defence">Armour ${stat(u.defence)}</span><span title="Morale">Nerve ${stat(Math.min(3, u.morale))}</span></div><div class="small ${ok ? 'up' : 'muted'}">${ok ? 'Your realm can raise these.' : `Needs ${[...needs, race].filter(Boolean).join(', ') || 'nothing'}.`}</div></div>`;
+          })
+          .join('');
+        return `<details class="cat" open><summary>${esc(title)}</summary>${cards}</details>`;
+      })
+      .join('');
+    return `<section><h3>Troops</h3><div class="muted small">How battles go: shooters do most of the killing on the first two days, then the lines meet. Spare horsemen ride round the flank, where they hurt and frighten more, unless pikes stand in the line. Regiments break when their nerve runs out, and a side whose line breaks runs; the winner's horse cuts down the fleeing. Hills, forests and mountains help the defender.</div></section>${groups}`;
   }
 
   private youPane(): string {

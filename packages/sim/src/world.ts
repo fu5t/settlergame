@@ -346,7 +346,17 @@ export function migrateWorld(world: World): World {
       r.foundersSub ??= 'lowlanders';
       r.familiarity ??= 1;
     }
+    // The world keeps its own balance config: add the peoples and their migrant events.
+    const fresh = defaultConfig();
+    world.config.peoples ??= fresh.peoples;
+    for (const [id, ev] of Object.entries(fresh.events.list)) if (id.startsWith("migrants_")) world.config.events.list[id] ??= ev;
     world.version = 6;
+  }
+  // Saves migrated to 6 by an earlier build lacked the peoples config.
+  if (world.version === 6 && !world.config.peoples) {
+    const fresh = defaultConfig();
+    world.config.peoples = fresh.peoples;
+    for (const [id, ev] of Object.entries(fresh.events.list)) if (id.startsWith("migrants_")) world.config.events.list[id] ??= ev;
   }
   if (world.version !== SAVE_VERSION) {
     throw new Error(`Save version ${world.version} is not supported (expected ${SAVE_VERSION}).`);
