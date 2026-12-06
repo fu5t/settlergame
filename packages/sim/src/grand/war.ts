@@ -331,6 +331,7 @@ export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, ter
   }
   // Truces, occupations end, armies go home.
   const all = [...war.attackers, ...war.defenders];
+  for (const id of all) world.nations[id]!.flags.recent_war = world.day + 1800;
   for (const a of war.attackers) for (const d of war.defenders) {
     const na = world.nations[a]!;
     const nd = world.nations[d]!;

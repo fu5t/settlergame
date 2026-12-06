@@ -261,8 +261,19 @@ export interface GPendingEvent {
   nation: number;
   /** Province it concerns, if any. */
   province: number | null;
+  /** The character it happens to (village leader events), or null for the realm's ruler. */
+  character: number | null;
   day: number;
   deadline: number;
+}
+
+/** An event waiting to happen (the next link of a chain). */
+export interface GScheduled {
+  event: string;
+  nation: number;
+  province: number | null;
+  character: number | null;
+  day: number;
 }
 
 export interface GLogEntry {
@@ -298,6 +309,8 @@ export interface GrandWorld {
   battles: Battle[];
   wars: War[];
   events: GPendingEvent[];
+  /** Follow-up events of chains, by the day they happen. */
+  scheduled: GScheduled[];
   log: GLogEntry[];
 }
 

@@ -161,6 +161,9 @@
       #gtabs { background: var(--panel-2); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
       #gtabs button { border: none; background: none; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted); border-left: 3px solid transparent; }
       #gtabs button .ic { font-size: 18px; line-height: 18px; color: var(--text); }
+      #gtabs button { position: relative; }
+      #gtabs button .badge { position: absolute; top: 4px; right: 6px; min-width: 9px; height: 9px; border-radius: 5px; background: var(--accent); font-size: 8px; line-height: 9px; color: #1a1406; display: none; padding: 0 2px; }
+      #gtabs button.lit .badge { display: block; }
       #gtabs button.on { border-left-color: var(--accent); color: var(--accent); background: var(--panel); }
       #gpanel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
       #gpanel a { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }

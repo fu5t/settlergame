@@ -9,6 +9,8 @@ import {
   baseOpinion,
   buildCost,
   DIPLO_ACTIONS,
+  eventOptions,
+  eventText,
   forceLimit,
   regimentCount,
   unitsFor,
@@ -110,6 +112,7 @@ export class GrandView {
     if (!this.world) return;
     Object.assign(this.world, state);
     this.panelDirty = true;
+    this.renderTabs();
   }
 
   me(): Character | undefined {
@@ -536,6 +539,7 @@ export class GrandView {
     document.getElementById('ghud')!.addEventListener('click', (e) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (el?.dataset.act === 'village') this.host.toVillage();
+      else if (el?.dataset.act === 'events') this.setTab('you');
       else if (el?.dataset.act === 'home') this.key(new KeyboardEvent('keydown', { key: 'h' }));
     });
   }
@@ -577,7 +581,8 @@ export class GrandView {
 
   private renderTabs(): void {
     const box = document.getElementById('gtabs')!;
-    box.innerHTML = TABS.map((t) => `<button data-tab="${t.id}" class="${t.id === this.tab ? 'on' : ''}" title="${t.name} (${t.key})"><span class="ic">${t.icon}</span>${t.name}</button>`).join('');
+    const waiting = this.world ? this.myEvents().length : 0;
+    box.innerHTML = TABS.map((t) => `<button data-tab="${t.id}" class="${t.id === this.tab ? 'on' : ''}${t.id === 'you' && waiting ? ' lit' : ''}" title="${t.name} (${t.key})"><span class="ic">${t.icon}</span>${t.name}<span class="badge">${t.id === 'you' && waiting ? waiting : ''}</span></button>`).join('');
   }
 
   private hudKey = '';
@@ -586,7 +591,8 @@ export class GrandView {
     const me = this.me();
     const n = this.myNation();
     const cal = calendar(w);
-    const key = `${cal.text}|${me?.rank}|${Math.floor(me?.gold ?? 0)}|${Math.floor(me?.prestige ?? 0)}|${Math.floor(me?.favour ?? 0)}|${n?.id}`;
+    const waiting = this.myEvents().length;
+    const key = `${waiting}|${cal.text}|${me?.rank}|${Math.floor(me?.gold ?? 0)}|${Math.floor(me?.prestige ?? 0)}|${Math.floor(me?.favour ?? 0)}|${n?.id}`;
     if (key === this.hudKey) return;
     this.hudKey = key;
     const rank = me ? this.cfg!.ranks[me.rank]?.name ?? me.rank : '-';
@@ -594,6 +600,7 @@ export class GrandView {
       `<b>${esc(cal.text)}</b>` +
       (n ? `<span><span class="dot" style="background:${n.color}"></span> ${esc(n.name)}</span>` : '<span class="muted">No realm</span>') +
       (me ? `<span title="Your rank">${esc(rank)}</span><span title="Your own gold">Gold <b>${Math.floor(me.gold)}</b></span><span title="Prestige: your renown. Grows with your village, victories and deeds.">Prestige <b>${Math.floor(me.prestige)}</b></span><span title="Favour: how much the ruler likes you (-100 to 100). Tribute, gifts and service raise it.">Favour <b class="${me.favour < 0 ? 'bad' : ''}">${Math.floor(me.favour)}</b></span>` : '') +
+      (waiting ? `<button data-act="events" class="danger" title="Events waiting for your choice">! ${waiting} waiting</button>` : '') +
       `<button data-act="home" title="Show your village on the map (H)">Find me</button><button data-act="village" title="Back to your village (M)">Village ▸</button>`;
   }
 
@@ -622,6 +629,32 @@ export class GrandView {
     return `<div class="gchar"><b>${esc(c.name)} ${esc(c.dynasty)}</b>${role ? ` <span class="muted">${role}</span>` : ''}${c.player ? ' <span class="chip">player</span>' : ''}<div class="muted small">${esc(cfg.peoples.kinds[c.race]?.subraces[c.sub]?.name ?? c.race)}, age ${ageOf(this.world!, c)} · ${skills}</div>${traits ? `<div>${traits}</div>` : ''}</div>`;
   }
 
+  private myEvents(): GrandWorld['events'] {
+    const me = this.me();
+    const w = this.world!;
+    if (!me) return [];
+    return w.events.filter((e) => (e.character !== null ? e.character === me.id : w.nations[e.nation]?.ruler === me.id));
+  }
+
+  private eventCards(): string {
+    const w = this.world!;
+    const cfg = this.cfg!;
+    return this.myEvents()
+      .map((ev) => {
+        const def = cfg.events[ev.event];
+        if (!def) return '';
+        const opts = eventOptions(w, ev)
+          .map(({ option, index, problem }) => {
+            const cost = option.cost ? [option.cost.gold ? `${option.cost.gold} gold from the treasury` : '', option.cost.charGold ? `${option.cost.charGold} of your gold` : '', option.cost.authority ? `${option.cost.authority} authority` : '', option.cost.manpower ? `${option.cost.manpower} men` : ''].filter(Boolean).join(', ') : '';
+            return `<button data-cmd="${esc(JSON.stringify({ type: 'ChooseEvent', uid: ev.uid, option: index }))}"${problem ? ` disabled title="${esc(problem)}"` : ''} class="${option.safe ? 'safe' : ''}">${esc(eventText(w, ev, option.label))}<span class="c">${cost ? `Costs ${esc(cost)}. ` : ''}${esc(problem)}</span></button>`;
+          })
+          .join('');
+        const left = Math.max(0, ev.deadline - w.day);
+        return `<div class="card"><h4>${esc(eventText(w, ev, def.title))}</h4><p>${esc(eventText(w, ev))}</p><div class="opts">${opts}</div><div class="left muted">${left} days to decide, then the dashed choice is taken for you.</div></div>`;
+      })
+      .join('');
+  }
+
   private youPane(): string {
     const w = this.world!;
     const cfg = this.cfg!;
@@ -630,6 +663,8 @@ export class GrandView {
     const n = this.myNation();
     const home = me.village ? w.provinces[me.village.province]! : undefined;
     const parts: string[] = [];
+    const cards = this.eventCards();
+    if (cards) parts.push(`<section><h3>Waiting for your answer</h3>${cards}</section>`);
     const tier = rankTier(w, me.rank);
     parts.push(`<section><h3>You</h3>${this.charLine(me)}<div class="small" style="margin-top:6px">${esc(cfg.ranks[me.rank]?.name ?? me.rank)} of ${home ? `<a data-goto="${home.id}">${esc(home.name)}</a>` : '-'}${n ? ` in <span class="dot" style="background:${n.color}"></span> ${esc(n.name)}` : ''}</div>${
       me.village ? `<div class="muted small">Village of ${esc(me.village.name)}: ${me.village.pop} people, ${me.village.men} soldiers, ${Math.floor(me.village.wealth)} coin in store.</div>` : ''

@@ -87,6 +87,7 @@ export function createGrandWorld(seed: number, config: GrandConfig): GrandWorld 
     battles: [],
     wars: [],
     events: [],
+    scheduled: [],
     log: [],
   };
   generateNations(world);
@@ -102,6 +103,8 @@ export function restoreGrand(json: string): GrandWorld {
   const world = JSON.parse(json) as GrandWorld;
   if (world.kind !== 'grand') throw new Error('Not a grand campaign save.');
   world.villageTick0 ??= 0;
+  world.scheduled ??= [];
+  for (const e of world.events) e.character ??= null;
   if (world.version !== GRAND_VERSION) throw new Error(`Grand save version ${world.version} is not supported (expected ${GRAND_VERSION}).`);
   return world;
 }

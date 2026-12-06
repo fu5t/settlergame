@@ -4,6 +4,7 @@ import type { GrandCommand, GrandResult, GrandWorld } from '@game/shared';
 import { develop, grantPrivilege, startBuilding, takeDecision } from './actions';
 import { clearLair, petition, playerChar, startFaction } from './player';
 import { diplomacy } from './diplomacy';
+import { chooseEvent } from './events';
 import { declareWar, findPath, offerPeace, recruit, settle } from './war';
 import { cfgOf, glog } from './world';
 
@@ -24,6 +25,8 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       c.tribute = cmd.pay;
       if (c.nation !== null) glog(world, c.nation, 'player', `${c.name} ${cmd.pay ? 'pays tribute to the crown again' : 'withholds tribute from the crown'}.`);
       return { ok: true, message: cmd.pay ? 'You pay tribute: the crown\'s favour grows.' : 'You keep your gold: the crown\'s favour falls each month.' };
+    case 'ChooseEvent':
+      return chooseEvent(world, c, cmd.uid, cmd.option);
     case 'Gift': {
       const gold = Math.floor(Number(cmd.gold));
       if (!(gold >= 5)) return { ok: false, error: 'Give at least 5 gold.' };

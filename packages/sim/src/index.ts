@@ -27,5 +27,6 @@ export { playerChar, spawnPlayer, petitionProblem, freeProvinceFor, crownStrengt
 export { buildCost, buildProblem, decisionProblem, decisionCooldown, developCost } from './grand/actions';
 export { nationMods, mod as gmod, type Mods } from './grand/mods';
 export { controlOf, hopsFromCapital, knowledgeCost, knowledgeGain, provinceIncome } from './grand/economy';
+export { eventText, optionsFor as eventOptions, qualifies as eventQualifies } from './grand/events';
 export { acceptance, alliesOf, atWar, atWarWith, baseOpinion, DIPLO_ACTIONS, diplomacy } from './grand/diplomacy';
 export { armiesOf, armyMen, armyPower, controllerOf, findPath as findArmyPath, forceLimit, nationPower, peaceCost, regimentCount, unitsFor, warGoalFor, warProblem, warsOf, warScore } from './grand/war';

@@ -109,3 +109,34 @@ describe('diplomacy and war', () => {
     expect(serializeGrand(run())).toBe(serializeGrand(w));
   });
 });
+
+describe('events', () => {
+  it('players get cards they can answer; the computer answers its own', async () => {
+    const { chooseEvent, eventsDay } = await import('../src/grand/events');
+    const w = createGrandWorld(7, cfg);
+    const me = spawnPlayer(w, 'p1', 'Testford');
+    runGrandDays(w, 360 * 3);
+    // Village leader cards turn up for the player.
+    const before = w.log.filter((e) => e.kind === 'event').length;
+    expect(before).toBeGreaterThan(5);
+    // Force one and answer it.
+    w.events.push({ uid: 999999, event: 'village_dispute', nation: me.nation!, province: me.village!.province, character: me.id, day: w.day, deadline: w.day + 60 });
+    const prestige = me.prestige;
+    expect(chooseEvent(w, me, 999999, 1).ok).toBe(true);
+    expect(me.prestige).toBeGreaterThan(prestige);
+    // Unanswered cards are answered with the safe choice when time runs out.
+    w.events.push({ uid: 999998, event: 'village_dispute', nation: me.nation!, province: me.village!.province, character: me.id, day: w.day, deadline: w.day });
+    eventsDay(w);
+    expect(w.events.some((e) => e.uid === 999998)).toBe(false);
+  });
+
+  it('chains continue with their follow-ups', async () => {
+    const { fireEvent } = await import('../src/grand/events');
+    const w = createGrandWorld(7, cfg);
+    const n = w.nations[0]!;
+    fireEvent(w, 'crown_errand', n, null, null);
+    // A leader event without a leader does nothing harmful; a realm chain schedules its next link.
+    fireEvent(w, 'drake_1', n, n.capital, null);
+    expect(w.scheduled.length + w.log.length).toBeGreaterThan(0);
+  });
+});
