@@ -26,18 +26,22 @@ The owner asked for continuous development overnight without stopping for permis
 
 GitHub: the owner's repository is https://github.com/fu5t/settlergame (remote `origin`, branch `main`; pushing works since 21:35). Work is also saved to the project files (`/mnt/project-files/game/`, zips) and the owner's PC. Push with `git -c push.negotiate=true push origin main` after each step.
 
-Order of work (each step: code, tests, commit, copy to project files):
-- [ ] O1 Peoples: generic fantasy races (Humans, Dwarves, Elves, Orcs, Halflings) with subraces (owner, 21:34), as data (traits are sliding modifiers, not classes); a lobby screen to pick race and subrace; mixed villages via migrant bands; different looks on the map. Save v6.
-- [ ] O2 Knowledge (M8): Library and Scholars, technologies and magic systems as data, knowledge spreads through people (share of villagers who know it), research choice in a new Knowledge tab.
-- [ ] O3 Regional magic and the magic/tech balance: affinities from surroundings (forest: nature/potions, rock: earth/runes, buildings: artifice, shrines: faith), balance value for the realm with effects on both sides and strain at extremes.
-- [ ] O4 Gear (M8): Armoury, weapons and armour tiers as recipes; squads equip from stores; gear changes fights.
-- [ ] O4b Battles modelled on Bannerlord's mechanics (owner, 21:30), written fresh: unit types (infantry, spear, archers, cavalry), formations and their orders, morale and routing, flanking, in the same 2D world. Monsters and later other realms fight this way.
-- [ ] O5 Taming (M8): beast lore, Beast pen, tame a beaten den's monsters for squads or hauling.
-- [ ] O6 Art step (A1 adapted): asset manifest + loader with placeholders and pack slots; original chunky pixel characters (style of the owner's reference image) per people, soldiers by gear, monsters. Tiny Swords pack can be dropped in later.
-- [ ] O7 Stand-in player and balance sweep, perf, single-player file, PC update.
-- [ ] O8 Then (owner, 21:28): fine-tuning and flavour, smarter computer neighbours (other nations/tribes), more depth in existing systems, bigger tech trees and soldier trees (unit types/upgrades), HUD polish. Paradox games are fair inspiration for mechanics (not names or content).
-- [ ] O8b Unique event chains, lots of player freedom and specialisation (owner, 21:34). Art: only licence-safe packs (Tiny Swords, CC0) or our own, recorded in LICENSES.md.
-- [ ] O9 Morning summary for the owner.
+Order of work (each step: code, tests, commit, push, copy to project files):
+- [x] O1 Races and subraces (Humans, Dwarves, Elves, Orcs, Halflings, 3-4 subraces each) as data, mixed villages, migrant bands, race picker. Save v6. Commit 659dad0.
+
+**DIRECTION CHANGE (owner, 21:36):** "it feels more like an Age of Empires clone; I want a more in-depth Anbennar EU4", with nations you are part of; race is only the starting race. So the main game becomes a **grand strategy campaign**: a world map of provinces, many nations (AI and players), nation-level systems. The village simulation is kept as-is (it becomes the capital's town view later) and is no longer the focus. Paradox games are fair inspiration for mechanics (not names, content or code).
+
+Grand campaign plan (new code lives in `packages/sim/src/grand/`, its own world, 1 tick = 1 day, monthly economy):
+- [ ] G1 Map: generated fantasy continent, ~250 provinces with terrain, development, race/culture/religion of the people, trade goods, regional magic affinity; sea zones; regions. Client map with map modes (political, terrain, race, religion, magic).
+- [ ] G2 Nations: ~30 nations of different races/subraces, governments, rulers and heirs (characters with skills), capitals. Lobby: pick a nation on the map (or the race list) before starting.
+- [ ] G3 Nation economy and state: gold, manpower, authority; monthly taxes and production from provinces; development and buildings; stability; government as sliders (centralisation, ruler power vs council, tradition vs innovation); estates with loyalty and influence.
+- [ ] G4 Knowledge: technology tree and magic schools (nature, earth, artifice, faith, plus darker ones), learning speed from provinces' affinity, races and buildings; ideas spread from neighbours; magic/tech balance of the nation.
+- [ ] G5 Diplomacy: opinion, alliances, rivals, royal marriages, claims and reasons for war, visible war preparations, AI diplomacy.
+- [ ] G6 Armies and war: unit types by race and tech (infantry, spears, archers, cavalry, mages, monsters), regiments and armies moving along provinces, battles with morale, flanks and routing (Bannerlord-like rules, resolved in the world), sieges, occupation, war score and peace deals.
+- [ ] G7 Events, chains and decisions, with race, religion and magic flavour.
+- [ ] G8 AI nations that build, ally, fight and grow.
+- [ ] G9 HUD polish, tooltips that explain every number, save/load, single-player file, PC update.
+- [ ] G10 (later) Link the capital province to the existing village view.
 
 ## Feedback Round 1 (done, stopped for owner review)
 
