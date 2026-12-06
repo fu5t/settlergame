@@ -8,6 +8,7 @@ import { alliesOf, atWar, atWarWith } from './diplomacy';
 import { neighboursOf, relationOf } from './nations';
 import { mod, modsToday } from './mods';
 import { fireEvent } from './events';
+import { breakAway } from './player';
 import { cfgOf, charOf, devOf, glog, grandInt, grandRandom } from './world';
 
 // ---- Basics ----
@@ -605,9 +606,22 @@ export function revoltsMonth(world: GrandWorld): void {
 /** Unchecked rebels get their way: separatists break free, peasants force concessions. */
 function rebelsWin(world: GrandWorld, n: Nation, p: Province): void {
   const kind = p.revolt?.kind;
+  const leader = charOf(world, p.revolt?.leader ?? null);
   p.revolt = null;
   p.unrest = 0;
   n.flags[`calm_${p.id}`] = world.day + cfgOf(world).revolt.calmDays;
+  // A village leader at the head of the rising wins with it.
+  if (leader?.alive && leader.nation === n.id) {
+    if (kind === 'separatists' && p.id !== n.capital) {
+      const free = breakAway(world, n, leader);
+      if (free) {
+        glog(world, free.id, 'revolt', `The rising in ${p.name} is won: ${leader.name} now rules ${free.name}.`, p.id);
+        return;
+      }
+    }
+    leader.prestige += 20;
+    glog(world, n.id, 'revolt', `${leader.name} led the rebels of ${p.name} to victory and is a hero of the common folk.`, p.id);
+  }
   const hasPlayer = world.characters.some((c) => c.player && c.village?.province === p.id);
   if (kind === 'separatists' && p.id !== n.capital && !hasPlayer) {
     p.owner = null;
@@ -636,6 +650,13 @@ function fightRevolt(world: GrandWorld, a: Army, p: Province): void {
   a.regiments = a.regiments.filter((r) => r.men >= 50);
   if (res.winner === 0) {
     glog(world, n.id, 'revolt', `${a.name} crushes the rising in ${p.name} (${mine.lost} men lost).`, p.id);
+    const leader = charOf(world, p.revolt.leader ?? null);
+    if (leader?.alive && leader.nation === n.id) {
+      leader.favour = Math.max(-100, leader.favour - 30);
+      leader.prestige = Math.max(0, leader.prestige - 10);
+      leader.gold = Math.floor(leader.gold / 2);
+      glog(world, n.id, 'revolt', `${leader.name}, who led the rebels, is fined half their gold and loses the crown's trust.`, p.id);
+    }
     p.revolt = null;
     p.unrest = Math.max(0, p.unrest - 3);
     n.flags[`calm_${p.id}`] = world.day + cfg.revolt.calmDays;

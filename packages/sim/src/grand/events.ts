@@ -133,6 +133,10 @@ function applyEffects(world: GrandWorld, n: Nation, p: Province | undefined, c: 
       if (near?.lair) near.lair.threat = Math.max(1, near.lair.threat + fx.lair.threat);
     }
   }
+  if (c && p?.revolt && fx.joinRevolt) {
+    p.revolt.leader = c.id;
+    p.revolt.men += 500;
+  }
   if (c && fx.char) {
     c.gold = Math.max(0, c.gold + (fx.char.gold ?? 0));
     c.prestige = Math.max(0, c.prestige + (fx.char.prestige ?? 0));

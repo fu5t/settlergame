@@ -296,6 +296,19 @@ describe('rebels', () => {
     expect(p.revolt ?? null).toBeNull();
   });
 
+  it('a village leader who leads a winning separatist rising becomes a ruler', () => {
+    const w = createGrandWorld(21, cfg);
+    const me = spawnPlayer(w, 'p1', 'Testford');
+    const n = w.nations[me.nation!]!;
+    const home = w.provinces[me.village!.province]!;
+    if (home.id === n.capital) return;
+    home.revolt = { men: 800, since: w.day - cfg.revolt.winMonths * 30, kind: 'separatists', leader: me.id };
+    revoltsMonth(w);
+    expect(me.rank).toBe('ruler');
+    expect(me.nation).not.toBe(n.id);
+    expect(home.owner).toBe(me.nation);
+  });
+
   it('separatists left alone break free', () => {
     const w = createGrandWorld(21, cfg);
     const n = w.nations[0]!;

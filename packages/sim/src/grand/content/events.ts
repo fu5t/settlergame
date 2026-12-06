@@ -32,6 +32,8 @@ export interface GEventEffect {
   char?: { gold?: number; prestige?: number; favour?: number };
   /** Monsters: a lair wakes in wild land next to the province, or the nearest lair weakens. */
   lair?: { spawn?: string; threat?: number };
+  /** The village leader takes the lead of the rising in the province. */
+  joinRevolt?: boolean;
 }
 
 export interface GEventOption {

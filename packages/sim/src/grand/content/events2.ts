@@ -284,7 +284,7 @@ export const EVENTS_2: Record<string, GEventDef> = {
     options: [
       { label: 'Stand with the crown', result: 'You bar the gates and send word to the capital. The rebels will remember.', effects: { char: { favour: 10, prestige: -2 } }, ai: 1 },
       { label: 'Keep your head down', result: 'You feed whoever comes to the door and take no side.', effects: {}, safe: true, ai: 1 },
-      { label: 'Join the rising', result: 'Your banner flies beside theirs. The common folk cheer; the crown is furious.', effects: { char: { favour: -20, prestige: 12 }, unrest: 2 }, ai: 0 },
+      { label: 'Lead the rising', result: 'Your banner flies at the head of theirs. If the crown cannot crush you within a year and a half, you win: separatists make you ruler of a free realm, peasants make you a hero. If it does, you pay.', effects: { char: { favour: -20, prestige: 12 }, unrest: 2, joinRevolt: true }, ai: 0 },
     ],
   }),
 
