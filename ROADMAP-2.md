@@ -27,7 +27,7 @@ Builds on QA-REPORT-1.md. Each step: code, tests, commit, push, patch notes. Ste
 
 ## R6 A living world (done: realms fall, hordes, ages, succession wars, migrations)
 - Realms that fall and break up, succession wars, migrations, monster hordes out of the wilds.
-- Ages: early middle ages → high middle ages → renaissance → late Victorian era, with tech and magic changing what armies and towns look like. (Done for soldiers and armies, plus village effects; town buildings by age still open.)
+- Ages: early middle ages → high middle ages → renaissance → late Victorian era, with tech and magic changing what armies and towns look like. (Done: soldiers, armies, village roofs and walls, village effects.)
 
 ## R7 Content (events per people and per faith done)
 - More events per people and faith, spell lists per magic school, unique buildings per people.

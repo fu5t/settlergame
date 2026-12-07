@@ -87,11 +87,26 @@ function logs(g: G, x: number, y: number, n: number) {
 type Pal3 = [string, string, string];
 type Pal2 = [string, string];
 
-const THATCH: Pal3 = ['#d0a650', '#a47a34', '#7a5422'];
-const TILES: Pal3 = ['#c8583c', '#923a26', '#6a2818'];
+const THATCH0: Pal3 = ['#d0a650', '#a47a34', '#7a5422'];
+const TILES0: Pal3 = ['#c8583c', '#923a26', '#6a2818'];
 const SLATE: Pal3 = ['#76808e', '#535a68', '#3a3e4a'];
 const PLASTER: Pal2 = ['#e6d6b0', '#c4b088'];
-const PLANK: Pal2 = ['#a8804e', '#7e5c34'];
+const PLANK0: Pal2 = ['#a8804e', '#7e5c34'];
+const BRICK: Pal2 = ['#b0644e', '#84463a'];
+// The age of the world changes the look of the village: thatch gives way to clay tiles, then slate and brick.
+let THATCH = THATCH0;
+let TILES = TILES0;
+let PLANK = PLANK0;
+let ERA = 0;
+/** 0: Swords and Banners; 1: Powder and Clockwork; 2: Steam and Industry. */
+export function setBuildingEra(age: number | undefined): void {
+  ERA = (age ?? 0) >= 4 ? 2 : (age ?? 0) >= 2 ? 1 : 0;
+}
+function applyEra(era: number) {
+  THATCH = era >= 1 ? TILES0 : THATCH0;
+  TILES = era >= 2 ? SLATE : TILES0;
+  PLANK = era >= 2 ? BRICK : PLANK0;
+}
 const STONE: Pal2 = ['#b4ae9e', '#8a8476'];
 
 function hutLike(g: G, roof: Pal3, walls: Pal2, opts: { framed?: boolean; chimney?: boolean; warm?: boolean } = {}) {
@@ -225,7 +240,7 @@ function draw(g: G, type: string, color: string, hall: number) {
       p(g, 1, 5, 1, 10, '#5a3a20');
       p(g, 11, 5, 1, 10, '#5a3a20');
       p(g, 2, 6, 9, 9, '#3a2a1c');
-      gable(g, 0, 0, 13, 6, PLANK[0], PLANK[1], '#5a3a20');
+      gable(g, 0, 0, 13, 6, PLANK0[0], PLANK0[1], '#5a3a20');
       p(g, 2, 11, 9, 2, '#a07448');
       p(g, 5, 8, 4, 4, '#c8ccd2');
       p(g, 6, 9, 2, 2, '#8a8e96');
@@ -320,9 +335,9 @@ function draw(g: G, type: string, color: string, hall: number) {
       for (let y = 0; y < 16; y += 5) {
         for (let i = 0; i < 6; i++) p(g, 5 + i, y + i % 5, 1, 1, '#7a5230');
       }
-      p(g, 2, -6, 12, 4, PLANK[0]);
+      p(g, 2, -6, 12, 4, PLANK0[0]);
       p(g, 2, -6, 12, 1, '#c8a070');
-      p(g, 11, -6, 3, 4, PLANK[1]);
+      p(g, 11, -6, 3, 4, PLANK0[1]);
       gable(g, 2, -12, 12, 6, THATCH[0], THATCH[1], THATCH[2]);
       p(g, 7, 14, 2, 2, '#3a2414');
       flag(g, 7, -18, color, 6);
@@ -543,12 +558,13 @@ function outlined(src: HTMLCanvasElement): HTMLCanvasElement {
 
 /** Draws a building whose tile's top-left corner is at (ox, oy). */
 export function drawBuildingArt(ctx: CanvasRenderingContext2D, type: string, ox: number, oy: number, color: string, hall = 1): void {
-  const key = `${type}|${color}|${type === 'hut' ? hall : 1}`;
+  const key = `${type}|${color}|${type === 'hut' ? hall : 1}|${ERA}`;
   let img = cache.get(key);
   if (!img) {
     const raw = document.createElement('canvas');
     raw.width = W;
     raw.height = H;
+    applyEra(ERA);
     draw(raw.getContext('2d')!, type, color, hall);
     img = outlined(raw);
     cache.set(key, img);

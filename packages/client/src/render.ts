@@ -1,6 +1,6 @@
 // Drawing the world on a canvas with placeholder pixel art.
 import { Terrain, type Building, type Den, type Hamlet, type Fight, type Monster, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
-import { drawBuildingArt } from './sprites';
+import { drawBuildingArt, setBuildingEra } from './sprites';
 
 export const TILE = 16;
 /** Realm colours. No red: red is kept for danger only (monsters, dens, raids). */
@@ -556,6 +556,7 @@ let ERA = 0;
 /** The age of the world, for how soldiers look. */
 export function setEra(age: number | undefined): void {
   ERA = age ?? 0;
+  setBuildingEra(age);
 }
 export function setPeopleLooks(looks: Record<string, LookDef>): void {
   LOOKS = looks;

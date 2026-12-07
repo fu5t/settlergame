@@ -84,6 +84,7 @@ When the world moves into a new age (world map), your village log says so, and:
 - **Workshops** (mill, bakery, sawmill, smelter, smithy) work 5% / 5% / 10% / 15% / 20% faster from the Age of Banners on.
 - **Magic fades a little**: mana -5% in the Age of Clockwork, -10% in Steam, -15% in Industry.
 - Armies on the world map wear the same kit: musketeers from the Age of Powder, riflemen from the Age of Steam.
+- **The village changes too**: thatched roofs give way to red clay tiles in the Age of Powder; from the Age of Steam houses get slate roofs and plank walls turn to brick.
 
 ### New: peoples on the move (world map)
 - About once every two years (45% a year, at most 3 at a time) a band of 800-2,600 people leaves a province that is **war-torn** (devastation 35+) or **crowded** (wealth 16+). The land they leave loses 1 manpower.
