@@ -117,37 +117,7 @@ export function petition(world: GrandWorld, c: Character, rank: string): GrandRe
 
 /** Strength of a lair's monsters, and of the men a character can send. */
 export function lairStrength(world: GrandWorld, p: Province): number {
-  return p.lair ? p.lair.threat * 30 : 0;
-}
-
-export function clearLair(world: GrandWorld, c: Character, province: number): GrandResult {
-  const cfg = cfgOf(world);
-  const p = world.provinces[province];
-  if (!p || !p.lair || !c.village) return { ok: false, error: 'There is no lair there.' };
-  const home = world.provinces[c.village.province]!;
-  const dist = Math.hypot(p.cx - home.cx, p.cy - home.cy);
-  if (dist > 40) return { ok: false, error: 'Too far from your village: lairs within a few provinces only.' };
-  const men = c.village.men;
-  if (men <= 0) return { ok: false, error: 'You have no soldiers. Put people into Security in your village (it needs a Watchtower).' };
-  const lair = cfg.lairs[p.lair.kind]!;
-  const power = men * 10 * (1 + c.mil * 0.08);
-  const need = lairStrength(world, p);
-  const odds = Math.max(0.05, Math.min(0.95, power / (power + need) * 1.2 - 0.1));
-  const nation = c.nation === null ? null : c.nation;
-  if (grandRandom(world) < odds) {
-    const loot = Math.round(lair.loot * (0.6 + grandRandom(world) * 0.8));
-    c.gold += loot;
-    c.prestige += 6 + p.lair.threat * 2;
-    c.favour += 4;
-    glog(world, nation, 'lair', `${c.name}'s men cleared the ${lair.name} in ${p.name}: ${loot} gold of loot and great renown.`, p.id);
-    p.lair = null;
-    return { ok: true, message: `Victory! +${loot} gold, prestige and favour.` };
-  }
-  c.prestige = Math.max(0, c.prestige - 3);
-  c.village.men = Math.max(0, men - Math.ceil(men / 3));
-  p.lair.threat = Math.min(15, p.lair.threat + 1);
-  glog(world, nation, 'lair', `${c.name}'s men were beaten back from the ${lair.name} in ${p.name}.`, p.id);
-  return { ok: true, message: 'Beaten back. Some of your soldiers were lost (odds were about ' + Math.round(odds * 100) + '%).' };
+  return p.lair ? Math.round(p.lair.threat * 30) : 0;
 }
 
 // ---- Factions ----

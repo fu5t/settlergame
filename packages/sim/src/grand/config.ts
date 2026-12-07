@@ -249,6 +249,8 @@ export interface GrandConfig {
   traits: Record<string, TraitDef>;
   personalities: Record<string, PersonalityDef>;
   lairs: Record<string, LairDef>;
+  /** Players' war bands: how far from home they may go (map cells), days per province, fighting. */
+  band: { range: number; daysPerProvince: number; powerPerMan: number; dailyLoss: number; dailyDamage: number; breakAt: number };
   knowledge: KnowledgeConfig;
   units: Record<string, UnitDef>;
   events: Record<string, GEventDef>;
@@ -557,6 +559,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     scholar: { name: 'Scholar', war: 0.6, build: 1.1, ally: 1, learn: 1.7, values: { tradition: 55, tolerance: 25 } },
     raider: { name: 'Raider', war: 1.5, build: 0.6, ally: 0.6, learn: 0.6, values: { martial: 65, centralisation: -35, tradition: -35 } },
   },
+  band: { range: 60, daysPerProvince: 3, powerPerMan: 10, dailyLoss: 0.1, dailyDamage: 0.8, breakAt: 0.4 },
   lairs: {
     wolves: { name: 'Wolf pack', monsters: 'dire wolves', terrain: ['forest', 'tundra', 'steppe'], unit: 'direwolves', loot: 40 },
     trolls: { name: 'Troll caves', monsters: 'trolls', terrain: ['hills', 'mountains'], unit: 'trolls', loot: 60 },

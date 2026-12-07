@@ -62,6 +62,24 @@ export interface Province {
   revolt?: { men: number; since: number; kind: 'peasants' | 'separatists'; leader?: number | null } | null;
 }
 
+/** A player's own war band: their village soldiers out on the world map. */
+export interface WarBand {
+  at: number;
+  /** Provinces still to march through (next first). */
+  path: number[];
+  /** Days toward the next province. */
+  progress: number;
+  men: number;
+  /** Men when it set out (it breaks and runs home below 40%). */
+  mustered: number;
+  /** Men lost since the village last counted (the village wounds that many soldiers). */
+  casualties: number;
+  /** Marching home to be stood down. */
+  returning: boolean;
+  /** Fighting the lair in the province it stands in. */
+  fighting: boolean;
+}
+
 export interface Character {
   id: number;
   name: string;
@@ -100,6 +118,8 @@ export interface Character {
   used: Record<string, number>;
   /** Players: the regiment of their village's men serving in the realm's war, or null. */
   levy: number | null;
+  /** Players: their war band on the map, if mustered. */
+  band?: WarBand | null;
 }
 
 export interface Faction {
@@ -346,6 +366,8 @@ export type GrandCommand =
   /** Send (or call home) your village's men to fight in the realm's war. */
   | { type: 'SendLevy'; actor: string; send: boolean }
   | { type: 'ClearLair'; actor: string; province: number }
+  /** Your own war band of village soldiers: muster it, march it (right-click on the map), or bring it home. */
+  | { type: 'Band'; actor: string; action: 'muster' | 'move' | 'home'; to?: number }
   /** Ruler: settle a cleared wild province next to the realm. */
   | { type: 'Settle'; actor: string; province: number }
   | { type: 'StartFaction'; actor: string; goal: string }

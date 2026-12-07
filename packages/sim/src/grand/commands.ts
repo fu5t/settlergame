@@ -2,7 +2,8 @@
 // character decides what they may do.
 import type { GrandCommand, GrandResult, GrandWorld } from '@game/shared';
 import { develop, grantPrivilege, startBuilding, takeDecision } from './actions';
-import { clearLair, petition, playerChar, sendLevy, startFaction } from './player';
+import { bandCommand } from './band';
+import { petition, playerChar, sendLevy, startFaction } from './player';
 import { diplomacy } from './diplomacy';
 import { chooseEvent } from './events';
 import { declareWar, findPath, offerPeace, recruit, retrain, settle } from './war';
@@ -45,7 +46,9 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       return { ok: true, message: `The crown thanks you: +${gain.toFixed(1)} favour.` };
     }
     case 'ClearLair':
-      return clearLair(world, c, cmd.province);
+      return { ok: false, error: 'Lead your war band there yourself: muster it, select it and right-click the lair.' };
+    case 'Band':
+      return bandCommand(world, c, cmd.action, cmd.to);
     case 'StartFaction':
       return startFaction(world, c, cmd.goal);
     case 'JoinFaction': {

@@ -28,6 +28,8 @@ import {
   hopsFromCapital,
   knowledgeCost,
   lairStrength,
+  bandPower,
+  bandProblem,
   gmod,
   nationMods,
   controlOf,
@@ -88,6 +90,8 @@ export class GrandView {
   private panelDirty = true;
   /** Your army picked for orders (rulers): right-click a province to march. */
   private army: number | null = null;
+  /** Your own war band is selected (right-click marches it). */
+  private bandSel = false;
 
   constructor(private host: GrandViewHost) {
     this.canvas = document.getElementById('gmap') as HTMLCanvasElement;
@@ -455,6 +459,53 @@ export class GrandView {
         g.stroke();
       }
     }
+    // Your war band (and other players' bands): a small banner over a soldier.
+    for (const c of w.characters) {
+      const band = c.band;
+      if (!band) continue;
+      const here = w.provinces[band.at]!;
+      let x = here.cx;
+      let y = here.cy;
+      const mine = c.id === this.me()?.id;
+      if (band.path.length) {
+        const next = w.provinces[band.path[0]!]!;
+        const need = Math.max(1, Math.round(this.cfg!.band.daysPerProvince * (this.cfg!.terrains[next.terrain]?.move ?? 1)));
+        const t = Math.min(1, band.progress / need);
+        x += (next.cx - here.cx) * t;
+        y += (next.cy - here.cy) * t;
+        if (mine) {
+          g.strokeStyle = 'rgba(255,230,120,0.85)';
+          g.setLineDash([3, 3]);
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(sx(x), sy(y));
+          for (const id of band.path) g.lineTo(sx(w.provinces[id]!.cx), sy(w.provinces[id]!.cy));
+          g.stroke();
+          g.setLineDash([]);
+        }
+      }
+      const label = `${band.men}`;
+      const bw = Math.max(26, label.length * 7 + 16);
+      const bh = 13;
+      const px = Math.round(sx(x) + m * 1.2);
+      const py = Math.round(sy(y) - m * 1.5 - bh);
+      g.fillStyle = '#120e0a';
+      g.fillRect(px - 1, py - 1, bw + 2, bh + 2);
+      g.fillStyle = mine ? '#e8c252' : '#a0a0a0';
+      g.fillRect(px, py, bw, bh);
+      if (mine && this.bandSel) {
+        g.strokeStyle = '#fff';
+        g.lineWidth = 2;
+        g.strokeRect(px - 2.5, py - 2.5, bw + 5, bh + 5);
+      }
+      g.font = 'bold 10px ui-monospace, Menlo, Consolas, monospace';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#120e0a';
+      g.fillText(`⚑${label}`, px + bw / 2, py + bh / 2 + 1);
+      drawSprite(g, 'soldier', sx(x) + m * 1.2, sy(y), z < 4 ? 1 : 2, mine ? '#e8c252' : '#a0a0a0');
+      if (band.fighting) drawSprite(g, 'swords', sx(here.cx), sy(here.cy) - Math.round(Math.sin(now / 150) * 2), z < 4 ? 2 : 3);
+    }
     // Battles: crossed swords that bob.
     const bsc = z < 4 ? 2 : 3;
     for (const b of w.battles) {
@@ -506,9 +557,14 @@ export class GrandView {
     });
     c.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      if (!this.world || this.army === null) return;
+      if (!this.world) return;
       const cell = this.toCell(e);
       const p = provinceAt(this.world, cell.x, cell.y);
+      if (this.bandSel && this.me()?.band) {
+        if (p && !p.sea) this.command({ type: 'Band', action: 'move', to: p.id } as GrandCommand);
+        return;
+      }
+      if (this.army === null) return;
       if (p && !p.sea) this.command({ type: 'MoveArmy', army: this.army, to: p.id } as GrandCommand);
     });
     c.addEventListener('mouseleave', () => {
@@ -531,7 +587,13 @@ export class GrandView {
     this.panel.addEventListener('click', (e) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd],[data-goto],[data-tab],[data-army]');
       if (!el || (el as HTMLButtonElement).disabled) return;
-      if (el.dataset.army) {
+      if (el.dataset.army === 'band') {
+        this.bandSel = !this.bandSel;
+        this.army = null;
+        this.panelDirty = true;
+        if (this.bandSel) this.toast('War band selected: right-click a province to march there. Stop on a lair to attack it.', true);
+      } else if (el.dataset.army) {
+        this.bandSel = false;
         const id = Number(el.dataset.army);
         this.army = this.army === id ? null : id;
         this.panelDirty = true;
@@ -587,7 +649,7 @@ export class GrandView {
       `${esc(people?.subraces[p.sub]?.name ?? p.race)}, ${esc(cfg.religions[p.religion]?.name ?? p.religion)}`,
       `Wealth ${devOf(p)} <span class="muted">(tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man})</span> · ${esc(cfg.goods[p.good]?.name ?? p.good)}`,
     ];
-    if (p.lair) lines.push(`<span class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}: threat ${p.lair.threat}</span>`);
+    if (p.lair) lines.push(`<span class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}: threat ${Math.ceil(p.lair.threat)}</span>`);
     if (p.revolt) lines.push(`<span class="bad">Rebels hold it: ${p.revolt.men} ${p.revolt.kind === 'separatists' ? 'separatists' : 'angry peasants'}</span>`);
     for (const a of w.armies.filter((x) => x.at === p.id)) lines.push(`<span class="dot" style="background:${w.nations[a.nation]!.color}"></span> ${esc(a.name)}: ${armyMen(a)} men${a.battle !== null ? ' <span class="bad">in battle</span>' : a.siege ? ` besieging (${Math.round((a.siege.progress / a.siege.days) * 100)}%)` : a.retreating ? ' retreating' : ''}`);
     if (p.controller !== null && p.controller !== p.owner) lines.push(`<span class="bad">Occupied by ${esc(w.nations[p.controller]?.name ?? '?')}</span>`);
@@ -855,15 +917,27 @@ export class GrandView {
     // Lairs nearby.
     if (home) {
       const near = w.provinces.filter((p) => p.lair && Math.hypot(p.cx - home.cx, p.cy - home.cy) <= 40).sort((a, b) => Math.hypot(a.cx - home.cx, a.cy - home.cy) - Math.hypot(b.cx - home.cx, b.cy - home.cy));
-      const power = me.village ? me.village.men * 10 * (1 + me.mil * 0.08) : 0;
+      const band = me.band ?? null;
+      const power = bandPower(w, me, band ? band.men : (me.village?.men ?? 0));
+      let bandHtml: string;
+      if (!band) {
+        const p = bandProblem(w, me, 'muster');
+        bandHtml = `<div class="muted small">Gather your village's soldiers into a war band, then march it yourself: select it, right-click a province, and stop on a lair to attack. Fights last several days; march away to pull out.</div>${this.btn(`Muster war band (${me.village?.men ?? 0} soldiers)`, { type: 'Band', action: 'muster' }, p ?? '')}${p ? `<div class="muted small">${esc(p)}</div>` : ''}`;
+      } else {
+        const where = w.provinces[band.at]!;
+        const state = band.fighting ? '<span class="bad">fighting</span>' : band.returning ? 'marching home' : band.path.length ? `marching (${band.path.length} provinces to go)` : 'waiting';
+        bandHtml = `<div class="gcard${this.bandSel ? ' sel' : ''}"><div><b>⚑ Your war band</b> <span class="small">${band.men} of ${band.mustered} men</span></div><div class="small muted">${state} in <a data-goto="${where.id}">${esc(where.name)}</a> · strength ${Math.round(power)} · breaks below ${Math.ceil(band.mustered * cfg.band.breakAt)} men</div><button data-army="band">${this.bandSel ? 'Selected: right-click the map' : 'Select and give orders'}</button>${this.btn('Bring them home', { type: 'Band', action: 'home' })}</div>`;
+      }
       const rows = near
         .map((p) => {
           const need = lairStrength(w, p);
-          const odds = power > 0 ? Math.max(0.05, Math.min(0.95, (power / (power + need)) * 1.2 - 0.1)) : 0;
           const lair = cfg.lairs[p.lair!.kind]!;
-          return `<div class="den"><div class="top"><a data-goto="${p.id}">${esc(lair.name)}, ${esc(p.name)}</a><span class="bad">threat ${p.lair!.threat}</span></div><div class="rows">${esc(lair.monsters)} · loot about ${lair.loot} gold · your odds ${Math.round(odds * 100)}%</div>${this.btn('Send your soldiers', { type: 'ClearLair', province: p.id }, me.village && me.village.men > 0 ? '' : 'You have no soldiers. In your village, build a Watchtower and put people into Security.')}</div>`;
+          const ratio = power > 0 ? power / need : 0;
+          const word = ratio >= 1.5 ? '<span class="good">you should win</span>' : ratio >= 0.8 ? 'a hard fight' : '<span class="bad">too strong for you</span>';
+          return `<div class="den"><div class="top"><a data-goto="${p.id}">${esc(lair.name)}, ${esc(p.name)}</a><span class="bad">threat ${Math.ceil(p.lair!.threat)}</span></div><div class="rows">${esc(lair.monsters)} · strength ${need} vs your ${Math.round(power)}: ${word} · loot about ${lair.loot} gold</div></div>`;
         })
         .join('');
+      parts.push(`<section><h3>Your war band</h3>${bandHtml}</section>`);
       parts.push(`<section><h3>Monster lairs near you</h3>${rows || '<div class="muted small">None within reach. The wild land on the map is where they live.</div>'}</section>`);
     }
     // Factions.

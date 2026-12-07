@@ -1,4 +1,5 @@
 // One day of the grand campaign. Months and years trigger the slower systems.
+import { bandsDay } from './band';
 import type { GrandWorld } from '@game/shared';
 import { buildingsDay } from './actions';
 import { aiThink } from './ai';
@@ -15,6 +16,7 @@ export function grandTick(world: GrandWorld): void {
   world.day += 1;
   buildingsDay(world);
   armiesDay(world);
+  bandsDay(world);
   eventsDay(world);
   // Computer rulers think every few days, spread out so they do not all act at once.
   for (const n of world.nations) if (n.alive && (world.day + n.id) % cfg.ai.thinkEvery === 0) aiThink(world, n);

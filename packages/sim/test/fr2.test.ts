@@ -97,3 +97,50 @@ describe('village magic', () => {
     expect(back.buildings.find((b) => b.id === farm.id)!.level).toBe(2);
   });
 });
+
+import { applyGrandCommand, createGrandWorld, defaultGrandConfig, grandTick, spawnPlayer } from '../src/index';
+
+describe('war band (lairs cleared by hand)', () => {
+  function setup() {
+    const w = createGrandWorld(7, defaultGrandConfig());
+    const me = spawnPlayer(w, 'p1', 'Testford');
+    const home = w.provinces[me.village!.province]!;
+    const lair = w.provinces.filter((p) => p.lair && !p.sea).sort((a, b) => Math.hypot(a.cx - home.cx, a.cy - home.cy) - Math.hypot(b.cx - home.cx, b.cy - home.cy))[0]!;
+    return { w, me, lair, home };
+  }
+  const cmd = (w: ReturnType<typeof createGrandWorld>, action: 'muster' | 'move' | 'home', to?: number) => applyGrandCommand(w, { type: 'Band', actor: 'p1', action, ...(to === undefined ? {} : { to }) });
+
+  it('the old one-click option is gone', () => {
+    const { w, lair } = setup();
+    expect(applyGrandCommand(w, { type: 'ClearLair', actor: 'p1', province: lair.id }).ok).toBe(false);
+  });
+
+  it('needs soldiers to muster; a strong band marches to a lair and clears it', () => {
+    const { w, me, lair } = setup();
+    me.village!.men = 0;
+    expect(cmd(w, 'muster').ok).toBe(false);
+    me.village!.men = 20;
+    expect(cmd(w, 'muster').ok).toBe(true);
+    lair.lair!.threat = 2;
+    expect(cmd(w, 'move', lair.id).ok).toBe(true);
+    const gold = me.gold;
+    for (let d = 0; d < 200 && lair.lair; d++) grandTick(w);
+    expect(lair.lair).toBeNull();
+    expect(me.gold).toBeGreaterThan(gold);
+    expect(me.band!.at).toBe(lair.id);
+    expect(cmd(w, 'home').ok).toBe(true);
+    for (let d = 0; d < 200 && me.band; d++) grandTick(w);
+    expect(me.band).toBeNull();
+  });
+
+  it('a weak band loses men and breaks for home', () => {
+    const { w, me, lair } = setup();
+    me.village!.men = 5;
+    cmd(w, 'muster');
+    lair.lair!.threat = 15;
+    cmd(w, 'move', lair.id);
+    for (let d = 0; d < 200 && me.band && !me.band.returning; d++) grandTick(w);
+    expect(lair.lair).not.toBeNull();
+    expect(!me.band || me.band.men < 5).toBe(true);
+  });
+});

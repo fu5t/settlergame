@@ -88,6 +88,12 @@ export class GameHost {
       const c = playerChar(this.grand, p.id);
       const realm = this.world.realms.find((r) => r.id === p.realmId);
       if (!c?.village || !realm) continue;
+      // Men lost by the war band come home wounded.
+      if (c.band && c.band.casualties > 0) {
+        const fit = villagersOf(this.world, realm.id).filter((v) => v.role === 'guard' && v.hp >= 0.3);
+        for (const v of fit.slice(0, c.band.casualties)) v.hp = 0.05;
+        c.band.casualties = 0;
+      }
       const people = villagersOf(this.world, realm.id);
       c.village.pop = people.length;
       c.village.men = people.filter((v) => v.role === 'guard' && v.hp >= 0.3).length;
