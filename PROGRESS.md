@@ -16,6 +16,10 @@
 | Brief M5 Offline and delegation | Moved to "Later" by ROADMAP.md |
 | Brief M6 Art pass (optional) | Not started |
 
+## Feedback round 3 / version 0.2 (2026-12-07 afternoon): done
+
+All 16 points of FEEDBACK-3.md are in (see PATCHNOTES.md 0.2). Key code: villager identity (world.ts nameVillager/villagerAge), inspector + spotlight (client inspect.ts, render.ts focus), building footprints (world.ts footprint/covers, size per building; door = bottom-middle tile), roads + walking costs (sim roads.ts, path.ts costs), goods on foot (villager.ts nearestStore/pickUp, state toFetch), visitors (visitors.ts), steward orders (Realm.stewardRules, bot.ts may/spare), intel + envoys (intel.ts, Diplomacy tab), live den fights (battle.ts, world.battles, fight bar). Creative mode got: add a computer village, reveal dens; +soldiers puts up a Watchtower. Old saves: buildings without `size` grow where there is room, else stay 1x1.
+
 ## Numbering note
 
 From here on, milestone numbers follow ROADMAP.md (owner, 2026-12-06). The brief's M5 (offline play and delegation) is listed under "Later" in the roadmap, so it is postponed. The brief's "One promise" (friends play while you are offline) is therefore not proven yet; this is a conflict with the brief, recorded here as the roadmap asks.
