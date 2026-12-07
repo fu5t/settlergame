@@ -256,6 +256,7 @@ export class GameHost {
       // Monuments in the village bring renown.
       c.prestige += this.world.buildings.reduce((a, b) => a + (b.realmId === realm.id && b.built ? (this.world.config.buildings[b.type]?.prestige ?? 0) : 0), 0);
       c.prestige += worksEffect(this.world, realm, 'prestige');
+      c.prestige += this.world.config.growth.hall[realm.hall - 1]?.prestige ?? 0;
       if (nation && nation.ruler !== c.id && c.tribute) {
         const due = Math.ceil(villagersOf(this.world, realm.id).length * 0.06);
         if ((realm.stock.coin ?? 0) >= due) {
@@ -267,7 +268,7 @@ export class GameHost {
       const home = c.village ? this.grand.provinces[c.village.province] : undefined;
       if (home?.revolt?.kind === 'horde') {
         for (const d of this.world.dens) if (d.realmId === realm.id) d.threat = Math.min(this.world.config.monsters.maxThreat, d.threat + 3);
-        log(this.world, realm.id, 'monster', `A monster horde is loose in ${home.name}! The dens around the village grow bolder (threat +3). Keep soldiers ready until the realm's army drives the horde off.`);
+        log(this.world, realm.id, 'raid', `A monster horde is loose in ${home.name}! The dens around the village grow bolder (threat +3). Keep soldiers ready until the realm's army drives the horde off.`);
       }
       for (const w of this.grand.wars) {
         if (this.warsSeen.has(w.id)) continue;

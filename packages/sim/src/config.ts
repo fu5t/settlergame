@@ -214,7 +214,7 @@ export interface GoalDef {
 
 export interface GrowthConfig {
   /** Town hall levels: [0] is the starting hut. */
-  hall: { name: string; desc: string; cost: Record<string, number>; minPop: number; storage: number }[];
+  hall: { name: string; desc: string; cost: Record<string, number>; minPop: number; storage: number; /** Prestige a month on the world map. */ prestige?: number }[];
   /** Building upgrades: cost multiplier per level (of the building's own cost) and extra output per level. */
   upgrade: { maxLevel: number; costMult: number[]; outputPerLevel: number };
   research: Record<string, ResearchDef>;
@@ -1129,8 +1129,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     hall: [
       { name: 'Village hut', desc: 'Where it all starts.', cost: {}, minPop: 0, storage: 0 },
       { name: 'Village hall', desc: 'A proper hall for the moot. Unlocks the School, the Shrine and level 2 buildings. +60 storage.', cost: { wood: 70, stone: 40, coin: 20 }, minPop: 25, storage: 60 },
-      { name: 'Town hall', desc: 'Stone walls and a bell tower: a real town. Unlocks level 3 buildings and deeper studies. +120 storage.', cost: { planks: 60, stone: 120, coin: 60, tools: 5 }, minPop: 40, storage: 120 },
-      { name: 'Keep', desc: 'A stone keep: the seat of a lord. +200 storage, and the crown takes you seriously.', cost: { planks: 100, stone: 200, metal: 20, coin: 150 }, minPop: 60, storage: 200 },
+      { name: 'Town hall', desc: 'Stone walls and a bell tower: a real town. Unlocks level 3 buildings and deeper studies. +120 storage. +1 prestige a month.', cost: { planks: 60, stone: 120, coin: 60, tools: 5 }, minPop: 40, storage: 120, prestige: 1 },
+      { name: 'Keep', desc: 'A stone keep: the seat of a lord. +200 storage, and the crown takes you seriously: +3 prestige a month.', cost: { planks: 100, stone: 200, metal: 20, coin: 150 }, minPop: 60, storage: 200, prestige: 3 },
     ],
     upgrade: { maxLevel: 3, costMult: [0, 1.5, 2.5], outputPerLevel: 0.4 },
     research: {

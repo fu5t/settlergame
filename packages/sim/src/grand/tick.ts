@@ -9,7 +9,7 @@ import { armiesDay, lairsYear, revoltsMonth, warsMonth } from './war';
 import { charactersYear } from './characters';
 import { nationMonth, provincesYear } from './economy';
 import { factionsMonth, playersMonth } from './player';
-import { cfgOf, DAYS_PER_MONTH, DAYS_PER_YEAR } from './world';
+import { cfgOf, DAYS_PER_MONTH, DAYS_PER_YEAR, glog } from './world';
 
 export function grandTick(world: GrandWorld): void {
   const cfg = cfgOf(world);
@@ -33,7 +33,22 @@ export function grandTick(world: GrandWorld): void {
     charactersYear(world);
     provincesYear(world);
     lairsYear(world);
+    agesYear(world);
   }
+}
+
+/** The world moves into a new age when the most advanced realm learns enough engineering. */
+export function agesYear(world: GrandWorld): void {
+  const ages = cfgOf(world).ages ?? [];
+  const top = Math.max(0, ...world.nations.filter((n) => n.alive).map((n) => n.levels?.tech ?? 0));
+  let age = 0;
+  ages.forEach((a, i) => {
+    if (top >= a.tech) age = i;
+  });
+  if (age > (world.age ?? 0)) {
+    world.age = age;
+    glog(world, null, 'age', `A new age dawns: the ${ages[age]!.name}. ${ages[age]!.desc}`);
+  } else world.age ??= age;
 }
 
 /** Run several days (tests and tools). */

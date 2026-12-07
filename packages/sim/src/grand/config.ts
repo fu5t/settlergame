@@ -251,6 +251,8 @@ export interface GrandConfig {
   traits: Record<string, TraitDef>;
   personalities: Record<string, PersonalityDef>;
   lairs: Record<string, LairDef>;
+  /** Ages of the world: entered when any realm reaches this engineering (tech) level. */
+  ages: { name: string; tech: number; desc: string }[];
   /** Players' war bands: how far from home they may go (map cells), days per province, fighting. */
   band: { range: number; daysPerProvince: number; powerPerMan: number; dailyLoss: number; dailyDamage: number; breakAt: number };
   knowledge: KnowledgeConfig;
@@ -580,6 +582,14 @@ export const DEFAULT_GRAND: GrandConfig = {
     drakes: { name: 'Drake roost', monsters: 'drakes', terrain: ['mountains', 'desert'], unit: 'drakes', loot: 90 },
     spiders: { name: 'Spider nest', monsters: 'giant spiders', terrain: ['forest', 'marsh'], unit: 'spiders', loot: 45 },
   },
+  ages: [
+    { name: 'Age of Swords', tech: 0, desc: 'Shield walls, wooden halls and the old magic in the hills.' },
+    { name: 'Age of Banners', tech: 3, desc: 'Stone castles, knights and crossbows; kings write laws down.' },
+    { name: 'Age of Powder', tech: 5, desc: 'Handguns and printed books: old ways and old magic are challenged.' },
+    { name: 'Age of Clockwork', tech: 6, desc: 'Gears and cannon; ships and mages range further than ever.' },
+    { name: 'Age of Steam', tech: 8, desc: 'Engines and iron roads: the world speeds up.' },
+    { name: 'Age of Industry', tech: 10, desc: 'Factories and mass armies. Magic must find its place in a new world.' },
+  ],
   knowledge: KNOWLEDGE,
   units: UNITS,
   events: EVENTS,

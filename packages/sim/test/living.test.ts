@@ -51,3 +51,16 @@ describe('living world', () => {
     expect(p.owner).not.toBeNull();
   });
 });
+
+describe('ages', () => {
+  it('the world enters a new age when a realm learns enough engineering', async () => {
+    const { agesYear } = await import('../src/grand/tick');
+    const w = createGrandWorld(7, cfg);
+    agesYear(w);
+    expect(w.age).toBe(0);
+    w.nations[0]!.levels.tech = 5;
+    agesYear(w);
+    expect(cfg.ages[w.age!]!.name).toBe('Age of Powder');
+    expect(w.log.some((e) => e.kind === 'age')).toBe(true);
+  });
+});

@@ -321,6 +321,8 @@ export interface GrandWorld {
   rng: number;
   /** Days since the campaign began. */
   day: number;
+  /** The age the world is in (index into GrandConfig.ages), from the most advanced realm's engineering. */
+  age?: number;
   /** Year the campaign starts in (shown as the calendar). */
   startYear: number;
   /** Village tick when the campaign began (the map's calendar runs from there). */

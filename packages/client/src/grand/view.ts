@@ -681,6 +681,7 @@ export class GrandView {
     const rank = me ? this.cfg!.ranks[me.rank]?.name ?? me.rank : '-';
     document.getElementById('ghud')!.innerHTML =
       `<b>${esc(cal.text)}</b>` +
+      (this.cfg!.ages?.[w.age ?? 0] ? `<span class="muted" title="${esc(this.cfg!.ages[w.age ?? 0]!.desc)} A new age begins when any realm learns enough engineering.">${esc(this.cfg!.ages[w.age ?? 0]!.name)}</span>` : '') +
       (n ? `<span><span class="dot" style="background:${n.color}"></span> ${esc(n.name)}</span>` : '<span class="muted">No realm</span>') +
       (me ? `<span title="Your rank">${esc(rank)}</span><span title="Your own gold">Gold <b>${Math.floor(me.gold)}</b></span><span title="Prestige: your renown. Grows with your village, victories and deeds.">Prestige <b>${Math.floor(me.prestige)}</b></span><span title="Favour: how much the ruler likes you (-100 to 100). Tribute, gifts and service raise it.">Favour <b class="${me.favour < 0 ? 'bad' : ''}">${Math.floor(me.favour)}</b></span>` : '') +
       this.nextRankHtml() +
