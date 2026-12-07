@@ -1,6 +1,8 @@
 // People of rank: growing old, dying, heirs and succession.
 import type { Character, GrandWorld, Nation } from '@game/shared';
 import { makeCharacter } from './nations';
+import { breakAway } from './player';
+import { declareWar, recruit } from './war';
 import { ageOf, cfgOf, charOf, glog, grandInt, grandRandom } from './world';
 
 /** Yearly chance of dying of old age (and of being sickly). */
@@ -38,6 +40,7 @@ export function succeed(world: GrandWorld, nation: Nation, reason: string): void
     glog(world, nation.id, 'succession', `${old ? `${title} ${old.name} ${reason} with no heir.` : ''} ${next.name} ${next.dynasty}${next.player ? ' (a player!)' : ''} seized the throne of ${nation.name}. Legitimacy is low and stability falls.`);
     // Lords lose their province when they take the crown.
     for (const p of world.provinces) if (p.lord === next.id) p.lord = null;
+    successionWar(world, nation, court.filter((c) => c.id !== next.id));
   }
   if (old) old.alive = false;
   if (!nation.heir && grandRandom(world) < 0.5) {
@@ -82,4 +85,19 @@ export function charactersYear(world: GrandWorld): void {
   for (const n of world.nations) [n.ruler, n.heir, ...n.council].forEach((id) => id !== null && keep.add(id));
   for (const p of world.provinces) if (p.lord !== null) keep.add(p.lord);
   world.characters = world.characters.filter((c) => c.alive || c.player || keep.has(c.id));
+}
+
+/** A disputed throne: the next strongest lord may refuse the new ruler, break away with their land and fight for the crown. */
+function successionWar(world: GrandWorld, nation: Nation, rivals: Character[]): void {
+  const lands = world.provinces.filter((p) => p.owner === nation.id).length;
+  const rival = rivals.find((c) => !c.player && c.rank === 'lord' && world.provinces.some((p) => p.lord === c.id && p.owner === nation.id && p.id !== nation.capital));
+  if (!rival || lands < 5 || grandRandom(world) >= 0.5) return;
+  const pretender = breakAway(world, nation, rival);
+  if (!pretender) return;
+  glog(world, null, 'succession', `${rival.name} ${rival.dynasty} will not kneel to the new ruler of ${nation.name}: a war for the throne begins!`);
+  const capital = world.provinces[nation.capital]!;
+  if (!capital.claims.includes(pretender.id)) capital.claims.push(pretender.id);
+  pretender.treasury = 150;
+  for (let i = 0; i < 3; i++) recruit(world, pretender, 'levy', pretender.capital);
+  declareWar(world, pretender, nation, nation.capital);
 }

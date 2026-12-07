@@ -54,6 +54,7 @@ Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into 
 - 30-year test runs: 2-6 realms fall (was 0-1); about 120 wars end per 30 years.
 - **Monster hordes**: a lair with threat 8+ may pour out a horde (monthly chance 15%) into a neighbouring realm's province: 450 monsters per point of threat, and the lair's threat halves. A horde burns its province (devastation +8 a month), then after 3 months moves to a neighbouring province (losing a quarter of its strength) or scatters into the wilds. It shows on the map with its lair's icon. Computer armies attack only when they stand a chance (monsters count 2.5x a peasant rebel); beating a horde gives about 60 gold of loot and +6 prestige. A horde in your village's province makes the dens around your village bolder (threat +3 a month) and the village log warns you.
 - **Ages of the world**: the world map now names the age in the top bar (hover for what it means): Age of Swords → Age of Banners (any realm reaches engineering 3) → Age of Powder (5) → Age of Clockwork (6) → Age of Steam (8) → Age of Industry (10). A log line announces each new age. In test runs the Age of Banners arrives after about 15-20 years and the Age of Powder after about 40.
+- **Succession wars**: when a ruler dies with no heir and a lord seizes the throne, the next strongest lord may refuse (50%, realms of 5+ provinces): they break away with their lands as a pretender realm, claim the capital, raise 3 levies and declare war for the throne. Rare, because most rulers have an heir.
 - **Your hall counts on the world map**: a Town hall gives +1 prestige a month, a Keep +3.
 - **Fixed**: battles reported with "0 men" on one side (the other side had already melted away); they now end quietly.
 - **Fixed**: the same event card could appear twice in "Waiting for your answer".
@@ -67,7 +68,7 @@ Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into 
 - Alerts moved to the bottom-left (at most 3), smaller speed buttons, "Map (M)" button.
 
 ### Under the hood
-- Tests: 217, all passing. New tests for annexation, duplicate event cards, monster hordes, ages, caravans, hired swords and town works.
+- Tests: 218, all passing. New tests for annexation, duplicate event cards, monster hordes, ages, caravans, hired swords and town works.
 - Village saves stay at version 7 (town works are optional data, so old saves load as they are).
 
 ---

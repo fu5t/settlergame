@@ -82,3 +82,24 @@ describe('hired swords', () => {
     expect(bandCommand(w, me, 'hire').ok).toBe(false); // at most 2x own soldiers
   });
 });
+
+describe('succession wars', () => {
+  it('with no heir, a rival lord may break away and fight for the throne', async () => {
+    const { succeed } = await import('../src/grand/characters');
+    let wars = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const w = createGrandWorld(seed, cfg);
+      const n = w.nations.find((x) => w.provinces.filter((p) => p.owner === x.id && p.lord !== null && p.id !== x.capital).length >= 2 && w.provinces.filter((p) => p.owner === x.id).length >= 5);
+      if (!n) continue;
+      n.heir = null;
+      const before = w.nations.length;
+      succeed(w, n, 'died');
+      if (w.nations.length > before) {
+        wars++;
+        const pretender = w.nations[w.nations.length - 1]!;
+        expect(w.wars.some((x) => x.attackers.includes(pretender.id) && x.defenders.includes(n.id))).toBe(true);
+      }
+    }
+    expect(wars).toBeGreaterThan(0);
+  });
+});
