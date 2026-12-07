@@ -312,6 +312,8 @@ export interface Hamlet {
   status: 'free' | 'pact' | 'yours';
   /** Day of the last gift (one a week helps). */
   lastGift: number;
+  /** Day they last sent you food in hard times. */
+  lastAid?: number;
 }
 
 export interface Den {
@@ -448,7 +450,7 @@ export interface HamletCommand {
   actor: string;
   realmId: number;
   hamletId: number;
-  action: 'gift' | 'pact' | 'invite';
+  action: 'gift' | 'pact' | 'invite' | 'aid';
 }
 
 export interface GrowthCommand {

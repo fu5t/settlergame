@@ -46,13 +46,19 @@ export function hamletDefence(world: World, h: Hamlet): number {
   return Math.round(h.men * world.config.hamlets.defencePerMan * 10) / 10;
 }
 
-export function hamletProblem(world: World, realm: Realm, h: Hamlet | undefined, action: 'gift' | 'pact' | 'invite'): string | null {
+export function hamletProblem(world: World, realm: Realm, h: Hamlet | undefined, action: 'gift' | 'pact' | 'invite' | 'aid'): string | null {
   const cfg = world.config.hamlets;
   if (!h) return 'No such village.';
   if (h.status === 'yours') return `${h.name} is already yours.`;
   if (action === 'gift') {
     if (today(world) - h.lastGift < cfg.gift.everyDays) return `You sent a gift recently: wait ${cfg.gift.everyDays - (today(world) - h.lastGift)} more days.`;
     if ((realm.stock.coin ?? 0) < cfg.gift.coin || (realm.stock.grain ?? 0) < cfg.gift.grain) return `A gift costs ${cfg.gift.coin} coin and ${cfg.gift.grain} grain.`;
+    return null;
+  }
+  if (action === 'aid') {
+    const left = cfg.aid.everyDays - (today(world) - (h.lastAid ?? -999));
+    if (left > 0) return `They sent food ${cfg.aid.everyDays - left} days ago: ask again in ${left} days.`;
+    if (h.opinion < cfg.aid.minOpinion) return 'They will not help you: win them over with gifts first.';
     return null;
   }
   if (action === 'pact') {
@@ -68,7 +74,7 @@ export function hamletProblem(world: World, realm: Realm, h: Hamlet | undefined,
   return problems.length ? `They will join you when you have ${problems.join(', ')}.` : null;
 }
 
-export function hamletAction(world: World, realm: Realm, hamletId: number, action: 'gift' | 'pact' | 'invite'): string | null {
+export function hamletAction(world: World, realm: Realm, hamletId: number, action: 'gift' | 'pact' | 'invite' | 'aid'): string | null {
   const cfg = world.config.hamlets;
   const h = realm.hamlets.find((x) => x.id === hamletId);
   const problem = hamletProblem(world, realm, h, action);
@@ -79,6 +85,12 @@ export function hamletAction(world: World, realm: Realm, hamletId: number, actio
     h.opinion = Math.min(100, h.opinion + cfg.gift.opinion);
     h.lastGift = today(world);
     log(world, realm.id, 'people', `You sent a gift to ${h.name}. They think better of you (opinion ${Math.round(h.opinion)}).`, { x: h.x, y: h.y });
+  } else if (action === 'aid') {
+    const grain = Math.round(h.pop * cfg.aid.grainPerPop);
+    realm.stock.grain = (realm.stock.grain ?? 0) + grain;
+    h.opinion = Math.max(-100, h.opinion - cfg.aid.opinion);
+    h.lastAid = today(world);
+    log(world, realm.id, 'people', `${h.name} sent ${grain} grain to help you through hard times. They will remember it (opinion ${Math.round(h.opinion)}).`, { x: h.x, y: h.y });
   } else if (action === 'pact') {
     h.status = 'pact';
     log(world, realm.id, 'trade', `Trade pact with ${h.name}: both villages earn coin from trade every day.`, { x: h.x, y: h.y });

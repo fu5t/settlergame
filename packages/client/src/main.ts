@@ -1171,13 +1171,13 @@ function hamletLine(world: World, realm: Realm, h: Hamlet): string {
 function hamletButtons(world: World, realm: Realm, h: Hamlet): string {
   if (h.status === 'yours') return '';
   const c = config!.hamlets;
-  const b = (action: 'gift' | 'pact' | 'invite', label: string, help: string) => {
+  const b = (action: 'gift' | 'pact' | 'invite' | 'aid', label: string, help: string) => {
     if (action === 'pact' && h.status === 'pact') return '';
     const p = hamletProblem(world, realm, h, action);
     return `<button data-hamlet="${h.id}" data-haction="${action}" title="${escapeHtml(p ?? help)}"${p ? ' data-short="1" class="dim"' : ''}>${label}</button>`;
   };
   const squad = sel?.kind === 'squad' ? realm.squads.find((s) => s.id === sel!.id) : undefined;
-  return `${b('gift', `Send a gift (${c.gift.coin} coin, ${c.gift.grain} grain)`, `Opinion +${c.gift.opinion}.`)} ${b('pact', 'Offer a trade pact', 'Both villages earn coin every day.')} ${b('invite', 'Ask them to join you', 'They become part of your lands: food and coin every day, and their people count toward your standing.')} ${squad ? `<button data-hamlet="${h.id}" data-haction="attack" title="March ${escapeHtml(squad.name)} there and take the village by force.">Take by force with ${escapeHtml(squad.name)}</button>` : '<span class="muted small">Or take it by force: select a squad, then right-click the village.</span>'}`;
+  return `${b('gift', `Send a gift (${c.gift.coin} coin, ${c.gift.grain} grain)`, `Opinion +${c.gift.opinion}.`)} ${b('pact', 'Offer a trade pact', 'Both villages earn coin every day.')} ${b('aid', 'Ask for food', `In hard times they send about ${Math.round(h.pop * c.aid.grainPerPop)} grain. Costs ${c.aid.opinion} opinion.`)} ${b('invite', 'Ask them to join you', 'They become part of your lands: food and coin every day, and their people count toward your standing.')} ${squad ? `<button data-hamlet="${h.id}" data-haction="attack" title="March ${escapeHtml(squad.name)} there and take the village by force.">Take by force with ${escapeHtml(squad.name)}</button>` : '<span class="muted small">Or take it by force: select a squad, then right-click the village.</span>'}`;
 }
 function hamletClick(e: Event): boolean {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-hamlet]');
@@ -1196,7 +1196,7 @@ function hamletClick(e: Event): boolean {
     toast(b.title);
     return true;
   }
-  const action = b.dataset.haction as 'gift' | 'pact' | 'invite' | 'attack';
+  const action = b.dataset.haction as 'gift' | 'pact' | 'invite' | 'aid' | 'attack';
   if (action === 'attack') {
     if (sel?.kind === 'squad') send({ type: 'SquadOrder', realmId: welcome.realmId, squadId: sel.id, order: { kind: 'attack', hamletId } });
   } else send({ type: 'Hamlet', realmId: welcome.realmId, hamletId, action });

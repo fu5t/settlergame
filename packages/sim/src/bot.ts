@@ -11,6 +11,8 @@
 //            Used to check that switching costs reward steady planning.
 import type { BuildingType, Headcounts, Realm } from '@game/shared';
 import { jobCapacity } from './assign';
+import { hallProblem, studyProblem, upgradeProblem } from './growth';
+import { hamletProblem } from './hamlets';
 import { applyCommand, canAfford, findBuildSpot } from './commands';
 import type { EventEffects } from './config';
 import { dayNumber, seasonOf, storageCap, storedNourishment } from './economy';
@@ -65,6 +67,8 @@ const PLANS: Record<BotProfile, Want[]> = {
     [(c) => c.count('farm') < 4, 'farm'],
     [(c) => c.count('storehouse') === 0, 'storehouse'],
     [(c) => c.count('granary') === 0, 'granary'],
+    [(c) => c.realm.hall >= 2 && c.count('school') === 0, 'school'],
+    [(c) => c.realm.hall >= 2 && c.count('shrine') === 0, 'shrine'],
     [(c) => c.count('mill') === 0, 'mill'],
     [(c) => c.count('bakery') === 0, 'bakery'],
     [(c) => c.count('well') === 0 && c.careful, 'well'],
@@ -123,6 +127,7 @@ export function botTurn(world: World, realm: Realm, profile: BotProfile = 'good'
     commandSquads(c);
   }
   if (economic) setPolicy(c, profile);
+  if (economic && c.careful) growTurn(c);
   for (const [needed, type] of PLANS[profile]) {
     if (!needed(c)) continue;
     const spot = findBuildSpot(world, realm, type);
@@ -160,7 +165,7 @@ const REBALANCE: Record<BotProfile, Rebalance> = { good: 'seasonal', neglect: 's
 
 /** The good player's wanted split of workers (shares, not headcounts) for this season. */
 function wantedShares(c: Ctx, season: number): Record<string, number> {
-  const p: Record<string, number> = { food: 50, fishing: 10, wood: 20, stone: 5, mining: 5, herbs: 3, milling: 5, baking: 5, sawing: 5, smelting: 5, smithing: 5, healing: 5, build: 15 };
+  const p: Record<string, number> = { food: 50, fishing: 10, wood: 20, stone: 5, mining: 5, herbs: 3, milling: 5, baking: 5, sawing: 5, smelting: 5, smithing: 5, healing: 5, build: 15, scholar: 4, mystic: 3 };
   const woodFull = (c.realm.stock.wood ?? 0) > storageCap(c.world, c.realm.id, 'wood') * 0.9;
   if (season === 3) Object.assign(p, { food: 8, fishing: 25, wood: 25, milling: 10, baking: 10 });
   else if (season === 2) Object.assign(p, { food: 60, milling: 10, baking: 10 });
@@ -169,6 +174,8 @@ function wantedShares(c: Ctx, season: number): Record<string, number> {
   if (season === 3 && foodDays(c) < 10) Object.assign(p, { fishing: p.fishing! + 25, food: p.food! + 10, sawing: 0, mining: 0, smelting: 0, smithing: 0, herbs: 0 });
   if ((c.realm.stock.wood ?? 0) < 40 && !woodFull) p.wood = Math.max(p.wood!, 35);
   if (woodFull) p.wood = 5;
+  // Saving stone for the next hall.
+  if (c.careful && (c.realm.stock.stone ?? 0) < 130 && c.pop >= 22 && c.realm.hall < 3) p.stone = Math.max(p.stone!, 12);
   if (!c.careful) p.healing = 0;
   if ((c.realm.stock.herbs ?? 0) > 20) p.herbs = 0;
   // Only make what is needed: stop crafts whose product is plentiful.
@@ -179,6 +186,35 @@ function wantedShares(c: Ctx, season: number): Record<string, number> {
   if ((st.tools ?? 0) > 15) p.smithing = 0;
   if ((st.flour ?? 0) > 60) p.milling = 0;
   return p;
+}
+
+/** Once a day: the town hall, a study, spells and the neighbour villages. */
+function growTurn(c: Ctx): void {
+  const { world, realm } = c;
+  if (world.tick % world.config.time.ticksPerDay !== 0) return;
+  const act = (cmd: { action: 'hall' | 'upgrade' | 'study' | 'cast'; id?: string; buildingId?: number }) => applyCommand(world, { type: 'Growth', actor: realm.owner, realmId: realm.id, ...cmd }).ok;
+  const g = world.config.growth;
+  // Keep a winter's food before spending on the hall.
+  if (foodDays(c) > 6 && !hallProblem(world, realm)) act({ action: 'hall' });
+  if (!realm.research.current) {
+    const next = Object.keys(g.research).find((id) => !studyProblem(world, realm, id));
+    if (next) act({ action: 'study', id: next });
+  }
+  const sick = villagersOf(world, realm.id).filter((v) => v.sick > 0).length;
+  if (sick >= 3) act({ action: 'cast', id: 'mend' });
+  if (seasonOf(world).index <= 1) act({ action: 'cast', id: 'bless' });
+  // Rich enough: upgrade the busiest workplaces.
+  if ((realm.stock.coin ?? 0) > 150 && c.day % 5 === 0) {
+    const b = buildingsOf(world, realm.id).find((x) => (x.type === 'farm' || x.type === 'woodcutter' || x.type === 'fishinghut') && !upgradeProblem(world, realm, x));
+    if (b) act({ action: 'upgrade', buildingId: b.id });
+  }
+  // Neighbours: gifts while rich, a pact when friendly, and an invitation when they will come.
+  for (const h of realm.hamlets ?? []) {
+    const hc = (action: 'gift' | 'pact' | 'invite' | 'aid') => !hamletProblem(world, realm, h, action) && applyCommand(world, { type: 'Hamlet', actor: realm.owner, realmId: realm.id, hamletId: h.id, action }).ok;
+    if (foodDays(c) < 6 && hc('aid')) continue;
+    if (hc('invite') || hc('pact')) continue;
+    if ((realm.stock.coin ?? 0) > 80 && foodDays(c) > 12) hc('gift');
+  }
 }
 
 function foodDays(c: Ctx): number {

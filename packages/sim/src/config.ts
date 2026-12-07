@@ -387,6 +387,7 @@ export interface GameConfig {
     menShare: number;
     names: string[];
     gift: { coin: number; grain: number; opinion: number; everyDays: number };
+    aid: { grainPerPop: number; opinion: number; minOpinion: number; everyDays: number };
     /** Opinion needed for a trade pact, and coin a day per hamlet person while it lasts (both sides gain). */
     pactOpinion: number;
     pactCoinPerPop: number;
@@ -947,9 +948,9 @@ export const DEFAULT_CONFIG: GameConfig = {
   growth: {
     hall: [
       { name: 'Village hut', desc: 'Where it all starts.', cost: {}, minPop: 0, storage: 0 },
-      { name: 'Village hall', desc: 'A proper hall for the moot. Unlocks the School, the Shrine and level 2 buildings. +60 storage.', cost: { wood: 60, stone: 40, coin: 40 }, minPop: 25, storage: 60 },
-      { name: 'Town hall', desc: 'Stone walls and a bell tower: a real town. Unlocks level 3 buildings and deeper studies. +120 storage.', cost: { planks: 50, stone: 90, coin: 120, tools: 5 }, minPop: 40, storage: 120 },
-      { name: 'Keep', desc: 'A stone keep: the seat of a lord. +200 storage, and the crown takes you seriously.', cost: { planks: 90, stone: 160, metal: 20, coin: 300 }, minPop: 60, storage: 200 },
+      { name: 'Village hall', desc: 'A proper hall for the moot. Unlocks the School, the Shrine and level 2 buildings. +60 storage.', cost: { wood: 70, stone: 40, coin: 20 }, minPop: 25, storage: 60 },
+      { name: 'Town hall', desc: 'Stone walls and a bell tower: a real town. Unlocks level 3 buildings and deeper studies. +120 storage.', cost: { planks: 60, stone: 120, coin: 60, tools: 5 }, minPop: 40, storage: 120 },
+      { name: 'Keep', desc: 'A stone keep: the seat of a lord. +200 storage, and the crown takes you seriously.', cost: { planks: 100, stone: 200, metal: 20, coin: 150 }, minPop: 60, storage: 200 },
     ],
     upgrade: { maxLevel: 3, costMult: [0, 1.5, 2.5], outputPerLevel: 0.4 },
     research: {
@@ -983,7 +984,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     pop: [8, 18],
     menShare: 0.3,
     names: ['Oakmere', 'Brackenford', 'Thornby', 'Willowdene', 'Ashcombe', 'Fernhollow', 'Millbrook', 'Stonecross', 'Hazelwick', 'Redmoor', 'Elmstead', 'Barrowby', 'Coldwater', 'Heathfield', 'Larkspur', 'Pebblewick', 'Rookhurst', 'Sedgeley', 'Wrenhall', 'Yarrowby'],
-    gift: { coin: 15, grain: 10, opinion: 12, everyDays: 4 },
+    gift: { coin: 5, grain: 15, opinion: 12, everyDays: 4 },
+    /** Asking a friendly neighbour for food in hard times: grain per person of theirs, and what it costs in goodwill. */
+    aid: { grainPerPop: 2.5, opinion: 20, minOpinion: 0, everyDays: 20 },
     pactOpinion: 25,
     pactCoinPerPop: 0.06,
     inviteOpinion: 60,

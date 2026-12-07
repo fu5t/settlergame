@@ -25,7 +25,7 @@ describe('town hall', () => {
     const coin = realm.stock.coin!;
     expect(growth(world, realm, 'hall').ok).toBe(true);
     expect(realm.hall).toBe(2);
-    expect(realm.stock.coin).toBe(coin - 40);
+    expect(realm.stock.coin).toBe(coin - 20);
     expect(realm.unlocked).toContain('school');
     expect(realm.unlocked).toContain('shrine');
   });
