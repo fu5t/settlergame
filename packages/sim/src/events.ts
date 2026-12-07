@@ -144,7 +144,7 @@ export function resolveOverdue(world: World): void {
 }
 
 function pickDamageTarget(world: World, realm: Realm, def: EventDef): Building | undefined {
-  const built = buildingsOf(world, realm.id).filter((b) => b.built && b.type !== 'hut');
+  const built = buildingsOf(world, realm.id).filter((b) => b.built && b.type !== 'hut' && b.type !== 'road');
   const preferred = built.filter((b) => def.trigger.buildings?.includes(b.type));
   const pool = preferred.length ? preferred : def.incident === 'fire' ? built.filter((b) => isFlammable(world.config, b.type)) : built;
   if (pool.length === 0) return undefined;

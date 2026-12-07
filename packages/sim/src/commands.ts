@@ -13,7 +13,7 @@ import { isUnlocked } from './unlocks';
 import { setWorkforce } from './workforce';
 import { buildWork, holdFestival, cast, setStudy, upgradeBuilding, upgradeHall } from './growth';
 import { checkUnlocks } from './unlocks';
-import { addBuilding, getRealm, hutOf, type World } from './world';
+import { addBuilding, covers, footprintAt, getRealm, hutOf, type World } from './world';
 
 /** A player's display name for "ordered by" lines (realm owners are named after their realm). */
 function playerName(world: World, actor: string): string {
@@ -34,6 +34,15 @@ export function applyCommand(world: World, command: Command): CommandResult {
   switch (command.type) {
     case 'PlaceBuilding':
       return placeBuilding(world, realm, command.building, command.x, command.y);
+    case 'Demolish': {
+      const b = world.buildings.find((x) => x.id === command.buildingId);
+      if (!b || b.realmId !== realm.id) return fail('That is not yours.');
+      if (b.type === 'hut') return fail('The hut is the heart of the village: it cannot be pulled down.');
+      world.buildings = world.buildings.filter((x) => x !== b);
+      for (const v of world.villagers) if (v.job?.buildingId === b.id) v.job = null;
+      if (b.type !== 'road') log(world, realm.id, 'placed', `${world.config.buildings[b.type]?.name ?? b.type} pulled down.`, { x: b.x, y: b.y });
+      return { ok: true };
+    }
     case 'SetWorkforce': {
       const error = setWorkforce(world, realm, command.jobs, command.autoAssign);
       return error ? fail(error) : { ok: true };
@@ -121,13 +130,17 @@ export function placementProblem(world: World, realm: Realm, type: BuildingType,
   if (!def || !def.placeable) return 'That building cannot be placed.';
   if (!isUnlocked(world, realm, type)) return `Build a ${def.requires.map((r) => config.buildings[r]?.name ?? r).join(' or ')} first.`;
   if (!Number.isInteger(x) || !Number.isInteger(y) || !inBounds(world, x, y)) return 'That tile is off the map.';
-  if (terrainAt(world, x, y) !== Terrain.Grass) return 'Buildings go on grass.';
-  if (world.buildings.some((b) => b.x === x && b.y === y)) return 'That tile is taken.';
+  const f = footprintAt(x, y, def.size ?? 1);
+  const tiles: Tile[] = [];
+  for (let ty = f.y0; ty < f.y0 + f.s; ty++) for (let tx = f.x0; tx < f.x0 + f.s; tx++) tiles.push({ x: tx, y: ty });
+  if (tiles.some((t) => !inBounds(world, t.x, t.y))) return 'That is off the map.';
+  if (tiles.some((t) => terrainAt(world, t.x, t.y) !== Terrain.Grass)) return f.s > 1 ? `Needs ${f.s} by ${f.s} tiles of open grass.` : 'Buildings go on grass.';
+  if (tiles.some((t) => world.buildings.some((b) => covers(b, t.x, t.y)))) return 'Something is already built there.';
   if (distance(hutOf(world, realm), { x, y }) > config.placement.maxDistanceFromHut) return 'Too far from your hut.';
   const radius = config.placement.nearbyRadius;
   if (def.needsNearby === 'forest' && !hasTerrainNear(world, x, y, radius, Terrain.Forest)) return 'Must be near forest.';
   if (def.needsNearby === 'rock' && !hasTerrainNear(world, x, y, radius, Terrain.Rock)) return 'Must be near rock.';
-  if (def.needsNearby === 'water' && !isShore(world, x, y)) return 'Must be right next to water.';
+  if (def.needsNearby === 'water' && !tiles.some((t) => isShore(world, t.x, t.y))) return 'Must be right next to water.';
   return null;
 }
 
@@ -159,7 +172,7 @@ function placeBuilding(world: World, realm: Realm, type: BuildingType, x: number
   for (const [r, n] of Object.entries(def.cost)) realm.stock[r] = (realm.stock[r] ?? 0) - n;
   const site = addBuilding(world, realm.id, type, x, y, false);
   const paid = costText(world, type);
-  log(world, realm.id, 'placed', `${def.name} site placed${paid ? ` (paid ${paid})` : ''}.`, { x, y, buildingId: site.id });
+  if (type !== 'road') log(world, realm.id, 'placed', `${def.name} site placed${paid ? ` (paid ${paid})` : ''}.`, { x, y, buildingId: site.id });
   return { ok: true };
 }
 
@@ -170,7 +183,7 @@ function placeBuilding(world: World, realm: Realm, type: BuildingType, x: number
 export function findBuildSpot(world: World, realm: Realm, type: BuildingType): Tile | null {
   const hut = hutOf(world, realm);
   const tiles = tilesWithin(world, hut.x, hut.y, world.config.placement.maxDistanceFromHut)
-    .filter((t) => distance(t, hut) >= 2)
+    .filter((t) => distance(t, hut) >= 3)
     .sort((a, b) => distance(a, hut) - distance(b, hut));
   return tiles.find((t) => placementProblem(world, realm, type, t.x, t.y) === null) ?? null;
 }

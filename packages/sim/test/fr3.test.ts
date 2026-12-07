@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { addBuilding, applyCommand, covers, findBuildSpot, findPath, footprint, hutOf, ticksPerTileFor, villagersOf } from '../src/index';
+import { tileCosts } from '../src/roads';
+import { newWorld } from './helpers';
+
+describe('0.2: bigger buildings and roads', () => {
+  it('buildings cover a square: hut 3x3, house 2x2', () => {
+    const world = newWorld(5);
+    const realm = world.realms[0]!;
+    const hut = world.buildings.find((b) => b.id === realm.hutId)!;
+    expect(footprint(hut).s).toBe(3);
+    expect(covers(hut, hut.x - 1, hut.y - 2)).toBe(true);
+    expect(covers(hut, hut.x + 2, hut.y)).toBe(false);
+    const spot = findBuildSpot(world, realm, 'house')!;
+    expect(applyCommand(world, { type: 'PlaceBuilding', actor: realm.owner, realmId: realm.id, building: 'house', x: spot.x, y: spot.y }).ok).toBe(true);
+    const house = world.buildings[world.buildings.length - 1]!;
+    expect(house.size).toBe(2);
+    // The tile above the door is part of the house now.
+    expect(applyCommand(world, { type: 'PlaceBuilding', actor: realm.owner, realmId: realm.id, building: 'road', x: house.x, y: house.y - 1 })).toEqual({ ok: false, error: 'Something is already built there.' });
+  });
+
+  it('people walk faster on roads and go round buildings', () => {
+    const world = newWorld(5);
+    const realm = world.realms[0]!;
+    const hut = hutOf(world, realm);
+    const v = villagersOf(world, realm.id)[0]!;
+    v.x = hut.x + 2;
+    v.y = hut.y + 1;
+    v.path = [{ x: hut.x + 3, y: hut.y + 1 }];
+    const normal = ticksPerTileFor(world, v);
+    const a = addBuilding(world, realm.id, 'road', hut.x + 2, hut.y + 1, true);
+    const b = addBuilding(world, realm.id, 'road', hut.x + 3, hut.y + 1, true);
+    expect(a.size).toBe(1);
+    expect(b.size).toBe(1);
+    expect(ticksPerTileFor(world, v)).toBeLessThan(normal);
+    const costs = tileCosts(world);
+    expect(costs[(hut.y - 1) * world.width + hut.x]).toBeGreaterThan(1); // inside the hut
+    expect(costs[hut.y * world.width + hut.x]).toBe(1); // the hut's door
+    expect(costs[(hut.y + 1) * world.width + hut.x + 2]).toBeLessThan(1); // road
+    expect(findPath(world, { x: hut.x - 3, y: hut.y - 1 }, { x: hut.x + 3, y: hut.y - 1 }, costs, 0.5)).not.toBeNull();
+  });
+
+  it('roads can be pulled up, the hut cannot', () => {
+    const world = newWorld(5);
+    const realm = world.realms[0]!;
+    const hut = hutOf(world, realm);
+    const r = addBuilding(world, realm.id, 'road', hut.x + 3, hut.y, true);
+    expect(applyCommand(world, { type: 'Demolish', actor: realm.owner, realmId: realm.id, buildingId: r.id }).ok).toBe(true);
+    expect(world.buildings.includes(r)).toBe(false);
+    expect(applyCommand(world, { type: 'Demolish', actor: realm.owner, realmId: realm.id, buildingId: realm.hutId }).ok).toBe(false);
+  });
+});

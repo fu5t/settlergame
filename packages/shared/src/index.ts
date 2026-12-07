@@ -59,6 +59,8 @@ export interface Building {
   damaged: string | null;
   /** Upgrade level, 1 to 3: each level above 1 makes it work faster. */
   level: number;
+  /** Footprint size in tiles (size x size); x, y is its door, the bottom-middle tile. Missing = 1 (older saves). */
+  size?: number;
 }
 
 /**
@@ -422,6 +424,14 @@ export interface PlaceBuildingCommand {
   y: number;
 }
 
+/** Pull down one of your buildings (never the hut). Roads are free to remove; nothing is refunded. */
+export interface DemolishCommand {
+  type: 'Demolish';
+  actor: string;
+  realmId: number;
+  buildingId: number;
+}
+
 export interface SetWorkforceCommand {
   type: 'SetWorkforce';
   actor: string;
@@ -532,7 +542,7 @@ export interface ClearDenCommand {
   denId: number;
 }
 
-export type Command = AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
+export type Command = DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -551,7 +561,8 @@ export type ClientCommand =
   | Omit<HamletCommand, 'actor'>
   | Omit<AllianceCommand, 'actor'>
   | Omit<GiveCommand, 'actor'>
-  | Omit<CaravanCommand, 'actor'>;
+  | Omit<CaravanCommand, 'actor'>
+  | Omit<DemolishCommand, 'actor'>;
 
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string; people?: string; sub?: string; game?: string; code?: string; admin?: string }
@@ -581,6 +592,8 @@ export interface VillagerView {
   path: number[];
   /** Ticks spent walking toward the first path tile. */
   mt: number;
+  /** Ticks this villager needs per tile right now (fewer on roads). Missing = the normal speed. */
+  tpt?: number;
   state: VillagerState;
   job: JobKind | null;
   carrying: ResourceKind | null;

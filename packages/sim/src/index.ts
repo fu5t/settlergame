@@ -39,3 +39,6 @@ export { taskProblem } from './grand/tasks';
 export { devStats, devVillage, devLog, setConfigValue, type StatRow, type StatSection } from './dev';
 export { devGrand, grandStats } from './grand/dev';
 export { VILLAGE_DOCS, WORLD_DOCS, VILLAGE_LISTS, WORLD_LISTS, USED_IN } from './configDocs';
+export { ticksPerTileFor } from './villager';
+export { footprint, footprintAt, covers, buildingOn } from './world';
+export { onRoad } from './roads';

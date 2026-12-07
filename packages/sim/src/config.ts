@@ -68,6 +68,8 @@ export interface BuildingDef {
   upkeep: number;
   needsNearby: NearbyRule;
   placeable: boolean;
+  /** Footprint: it covers size x size tiles. Its door is the bottom-middle tile. */
+  size: number;
   /** Added to the village's defence against raids while built. */
   defence: number;
   /** Warns of raids early: fewer people are caught outside. */
@@ -302,6 +304,8 @@ export interface GameConfig {
   market: { spread: number; dailyLimitPerResource: number; priceImpactPerUnit: number; meanReversion: number; dailyDrift: number; minFactor: number; maxFactor: number; historyDays: number };
   log: { maxEntries: number; perRealmInSnapshot: number; lowFoodDays: number };
   placement: { maxDistanceFromHut: number; nearbyRadius: number };
+  /** Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings. */
+  roads: { speed: number; throughBuildingCost: number };
   policy: {
     levels: string[];
     default: { tax: number; rations: number; workHours: number };
@@ -497,6 +501,7 @@ const b = (d: Partial<BuildingDef> & Pick<BuildingDef, 'name' | 'group' | 'desc'
   upkeep: 0,
   needsNearby: null,
   placeable: true,
+  size: 2,
   defence: 0,
   earlyWarning: false,
   treats: 0,
@@ -515,8 +520,9 @@ export const DEFAULT_CONFIG: GameConfig = {
     ticksPerDay: 600,
   },
   map: {
-    width: 64,
-    height: 64,
+    /** CHANGED 64 -> 96 (0.2): room for the bigger buildings. */
+    width: 96,
+    height: 96,
     tileSizePx: 16,
     waterShare: 0.12,
     forestShare: 0.22,
@@ -611,7 +617,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     fineTuneDays: 5,
   },
   buildings: {
-    hut: b({ name: 'Hut', group: 'Civic', desc: 'Your first home and the village store.', cost: {}, buildDays: 0, housing: 20, placeable: false }),
+    hut: b({ name: 'Hut', group: 'Civic', desc: 'Your first home and the village store.', cost: {}, buildDays: 0, housing: 20, placeable: false, size: 3 }),
+    road: b({ name: 'Road', group: 'Civic', desc: 'People walk twice as fast on it. Click and drag to lay a line of road.', cost: {}, buildDays: 0.1, size: 1, fireRisk: 0, sicknessRisk: 1 }),
     house: b({ name: 'House', group: 'Civic', desc: '+6 housing, so the village can grow.', cost: { wood: 20, stone: 5 }, buildDays: 3, housing: 6 }),
     /** CHANGED output 2 -> 3 grain (M6): with seasons a farm yields almost nothing for a quarter of the year. */
     farm: b({ name: 'Farm', group: 'Food', desc: 'Grain. Strong in autumn, almost nothing in winter.', cost: { wood: 15 }, buildDays: 2, workers: 3, job: 'food', output: { resource: 'grain', perDay: 3, season: 'farm' } }),
@@ -628,7 +635,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     granary: b({ name: 'Granary', group: 'Food', requires: ['sawmill'], desc: '+300 storage for each kind of food, and food spoils half as fast.', cost: { wood: 15, planks: 15, stone: 10 }, buildDays: 3, storage: { food: 300 }, upkeep: 0.5 }),
     market: b({ name: 'Market', group: 'Civic', requires: ['sawmill'], desc: 'Buy and sell with travelling traders. Prices move with supply and demand.', cost: { wood: 20, planks: 15, stone: 10 }, buildDays: 3, upkeep: 1 }),
     healer: b({ name: 'Healer', group: 'Civic', requires: ['sawmill'], desc: 'With one Healing worker it treats up to 6 sick at a time: far fewer die, they recover faster, wounded soldiers heal faster.', cost: { wood: 15, planks: 5 }, buildDays: 2, workers: 1, job: 'healing', treats: 6 }),
-    well: b({ name: 'Well', group: 'Civic', desc: 'Clean water: fires much less likely, a little less sickness.', cost: { stone: 10, wood: 5 }, buildDays: 1, fireRisk: 0.35, sicknessRisk: 0.85 }),
+    well: b({ name: 'Well', group: 'Civic', desc: 'Clean water: fires much less likely, a little less sickness.', cost: { stone: 10, wood: 5 }, buildDays: 1, fireRisk: 0.35, sicknessRisk: 0.85, size: 1 }),
     school: b({ name: 'School', group: 'Civic', hall: 2, desc: 'Scholars study here: your village researches its own improvements (Town tab).', cost: { wood: 30, planks: 10, stone: 20 }, buildDays: 3, workers: 2, job: 'scholar', output: { resource: 'lore', perDay: 1, season: null } }),
     guildhall: b({ name: 'Guildhall', group: 'Civic', hall: 2, people: ['humans'], desc: 'Human special: the crafts meet and plan. Unrest -3 and +2 prestige a month on the world map.', cost: { wood: 40, stone: 40, coin: 40 }, buildDays: 3, unrest: -3, prestige: 2 }),
     runeforge: b({ name: 'Rune forge', group: 'Industry', hall: 2, people: ['dwarves'], requires: ['smelter'], desc: 'Dwarf special: a forge with runes in the anvil. Metal + wood into tools, twice as fast as a Smithy. Defence +2.', cost: { stone: 40, planks: 10, metal: 5 }, buildDays: 3, workers: 2, job: 'smithing', output: { resource: 'tools', perDay: 2, season: null }, inputs: { metal: 1, wood: 1 }, upkeep: 1, defence: 2 }),
@@ -694,8 +701,15 @@ export const DEFAULT_CONFIG: GameConfig = {
     lowFoodDays: 2,
   },
   placement: {
-    maxDistanceFromHut: 16,
+    /** CHANGED 16 -> 22 (0.2): buildings are bigger now (2x2 tiles, hut 3x3). */
+    maxDistanceFromHut: 22,
     nearbyRadius: 3,
+  },
+  roads: {
+    /** People walk this many times faster on a road tile. */
+    speed: 2,
+    /** Walking across a building counts as this many tiles, so people go round it (or use its door). */
+    throughBuildingCost: 3,
   },
   policy: {
     levels: ['Very low', 'Low', 'Normal', 'High', 'Very high'],

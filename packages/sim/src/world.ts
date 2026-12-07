@@ -2,14 +2,14 @@
 import { personName } from './grand/names';
 import { goalProgress } from './goals';
 import { createHamlets } from './hamlets';
-import type { Building, BuildingType, Realm, Tile, Villager, WorldState } from '@game/shared';
+import { Terrain, type Building, type BuildingType, type Realm, type Tile, type Villager, type WorldState } from '@game/shared';
 import { defaultConfig, resourceIds, type GameConfig } from './config';
 import { initialMarket } from './market';
 import { createDens } from './monsters';
 import { jobCapacity } from './assign';
 import { reconcile, sharesToHeadcounts, welcomeNewcomer } from './workforce';
 import { unlockedAll } from './unlocks';
-import { chooseSpawn, generateTerrain, isWalkable, tilesWithin } from './map';
+import { chooseSpawn, generateTerrain, inBounds, isWalkable, tilesWithin } from './map';
 import { random } from './rng';
 
 export type World = WorldState<GameConfig>;
@@ -74,9 +74,32 @@ export function addBuilding(world: World, realmId: number, type: BuildingType, x
     blocked: null,
     damaged: null,
     level: 1,
+    size: def.size ?? 1,
   };
   world.buildings.push(b);
   return b;
+}
+
+/** The square a building covers: top-left corner and side. Its x, y is the door (bottom-middle tile). */
+export function footprint(b: { x: number; y: number; size?: number }): { x0: number; y0: number; s: number } {
+  const s = b.size ?? 1;
+  return { x0: b.x - Math.floor((s - 1) / 2), y0: b.y - (s - 1), s };
+}
+
+/** The square a building of this size would cover with its door on x, y. */
+export function footprintAt(x: number, y: number, size: number): { x0: number; y0: number; s: number } {
+  return footprint({ x, y, size });
+}
+
+/** Does the building cover this tile? */
+export function covers(b: { x: number; y: number; size?: number }, x: number, y: number): boolean {
+  const f = footprint(b);
+  return x >= f.x0 && x < f.x0 + f.s && y >= f.y0 && y < f.y0 + f.s;
+}
+
+/** The building standing on a tile, if any. */
+export function buildingOn(world: World, x: number, y: number) {
+  return world.buildings.find((b) => covers(b, x, y));
 }
 
 /** Realm fields added in roadmap M7 (unrest, policies, events). */
@@ -99,6 +122,9 @@ export function addRealm(world: World, player: NewRealm): Realm {
   const spawn = chooseSpawn(world, config, others);
   const realmId = world.nextId++;
   const hut = addBuilding(world, realmId, 'hut', spawn.x, spawn.y, true);
+  // The hut is big: make sure it stands on open ground.
+  const hf = footprint(hut);
+  for (let y = hf.y0; y < hf.y0 + hf.s; y++) for (let x = hf.x0; x < hf.x0 + hf.s; x++) if (inBounds(world, x, y)) world.terrain[y * world.width + x] = Terrain.Grass;
   const realm: Realm = {
     id: realmId,
     name: player.name,
@@ -432,6 +458,29 @@ export function migrateWorld(world: World): World {
   for (const r of world.realms) r.stock = fullStock(world.config, r.stock);
   for (const r of world.realms) if (!r.hamlets) createHamlets(world, r);
   for (const v of world.villagers) if (!v.name) nameVillager(world, v, idDice(world.seed, v.id));
+  // 0.2: buildings got bigger. Older ones grow to their new size where there is room (huts first), else stay small.
+  if (world.buildings.some((b) => b.size === undefined)) {
+    const order = [...world.buildings].sort((a, b) => (a.type === 'hut' ? 0 : 1) - (b.type === 'hut' ? 0 : 1) || a.id - b.id);
+    for (const b of order) {
+      if (b.size !== undefined) continue;
+      b.size = 1;
+      const want = world.config.buildings[b.type]?.size ?? 1;
+      for (let s = want; s > 1; s--) {
+        const f = footprintAt(b.x, b.y, s);
+        let fits = true;
+        for (let y = f.y0; y < f.y0 + f.s && fits; y++) {
+          for (let x = f.x0; x < f.x0 + f.s && fits; x++) {
+            if (!inBounds(world, x, y) || world.terrain[y * world.width + x] === Terrain.Water) fits = false;
+            else if (world.buildings.some((o) => o !== b && covers(o, x, y))) fits = false;
+          }
+        }
+        if (fits) {
+          b.size = s;
+          break;
+        }
+      }
+    }
+  }
   // Older villages: goals they have already reached count as done, without rewards.
   for (const r of world.realms) r.goals ??= world.config.goals.filter((g) => { const [now, need] = goalProgress(world, r, g); return now >= need; }).map((g) => g.id);
   if (world.version !== SAVE_VERSION) {

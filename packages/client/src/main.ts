@@ -50,10 +50,11 @@ import {
   hamletProblem,
   ageOf,
   familyOf,
+  covers,
   type GrandConfig,
 } from '@game/sim';
 import { connectLocal, connectWebSocket, hasLocalSave, resetLocal, type Connection } from './connection';
-import { along, drawWorld, setEra, setPeopleLooks, paintTerrain, tintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
+import { along, footprint, drawWorld, setEra, setPeopleLooks, paintTerrain, tintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
 import { SpeedControl } from './speed';
 import { chooseName, choosePeople, chosenPeople, drawPortrait, gameLink, rememberGame, showHub } from './hub';
 import { GrandView } from './grand/view';
@@ -1459,7 +1460,7 @@ let selKey = '';
 function renderSelection(world: World, realm: Realm) {
   let html = '';
   if (orderMode) html = `<b>${orderMode === 'move' ? 'Move' : orderMode === 'guard' ? 'Guard' : 'Scout'}:</b> click a place on the map. Esc or right-click cancels.`;
-  else if (placing) html = `<b>Placing ${escapeHtml(config!.buildings[placing]?.name ?? placing)}:</b> click a grass tile near your town hall (green = fits). Hold Shift to place several. Esc or right-click cancels.`;
+  else if (placing) html = `<b>Placing ${escapeHtml(config!.buildings[placing]?.name ?? placing)}:</b> ${placing === 'road' ? 'click and drag along the ground to lay a road' : `click open grass near your town hall (it covers ${config!.buildings[placing]?.size ?? 1} by ${config!.buildings[placing]?.size ?? 1} tiles; green = fits)`}. Hold Shift to place several. Esc or right-click cancels.`;
   else if (sel?.kind === 'building') {
     const b = snap!.buildings.find((x) => x.id === sel!.id);
     if (b) {
@@ -1509,7 +1510,8 @@ function focusOf(): { x: number; y: number; w: number; h: number; people: number
   if (sel?.kind !== 'building' || !snap) return null;
   const b = snap.buildings.find((x) => x.id === sel!.id);
   if (!b) return null;
-  return { x: b.x, y: b.y, w: 1, h: 1, people: b.type === 'hut' ? [] : snap.villagers.filter((v) => v.bid === b.id).map((v) => v.id) };
+  const f = footprint(b);
+  return { x: f.x0, y: f.y0, w: f.s, h: f.s, people: b.type === 'hut' ? [] : snap.villagers.filter((v) => v.bid === b.id).map((v) => v.id) };
 }
 function renderInspector(world: World, realm: Realm): void {
   const el = $('inspect');
@@ -1527,6 +1529,7 @@ function renderInspector(world: World, realm: Realm): void {
         const p = upgradeProblem(world, realm, b);
         up = `<button data-upgrade="${b.id}"${p ? ` data-short="1" title="${escapeHtml(p)}"` : ''}>Upgrade to level ${(b.level ?? 1) + 1} (${resText(upgradeCost(world, b))})</button>${p ? ` <span class="muted small">${escapeHtml(p)}</span>` : ''}`;
       }
+      if (b.realmId === realm.id && b.type !== 'hut') up += ` <button data-demolish="${b.id}" title="${b.type === 'road' ? 'Remove this road tile.' : 'Pull it down for good. Nothing is paid back.'}">${b.type === 'road' ? 'Remove road' : 'Pull down'}</button>`;
       html = buildingCard(world, snap!, config!, realm, b, up);
     }
   } else if (sel?.kind === 'villager') {
@@ -1547,6 +1550,24 @@ function renderInspector(world: World, realm: Realm): void {
 $('inspect').addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   if (t.closest('[data-ins-close]')) {
+    sel = null;
+    return updateHud();
+  }
+  const up = t.closest<HTMLButtonElement>('button[data-upgrade]');
+  if (up && welcome) {
+    if (up.dataset.short) return toast(up.title);
+    send({ type: 'Growth', realmId: welcome.realmId, action: 'upgrade', buildingId: Number(up.dataset.upgrade) });
+    inspectKey = '';
+    return;
+  }
+  const dem = t.closest<HTMLButtonElement>('button[data-demolish]');
+  if (dem && welcome) {
+    if (dem.dataset.sure !== '1' && !dem.textContent?.startsWith('Remove')) {
+      dem.dataset.sure = '1';
+      dem.textContent = 'Click again to pull it down';
+      return;
+    }
+    send({ type: 'Demolish', realmId: welcome.realmId, buildingId: Number(dem.dataset.demolish) });
     sel = null;
     return updateHud();
   }
@@ -1832,7 +1853,7 @@ function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }):
   if (den) return { kind: 'den', id: den.id };
   const h = hamletAt(t);
   if (h) return { kind: 'hamlet', id: h.id };
-  const b = snap.buildings.find((x) => x.x === t.x && x.y === t.y);
+  const b = snap.buildings.find((x) => x.type !== 'road' && covers(x, t.x, t.y));
   if (b) return { kind: 'building', id: b.id };
   // One of your people (not soldiers: those are picked as a squad).
   if (exact && config) {
@@ -1840,12 +1861,14 @@ function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }):
     let best: { id: number; d: number } | null = null;
     for (const v of snap.villagers) {
       if (v.realmId !== welcome!.realmId || v.squadId !== null) continue;
-      const at = along(v.x, v.y, v.path, v.mt, since, config.villager.ticksPerTile);
+      const at = along(v.x, v.y, v.path, v.mt, since, v.tpt ?? config.villager.ticksPerTile);
       const d = Math.hypot(at.x + 0.5 - exact.x, at.y + 0.4 - exact.y);
       if (d < 0.55 && (!best || d < best.d)) best = { id: v.id, d };
     }
     if (best) return { kind: 'villager', id: best.id };
   }
+  const road = snap.buildings.find((x) => x.type === 'road' && x.x === t.x && x.y === t.y);
+  if (road) return { kind: 'building', id: road.id };
   return null;
 }
 /** The exact (fractional) tile position under the mouse. */
@@ -1863,8 +1886,35 @@ function denAt(t: { x: number; y: number }): Den | undefined {
 }
 
 let drag: { x: number; y: number; camX: number; camY: number; moved: boolean } | null = null;
+/** A road being dragged out: the tiles it will cover. */
+let roadDrag: { tiles: { x: number; y: number }[] } | null = null;
+function addRoadTile(t: { x: number; y: number }): void {
+  if (!roadDrag) return;
+  const last = roadDrag.tiles[roadDrag.tiles.length - 1];
+  if (last && last.x === t.x && last.y === t.y) return;
+  // Fill the gap with straight steps (across, then down), so fast drags leave no holes.
+  let x = last ? last.x : t.x;
+  let y = last ? last.y : t.y;
+  const push = () => {
+    if (!roadDrag!.tiles.some((q) => q.x === x && q.y === y)) roadDrag!.tiles.push({ x, y });
+  };
+  if (!last) push();
+  while (x !== t.x) {
+    x += Math.sign(t.x - x);
+    push();
+  }
+  while (y !== t.y) {
+    y += Math.sign(t.y - y);
+    push();
+  }
+}
 canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
+  if (placing === 'road') {
+    roadDrag = { tiles: [] };
+    addRoadTile(tileAt(e.clientX, e.clientY));
+    return;
+  }
   drag = { x: e.clientX, y: e.clientY, camX: cam.x, camY: cam.y, moved: false };
   canvas.style.cursor = 'grabbing';
 });
@@ -1879,6 +1929,7 @@ window.addEventListener('mousemove', (e) => {
     }
   }
   if (e.target === canvas) hover = tileAt(e.clientX, e.clientY);
+  if (roadDrag && hover) addRoadTile(hover);
   showTip(e);
 });
 
@@ -1920,6 +1971,28 @@ function showTip(e: MouseEvent) {
 
 window.addEventListener('mouseup', (e) => {
   canvas.style.cursor = placing || orderMode ? 'crosshair' : 'grab';
+  if (roadDrag) {
+    const tiles = roadDrag.tiles;
+    roadDrag = null;
+    const world = worldView();
+    const realm = myRealm();
+    let laid = 0;
+    let why = '';
+    for (const t of tiles) {
+      const problem = world && realm ? placementProblem(world, realm, 'road', t.x, t.y) : null;
+      if (problem) {
+        why ||= problem;
+        continue;
+      }
+      send({ type: 'PlaceBuilding', realmId: welcome!.realmId, building: 'road', x: t.x, y: t.y });
+      laid++;
+    }
+    if (!laid && why) toast(why);
+    if (!e.shiftKey) placing = null;
+    buildKey = '';
+    updateHud();
+    return;
+  }
   const wasClick = drag && !drag.moved && e.target === canvas && e.button === 0;
   drag = null;
   if (!wasClick || !welcome) return;
@@ -2063,7 +2136,9 @@ function frame(now: number) {
     if (placing && hover) {
       const world = worldView();
       const realm = myRealm();
-      ghost = { ...hover, ok: !!world && !!realm && placementProblem(world, realm, placing, hover.x, hover.y) === null };
+      const ok = (x: number, y: number) => !!world && !!realm && placementProblem(world, realm, placing!, x, y) === null;
+      ghost = { ...hover, ok: ok(hover.x, hover.y), size: config.buildings[placing]?.size ?? 1 };
+      if (roadDrag) ghost.tiles = roadDrag.tiles.map((t) => ({ ...t, ok: ok(t.x, t.y) }));
     }
     setEra(snap.realms.find((r) => r.id === welcome!.realmId)?.age);
     drawWorld(ctx, terrainFor(snap.tick), snap, cam, {

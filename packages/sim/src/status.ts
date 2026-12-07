@@ -56,7 +56,7 @@ export function updateStatuses(world: World, realm: Realm): void {
     b.status = status;
     b.statusReason = reason;
     b.blocked = null;
-    if (!changed || status === 'working' || status === 'ok' || status === 'construction') continue;
+    if (!changed || b.type === 'road' || status === 'working' || status === 'ok' || status === 'construction') continue;
     // Do not repeat the same building's complaint more than every 2 days.
     if (!shouldWarn(world, realm, `b${b.id}-${status}`, 2)) continue;
     if (status === 'idle') log(world, realm.id, 'idle', `${buildingName(world, b.type)} idle. ${reason}`, { x: b.x, y: b.y, buildingId: b.id });

@@ -7,11 +7,12 @@ import { workerMultiplier } from './workforce';
 import { growthMultiplier } from './growth';
 import { log } from './log';
 import { findPath } from './path';
+import { onRoad, tileCosts } from './roads';
 import { buildingName } from './status';
 import { getBuilding, getRealm, hutOf, type World } from './world';
 
 function walkTo(world: World, v: Villager, to: { x: number; y: number }): boolean {
-  const path = findPath(world, v, to);
+  const path = findPath(world, v, to, tileCosts(world), 1 / (world.config.roads?.speed ?? 1));
   if (path === null) return false;
   v.path = path;
   v.moveTicks = 0;
@@ -22,13 +23,22 @@ function walkTo(world: World, v: Villager, to: { x: number; y: number }): boolea
 function step(world: World, v: Villager): boolean {
   if (v.path.length === 0) return true;
   v.moveTicks += 1;
-  if (v.moveTicks >= world.config.villager.ticksPerTile) {
+  if (v.moveTicks >= ticksPerTileFor(world, v)) {
     const next = v.path.shift()!;
     v.x = next.x;
     v.y = next.y;
     v.moveTicks = 0;
   }
   return v.path.length === 0;
+}
+
+/** Ticks to walk the next tile: quicker when stepping along a road. */
+export function ticksPerTileFor(world: World, v: Villager): number {
+  const next = v.path[0];
+  const base = world.config.villager.ticksPerTile;
+  if (next && onRoad(world, next.x, next.y) && onRoad(world, v.x, v.y)) return Math.max(1, Math.round(base / (world.config.roads?.speed ?? 1)));
+  if (next && (onRoad(world, next.x, next.y) || onRoad(world, v.x, v.y))) return Math.max(1, Math.round((base * (1 + 1 / (world.config.roads?.speed ?? 1))) / 2));
+  return base;
 }
 
 function deposit(world: World, v: Villager): void {
@@ -115,7 +125,7 @@ function work(world: World, v: Villager): void {
       building.built = true;
       const what = building.damaged ? 'repaired' : 'finished';
       building.damaged = null;
-      log(world, building.realmId, 'built', `${buildingName(world, building.type)} ${what}.`, { x: building.x, y: building.y, buildingId: building.id });
+      if (building.type !== 'road') log(world, building.realmId, 'built', `${buildingName(world, building.type)} ${what}.`, { x: building.x, y: building.y, buildingId: building.id });
       const owner = getRealm(world, building.realmId);
       if (owner) checkUnlocks(world, owner);
       v.job = null;

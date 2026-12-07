@@ -90,7 +90,7 @@ describe('commands', () => {
     const hut = hutOf(world, realm);
     const place = (building: string, x: number, y: number) =>
       applyCommand(world, { type: 'PlaceBuilding', actor: realm.owner, realmId: realm.id, building, x, y });
-    expect(place('farm', hut.x, hut.y)).toEqual({ ok: false, error: 'That tile is taken.' });
+    expect(place('farm', hut.x, hut.y)).toEqual({ ok: false, error: 'Something is already built there.' });
     expect(place('farm', -1, 0)).toEqual({ ok: false, error: 'That tile is off the map.' });
     expect(place('farm', (hut.x + 32) % 64, (hut.y + 32) % 64).ok).toBe(false);
     const houseSpot = findBuildSpot(world, realm, 'house')!;

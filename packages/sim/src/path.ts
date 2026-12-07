@@ -6,7 +6,7 @@ import { isWalkable } from './map';
  * Shortest walkable path from `from` to `to`, excluding the start tile and
  * including the goal. Returns null if unreachable. Deterministic tie-breaking.
  */
-export function findPath(world: WorldState, from: Tile, to: Tile): Tile[] | null {
+export function findPath(world: WorldState, from: Tile, to: Tile, costs?: Float32Array, minCost = 1): Tile[] | null {
   if (from.x === to.x && from.y === to.y) return [];
   if (!isWalkable(world, to.x, to.y)) return null;
   const w = world.width;
@@ -16,7 +16,7 @@ export function findPath(world: WorldState, from: Tile, to: Tile): Tile[] | null
   const g = new Float64Array(size).fill(Infinity);
   const cameFrom = new Int32Array(size).fill(-1);
   const closed = new Uint8Array(size);
-  const h = (i: number) => Math.abs((i % w) - to.x) + Math.abs(Math.floor(i / w) - to.y);
+  const h = (i: number) => (Math.abs((i % w) - to.x) + Math.abs(Math.floor(i / w) - to.y)) * minCost;
 
   // Binary heap of [f, order, index]; `order` makes ties deterministic.
   const heap: [number, number, number][] = [];
@@ -72,7 +72,7 @@ export function findPath(world: WorldState, from: Tile, to: Tile): Tile[] | null
       const ny = cy + dy;
       if (!isWalkable(world, nx, ny)) continue;
       const n = ny * w + nx;
-      const cost = g[current]! + 1;
+      const cost = g[current]! + (costs ? costs[n]! : 1);
       if (cost < g[n]!) {
         g[n] = cost;
         cameFrom[n] = current;

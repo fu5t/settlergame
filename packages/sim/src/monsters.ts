@@ -133,7 +133,7 @@ export function soldiersNeeded(world: World, den: Den): number {
 
 /** Damage a building: it stops working until builders repair it. Never the hut. */
 export function damageBuilding(world: World, b: Building, cause: string): void {
-  if (b.type === 'hut' || !b.built) return;
+  if (b.type === 'hut' || b.type === 'road' || !b.built) return;
   const def = world.config.buildings[b.type]!;
   b.built = false;
   b.damaged = cause;
@@ -205,7 +205,7 @@ export function raidTarget(world: World, den: Den, realm: Realm): { at: Tile; wh
     .filter((v) => v.job && v.job.buildingId === null && !isSoldier(world, v) && world.config.jobs[v.job.kind]?.gather && distance(v.job, hut) > 3)
     .sort((a, b) => distance(a.job!, den) - distance(b.job!, den) || a.id - b.id);
   const outer = buildingsOf(world, realm.id)
-    .filter((b) => b.type !== 'hut')
+    .filter((b) => b.type !== 'hut' && b.type !== 'road')
     .sort((a, b) => distance(a, den) - distance(b, den) || a.id - b.id)[0];
   const g = exposed[0];
   if (g && (!outer || distance(g.job!, den) < distance(outer, den))) {
@@ -342,7 +342,7 @@ function endRaidFight(world: World, realm: Realm, fight: Fight): void {
     // Damaged buildings nearest the attack
     const nDamage = Math.min(cfg.maxDamage, Math.floor(margin / cfg.damagePerPoints));
     const damaged = buildingsOf(world, realm.id)
-      .filter((b) => b.built && b.type !== 'hut')
+      .filter((b) => b.built && b.type !== 'hut' && b.type !== 'road')
       .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
       .slice(0, nDamage);
     for (const b of damaged) damageBuilding(world, b, 'a monster raid');
