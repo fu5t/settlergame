@@ -111,6 +111,15 @@ const GRIDS: Record<string, string[]> = {
     '..b.....b.',
     '..b.....b.',
   ],
+  wagon: [
+    '...wwwww...',
+    '..wwgwgww..',
+    '.wwwgwgwww.',
+    '.wwwgwgwww.',
+    'bbbbbbbbbbb',
+    '.bkb...bkb.',
+    '..k.....k..',
+  ],
   house: [
     '...k...',
     '..krk..',

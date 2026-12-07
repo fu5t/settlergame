@@ -342,6 +342,26 @@ export interface GrandWorld {
   /** Follow-up events of chains, by the day they happen. */
   scheduled: GScheduled[];
   log: GLogEntry[];
+  /** Peoples on the move: bands that left a war-torn or crowded land looking for a new home. */
+  migrations?: Migration[];
+}
+
+export interface Migration {
+  id: number;
+  race: string;
+  sub: string;
+  religion: string;
+  /** How many people walk with it. */
+  people: number;
+  /** Where it is now, and the provinces still ahead (next first). The last one is where it means to settle. */
+  at: number;
+  path: number[];
+  /** Province it left. */
+  from: number;
+  /** Times it was turned away, and where. */
+  tries: number;
+  turned?: number[];
+  since: number;
 }
 
 // ---- Commands from players ----

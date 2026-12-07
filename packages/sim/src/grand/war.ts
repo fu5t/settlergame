@@ -807,6 +807,8 @@ export function armiesDay(world: GrandWorld): void {
 export function warsMonth(world: GrandWorld): void {
   const cfg = cfgOf(world);
   for (const war of [...world.wars]) {
+    // An earlier peace this month may have ended this war too (a realm fell).
+    if (!world.wars.includes(war) || !war.attackers.length || !war.defenders.length) continue;
     const goal = war.goal.province === null ? undefined : world.provinces[war.goal.province];
     if (goal && goal.controller !== null && war.attackers.includes(goal.controller)) war.ticking = Math.min(25, war.ticking + cfg.war.goalScore);
     else war.ticking = Math.max(0, war.ticking - cfg.war.goalScore);

@@ -72,6 +72,13 @@ Some events now only happen to villages founded by one people:
 - **Orcs**: a **challenge for the war drum** (let them fight: unrest -7, one hurt) and **the great hunt** in autumn (hides, bones, 30 berries).
 - **Halflings**: **a quarrel about mealtimes** (20 bread: unrest -8) and **an old uncle comes home** with coin (once).
 
+### New: peoples on the move (world map)
+- About once every two years (45% a year, at most 3 at a time) a band of 800-2,600 people leaves a province that is **war-torn** (devastation 35+) or **crowded** (wealth 16+). The land they leave loses 1 manpower.
+- They walk one province a month toward a new home, shown as a **covered wagon** with a dotted trail in their people's colour (hover the province for who and where).
+- **Empty wild land** (no lair, or a weak one, which they clear): 1,400+ of them **found a new small realm** of their own, run by the computer; fewer just settle the land.
+- **A thinly settled province of another realm** (wealth 7 or less): a realm of the same people always takes them in, others 55% of the time. Taken in: +1 tax and +1 manpower there, and in a very small province they become its people. Turned away: they try somewhere else, and scatter after the third refusal.
+- Fixed: a rare crash when one peace treaty ended two wars in the same month.
+
 ### Changed: a living world map
 - Realms can now **fall**. If a winner occupies every province of the loser, capital included, with a war score of 60+, the whole realm is annexed. With a score of 70+ and the capital held, the capital can be taken while the realm lives on (it moves its capital).
 - Computer winners take **land more often** than gold (base chance 40% → 60%).

@@ -25,11 +25,11 @@ Builds on QA-REPORT-1.md. Each step: code, tests, commit, push, patch notes. Ste
 - Chat in a game, player-to-player trade and gifts, alliances between player villages, shared war bands.
 - Playing over the internet: an online server or a one-click tunnel from the host's PC.
 
-## R6 A living world (realms fall, hordes, ages done; succession wars and migrations open)
+## R6 A living world (done: realms fall, hordes, ages, succession wars, migrations)
 - Realms that fall and break up, succession wars, migrations, monster hordes out of the wilds.
 - Ages: early middle ages → high middle ages → renaissance → late Victorian era, with tech and magic changing what armies and towns look like.
 
-## R7 Content
+## R7 Content (events per people done)
 - More events per people and faith, spell lists per magic school, unique buildings per people.
 
 ## Later

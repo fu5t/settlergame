@@ -253,6 +253,8 @@ export interface GrandConfig {
   lairs: Record<string, LairDef>;
   /** Ages of the world: entered when any realm reaches this engineering (tech) level. */
   ages: { name: string; tech: number; desc: string }[];
+  /** Peoples on the move: chance per year, how war-torn or crowded a land must be, how far they walk, how many go. */
+  migration?: { yearlyChance: number; devastation: number; crowded: number; maxSteps: number; people: [number, number]; foundRealm: number; welcome: number };
   /** Players' war bands: how far from home they may go (map cells), days per province, fighting. */
   band: { range: number; daysPerProvince: number; powerPerMan: number; dailyLoss: number; dailyDamage: number; breakAt: number; /** Hired swords: gold per man, men per hire, at most this many times your own soldiers. */ mercCost?: number; mercBatch?: number; mercRatio?: number };
   knowledge: KnowledgeConfig;
@@ -590,6 +592,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     { name: 'Age of Steam', tech: 8, desc: 'Engines and iron roads: the world speeds up.' },
     { name: 'Age of Industry', tech: 10, desc: 'Factories and mass armies. Magic must find its place in a new world.' },
   ],
+  migration: { yearlyChance: 0.45, devastation: 35, crowded: 16, maxSteps: 9, people: [800, 2600], foundRealm: 1400, welcome: 0.55 },
   knowledge: KNOWLEDGE,
   units: UNITS,
   events: EVENTS,

@@ -130,7 +130,7 @@ export class GrandView {
     let html = '';
     switch (this.mode) {
       case 'political':
-        html = sw('#a49e90', 'Capital (castle)', 'sq') + sw('#f2eee2', 'Monster lair (beast)', 'sq') + sw('#a080ff', 'Place of power (crystal)', 'dia') + sw('#c4c6cc', 'Rebels (pitchfork)', 'sq') + sw('#5a5a5a', 'Wild land') + sw('#c8402c', 'Your village (house)', 'sq');
+        html = sw('#a49e90', 'Capital (castle)', 'sq') + sw('#f2eee2', 'Monster lair (beast)', 'sq') + sw('#a080ff', 'Place of power (crystal)', 'dia') + sw('#c4c6cc', 'Rebels (pitchfork)', 'sq') + sw('#7a5030', 'People on the move (wagon)', 'sq') + sw('#5a5a5a', 'Wild land') + sw('#c8402c', 'Your village (house)', 'sq');
         break;
       case 'terrain':
         html = [...present((p) => p.terrain)].map((t) => sw(cfg.terrains[t]?.color ?? '#888', cfg.terrains[t]?.name ?? t)).join('');
@@ -357,6 +357,20 @@ export class GrandView {
         drawSprite(g, LAIR_SPRITE[p.lair.kind] ?? 'skull', sx(p.cx), sy(p.cy), big);
       }
       if (p.revolt) drawSprite(g, p.revolt.kind === 'horde' ? (LAIR_SPRITE[p.revolt.lair ?? ''] ?? 'skull') : 'rebels', sx(p.cx) - 6 * sc, sy(p.cy) + 2 * sc, sc + (Math.floor(now / 400) % 2));
+    }
+    // Peoples on the move: a wagon, and a dotted trail to where they mean to settle.
+    for (const mg of world.migrations ?? []) {
+      const at = world.provinces[mg.at]!;
+      g.save();
+      g.setLineDash([3, 4]);
+      g.strokeStyle = RACE_COLORS[mg.race] ?? '#f2eee2';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(sx(at.cx), sy(at.cy));
+      for (const id of mg.path) g.lineTo(sx(world.provinces[id]!.cx), sy(world.provinces[id]!.cy));
+      g.stroke();
+      g.restore();
+      drawSprite(g, 'wagon', sx(at.cx) + 5 * sc, sy(at.cy) - 6 * sc + (Math.floor(now / 500) % 2), sc);
     }
     this.drawArmies(g, sx, sy, m, now);
     const me = this.me();
@@ -650,6 +664,7 @@ export class GrandView {
       `Wealth ${devOf(p)} <span class="muted">(tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man})</span> · ${esc(cfg.goods[p.good]?.name ?? p.good)}`,
     ];
     if (p.lair) lines.push(`<span class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}: threat ${Math.ceil(p.lair.threat)}</span>`);
+    for (const mg of this.world!.migrations ?? []) if (mg.at === p.id) lines.push(`<span>${mg.people} ${esc(this.cfg!.peoples.kinds[mg.race]?.subraces[mg.sub]?.name ?? mg.race)} on the move, heading for ${esc(this.world!.provinces[mg.path[mg.path.length - 1] ?? mg.at]!.name)}</span>`);
     if (p.revolt) lines.push(`<span class="bad">${p.revolt.kind === 'horde' ? `A horde of ${esc(this.cfg!.lairs[p.revolt.lair ?? '']?.monsters ?? 'monsters')}: ${p.revolt.men} strong` : `Rebels hold it: ${p.revolt.men} ${p.revolt.kind === 'separatists' ? 'separatists' : 'angry peasants'}`}</span>`);
     for (const a of w.armies.filter((x) => x.at === p.id)) lines.push(`<span class="dot" style="background:${w.nations[a.nation]!.color}"></span> ${esc(a.name)}: ${armyMen(a)} men${a.battle !== null ? ' <span class="bad">in battle</span>' : a.siege ? ` besieging (${Math.round((a.siege.progress / a.siege.days) * 100)}%)` : a.retreating ? ' retreating' : ''}`);
     if (p.controller !== null && p.controller !== p.owner) lines.push(`<span class="bad">Occupied by ${esc(w.nations[p.controller]?.name ?? '?')}</span>`);

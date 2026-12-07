@@ -103,3 +103,33 @@ describe('succession wars', () => {
     expect(wars).toBeGreaterThan(0);
   });
 });
+
+describe('migrations', () => {
+  it('a big band walks to empty land and founds a realm', async () => {
+    const { startMigration, migrationsMonth } = await import('../src/grand/migrations');
+    const w = createGrandWorld(21, cfg);
+    // A war-torn province next to the wilds.
+    const src = w.provinces.find((p) => p.owner !== null && !p.sea && p.neighbors.some((x) => { const q = w.provinces[x]!; return !q.sea && q.owner === null && !q.revolt && (!q.lair || q.lair.threat <= 3); }))!;
+    const nations = w.nations.length;
+    const m = startMigration(w, src)!;
+    expect(m).not.toBeNull();
+    m.people = 2000;
+    expect(m.path).toHaveLength(1);
+    const goal = m.path[0]!;
+    migrationsMonth(w);
+    expect(w.migrations).toHaveLength(0);
+    expect(w.nations).toHaveLength(nations + 1);
+    const n = w.nations[nations]!;
+    expect(w.provinces[goal]!.owner).toBe(n.id);
+    expect(n.race).toBe(src.race);
+    expect(n.capital).toBe(goal);
+  });
+
+  it('migrations come and go over decades without breaking the world', async () => {
+    const { runGrandDays } = await import('../src/grand/tick');
+    const w = createGrandWorld(5, cfg);
+    runGrandDays(w, 360 * 15);
+    expect(w.log.some((e) => e.kind === 'migration')).toBe(true);
+    for (const m of w.migrations ?? []) expect(w.provinces[m.at]).toBeDefined();
+  });
+});
