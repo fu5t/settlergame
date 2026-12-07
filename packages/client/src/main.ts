@@ -1,5 +1,6 @@
 // The browser client: draws the world, shows the HUD, and sends the player's commands.
 // The server is the boss: everything here is display plus requests.
+import { cueFor, play, setSound, soundOn, unlockSound } from './sound';
 import type { BuildingType, ChatLine, ClientCommand, Den, GameInfo, Hamlet, Headcounts, LogEntry, Realm, ServerMessage, Snapshot, Squad, Welcome } from '@game/shared';
 import { Terrain } from '@game/shared';
 import {
@@ -255,12 +256,17 @@ function showMenu(): void {
   if (link && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && lanAddress) link = link.replace(location.hostname, lanAddress);
   m.innerHTML = `<div class="box"><b>${escapeHtml(gameInfo?.name ?? (standalone ? 'Single-player' : 'Main world'))}</b>${
     link && !gameInfo?.solo ? `<div>Invite friends: send them this link.</div><input id="invite-link" readonly value="${escapeHtml(link)}" /><button id="copy-link">Copy invite link</button><div class="muted small" style="margin-top:6px">This works for friends on your home network. For friends elsewhere, run PLAY-ONLINE.bat on the host PC, open the trycloudflare.com address it shows in your own browser, and copy the invite link from there: it will work from anywhere (see How to play, Playing with friends).</div>` : gameInfo?.solo ? '<div class="muted small">A single-player game: it pauses while you are away.</div>' : ''
-  }<div class="btns"><button id="to-hub">Back to the launcher</button><button id="close-menu" class="on">Back to the game</button></div></div>`;
+  }<div style="margin-top:8px"><label><input type="checkbox" id="sound-on"${soundOn() ? ' checked' : ''}> Sound</label></div><div class="btns"><button id="to-hub">Back to the launcher</button><button id="close-menu" class="on">Back to the game</button></div></div>`;
   m.classList.remove('hidden');
   m.onclick = (e) => {
     const t = e.target as HTMLElement;
     if (t.id === 'close-menu' || t === m) m.classList.add('hidden');
     if (t.id === 'to-hub') location.href = location.pathname;
+    if (t.id === 'sound-on') {
+      setSound((t as HTMLInputElement).checked);
+      unlockSound();
+      play('click');
+    }
     if (t.id === 'copy-link') {
       void navigator.clipboard?.writeText(link).then(() => toast('Invite link copied.', true));
       $<HTMLInputElement>('invite-link').select();
@@ -627,6 +633,10 @@ function newLogLines() {
   if (fresh.length === 0) return;
   seenLogId = Math.max(seenLogId, ...fresh.map((e) => e.id));
   for (const e of fresh) {
+    if (e.realmId === welcome.realmId) {
+      const cue = cueFor(e.type, e.message);
+      if (cue) play(cue);
+    }
     const t = tabForLog(e);
     if (t && t !== tab) lit.add(t);
     if (e.type === 'unlock') {
@@ -1894,3 +1904,7 @@ function drawWeather(now: number): void {
     }
   }
 }
+
+// Browsers allow sound only after a click or key press.
+window.addEventListener('pointerdown', unlockSound, { capture: true });
+window.addEventListener('keydown', unlockSound, { capture: true });
