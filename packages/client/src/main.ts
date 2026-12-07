@@ -56,7 +56,10 @@ import { chooseName, choosePeople, chosenPeople, gameLink, rememberGame, showHub
 import { GrandView } from './grand/view';
 import { applyStep, buildCategories, costText as retrainText, lockedCount, openJobs, peopleTraits, TAB_INFO, tabForLog, TABS, type Tab } from './ui';
 
+import { adminKey, captureAdminKey, CreativePanel } from './creative';
+
 declare const __STANDALONE__: boolean;
+captureAdminKey();
 const standalone = __STANDALONE__ || new URLSearchParams(location.search).has('local');
 // Which game to play: none means the launcher (hub) is shown.
 const params = new URLSearchParams(location.search);
@@ -139,7 +142,7 @@ conn.onStatus((s) => {
     const saved = store?.getItem(tokenKey);
     if (saved && !welcome) {
       joinStatus.textContent = 'Returning to your realm...';
-      conn.send({ t: 'join', name: '', token: saved, game: gameId ?? undefined, code: inviteCode });
+      conn.send({ t: 'join', name: '', token: saved, game: gameId ?? undefined, code: inviteCode, admin: adminKey() });
     }
   } else {
     joinStatus.textContent = 'Lost connection. Retrying...';
@@ -185,7 +188,7 @@ $('join-form').addEventListener('submit', (e) => {
   }
   chooseName(name);
   choosePeople(joinPeople, joinSub);
-  conn.send({ t: 'join', name, people: joinPeople, sub: joinSub, game: gameId ?? undefined, code: inviteCode });
+  conn.send({ t: 'join', name, people: joinPeople, sub: joinSub, game: gameId ?? undefined, code: inviteCode, admin: adminKey() });
 });
 
 conn.onMessage((msg: ServerMessage) => {
@@ -210,9 +213,19 @@ conn.onMessage((msg: ServerMessage) => {
       grandView.setWorld(msg.grand, msg.playerId);
       $('to-map').onclick = () => toggleMap(true);
       $('menu').onclick = showMenu;
+      if (!standalone && !creative.enabled) void creative.init();
       break;
     case 'gstate':
       grandView.setState(msg.state);
+      break;
+    case 'devresult':
+      creative.onResult(msg);
+      break;
+    case 'config':
+      // A setting was changed in creative mode.
+      config = msg.config as GameConfig;
+      if (grandView.world) grandView.world.config = msg.grandConfig as typeof grandView.world.config;
+      creative.onConfig();
       break;
     case 'chat':
       addChat(msg.lines);
@@ -242,6 +255,14 @@ conn.onMessage((msg: ServerMessage) => {
 });
 
 let gameInfo: GameInfo | null = null;
+/** Private testing tools: only with a creative key the server accepts. */
+const creative = new CreativePanel({
+  send: (m) => conn.send(m),
+  config: () => config,
+  grandConfig: () => grandView.world?.config ?? null,
+  game: () => gameInfo,
+  toast: (t) => toast(t),
+});
 let lanAddress = '';
 if (gameId && !standalone)
   fetch('/api/info')
@@ -1736,6 +1757,10 @@ function setSpeed(s: number) {
   conn.send({ t: 'setSpeed', speed: s, id });
 }
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'F9' && creative.enabled) {
+    e.preventDefault();
+    return creative.toggle();
+  }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || !welcome) return;
   const k = e.key.toLowerCase();
   if (k === 'm' && !e.ctrlKey && !e.metaKey) return toggleMap();

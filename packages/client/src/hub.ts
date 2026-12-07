@@ -4,6 +4,7 @@
 import PATCHNOTES from '../../../PATCHNOTES.md?raw';
 import type { GameInfo } from '@game/shared';
 import { defaultConfig } from '@game/sim';
+import { creativeHub } from './creative';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -394,6 +395,10 @@ export function showHub(opts: { standalone: boolean; hasLocalSave: boolean; rese
   });
 
   if (!opts.standalone) {
+    void creativeHub(hub.querySelector<HTMLElement>('.hub-cols')!, (id) => {
+      name();
+      go(id);
+    });
     fetch('/api/games')
       .then((r) => r.json() as Promise<GameInfo[]>)
       .then((list) => {

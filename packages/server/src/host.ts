@@ -374,7 +374,7 @@ export class GameHost {
           return { ok: true, message: `Speed set to ${this.speed}x.` };
         }
         case 'skipDays': {
-          const days = num('days', 1, 120);
+          const days = num('days', 1, 90);
           const ticks = days * this.world.config.time.ticksPerDay;
           for (let i = 0; i < ticks; i++) this.step();
           devLog(this.world, realm, `Skipped ${days} days.`);
@@ -382,7 +382,7 @@ export class GameHost {
         }
         case 'runYears': {
           // Only the world map runs; the village stays as it is.
-          const years = num('years', 1, 50);
+          const years = num('years', 1, 25);
           const days = years * 360;
           for (let d = 0; d < days; d++) {
             grandTick(this.grand);
@@ -396,9 +396,11 @@ export class GameHost {
         case 'setConfig': {
           const scope = args.scope === 'world' ? 'world' : 'village';
           const path = String(args.path ?? '');
-          const old = setConfigValue((scope === 'world' ? this.grand.config : this.world.config) as object, path, args.value);
-          devLog(this.world, realm, `Setting ${scope === 'world' ? 'world map: ' : ''}${path} changed from ${JSON.stringify(old)} to ${JSON.stringify(args.value)}.`);
-          return { ok: true, message: `${path}: ${JSON.stringify(old)} -> ${JSON.stringify(args.value)}`, configChanged: true };
+          const live = (scope === 'world' ? this.grand.config : this.world.config) as object;
+          const old = setConfigValue(live, path, args.value);
+          const now = JSON.stringify(path.split('.').reduce<unknown>((n, k) => (n as Record<string, unknown>)[k], live));
+          devLog(this.world, realm, `Setting ${scope === 'world' ? 'world map: ' : ''}${path} changed from ${JSON.stringify(old)} to ${now}.`);
+          return { ok: true, message: `${path}: ${JSON.stringify(old)} -> ${now}`, configChanged: true };
         }
         case 'resetConfig': {
           const scope = args.scope === 'world' ? 'world' : 'village';

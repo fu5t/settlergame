@@ -42,9 +42,16 @@ export function grandStats(world: GrandWorld, c: Character): StatSection[] {
         { label: 'Stability / legitimacy / authority', value: `${nation.stability} / ${r1(nation.legitimacy)} / ${r1(nation.authority)}` },
         { label: 'Army strength / force limit', value: `${r1(nationPower(world, nation))} / ${r1(forceLimit(world, nation))}` },
         { label: 'Wars', value: String(world.wars.filter((w) => w.attackers.includes(nation.id) || w.defenders.includes(nation.id)).length) },
-        { label: 'Modifiers in effect', value: String(Object.keys(mods).length), note: Object.entries(mods).filter(([, v]) => v !== 0).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${r1(v)}`).slice(0, 20).join(', ') },
+        { label: 'Modifiers in effect', value: String(Object.values(mods.total).filter((v) => v !== 0).length), note: 'see the next list' },
         { label: 'Last month', value: '', note: Object.entries(nation.ledger).map(([k, v]) => `${k} ${r1(v)}`).join(', ') },
       ],
+    });
+    out.push({
+      title: 'Realm modifiers and where they come from',
+      rows: Object.entries(mods.total)
+        .filter(([, v]) => v !== 0)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => ({ label: k, value: `${v > 0 ? '+' : ''}${Math.round(v * 100) / 100}`, note: (mods.sources[k] ?? []).map(([src, n]) => `${src} ${n > 0 ? '+' : ''}${Math.round(n * 100) / 100}`).join(', ') })),
     });
   }
   return out;
