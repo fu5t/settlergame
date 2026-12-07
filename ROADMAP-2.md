@@ -13,7 +13,7 @@ Builds on QA-REPORT-1.md. Each step: code, tests, commit, push, patch notes. Ste
 - An objectives list ("Build 3 farms", "Survive the first winter", "Upgrade to a Village hall", "Win over a neighbour") with small rewards, shown in the top-left until done.
 - First-hour tutorial chain that points at the right tab.
 
-## R3 Bridge the village and the world (mostly done: purse, tribute, war news, hall prestige, hordes reach the village)
+## R3 Bridge the village and the world (done: purse, tribute, war news, hall prestige, hordes, the quartermaster, tasks from the crown, ages and faith reach the village)
 - Send village coin to your purse on the world map (and back), so the village pays for petitions, gifts to the crown and war bands.
 - The realm's wars ask your village for men and grain; crown taxes show in the village.
 - Your hamlets and village level shown on the world map; a Keep raises your standing.
@@ -32,6 +32,30 @@ Builds on QA-REPORT-1.md. Each step: code, tests, commit, push, patch notes. Ste
 ## R7 Content (events per people and per faith done)
 - More events per people and faith, spell lists per magic school, unique buildings per people.
 
-## Later
-- Offline play and delegation (steward done 2026-12-07; offline catch-up still open).
-- Mod support (content as data files).
+## Next: the roadmap from here (proposed 2026-12-07)
+R1-R7 are done. What would make the game deeper next, in a suggested order:
+
+### R8 Your own realm, played well
+Once a player becomes ruler (by faction, succession or a rebellion), the realm screen is still the computer's view with buttons. Next:
+- A ruler's to-do panel (wars that need terms, unhappy estates, unspent authority, idle armies) like the village goals.
+- Lords and counts who are other players get a say: council votes on war and taxes.
+- Trade routes between provinces and realms (goods flowing to markets, worth protecting in war).
+
+### R9 Seas and far lands
+- Ships: fleets, sea zones that can be blocked, landing armies across water.
+- Settling far wild lands by sea; migrations by boat.
+
+### R10 Art pack and polish (needs your OK to download a licensed pack)
+- Swap the hand-drawn pixel art for a licensed sprite pack (Tiny Swords or another), with a tile-size setting.
+- Animated villagers (walk cycles, working poses) and battle animations on the world map.
+- Music: a few calm, original looping tracks per season (made procedurally like the sound effects, or licensed).
+
+### R11 Playing online for real
+- A small always-on server (a cheap cloud machine) so friends can join without the host's PC being on. Needs your choice of provider and a few euros a month.
+- Accounts (name + password) instead of browser tokens, so you can play from any computer.
+
+### R12 Content and modding
+- More events per realm size and age (plague years, great fairs, comets), village wonders, a unit tree per people.
+- Content as data files so new peoples, events and buildings can be added without code.
+- Offline catch-up for single-player (the steward plays the days you were away, with a summary).
+
