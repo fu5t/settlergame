@@ -188,6 +188,10 @@ export interface SpellDef {
   heal?: boolean;
   /** Weakens a den (share of its threat). */
   smite?: number;
+  /** Calms the village at once (added to grievance, negative is calmer). */
+  unrest?: number;
+  /** Only where the land's magic is of this school (its name, as the Town tab shows it). */
+  school?: string;
 }
 
 /** A goal: what to reach, a hint where to do it, and a small reward. */
@@ -1157,6 +1161,12 @@ export const DEFAULT_CONFIG: GameConfig = {
       mend: { name: 'Healing light', desc: 'Every sick villager is healed at once.', mana: 25, days: 0, heal: true },
       smite: { name: 'Curse the den', desc: 'Halve the threat of the nearest monster den you know of.', mana: 50, days: 0, smite: 0.5 },
       haste: { name: 'Quickening', desc: 'Builders and crafters +30% for 10 days.', mana: 35, days: 10, jobOutput: { build: 0.3, milling: 0.3, baking: 0.3, sawing: 0.3, smelting: 0.3, smithing: 0.3 } },
+      greenwake: { name: 'Greenwake', desc: 'The land wakes green: farms, herbs and woodcutters +50% for 15 days.', mana: 45, days: 15, school: 'Verdant magic', jobOutput: { food: 0.5, herbs: 0.5, wood: 0.5 } },
+      deeprunes: { name: 'Runes of the deep', desc: 'Runes cut into the rock: quarries and mines +60% for 15 days.', mana: 45, days: 15, school: 'Rune magic', jobOutput: { stone: 0.6, mining: 0.6 } },
+      gears: { name: 'Tireless gears', desc: 'Clever little engines help in every workshop: crafting +50% for 12 days.', mana: 45, days: 12, school: 'Artifice', jobOutput: { milling: 0.5, baking: 0.5, sawing: 0.5, smelting: 0.5, smithing: 0.5 } },
+      grace: { name: 'Day of grace', desc: 'A holy day: the sick are healed and the village is calmer (unrest -12).', mana: 45, days: 0, school: 'Divine magic', heal: true, unrest: -12 },
+      fairwinds: { name: 'Fair winds', desc: 'Kind weather on call: fishing +80% and mills +40% for 15 days.', mana: 40, days: 15, school: 'Elemental magic', jobOutput: { fishing: 0.8, milling: 0.4 } },
+      veil: { name: 'Veil of night', desc: 'Shadows hide the village from hungry eyes: +20 defence against raids for 15 days.', mana: 50, days: 15, school: 'Shadow magic', defence: 20 },
     },
     works: {
       roads: { name: 'Paved lanes', desc: 'Stone lanes between the houses: less mud, less time walking. +5% to all work per level.', hall: 2, levels: [{ stone: 80, wood: 30 }, { stone: 160, planks: 30 }, { stone: 260, planks: 60, coin: 60 }], per: { output: 0.05 } },

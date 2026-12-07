@@ -1426,7 +1426,10 @@ function renderTown(world: World, realm: Realm) {
   let mg = `<div>The land here has <b>${powerWord}</b> magic${m.school && m.school !== 'none' ? ` (${escapeHtml(m.school)})` : ''}: a Shrine makes ${g.manaByPower[m.power] ?? 1}x mana here.</div>`;
   mg += `<div>Mana: <b>${Math.floor(realm.stock.mana ?? 0)}</b> / ${g.manaCap}</div>`;
   if (!built('shrine')) mg += `<div class="muted">Build a <b>Shrine</b> (Build tab, Civic; needs a ${escapeHtml(g.hall[1]?.name ?? 'Village hall')}) and put Mystics in it to gather mana.</div>`;
+  const own = Object.values(g.spells).find((s) => s.school && s.school === m.school);
+  mg += `<div class="muted small">${own ? `This land's ${escapeHtml(m.school)} also teaches <b>${escapeHtml(own.name)}</b>.` : 'Land with one strong kind of magic (Verdant, Rune, Divine, Elemental, Shadow, Artifice) teaches one extra spell of its own.'}</div>`;
   mg += Object.entries(g.spells)
+    .filter(([, s]) => !s.school || s.school === m.school)
     .map(([id, s]) => {
       const until = realm.spells[id] ?? -1;
       const on = until >= day;

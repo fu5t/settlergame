@@ -270,3 +270,19 @@ describe('caravans', () => {
     expect(got === value || got === Math.round(value * (1 - world.config.caravan.lossShare))).toBe(true);
   });
 });
+
+describe('school spells', () => {
+  it('can only be cast on land of their school', () => {
+    const { world, realm, hut } = grown();
+    growth(world, realm, 'hall');
+    addBuilding(world, realm.id, 'shrine', hut.x + 3, hut.y - 3, true);
+    realm.stock.mana = 100;
+    realm.magic = { school: 'Rune magic', power: 2 };
+    expect(growth(world, realm, 'cast', { id: 'veil' }).ok).toBe(false);
+    expect(growth(world, realm, 'cast', { id: 'deeprunes' }).ok).toBe(true);
+    realm.magic = { school: 'Divine magic', power: 2 };
+    const g = realm.grievance;
+    expect(growth(world, realm, 'cast', { id: 'grace' }).ok).toBe(true);
+    expect(realm.grievance).toBe(g - 12);
+  });
+});

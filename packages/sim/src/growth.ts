@@ -90,6 +90,7 @@ export function setStudy(world: World, realm: Realm, id: string): string | null 
 export function castProblem(world: World, realm: Realm, id: string): string | null {
   const s = world.config.growth.spells[id];
   if (!s) return 'Unknown spell.';
+  if (s.school && realm.magic?.school !== s.school) return `Only where the land's magic is ${s.school}.`;
   if (!buildingsOf(world, realm.id).some((b) => b.built && b.type === 'shrine')) return 'Build a Shrine first.';
   if ((realm.spells[id] ?? -1) >= day(world)) return 'Already in effect.';
   if ((realm.stock.mana ?? 0) < s.mana) return `Needs ${s.mana} mana (you have ${Math.floor(realm.stock.mana ?? 0)}).`;
@@ -105,6 +106,7 @@ export function cast(world: World, realm: Realm, id: string): string | null {
   realm.flags.cast_spell = 0;
   if (s.days > 0) realm.spells[id] = day(world) + s.days;
   if (s.heal) for (const v of villagersOf(world, realm.id)) v.sick = 0;
+  if (s.unrest) realm.grievance += s.unrest;
   if (s.smite) {
     const hut = buildingsOf(world, realm.id).find((b) => b.type === 'hut') ?? { x: 0, y: 0 };
     const den = world.dens

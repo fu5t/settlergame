@@ -41,6 +41,15 @@ Big village projects that soak up the stone, wood and coin that piled up late in
 - **Caravans** (Economy tab, needs a Market): pick a good and send 50, 100, 200 or all of it (40-400) to a far market. It pays **40% more** than selling at home (the price is fixed when it leaves), comes back after **12 days**, and has a **12% chance** that bandits take half on the way back. At most 2 caravans on the road. A good use for piles of wood and stone.
 - **Hired swords** (world map → You tab → Your war band): with the band at your village, hire 5 swords for 30 gold (6 each), up to twice your own soldiers. They fight like your men, **fall first**, and leave when the band stands down, so your village loses fewer soldiers.
 
+### New: a spell for each kind of magic
+Land with one strong kind of magic now teaches one extra spell (Town tab, Magic; only that land's spell is listed):
+- **Greenwake** (Verdant, 45 mana): farms, herbs and woodcutters +50% for 15 days.
+- **Runes of the deep** (Rune, 45): quarries and mines +60% for 15 days.
+- **Tireless gears** (Artifice, 45): every workshop +50% for 12 days.
+- **Day of grace** (Divine, 45): heals the sick and unrest -12 at once.
+- **Fair winds** (Elemental, 40): fishing +80%, mills +40% for 15 days.
+- **Veil of night** (Shadow, 50): +20 defence against raids for 15 days.
+
 ### New: 13 more village events (31 in all)
 Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into what you have built:
 - A brawl at the **tavern**, a **wandering bard**, an **old map** found at the school (dig for treasure: 45 coin + 6 metal), a **vision at the shrine** (+30 mana), a **travelling fair** at the market (+50 coin for 20 bread), a **wedding** feast, **wolves in the snow** (winter; thin them for hides and bones, or they make dens stronger), a **mine collapse**, a **rich vein** of ore, a smith's **masterwork** (8 metal → 8 tools), a **dry summer**, a **rival family** wanting a voice (40+ people, once), and **twins**.
@@ -69,7 +78,7 @@ Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into 
 - Alerts moved to the bottom-left (at most 3), smaller speed buttons, "Map (M)" button.
 
 ### Under the hood
-- Tests: 218, all passing. New tests for annexation, duplicate event cards, monster hordes, ages, caravans, hired swords and town works.
+- Tests: 219, all passing. New tests for annexation, duplicate event cards, monster hordes, ages, caravans, hired swords and town works.
 - Village saves stay at version 7 (town works are optional data, so old saves load as they are).
 
 ---
