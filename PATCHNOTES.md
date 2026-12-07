@@ -35,7 +35,7 @@ Big village projects that soak up the stone, wood and coin that piled up late in
 ### New: playing together
 - **Chat**: press Enter, type, Enter to send. Last lines fade after a while; the chat is kept in the save (80 lines).
 - **Send goods** to another player's village (Economy tab → Realms): wood, stone, grain, bread, planks, tools, metal or coin.
-- **Playing over the internet**: new **PLAY-ONLINE.bat** in the game folder. Install Cloudflare's free *cloudflared* once (`winget install Cloudflare.cloudflared`), start the game with PLAY.bat, then double-click PLAY-ONLINE.bat. It shows an address ending in *trycloudflare.com*: friends anywhere open that address plus the `?game=...` part of your invite link. The launcher's "Playing with friends" guide explains this and a second way (Tailscale).
+- **Playing over the internet**: new **PLAY-ONLINE.bat** in the game folder. Install Cloudflare's free *cloudflared* once (`winget install Cloudflare.cloudflared`), start the game with PLAY.bat, then double-click PLAY-ONLINE.bat. It shows an address ending in *trycloudflare.com*: open it in your own browser, enter your game and copy the invite link from the ☰ Menu; friends anywhere can use that link. The address changes each time. The launcher's "Playing with friends" guide explains this and a second way (Tailscale).
 
 ### New: caravans and hired swords
 - **Caravans** (Economy tab, needs a Market): pick a good and send 50, 100, 200 or all of it (40-400) to a far market. It pays **40% more** than selling at home (the price is fixed when it leaves), comes back after **12 days**, and has a **12% chance** that bandits take half on the way back. At most 2 caravans on the road. A good use for piles of wood and stone.
