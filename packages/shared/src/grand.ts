@@ -78,6 +78,8 @@ export interface WarBand {
   returning: boolean;
   /** Fighting the lair in the province it stands in. */
   fighting: boolean;
+  /** Hired swords in the band (counted in men; they fall first and leave when the band stands down). */
+  mercs?: number;
 }
 
 export interface Character {
@@ -369,7 +371,7 @@ export type GrandCommand =
   | { type: 'SendLevy'; actor: string; send: boolean }
   | { type: 'ClearLair'; actor: string; province: number }
   /** Your own war band of village soldiers: muster it, march it (right-click on the map), or bring it home. */
-  | { type: 'Band'; actor: string; action: 'muster' | 'move' | 'home'; to?: number }
+  | { type: 'Band'; actor: string; action: 'muster' | 'move' | 'home' | 'hire'; to?: number }
   /** Move money between your village's coin and your own purse (gold) on the world map. */
   | { type: 'Purse'; actor: string; action: 'deposit' | 'withdraw'; gold: number }
   /** Ruler: settle a cleared wild province next to the realm. */

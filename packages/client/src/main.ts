@@ -4,6 +4,8 @@ import type { BuildingType, ChatLine, ClientCommand, Den, GameInfo, Hamlet, Head
 import { Terrain } from '@game/shared';
 import {
   buyPrice,
+  caravanProblem,
+  caravanValue,
   costText,
   dailyFoodNeed,
   dailyUpkeep,
@@ -545,6 +547,7 @@ function updateHud() {
   if (tab === 'economy') {
     renderGoods(world, realm);
     renderMarket(world, realm);
+    renderCaravans(world, realm);
     renderPlayers();
   }
   if (tab === 'events') renderEvents(world, realm);
@@ -1130,6 +1133,48 @@ function renderGoods(world: World, realm: Realm) {
     el.innerHTML = html;
   }
 }
+
+// ---- Caravans (Economy tab) ----
+let caravanKey = '';
+let caravanRes = 'wood';
+function renderCaravans(world: World, realm: Realm) {
+  const has = snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === 'market');
+  $('caravan-section').classList.toggle('hidden', !has);
+  if (!has) return;
+  const cc = config!.caravan;
+  const day = Math.floor(snap!.tick / config!.time.ticksPerDay);
+  const ids = tradeable(config!);
+  const have = Math.floor(realm.stock[caravanRes] ?? 0);
+  const amounts = [...new Set([50, 100, 200, Math.min(cc.maxAmount, have)])].filter((n) => n >= cc.minAmount && n <= cc.maxAmount).sort((a, b) => a - b);
+  const key = `${caravanRes}|${have}|${day}|${JSON.stringify(realm.caravans ?? [])}|${Math.round(sellPrice(world, caravanRes) * 10)}`;
+  if (key === caravanKey) return;
+  caravanKey = key;
+  const out = (realm.caravans ?? []).map((c) => `<div class="small">${c.amount} ${escapeHtml(config!.resources[c.resource]?.name.toLowerCase() ?? c.resource)} to ${escapeHtml(c.to)}: back in ${Math.max(0, c.back - day)} days with about ${c.coin} coin.</div>`).join('');
+  const buttons = amounts
+    .map((n) => {
+      const p = caravanProblem(world, realm, caravanRes, n);
+      return `<button data-caravan="${n}"${p ? ` data-short="1" title="${escapeHtml(p)}"` : ` title="About ${caravanValue(world, caravanRes, n)} coin (selling here: ${Math.round(sellPrice(world, caravanRes) * n)})"`}>${n === have && ![50, 100, 200].includes(n) ? `All ${n}` : n}</button>`;
+    })
+    .join(' ');
+  $('caravans').innerHTML =
+    `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select id="caravan-res">${ids.map((r) => `<option value="${r}"${r === caravanRes ? ' selected' : ''}>${escapeHtml(config!.resources[r]?.name ?? r)} (${Math.floor(realm.stock[r] ?? 0)})</option>`).join('')}</select>${buttons || `<span class="muted small">Needs at least ${cc.minAmount}.</span>`}</div>` +
+    `<div class="muted small" style="margin:4px 0">Pays about ${Math.round(cc.priceMult * 100 - 100)}% more than selling here, comes back in ${cc.days} days. ${Math.round(cc.lossChance * 100)}% chance bandits take half. At most ${cc.maxOut} on the road.</div>` +
+    (out || '<div class="muted small">No caravans on the road.</div>');
+}
+$('caravans').addEventListener('change', (e) => {
+  const s = e.target as HTMLSelectElement;
+  if (s.id === 'caravan-res') {
+    caravanRes = s.value;
+    caravanKey = '';
+  }
+});
+$('caravans').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-caravan]');
+  if (!b || !welcome) return;
+  if (b.dataset.short) return toast(b.title);
+  send({ type: 'Caravan', realmId: welcome.realmId, resource: caravanRes, amount: Number(b.dataset.caravan) });
+  caravanKey = '';
+});
 
 const GIFT_GOODS = ['grain', 'bread', 'fish', 'wood', 'stone', 'planks', 'tools', 'metal', 'coin'];
 let playersKey = '';

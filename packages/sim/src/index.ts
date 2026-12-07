@@ -9,7 +9,7 @@ export { botTurn, BOT_PROFILES, type BotProfile } from './bot';
 export { computeStatus, updateStatuses, buildingName } from './status';
 export { log } from './log';
 export { seasonOf, dayNumber, storageCap, storedNourishment, dailyFoodNeed, dailyUpkeep, debtMultiplier } from './economy';
-export { buyPrice, sellPrice, hasMarket, tradeable } from './market';
+export { buyPrice, sellPrice, hasMarket, tradeable, caravanProblem, caravanValue } from './market';
 export { unrestCauses, topCauses, unrestMultiplier, workHoursMultiplier, rationMultiplier, taxPerVillager, activeFlags } from './unrest';
 export { sicknessRisk, treatCapacity } from './sickness';
 export { canTrigger, openEvent, chooseEvent, safeOption, missingForOption, eventDef, applyEffects, resolveOverdue } from './events';

@@ -168,6 +168,8 @@ export interface Realm extends RealmExtensions {
   spells: Record<string, number>;
   /** Town works finished: work id -> level (roads, walls, gardens...). */
   works?: Record<string, number>;
+  /** Caravans out on the road: goods sold in a far market, coin coming back on day `back`. */
+  caravans?: Caravan[];
   /** The magic of the land the village stands on (from the world map): strongest school and how strong (0-3). */
   magic: { school: string; power: number };
   /** Small villages around yours (in your part of the land): befriend, trade with, or take them over. */
@@ -449,6 +451,25 @@ export interface ChooseEventCommand {
 }
 
 /** Send goods to another player's village. */
+export interface Caravan {
+  resource: string;
+  amount: number;
+  /** Where it went (flavour) and the day it comes back. */
+  to: string;
+  back: number;
+  /** Coin it should bring home. */
+  coin: number;
+}
+
+/** Send a caravan of goods to a far market (needs a Market). */
+export interface CaravanCommand {
+  type: 'Caravan';
+  actor: string;
+  realmId: number;
+  resource: string;
+  amount: number;
+}
+
 export interface GiveCommand {
   type: 'Give';
   actor: string;
@@ -485,7 +506,7 @@ export interface ClearDenCommand {
   denId: number;
 }
 
-export type Command = GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
+export type Command = CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -502,7 +523,8 @@ export type ClientCommand =
   | Omit<ClearDenCommand, 'actor'>
   | Omit<GrowthCommand, 'actor'>
   | Omit<HamletCommand, 'actor'>
-  | Omit<GiveCommand, 'actor'>;
+  | Omit<GiveCommand, 'actor'>
+  | Omit<CaravanCommand, 'actor'>;
 
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string; people?: string; sub?: string; game?: string; code?: string }

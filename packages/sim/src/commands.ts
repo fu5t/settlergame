@@ -4,7 +4,7 @@ import { Terrain, type BuildingType, type Command, type CommandResult, type Real
 import { log } from './log';
 import { distance, hasTerrainNear, inBounds, isShore, terrainAt, tilesWithin } from './map';
 import { chooseEvent } from './events';
-import { trade } from './market';
+import { sendCaravan, trade } from './market';
 import { dealWithDen } from './monsters';
 import { orderSquad } from './squads';
 import { validPolicy } from './unrest';
@@ -67,6 +67,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
       else if (command.action === 'cast') error = cast(world, realm, command.id ?? '');
       else if (command.action === 'festival') error = holdFestival(world, realm);
       else if (command.action === 'work') error = buildWork(world, realm, command.id ?? '');
+      return error ? fail(error) : { ok: true };
+    }
+    case 'Caravan': {
+      const error = sendCaravan(world, realm, command.resource, Number(command.amount));
       return error ? fail(error) : { ok: true };
     }
     case 'Give': {

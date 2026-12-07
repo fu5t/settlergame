@@ -64,3 +64,21 @@ describe('ages', () => {
     expect(w.log.some((e) => e.kind === 'age')).toBe(true);
   });
 });
+
+describe('hired swords', () => {
+  it('join the band at home for gold and die before village men', async () => {
+    const { bandCommand } = await import('../src/grand/band');
+    const w = createGrandWorld(7, cfg);
+    const me = spawnPlayer(w, 'p1', 'Tester', 'human')!;
+    me.village!.men = 5;
+    me.gold = 100;
+    expect(bandCommand(w, me, 'hire').ok).toBe(false); // no band yet
+    expect(bandCommand(w, me, 'muster').ok).toBe(true);
+    expect(bandCommand(w, me, 'hire').ok).toBe(true);
+    expect(me.band!.men).toBe(10);
+    expect(me.band!.mercs).toBe(5);
+    expect(me.gold).toBe(70);
+    expect(bandCommand(w, me, 'hire').ok).toBe(true);
+    expect(bandCommand(w, me, 'hire').ok).toBe(false); // at most 2x own soldiers
+  });
+});

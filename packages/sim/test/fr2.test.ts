@@ -246,3 +246,27 @@ describe('town works', () => {
     expect(back.realms[0]!.works).toEqual({ roads: 1, walls: 1 });
   });
 });
+
+describe('caravans', () => {
+  it('need a market, carry goods away and bring coin back after some days', async () => {
+    const { caravanValue, caravansEndOfDay } = await import('../src/market');
+    const { world, realm, hut } = grown();
+    const go = (amount: number) => applyCommand(world, { type: 'Caravan', actor: realm.owner, realmId: realm.id, resource: 'stone', amount });
+    expect(go(100).ok).toBe(false); // no market
+    addBuilding(world, realm.id, 'market', hut.x + 3, hut.y + 3, true);
+    expect(go(10).ok).toBe(false); // too small
+    const stone = realm.stock.stone!;
+    const coin = realm.stock.coin!;
+    const value = caravanValue(world, 'stone', 100);
+    expect(go(100).ok).toBe(true);
+    expect(realm.stock.stone).toBe(stone - 100);
+    expect(realm.caravans).toHaveLength(1);
+    caravansEndOfDay(world, realm);
+    expect(realm.caravans).toHaveLength(1); // not back yet
+    world.tick += world.config.caravan.days * world.config.time.ticksPerDay;
+    caravansEndOfDay(world, realm);
+    expect(realm.caravans).toHaveLength(0);
+    const got = realm.stock.coin! - coin;
+    expect(got === value || got === Math.round(value * (1 - world.config.caravan.lossShare))).toBe(true);
+  });
+});

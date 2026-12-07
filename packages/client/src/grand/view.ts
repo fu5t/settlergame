@@ -935,7 +935,7 @@ export class GrandView {
       } else {
         const where = w.provinces[band.at]!;
         const state = band.fighting ? '<span class="bad">fighting</span>' : band.returning ? 'marching home' : band.path.length ? `marching (${band.path.length} provinces to go)` : 'waiting';
-        bandHtml = `<div class="gcard${this.bandSel ? ' sel' : ''}"><div><b>⚑ Your war band</b> <span class="small">${band.men} of ${band.mustered} men</span></div><div class="small muted">${state} in <a data-goto="${where.id}">${esc(where.name)}</a> · strength ${Math.round(power)} · breaks below ${Math.ceil(band.mustered * cfg.band.breakAt)} men</div><button data-army="band">${this.bandSel ? 'Selected: right-click the map' : 'Select and give orders'}</button>${this.btn('Bring them home', { type: 'Band', action: 'home' })}</div>`;
+        bandHtml = `<div class="gcard${this.bandSel ? ' sel' : ''}"><div><b>⚑ Your war band</b> <span class="small">${band.men} of ${band.mustered} men</span></div><div class="small muted">${state} in <a data-goto="${where.id}">${esc(where.name)}</a> · strength ${Math.round(power)} · breaks below ${Math.ceil(band.mustered * cfg.band.breakAt)} men</div><button data-army="band">${this.bandSel ? 'Selected: right-click the map' : 'Select and give orders'}</button>${this.btn('Bring them home', { type: 'Band', action: 'home' })}${this.btn(`Hire ${cfg.band.mercBatch ?? 5} swords (${(cfg.band.mercBatch ?? 5) * (cfg.band.mercCost ?? 6)} gold)`, { type: 'Band', action: 'hire' }, bandProblem(w, me, 'hire') ?? '')}${band.mercs ? `<div class="small muted">${band.mercs} of them are hired swords: they fall first and leave when the band stands down.</div>` : ''}</div>`;
       }
       const rows = near
         .map((p) => {

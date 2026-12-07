@@ -88,3 +88,53 @@ export function marketEndOfDay(world: World): void {
   }
   for (const realm of world.realms) realm.tradedToday = {};
 }
+
+// ---- Caravans ----
+
+export function caravanProblem(world: World, realm: Realm, resource: string, amount: number): string | null {
+  const cfg = world.config.caravan;
+  if (!hasMarket(world, realm.id)) return 'Caravans leave from a Market: build one first.';
+  if (!tradeable(world.config).includes(resource)) return 'That cannot be sold far away.';
+  if ((realm.caravans ?? []).length >= cfg.maxOut) return `${cfg.maxOut} caravans are already on the road.`;
+  if (!(amount >= cfg.minAmount && amount <= cfg.maxAmount)) return `A caravan carries ${cfg.minAmount} to ${cfg.maxAmount} goods.`;
+  if ((realm.stock[resource] ?? 0) < amount) return `You have only ${Math.floor(realm.stock[resource] ?? 0)}.`;
+  return null;
+}
+
+/** What a caravan of these goods should bring home, at today's prices. */
+export function caravanValue(world: World, resource: string, amount: number): number {
+  return Math.round(sellPrice(world, resource) * world.config.caravan.priceMult * amount);
+}
+
+export function sendCaravan(world: World, realm: Realm, resource: string, amount: number): string | null {
+  amount = Math.floor(amount);
+  const problem = caravanProblem(world, realm, resource, amount);
+  if (problem) return problem;
+  const cfg = world.config.caravan;
+  const day = Math.floor(world.tick / world.config.time.ticksPerDay);
+  const to = cfg.places[Math.floor(random(world) * cfg.places.length)] ?? 'a far market';
+  realm.stock[resource] = (realm.stock[resource] ?? 0) - amount;
+  const coin = caravanValue(world, resource, amount);
+  realm.caravans = [...(realm.caravans ?? []), { resource, amount, to, back: day + cfg.days, coin }];
+  log(world, realm.id, 'trade', `A caravan of ${amount} ${world.config.resources[resource]?.name.toLowerCase() ?? resource} sets out for ${to}. It should bring back about ${coin} coin in ${cfg.days} days.`);
+  return null;
+}
+
+/** End of day: caravans that are due come home (most of them). */
+export function caravansEndOfDay(world: World, realm: Realm): void {
+  if (!realm.caravans?.length) return;
+  const cfg = world.config.caravan;
+  const day = Math.floor(world.tick / world.config.time.ticksPerDay);
+  const still = [];
+  for (const c of realm.caravans) {
+    if (c.back > day) {
+      still.push(c);
+      continue;
+    }
+    const robbed = random(world) < cfg.lossChance;
+    const coin = robbed ? Math.round(c.coin * (1 - cfg.lossShare)) : c.coin;
+    realm.stock.coin = (realm.stock.coin ?? 0) + coin;
+    log(world, realm.id, 'trade', robbed ? `Bandits fell on the caravan back from ${c.to}! It limps home with only ${coin} coin.` : `The caravan is back from ${c.to} with ${coin} coin.`);
+  }
+  realm.caravans = still;
+}

@@ -6,7 +6,7 @@ import { assignJobs } from './assign';
 import { calendarStartOfDay, dailyFoodNeed, eat, economyEndOfDay, storedNourishment } from './economy';
 import { log } from './log';
 import { eventsEndOfDay, resolveOverdue } from './events';
-import { marketEndOfDay } from './market';
+import { caravansEndOfDay, marketEndOfDay } from './market';
 import { discoverDens, monstersEndOfDay, updateMonsters } from './monsters';
 import { squadsEndOfDay, syncSquads, updateSquads } from './squads';
 import { sicknessEndOfDay } from './sickness';
@@ -76,6 +76,7 @@ function endOfDay(world: World): void {
     squadsEndOfDay(world, realm);
     unrestEndOfDay(world, realm, cold);
     growthEndOfDay(world, realm);
+    caravansEndOfDay(world, realm);
     hamletsEndOfDay(world, realm);
     goalsEndOfDay(world, realm);
     eventsEndOfDay(world, realm);

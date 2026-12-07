@@ -417,6 +417,8 @@ export interface GameConfig {
   growth: GrowthConfig;
   /** Holding a festival (Town tab): cost, calm, and how often. */
   festival: { coin: number; food: number; grievance: number; everyDays: number };
+  /** Caravans to far markets: sell bulk goods for more than at home, but they take days and may meet bandits. */
+  caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[] };
   /** Goals that guide a new player, in order; a few are shown at a time. */
   goals: GoalDef[];
   /** Neighbour villages around each player's village. */
@@ -1165,6 +1167,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     },
   },
   festival: { coin: 40, food: 40, grievance: -15, everyDays: 30 },
+  caravan: { minAmount: 40, maxAmount: 400, days: 12, priceMult: 1.4, lossChance: 0.12, lossShare: 0.5, maxOut: 2, places: ['the river towns', 'the southern ports', 'the hill holds', 'the great autumn fair', 'the capital', 'the salt road markets'] },
   goals: [
     { id: 'wood', text: 'Build a Woodcutter camp', hint: 'Build tab (B), Materials. Place it next to forest.', check: { kind: 'build', type: 'woodcutter', count: 1 }, reward: { stone: 10 } },
     { id: 'farms', text: 'Build 3 Farms', hint: 'Build tab, Food. Farms give most in autumn: start early.', check: { kind: 'build', type: 'farm', count: 3 }, reward: { grain: 20 } },

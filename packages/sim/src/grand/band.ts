@@ -32,8 +32,18 @@ function home(world: GrandWorld, c: Character): Province | null {
   return c.village ? (world.provinces[c.village.province] ?? null) : null;
 }
 
-export function bandProblem(world: GrandWorld, c: Character, action: 'muster' | 'move' | 'home', to?: number): string | null {
+export function bandProblem(world: GrandWorld, c: Character, action: 'muster' | 'move' | 'home' | 'hire', to?: number): string | null {
   if (!c.village) return 'You have no village.';
+  if (action === 'hire') {
+    const bc = cfgOf(world).band;
+    if (!c.band) return 'Muster your war band first.';
+    if (c.band.at !== c.village.province || c.band.path.length) return 'Hired swords join at your village: bring the band home first.';
+    const own = c.band.men - (c.band.mercs ?? 0);
+    if ((c.band.mercs ?? 0) + (bc.mercBatch ?? 5) > own * (bc.mercRatio ?? 2)) return `At most ${(bc.mercRatio ?? 2)}x your own soldiers can be hired swords.`;
+    const cost = (bc.mercBatch ?? 5) * (bc.mercCost ?? 6);
+    if (c.gold < cost) return `Needs ${cost} gold (you have ${Math.floor(c.gold)}).`;
+    return null;
+  }
   if (action === 'muster') {
     if (c.band) return 'Your war band is already out.';
     if (c.village.men <= 0) return 'You have no fit soldiers. In your village, build a Watchtower and raise soldiers in the Soldiers tab.';
@@ -49,9 +59,18 @@ export function bandProblem(world: GrandWorld, c: Character, action: 'muster' | 
   return null;
 }
 
-export function bandCommand(world: GrandWorld, c: Character, action: 'muster' | 'move' | 'home', to?: number): GrandResult {
+export function bandCommand(world: GrandWorld, c: Character, action: 'muster' | 'move' | 'home' | 'hire', to?: number): GrandResult {
   const problem = bandProblem(world, c, action, to);
   if (problem) return { ok: false, error: problem };
+  if (action === 'hire') {
+    const bc = cfgOf(world).band;
+    const n = bc.mercBatch ?? 5;
+    c.gold -= n * (bc.mercCost ?? 6);
+    c.band!.mercs = (c.band!.mercs ?? 0) + n;
+    c.band!.men += n;
+    c.band!.mustered += n;
+    return { ok: true, message: `${n} hired swords join your band for ${n * (bc.mercCost ?? 6)} gold. They fall first and leave when the band stands down.` };
+  }
   if (action === 'muster') {
     const men = c.village!.men;
     c.band = { at: c.village!.province, path: [], progress: 0, men, mustered: men, casualties: 0, returning: false, fighting: false };
@@ -117,7 +136,10 @@ function fightLair(world: GrandWorld, c: Character, band: WarBand, p: Province):
   const expected = (1 - share) * band.men * cfg.band.dailyLoss * (0.5 + grandRandom(world));
   const lost = Math.min(band.men, Math.floor(expected + grandRandom(world)));
   band.men -= lost;
-  band.casualties += lost;
+  // Hired swords stand in front: they die first, and none of them are village men.
+  const mercsLost = Math.min(band.mercs ?? 0, lost);
+  if (mercsLost) band.mercs = (band.mercs ?? 0) - mercsLost;
+  band.casualties += lost - mercsLost;
   if (p.lair!.threat <= 0) {
     const loot = Math.round(lair.loot * (0.8 + grandRandom(world) * 0.6));
     c.gold += loot;

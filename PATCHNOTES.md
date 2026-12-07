@@ -37,6 +37,10 @@ Big village projects that soak up the stone, wood and coin that piled up late in
 - **Send goods** to another player's village (Economy tab → Realms): wood, stone, grain, bread, planks, tools, metal or coin.
 - **Playing over the internet**: new **PLAY-ONLINE.bat** in the game folder. Install Cloudflare's free *cloudflared* once (`winget install Cloudflare.cloudflared`), start the game with PLAY.bat, then double-click PLAY-ONLINE.bat. It shows an address ending in *trycloudflare.com*: friends anywhere open that address plus the `?game=...` part of your invite link. The launcher's "Playing with friends" guide explains this and a second way (Tailscale).
 
+### New: caravans and hired swords
+- **Caravans** (Economy tab, needs a Market): pick a good and send 50, 100, 200 or all of it (40-400) to a far market. It pays **40% more** than selling at home (the price is fixed when it leaves), comes back after **12 days**, and has a **12% chance** that bandits take half on the way back. At most 2 caravans on the road. A good use for piles of wood and stone.
+- **Hired swords** (world map → You tab → Your war band): with the band at your village, hire 5 swords for 30 gold (6 each), up to twice your own soldiers. They fight like your men, **fall first**, and leave when the band stands down, so your village loses fewer soldiers.
+
 ### New: 13 more village events (31 in all)
 Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into what you have built:
 - A brawl at the **tavern**, a **wandering bard**, an **old map** found at the school (dig for treasure: 45 coin + 6 metal), a **vision at the shrine** (+30 mana), a **travelling fair** at the market (+50 coin for 20 bread), a **wedding** feast, **wolves in the snow** (winter; thin them for hides and bones, or they make dens stronger), a **mine collapse**, a **rich vein** of ore, a smith's **masterwork** (8 metal → 8 tools), a **dry summer**, a **rival family** wanting a voice (40+ people, once), and **twins**.
@@ -63,7 +67,7 @@ Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into 
 - Alerts moved to the bottom-left (at most 3), smaller speed buttons, "Map (M)" button.
 
 ### Under the hood
-- Tests: 215, all passing. New tests for annexation, duplicate event cards, monster hordes, ages and town works.
+- Tests: 217, all passing. New tests for annexation, duplicate event cards, monster hordes, ages, caravans, hired swords and town works.
 - Village saves stay at version 7 (town works are optional data, so old saves load as they are).
 
 ---
