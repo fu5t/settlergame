@@ -23,7 +23,7 @@ export { calendar, cfgOf, charOf, createGrandWorld, devOf, nationOf, provincesOf
 export { neighboursOf, relationOf } from './grand/nations';
 export { grandTick, runGrandDays } from './grand/tick';
 export { applyGrandCommand } from './grand/commands';
-export { playerChar, spawnPlayer, petitionProblem, freeProvinceFor, crownStrength, factionPower, lairStrength, rankTier } from './grand/player';
+export { ensureFamily, familyOf, playerChar, spawnPlayer, petitionProblem, freeProvinceFor, crownStrength, factionPower, lairStrength, rankTier } from './grand/player';
 export { buildCost, buildProblem, decisionProblem, decisionCooldown, developCost } from './grand/actions';
 export { nationMods, mod as gmod, type Mods } from './grand/mods';
 export { controlOf, hopsFromCapital, knowledgeCost, knowledgeGain, provinceIncome } from './grand/economy';

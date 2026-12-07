@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import { ensureFamily, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -103,6 +103,11 @@ export class GameHost {
     }
     // Players from before the grand campaign get a character now.
     for (const p of this.players) if (!playerChar(this.grand, p.id)) this.placeInGrand(p);
+    // Leaders from before families existed get theirs now.
+    for (const p of this.players) {
+      const c = playerChar(this.grand, p.id);
+      if (c) ensureFamily(this.grand, c);
+    }
   }
 
   /** Give a player their village leader in the grand campaign. */

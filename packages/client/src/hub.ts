@@ -307,25 +307,27 @@ export function showHub(opts: { standalone: boolean; hasLocalSave: boolean; rese
     }
     const k = peoples.kinds[choice.people]!;
     const sub = k.subraces[choice.sub]!;
-    const pct = (n: number) => (n === 1 ? '' : `${n > 1 ? '+' : ''}${Math.round((n - 1) * 100)}%`);
+    // Every trait in plain words, compared with an ordinary village (1 = normal).
+    const diff = (n: number) => Math.round(Math.abs(n - 1) * 100);
+    const say = (n: number, more: string, less: string, why: string): [string, string] | null => (Math.abs(n - 1) < 0.005 ? null : [n > 1 ? more.replace('#', String(diff(n))) : less.replace('#', String(diff(n))), why]);
     const traits = [
-      ['Children', pct(k.growth * (sub.growth ?? 1))],
-      ['Eats', pct(k.appetite * (sub.appetite ?? 1))],
-      ['Feels the cold', pct(k.cold * (sub.cold ?? 1))],
-      ['Falls sick', pct(k.frailty * (sub.frailty ?? 1))],
-      ['Fights', pct(k.might * (sub.might ?? 1))],
-    ].filter(([, v]) => v);
+      say(k.growth * (sub.growth ?? 1), 'Children come #% faster', 'Children come #% slower', 'How quickly new villagers are born when there is food and free housing.'),
+      say(k.appetite * (sub.appetite ?? 1), 'Eat #% more food', 'Eat #% less food', 'Food each person eats per day. Less is better: the same farms feed more people.'),
+      say(k.cold * (sub.cold ?? 1), 'Burn #% more firewood in the cold', 'Burn #% less firewood in the cold', 'Firewood each person needs per day in autumn and winter. Without firewood, people get cold: unrest and sickness rise.'),
+      say(k.frailty * (sub.frailty ?? 1), '#% more likely to fall sick', '#% less likely to fall sick', 'Chance of catching an illness each day. Sick people do not work; a Healer treats them.'),
+      say(k.might * (sub.might ?? 1), 'Soldiers #% stronger', 'Soldiers #% weaker', 'Fighting power of each soldier against monsters and raiders.'),
+    ].filter((x): x is [string, string] => x !== null);
     const work = Object.entries({ ...k.work })
       .map(([job, n]) => [job, n * (sub.work?.[job] ?? 1)] as const)
       .concat(Object.entries(sub.work ?? {}).filter(([j]) => !(j in k.work)))
-      .filter(([, n]) => n !== 1)
-      .map(([job, n]) => `${defaultConfig().jobs[job]?.name ?? job} ${pct(n)}`);
+      .filter(([, n]) => Math.abs(n - 1) >= 0.005)
+      .map(([job, n]) => `${defaultConfig().jobs[job]?.name ?? job} ${n > 1 ? `${diff(n)}% faster` : `${diff(n)}% slower`}`);
     const special = Object.values(defaultConfig().buildings).find((b) => b.people?.includes(choice.people));
     $('hub-kind').innerHTML = `
       <div class="hub-kind-top"><canvas width="64" height="96" id="hub-big"></canvas><div><b>${esc(k.name)}</b><div class="small">${esc(k.desc)}</div></div></div>
       <div id="hub-subs">${Object.entries(k.subraces).map(([id, s]) => `<button data-sub="${id}" class="${id === choice.sub ? 'on' : ''}">${esc(s.name)}</button>`).join('')}</div>
       <div class="small"><b>${esc(sub.name)}:</b> ${esc(sub.desc)}</div>
-      <div class="small hub-traits">${traits.map(([n, v]) => `<span>${n} ${v}</span>`).join('')}${work.length ? `<span>Work: ${esc(work.join(', '))}</span>` : ''}</div>${special ? `<div class="small" style="margin-top:4px"><b>Special building: ${esc(special.name)}</b> <span class="muted">${esc(special.desc.replace(/^[A-Za-z]+ special: /, ''))}</span></div>` : ''}`;
+      <div class="small hub-traits">${traits.map(([t, why]) => `<span title="${esc(why)}">${esc(t)}</span>`).join('')}${work.length ? `<span title="How fast they work at these jobs.">Work: ${esc(work.join(', '))}</span>` : ''}</div><div class="muted small">Compared with an ordinary village. Hover a trait for what it means.</div>${special ? `<div class="small" style="margin-top:4px"><b>Special building: ${esc(special.name)}</b> <span class="muted">${esc(special.desc.replace(/^[A-Za-z]+ special: /, ''))}</span></div>` : ''}`;
     drawPortrait($<HTMLCanvasElement>('hub-big'), k.look, sub.dress, sub.skin, sub.hair);
   };
   renderKinds();

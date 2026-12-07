@@ -127,6 +127,8 @@ export interface Character {
   village: { province: number; realmId: number | null; name: string; pop: number; men: number; wealth: number } | null;
   /** Faction they lead or belong to, if any. */
   faction: number | null;
+  /** Their mother or father, when known (players' children). */
+  parent?: number;
   /** Players: paying tribute to the crown (true) or withholding it. */
   tribute: boolean;
   /** Days decisions were last taken (cooldowns), by decision id. */

@@ -3,15 +3,16 @@
 import type { Headcounts, LogEntry } from '@game/shared';
 import type { GameConfig } from '@game/sim';
 
-export const TABS = ['build', 'people', 'town', 'security', 'economy', 'events', 'log'] as const;
+export const TABS = ['build', 'people', 'town', 'research', 'security', 'economy', 'events', 'log'] as const;
 export type Tab = (typeof TABS)[number];
 export const TAB_INFO: Record<Tab, { label: string; icon: string; key: string; help: string }> = {
   build: { label: 'Build', icon: '⚒', key: 'b', help: 'Place buildings (B)' },
   people: { label: 'People', icon: '☺', key: 'p', help: 'Who does which job, plus tax, rations and work hours (P)' },
-  town: { label: 'Town', icon: '⌂', key: 't', help: 'Upgrade your town hall, research improvements and use magic (T)' },
+  town: { label: 'Town', icon: '⌂', key: 't', help: 'Upgrade your town hall and buildings, town works, the steward and neighbour villages (T)' },
+  research: { label: 'Research', icon: '✎', key: 'r', help: 'What your scholars study, and the magic of this land (R)' },
   security: { label: 'Soldiers', icon: '⚔', key: 's', help: 'Raise soldiers, command squads, find and attack monster dens (S). Opens when you build a Watchtower.' },
   economy: { label: 'Economy', icon: '⚖', key: 'e', help: 'All goods, storage and the market (E)' },
-  events: { label: 'Events', icon: '!', key: 'v', help: 'Decisions waiting for you (V)' },
+  events: { label: 'Story', icon: '!', key: 'v', help: 'Decisions waiting for you, stories in progress, all goals and recent events (V)' },
   log: { label: 'Log', icon: '≡', key: 'l', help: 'Everything that happened, with Locate buttons (L)' },
 };
 
@@ -48,7 +49,7 @@ export function tabForLog(e: LogEntry): Tab | null {
   if (e.type === 'unlock') return /Soldiers/.test(e.message) ? 'security' : /New job/.test(e.message) ? 'people' : 'build';
   if (e.type === 'raid' || e.type === 'den' || e.type === 'squad') return 'security';
   if (e.type === 'event') return 'events';
-  if (e.type === 'knowledge') return 'town';
+  if (e.type === 'knowledge') return 'research';
   return null;
 }
 
@@ -103,23 +104,25 @@ export function costText(cost: { penalty: number; days: number; keep: number }, 
 export function peopleTraits(c: GameConfig, id: string): string {
   const p = c.peoples.kinds[id];
   if (!p) return '';
-  const pct = (m: number) => `${m > 1 ? '+' : '−'}${Math.round(Math.abs(m - 1) * 100)}%`;
+  const d = (m: number) => Math.round(Math.abs(m - 1) * 100);
   const good: string[] = [];
   const bad: string[] = [];
-  const add = (m: number, label: string) => {
-    if (m > 1.001) good.push(`${label} ${pct(m)}`);
-    else if (m < 0.999) bad.push(`${label} ${pct(m)}`);
+  // Higher is better for these...
+  const add = (m: number, more: string, less: string) => {
+    if (m > 1.001) good.push(more.replace('#', String(d(m))));
+    else if (m < 0.999) bad.push(less.replace('#', String(d(m))));
   };
-  for (const [job, m] of Object.entries(p.work)) add(m, c.jobs[job]?.name ?? job);
-  add(p.might, 'fighting');
-  add(p.growth, 'births');
-  const less = (m: number, what: string) => {
-    if (m < 0.999) good.push(`${what} ${Math.round((1 - m) * 100)}% less`);
-    else if (m > 1.001) bad.push(`${what} ${Math.round((m - 1) * 100)}% more`);
+  for (const [job, m] of Object.entries(p.work)) add(m, `${c.jobs[job]?.name ?? job} work #% faster`, `${c.jobs[job]?.name ?? job} work #% slower`);
+  add(p.might, 'soldiers #% stronger', 'soldiers #% weaker');
+  add(p.growth, 'children come #% faster', 'children come #% slower');
+  // ...and lower is better for these.
+  const less = (m: number, fewer: string, more: string) => {
+    if (m < 0.999) good.push(fewer.replace('#', String(d(m))));
+    else if (m > 1.001) bad.push(more.replace('#', String(d(m))));
   };
-  less(p.appetite, 'eat');
-  less(p.cold, 'need firewood');
-  less(p.frailty, 'fall sick');
-  for (const [school, m] of Object.entries(p.learning)) add(m, `${school} learning`);
+  less(p.appetite, 'eat #% less food', 'eat #% more food');
+  less(p.cold, 'burn #% less firewood in autumn and winter', 'burn #% more firewood in autumn and winter');
+  less(p.frailty, '#% less likely to fall sick', '#% more likely to fall sick');
+  for (const [school, m] of Object.entries(p.learning)) add(m, `learn ${school} #% faster`, `learn ${school} #% slower`);
   return `${p.name}: ${p.desc}${good.length ? ` Better: ${good.join(', ')}.` : ''}${bad.length ? ` Worse: ${bad.join(', ')}.` : ''}`;
 }

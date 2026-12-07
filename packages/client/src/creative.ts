@@ -209,6 +209,9 @@ export class CreativePanel {
     el.addEventListener('click', (e) => this.click(e));
     el.addEventListener('change', (e) => this.change(e));
     el.addEventListener('keydown', (e) => {
+      if (e.key === 'F9') return; // let the page toggle the panel
+      // Typing in the panel must not trigger the game's keys; buttons may.
+      if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)) return;
       e.stopPropagation();
       const t = e.target as HTMLInputElement;
       if (e.key === 'Enter' && t.dataset.set !== undefined) t.blur();

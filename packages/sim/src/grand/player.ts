@@ -27,9 +27,23 @@ export function spawnPlayer(world: GrandWorld, playerId: string, villageName: st
     traits: [],
     village: { province: province.id, realmId, name: villageName, pop: cfg.player.villagePop, men: 0, wealth: 0 },
   });
+  ensureFamily(world, c);
   const nation = world.nations[province.owner!]!;
   glog(world, nation.id, 'player', `${c.name} ${c.dynasty} now leads the village of ${villageName} in ${province.name}, ${nation.name}.`, province.id);
   return c;
+}
+
+/** A player's leader starts with a family: up to three children of their house (once). */
+export function ensureFamily(world: GrandWorld, c: Character): void {
+  if (c.used.family !== undefined) return;
+  c.used.family = world.day;
+  const kids = grandInt(world, 1, 3);
+  for (let i = 0; i < kids; i++) makeCharacter(world, c.race, c.sub, c.nation, 'heir', grandInt(world, 0, 12), { dynasty: c.dynasty, parent: c.id });
+}
+
+/** A character's living children, oldest first. */
+export function familyOf(world: GrandWorld, c: Character): Character[] {
+  return world.characters.filter((x) => x.alive && x.parent === c.id).sort((a, b) => a.born - b.born);
 }
 
 export function playerChar(world: GrandWorld, playerId: string): Character | undefined {

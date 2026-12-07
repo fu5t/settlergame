@@ -130,6 +130,27 @@
       .card .opts .c { color: var(--muted); font-size: 11px; display: block; }
       .card .opts button.safe { border-style: dashed; }
       .card .left { margin-top: 8px; font-size: 11px; }
+      #leader .leader { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; }
+      #leader canvas, .leader-top canvas, .fam canvas { width: 40px; height: 60px; image-rendering: pixelated; background: #2a3a2a; border: 1px solid #1a1e16; }
+      .leader-top canvas { width: 64px; height: 96px; }
+      #modal .box.wide { width: 460px; max-height: calc(100vh - 60px); overflow-y: auto; }
+      .leader-top { display: flex; gap: 12px; align-items: center; }
+      .fam { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+      .fam canvas { width: 28px; height: 42px; }
+      #story { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+      #story .srow { padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+      #story .g-done { color: var(--good); }
+      #story .g-later { color: var(--muted); }
+      #story .g-now { color: var(--accent); }
+      #evpop { position: fixed; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center; background: rgba(8, 9, 12, 0.45); }
+      #evpop.hidden { display: none; }
+      #evpop .evbox { width: 520px; max-width: calc(100vw - 30px); max-height: calc(100vh - 80px); overflow-y: auto; background: var(--panel); border: 2px solid var(--accent); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7); animation: evin 0.25s ease-out; }
+      #evpop .evhead { background: var(--accent); color: #1a1406; padding: 4px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; }
+      #evpop .card { border: none; padding: 14px 16px; }
+      #evpop .card h4 { font-size: 17px; }
+      #evpop .card p { font-size: 13px; }
+      #evpop .later { margin-top: 10px; display: flex; gap: 8px; align-items: center; }
+      @keyframes evin { from { transform: scale(0.94); opacity: 0; } to { transform: none; opacity: 1; } }
       #log div { padding: 3px 0; border-bottom: 1px solid #262a35; font-size: 12px; display: flex; gap: 6px; align-items: flex-start; }
       #log .d { color: var(--muted); white-space: nowrap; }
       #log .m { flex: 1; }
@@ -361,6 +382,7 @@
         </div>
         <div class="pane" id="pane-people">
           <div id="hint-people"></div>
+          <div id="leader"></div>
           <section><h3>Workforce</h3><div id="people"></div></section>
           <section class="pol"><h3>Policies</h3><div id="policy"></div></section>
           <section><h3>Your villagers</h3><div id="activity" class="small"></div></section>
@@ -368,6 +390,8 @@
         <div class="pane" id="pane-town">
           <section><h3>Town hall</h3><div id="hall"></div></section>
           <section><h3>Neighbour villages</h3><div id="hamlets"></div></section>
+        </div>
+        <div class="pane" id="pane-research">
           <section><h3>Research</h3><div id="research"></div></section>
           <section><h3>Magic</h3><div id="magic"></div></section>
         </div>
@@ -393,6 +417,7 @@
         </div>
         <div class="pane" id="pane-events">
           <div id="events"></div>
+          <div id="story"></div>
         </div>
         <div class="pane" id="pane-log">
           <div class="muted small">Newest first. Locate centres the map on the place.</div>
@@ -407,6 +432,7 @@
         <div id="gtip" class="hidden"></div>
       </div>
     </div>
+    <div id="evpop" class="hidden"></div>
     <div id="modal" class="hidden"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -7,6 +7,7 @@ import { debtMultiplier, dailyFoodNeed, dailyUpkeep, seasonMultiplier, seasonOf,
 import { openEvent } from './events';
 import { growthDefence, growthMultiplier, growthStorage, taxMultiplier, worksEffect } from './growth';
 import { hamletPeople } from './hamlets';
+import { averageOf, mixText } from './peoples';
 import { log } from './log';
 import { defenceOf, denName, launchRaid, raidStrength, denStrength, threatLevel } from './monsters';
 import { sicknessRisk } from './sickness';
@@ -56,6 +57,23 @@ export function devStats(world: World, realm: Realm): StatSection[] {
       { label: 'Next birth', value: `${r1(realm.birthProgress)} / ${c.births.daysPerBirth} days`, note: `needs food above ${c.births.foodPerVillagerRequired} x population and free housing` },
       { label: 'Births / deaths so far', value: `${realm.births} / ${realm.deaths}` },
       { label: 'Days in a row without food', value: String(realm.daysWithoutFood), note: `deaths start after ${c.food.starvationGraceDays} (food.starvationGraceDays)` },
+    ],
+  });
+
+  // The village's peoples: their traits, averaged over everyone living here.
+  const trait = (label: string, pick: (p: { growth: number; appetite: number; cold: number; frailty: number; might: number }) => number, note: string) => {
+    const v = averageOf(world, realm, pick);
+    return { label, value: x(v), note: `${note} ${v > 1.005 ? `(${Math.round((v - 1) * 100)}% more than normal)` : v < 0.995 ? `(${Math.round((1 - v) * 100)}% less than normal)` : '(normal)'}` };
+  };
+  out.push({
+    title: 'Your peoples (averages)',
+    rows: [
+      { label: 'Who lives here', value: '', note: mixText(world, realm) },
+      trait('Children', (p) => p.growth, 'how fast children are born; higher is better'),
+      trait('Appetite', (p) => p.appetite, 'food eaten per person; lower is better'),
+      trait('Feels the cold', (p) => p.cold, 'firewood burned per person in autumn and winter; lower is better'),
+      trait('Falls sick', (p) => p.frailty, 'chance of catching an illness; lower is better'),
+      trait('Fighting', (p) => p.might, 'power of each soldier; higher is better'),
     ],
   });
 

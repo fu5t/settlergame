@@ -19,19 +19,19 @@ export interface PeopleLook {
 
 /** Numbers a race or subrace can change. A subrace's values multiply its race's. */
 export interface PeopleTraits {
-  /** Birth speed (1 = normal). */
+  /** How fast children are born (1 = normal, 1.2 = 20% faster, 0.8 = 20% slower). */
   growth: number;
-  /** Food eaten (1 = normal). */
+  /** Food each person eats per day (1 = normal, 1.1 = eats 10% more; lower is better). */
   appetite: number;
-  /** Firewood needed in the cold (1 = normal). */
+  /** "Feels the cold": firewood each person burns per day in autumn and winter (1 = normal, 1.3 = 30% more; lower is better). Without firewood people get cold: unrest and sickness rise. */
   cold: number;
-  /** Chance of falling sick (1 = normal). */
+  /** Chance of falling sick each day (1 = normal, 1.2 = 20% likelier; lower is better). */
   frailty: number;
-  /** Work speed by job (missing = 1). */
+  /** Work speed by job (1 = normal, 1.15 = 15% faster; jobs not listed are normal). */
   work: Record<string, number>;
-  /** Fighting power (1 = normal). */
+  /** Fighting power of each soldier (1 = normal, 1.25 = 25% stronger). */
   might: number;
-  /** Learning speed by knowledge school (missing = 1). */
+  /** Study speed for each kind of knowledge (1 = normal; kinds not listed are normal). */
   learning: Record<string, number>;
 }
 

@@ -48,11 +48,14 @@ import {
   nextGoals,
   hamletDefence,
   hamletProblem,
+  ageOf,
+  familyOf,
+  type GrandConfig,
 } from '@game/sim';
 import { connectLocal, connectWebSocket, hasLocalSave, resetLocal, type Connection } from './connection';
 import { along, drawWorld, setEra, setPeopleLooks, paintTerrain, tintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
 import { SpeedControl } from './speed';
-import { chooseName, choosePeople, chosenPeople, gameLink, rememberGame, showHub } from './hub';
+import { chooseName, choosePeople, chosenPeople, drawPortrait, gameLink, rememberGame, showHub } from './hub';
 import { GrandView } from './grand/view';
 import { applyStep, buildCategories, costText as retrainText, lockedCount, openJobs, peopleTraits, TAB_INFO, tabForLog, TABS, type Tab } from './ui';
 
@@ -224,7 +227,7 @@ conn.onMessage((msg: ServerMessage) => {
     case 'config':
       // A setting was changed in creative mode.
       config = msg.config as GameConfig;
-      if (grandView.world) grandView.world.config = msg.grandConfig as typeof grandView.world.config;
+      grandView.setConfig(msg.grandConfig);
       creative.onConfig();
       break;
     case 'chat':
@@ -335,7 +338,8 @@ let goalTab: Tab | null = null;
 function tabForGoal(kind: string): Tab | null {
   if (kind === 'build' || kind === 'food') return 'build';
   if (kind === 'soldiers' || kind === 'den') return 'security';
-  if (['hall', 'study', 'pact', 'gift', 'spell', 'hamlets'].includes(kind)) return 'town';
+  if (kind === 'study' || kind === 'spell') return 'research';
+  if (['hall', 'pact', 'gift', 'hamlets'].includes(kind)) return 'town';
   return null;
 }
 function renderGoals(world: World, realm: Realm): void {
@@ -569,12 +573,13 @@ function updateHud() {
   // Only the open tab is drawn (the others are hidden anyway).
   if (tab === 'build') renderBuild(world, realm);
   if (tab === 'people') {
+    renderLeader();
     renderPeople(world, realm);
     renderPolicy(realm);
     renderActivity(realm);
   }
   if (tab === 'security') renderSecurity(world, realm);
-  if (tab === 'town') renderTown(world, realm);
+  if (tab === 'town' || tab === 'research') renderTown(world, realm);
   if (tab === 'economy') {
     renderGoods(world, realm);
     renderMarket(world, realm);
@@ -582,6 +587,11 @@ function updateHud() {
     renderPlayers();
   }
   if (tab === 'events') renderEvents(world, realm);
+  if (!grandView.visible) renderEventPopup(world, realm);
+  else if (popupKey) {
+    $('evpop').classList.add('hidden');
+    popupKey = '#';
+  }
   if (tab === 'log') renderLog();
   renderSelection(world, realm);
   renderGoals(world, realm);
@@ -783,6 +793,55 @@ $('build').addEventListener('click', (e) => {
 
 // ---- People tab ----
 let peopleKey = '';
+// ---- The village leader (People tab): portrait, and a card with family and values ----
+let leaderKey = '';
+function renderLeader(): void {
+  const gw = grandView.world;
+  const me = grandView.me();
+  const el = $('leader');
+  if (!gw || !me) {
+    el.innerHTML = '';
+    leaderKey = '';
+    return;
+  }
+  const g = gw.config as GrandConfig;
+  const key = `${me.id}|${me.rank}|${ageOf(gw, me)}|${Math.floor(me.prestige)}|${Math.floor(me.favour)}`;
+  if (key === leaderKey) return;
+  leaderKey = key;
+  el.innerHTML = `<button id="leader-open" class="leader" title="Your leader: family, skills and values"><canvas width="64" height="96" id="leader-pic"></canvas><span><b>${escapeHtml(me.name)} ${escapeHtml(me.dynasty)}</b><br>${escapeHtml(g.ranks[me.rank]?.name ?? me.rank)}, age ${ageOf(gw, me)}<br><span class="muted small">${escapeHtml(g.peoples.kinds[me.race]?.subraces[me.sub]?.name ?? '')} (${escapeHtml(g.peoples.kinds[me.race]?.name ?? me.race)}). Click for family and values.</span></span></button>`;
+  paintPerson($<HTMLCanvasElement>('leader-pic'), me.race, me.sub);
+}
+function paintPerson(canvas: HTMLCanvasElement, race: string, sub: string): void {
+  const k = config!.peoples.kinds[race] ?? Object.values(config!.peoples.kinds)[0]!;
+  const sd = k.subraces[sub] ?? Object.values(k.subraces)[0]!;
+  drawPortrait(canvas, k.look, sd.dress, sd.skin, sd.hair);
+}
+function showLeader(): void {
+  const gw = grandView.world;
+  const me = grandView.me();
+  if (!gw || !me) return;
+  const g = gw.config as GrandConfig;
+  const skill = (n: number) => '●'.repeat(n) + '○'.repeat(Math.max(0, 6 - n));
+  const fam = familyOf(gw, me);
+  const nation = me.nation !== null ? gw.nations[me.nation] : undefined;
+  const m = $('modal');
+  m.innerHTML = `<div class="box wide"><div class="leader-top"><canvas width="64" height="96" id="leader-big"></canvas><div><b style="font-size:15px">${escapeHtml(me.name)} ${escapeHtml(me.dynasty)}</b><div>${escapeHtml(g.ranks[me.rank]?.name ?? me.rank)} of ${escapeHtml(me.village?.name ?? 'no village')}${nation ? `, in ${escapeHtml(nation.name)}` : ''}</div><div class="muted">Age ${ageOf(gw, me)}. ${escapeHtml(g.peoples.kinds[me.race]?.subraces[me.sub]?.name ?? '')} (${escapeHtml(g.peoples.kinds[me.race]?.name ?? me.race)}).</div><div class="muted small">Gold ${Math.floor(me.gold)}, prestige ${Math.floor(me.prestige)}, favour with the crown ${Math.floor(me.favour)}.</div></div></div>
+  <div><h3>Skills</h3><div class="small">Rule ${skill(me.adm)} <span class="muted">running lands and taxes</span><br>Talk ${skill(me.dip)} <span class="muted">dealing with other rulers</span><br>War ${skill(me.mil)} <span class="muted">leading men in battle</span><br>Magic ${skill(me.mag)} <span class="muted">the arcane arts</span></div></div>
+  <div><h3>Values</h3><div class="small"><b>${escapeHtml(g.ambitions[me.ambition]?.name ?? me.ambition)}:</b> ${escapeHtml(g.ambitions[me.ambition]?.desc ?? '')}${me.traits.map((t) => `<br><b>${escapeHtml(g.traits[t]?.name ?? t)}:</b> ${escapeHtml(g.traits[t]?.desc ?? '')}`).join('')}</div></div>
+  <div><h3>Children: house ${escapeHtml(me.dynasty)}</h3>${fam.length ? fam.map((f) => `<div class="fam"><canvas width="64" height="96" data-fam="${f.id}"></canvas><span><b>${escapeHtml(f.name)}</b>, age ${ageOf(gw, f)}<br><span class="muted small">${f.rank === 'heir' ? (ageOf(gw, f) < 16 ? 'child' : 'grown, at home') : escapeHtml(g.ranks[f.rank]?.name ?? f.rank)}. ${f.traits.map((t) => escapeHtml(g.traits[t]?.name ?? t)).join(', ')}</span></span></div>`).join('') : '<div class="muted small">No living children.</div>'}</div>
+  <div class="btns"><button id="close-menu" class="on">Close</button></div></div>`;
+  m.classList.remove('hidden');
+  paintPerson($<HTMLCanvasElement>('leader-big'), me.race, me.sub);
+  for (const c of m.querySelectorAll<HTMLCanvasElement>('canvas[data-fam]')) {
+    const f = gw.characters.find((x) => x.id === Number(c.dataset.fam));
+    if (f) paintPerson(c, f.race, f.sub);
+  }
+  $('close-menu').onclick = () => m.classList.add('hidden');
+}
+$('leader').addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('#leader-open')) showLeader();
+});
+
 function renderPeople(world: World, realm: Realm) {
   const c = config!;
   const people = snap!.villagers.filter((v) => v.realmId === realm.id);
@@ -1249,44 +1308,111 @@ function renderPlayers() {
     .join('');
 }
 
-// ---- Events tab ----
+// ---- Events: a pop-up in the middle of the screen, and the Events tab ----
 let eventKey = '';
+/** One event card: title, story, and a button per choice with its cost and effects. */
+function eventCard(world: World, realm: Realm, pending: Realm['events'][number], popup = false): string {
+  const def = config!.events.list[pending.event];
+  if (!def) return '';
+  const cost = (c: Record<string, number> | undefined) =>
+    Object.entries(c ?? {})
+      .map(([r, n]) => `${n} ${config!.resources[r]?.name.toLowerCase() ?? r}`)
+      .join(', ');
+  return (
+    `<div class="card" data-uid="${pending.uid}"><h4>${escapeHtml(def.title)}</h4><p>${escapeHtml(def.text)}</p><div class="opts">` +
+    def.options
+      .map((o, i) => {
+        const missing = missingForOption(world, realm, def, i);
+        const c = cost(o.cost);
+        const note = [c ? `Costs ${c}.` : 'Free.', effectsText(o.effects), o.safe ? 'Safe choice: taken by itself if nobody decides.' : '', missing.length ? `Need ${missing.join(', ')} more.` : ''].filter(Boolean).join(' ');
+        return `<button data-opt="${i}" class="${o.safe ? 'safe' : ''}"${missing.length ? ' disabled' : ''}>${escapeHtml(o.label)}<span class="c">${escapeHtml(note)}</span></button>`;
+      })
+      .join('') +
+    `</div><div class="left muted" id="${popup ? 'pleft' : 'left'}-${pending.uid}"></div>${popup ? `<div class="later"><button data-later="${pending.uid}">Decide later</button><span class="muted small">It waits in the Story tab (V).${realm.events.length > 1 ? ` ${realm.events.length - 1} more waiting.` : ''}</span></div>` : ''}</div>`
+  );
+}
+/** Events the player pushed aside with "Decide later" (they stay in the Events tab). */
+const laterEvents = new Set<number>();
+let popupKey = '';
+function renderEventPopup(world: World, realm: Realm): void {
+  const el = $('evpop');
+  const pending = realm.events.find((p) => !laterEvents.has(p.uid));
+  const def = pending ? config!.events.list[pending.event] : undefined;
+  const key = pending && def ? `${pending.uid}:${def.options.map((_, i) => missingForOption(world, realm, def, i).join(',')).join('|')}:${realm.events.length}` : '';
+  if (key !== popupKey) {
+    if (pending && !popupKey.startsWith(`${pending.uid}:`)) play('event');
+    popupKey = key;
+    el.innerHTML = pending ? `<div class="evbox"><div class="evhead">A decision for ${escapeHtml(realm.name)}</div>${eventCard(world, realm, pending, true)}</div>` : '';
+    el.classList.toggle('hidden', !pending);
+  }
+  if (pending) {
+    const left = document.getElementById(`pleft-${pending.uid}`);
+    const daysLeft = Math.max(0, (pending.deadline - snap!.tick) / config!.time.ticksPerDay);
+    if (left) left.textContent = `${daysLeft.toFixed(1)} game days to decide${snap!.speed === 0 ? ' (paused: the clock is stopped)' : ''}.`;
+  }
+}
+$('evpop').addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  const later = t.closest<HTMLElement>('[data-later]');
+  if (later) {
+    laterEvents.add(Number(later.dataset.later));
+    popupKey = '#';
+    return;
+  }
+  const b = t.closest<HTMLButtonElement>('button[data-opt]');
+  const card = t.closest<HTMLElement>('[data-uid]');
+  if (b && card && !b.disabled) {
+    send({ type: 'ChooseEvent', realmId: welcome!.realmId, uid: Number(card.dataset.uid), option: Number(b.dataset.opt) });
+    laterEvents.add(Number(card.dataset.uid));
+    popupKey = '#';
+  }
+});
 function renderEvents(world: World, realm: Realm) {
   const el = $('events');
   // Rebuild the buttons only when something on them changes (rebuilding eats clicks).
   const key = realm.events.map((p) => `${p.uid}:${(config!.events.list[p.event]?.options ?? []).map((_, i) => missingForOption(world, realm, config!.events.list[p.event]!, i).join(',')).join('|')}`).join(';');
   if (key !== eventKey) {
     eventKey = key;
-    const cost = (c: Record<string, number> | undefined) =>
-      Object.entries(c ?? {})
-        .map(([r, n]) => `${n} ${config!.resources[r]?.name.toLowerCase() ?? r}`)
-        .join(', ');
     el.innerHTML = realm.events.length
       ? realm.events
-          .map((pending) => {
-            const def = config!.events.list[pending.event];
-            if (!def) return '';
-            return (
-              `<div class="card" data-uid="${pending.uid}"><h4>${escapeHtml(def.title)}</h4><p>${escapeHtml(def.text)}</p><div class="opts">` +
-              def.options
-                .map((o, i) => {
-                  const missing = missingForOption(world, realm, def, i);
-                  const c = cost(o.cost);
-                  const note = [c ? `Costs ${c}.` : 'Free.', effectsText(o.effects), o.safe ? 'Safe choice: taken by itself if nobody decides.' : '', missing.length ? `Need ${missing.join(', ')} more.` : ''].filter(Boolean).join(' ');
-                  return `<button data-opt="${i}" class="${o.safe ? 'safe' : ''}"${missing.length ? ' disabled' : ''}>${escapeHtml(o.label)}<span class="c">${escapeHtml(note)}</span></button>`;
-                })
-                .join('') +
-              `</div><div class="left muted" id="left-${pending.uid}"></div></div>`
-            );
-          })
+          .map((pending) => eventCard(world, realm, pending))
           .join('')
       : '<div class="muted">Nothing to decide right now. When something happens that needs you, it shows up here and the tab lights up. Play never stops for it: if you do not decide in time, the safe choice is taken.</div>';
   }
+  renderStory(world, realm);
   for (const p of realm.events) {
     const left = document.getElementById(`left-${p.uid}`);
     const daysLeft = Math.max(0, (p.deadline - snap!.tick) / config!.time.ticksPerDay);
     if (left) left.textContent = `${daysLeft.toFixed(1)} game days to decide${snap!.speed === 0 ? ' (paused: the clock is stopped)' : ''}.`;
   }
+}
+/** Below the decisions: stories still unfolding, every goal, and recent events. */
+let storyKey = '';
+function renderStory(world: World, realm: Realm): void {
+  const el = $('story');
+  const day = Math.floor(snap!.tick / config!.time.ticksPerDay);
+  const coming = realm.scheduled.map((x) => ({ title: config!.events.list[x.event]?.title ?? x.event, days: Math.max(0, x.day - day) }));
+  const past = snap!.log.filter((e) => e.realmId === realm.id && e.type === 'event').slice(-8).reverse();
+  const goals = config!.goals;
+  const key = `${coming.map((c) => c.title + c.days).join()}|${past.map((e) => e.id).join()}|${realm.goals.length}|${nextGoals(world, realm, 1)[0]?.id ?? ''}`;
+  if (key === storyKey) return;
+  storyKey = key;
+  const done = new Set(realm.goals);
+  const next = new Set(nextGoals(world, realm, 3).map((g) => g.id));
+  el.innerHTML = `
+    <div><h3>Stories in progress</h3>${
+      coming.length
+        ? coming.map((c) => `<div class="srow"><b>${escapeHtml(c.title)}</b> <span class="muted">continues in about ${c.days} day${c.days === 1 ? '' : 's'}</span></div>`).join('')
+        : '<div class="muted small">No story is waiting to continue. Some choices start a chain: the next part arrives days later.</div>'
+    }</div>
+    <div><h3>Goals <span class="muted small">${realm.goals.length}/${goals.length}</span></h3>${goals
+      .map((g) => {
+        const state = done.has(g.id) ? 'done' : next.has(g.id) ? 'now' : 'later';
+        const [now, need] = state === 'now' ? goalProgress(world, realm, g) : [0, 0];
+        return `<div class="srow g-${state}">${state === 'done' ? '✓' : state === 'now' ? '▸' : '·'} ${escapeHtml(g.text)}${state === 'now' && need > 1 ? ` <span class="muted">${Math.min(now, need)}/${need}</span>` : ''}${state === 'now' ? `<div class="muted small">${escapeHtml(g.hint)}</div>` : ''}</div>`;
+      })
+      .join('')}</div>
+    <div><h3>Recent events</h3>${past.length ? past.map((e) => `<div class="srow small">${escapeHtml(e.message)}</div>`).join('') : '<div class="muted small">Nothing yet.</div>'}</div>`;
 }
 $('events').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-opt]');

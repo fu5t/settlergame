@@ -155,6 +155,14 @@ export class GrandView {
     el.innerHTML = html;
   }
 
+  /** New world map settings (changed in creative mode). */
+  setConfig(config: unknown): void {
+    if (!this.world) return;
+    this.world.config = config as GrandWorld['config'];
+    this.cfg = config as GrandConfig;
+    this.panelDirty = true;
+  }
+
   setState(state: GrandState): void {
     if (!this.world) return;
     Object.assign(this.world, state);
