@@ -98,6 +98,10 @@ export interface Job {
 export interface Villager {
   id: number;
   realmId: number;
+  /** Given name and family name, whether she is a woman, and the game day they were born (negative = before the village). */
+  name?: string;
+  female?: boolean;
+  born?: number;
   /** Current tile. */
   x: number;
   y: number;
@@ -594,6 +598,12 @@ export interface VillagerView {
   people: string;
   sub: string;
   looks: number;
+  /** Name, woman or man, birth day (village days), the building they work at, and rest (0..1). */
+  name?: string;
+  female?: boolean;
+  born?: number;
+  bid?: number | null;
+  energy?: number;
 }
 
 export interface PlayerView {

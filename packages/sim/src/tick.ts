@@ -91,7 +91,8 @@ function endOfDay(world: World): void {
         realm.birthProgress = 0;
         realm.births += 1;
         const kin = birthPeople(world, realm);
-        spawnVillager(world, realm, true, kin.people, kin.sub);
+        // Children grow up at home; they join the village's work at 14.
+        spawnVillager(world, realm, true, kin.people, kin.sub, 14);
         log(world, realm.id, 'birth', `A ${kin.people === realm.founders ? '' : `${peopleDef(world, kin.people).one.replace(/^an? /, '')} `}child was born. Population ${pop + 1}.`);
       }
     }

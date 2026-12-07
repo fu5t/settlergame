@@ -1,5 +1,6 @@
-import { goalProgress } from './goals';
 // Creating worlds and realms, lookups, and save/restore.
+import { personName } from './grand/names';
+import { goalProgress } from './goals';
 import { createHamlets } from './hamlets';
 import type { Building, BuildingType, Realm, Tile, Villager, WorldState } from '@game/shared';
 import { defaultConfig, resourceIds, type GameConfig } from './config';
@@ -142,7 +143,7 @@ export function addRealm(world: World, player: NewRealm): Realm {
 }
 
 /** A new villager standing near the realm's hut. Newcomers join the idle pool or the auto-assign group. */
-export function spawnVillager(world: World, realm: Realm, newcomer = true, people?: string, sub?: string): Villager {
+export function spawnVillager(world: World, realm: Realm, newcomer = true, people?: string, sub?: string, age?: number): Villager {
   const hut = hutOf(world, realm);
   const spots = tilesWithin(world, hut.x, hut.y, 2).filter((t) => isWalkable(world, t.x, t.y));
   const spot = spots[Math.floor(random(world) * spots.length)] ?? hut;
@@ -176,9 +177,47 @@ export function spawnVillager(world: World, realm: Realm, newcomer = true, peopl
     sub: sub ?? (people && people !== realm.founders ? Object.keys(world.config.peoples.kinds[people]?.subraces ?? {})[0] ?? '' : realm.foundersSub),
     looks: (world.nextId * 7919) % 1000,
   };
+  nameVillager(world, villager, idDice(world.seed, villager.id), age);
   world.villagers.push(villager);
   if (newcomer) welcomeNewcomer(world, realm, villager);
   return villager;
+}
+
+/** Dice of their own for each villager (names and ages never change the world's own dice). */
+function idDice(seed: number, id: number): (w: World) => number {
+  let h = (Math.imul(seed ^ 0x5bd1e995, 31) + id * 2654435761) >>> 0;
+  return () => {
+    h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9) >>> 0;
+    h = (h ^ (h >>> 13)) >>> 0;
+    return h / 4294967296;
+  };
+}
+
+/** Give a villager a name, a gender and a birthday (adults 16-50 unless an age is given). */
+export function nameVillager(world: World, v: Villager, rnd: (w: World) => number, age?: number): void {
+  const r = () => rnd(world);
+  const { name, dynasty } = personName(r, v.people);
+  v.female = r() < 0.5;
+  v.name = `${v.female ? feminine(name, v.people) : name} ${dynasty}`;
+  const years = age ?? 16 + Math.floor(r() * 35);
+  const yearDays = world.config.seasons.daysPerSeason * 4;
+  v.born = Math.floor(world.tick / world.config.time.ticksPerDay) - years * yearDays - Math.floor(r() * yearDays);
+}
+
+/** A woman's form of a given name, where the language has one ("Borin" -> "Borina"). */
+function feminine(name: string, people: string): string {
+  if (/[aei]$/.test(name)) return name;
+  if (people === 'orcs') return `${name}a`;
+  if (people === 'elves') return `${name}iel`.replace(/([aeiou])iel$/, '$1l');
+  if (people === 'dwarves') return `${name}a`;
+  if (people === 'halflings') return `${name.replace(/o$/, '')}ie`;
+  return /[nr]$/.test(name) ? `${name}a` : `${name}e`;
+}
+
+/** Years old, by the village calendar (a year is four seasons). */
+export function villagerAge(world: Pick<World, 'tick' | 'config'>, v: Villager): number {
+  const yearDays = world.config.seasons.daysPerSeason * 4;
+  return Math.max(0, Math.floor((Math.floor(world.tick / world.config.time.ticksPerDay) - (v.born ?? 0)) / yearDays));
 }
 
 export function getRealm(world: World, realmId: number): Realm | undefined {
@@ -392,6 +431,7 @@ export function migrateWorld(world: World): World {
   fillMissing(world.config as unknown as Record<string, unknown>, defaultConfig() as unknown as Record<string, unknown>);
   for (const r of world.realms) r.stock = fullStock(world.config, r.stock);
   for (const r of world.realms) if (!r.hamlets) createHamlets(world, r);
+  for (const v of world.villagers) if (!v.name) nameVillager(world, v, idDice(world.seed, v.id));
   // Older villages: goals they have already reached count as done, without rewards.
   for (const r of world.realms) r.goals ??= world.config.goals.filter((g) => { const [now, need] = goalProgress(world, r, g); return now >= need; }).map((g) => g.id);
   if (world.version !== SAVE_VERSION) {

@@ -315,7 +315,20 @@
       #guide-body ol, #guide-body ul { margin: 0 0 8px; padding-left: 20px; }
       #invite-link { font: inherit; padding: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
 
-    </style>
+    
+#inspect{position:absolute;left:10px;bottom:10px;width:330px;max-height:62%;overflow:auto;background:rgba(20,18,14,.94);border:2px solid #6b5a3a;border-radius:6px;padding:8px 10px;color:#eee;font-size:13px;z-index:30}
+#inspect.hidden{display:none}
+#inspect .ins-h{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+#inspect .ins-title{font-weight:bold;font-size:15px}
+#inspect .ins-sub{opacity:.75;font-size:12px}
+#inspect .ins-x{margin-left:auto;cursor:pointer;background:none;border:1px solid #6b5a3a;color:#eee;border-radius:4px}
+#inspect table{width:100%;border-collapse:collapse}
+#inspect td{padding:1px 4px;vertical-align:top}
+#inspect .ppl tr{cursor:pointer}#inspect .ppl td{padding:2px 4px;border-bottom:1px solid rgba(255,255,255,.06)}#inspect .ppl tr:hover{background:rgba(255,255,255,.08)}#inspect [data-goto-b]{cursor:pointer}
+#inspect .ppl div:hover,#inspect .ledger div:hover{background:rgba(255,255,255,.08)}
+#view:has(#inspect:not(.hidden)) #alerts{left:350px}
+#ins-pic{image-rendering:pixelated;width:48px;height:48px;background:#2a261e;border-radius:4px}
+</style>
   </head>
   <body>
     <div id="hub" class="hidden"></div>
@@ -358,6 +371,7 @@
         <div id="goals"></div>
         <div id="chat"><div id="chat-lines"></div><input id="chat-input" maxlength="300" placeholder="Press Enter to chat" autocomplete="off" /></div>
         <div id="toasts"></div>
+        <div id="inspect" class="hidden"></div>
         <div id="tip" class="hidden"></div>
         <div id="ordermode" class="hidden"></div>
       </div>

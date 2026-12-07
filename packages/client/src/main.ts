@@ -57,6 +57,7 @@ import { along, drawWorld, setEra, setPeopleLooks, paintTerrain, tintTerrain, RE
 import { SpeedControl } from './speed';
 import { chooseName, choosePeople, chosenPeople, drawPortrait, gameLink, rememberGame, showHub } from './hub';
 import { GrandView } from './grand/view';
+import { buildingCard, ledgerCard, personCard } from './inspect';
 import { applyStep, buildCategories, costText as retrainText, lockedCount, openJobs, peopleTraits, TAB_INFO, tabForLog, TABS, type Tab } from './ui';
 
 import { adminKey, captureAdminKey, CreativePanel } from './creative';
@@ -116,7 +117,7 @@ const cam: Camera = { x: 0, y: 0, zoom: 2 };
 /** Building type being placed (Build tab), or null. */
 let placing: BuildingType | null = null;
 /** What is selected on the map. */
-let sel: { kind: 'building' | 'squad' | 'den' | 'hamlet'; id: number } | null = null;
+let sel: { kind: 'building' | 'squad' | 'den' | 'hamlet' | 'villager'; id: number } | null = null;
 /** A squad order waiting for a click on the map. */
 let orderMode: 'move' | 'guard' | 'scout' | null = null;
 let hover: { x: number; y: number } | null = null;
@@ -1485,7 +1486,13 @@ function renderSelection(world: World, realm: Realm) {
     const h = realm.hamlets.find((x) => x.id === sel!.id);
     if (h) html = `<b>${escapeHtml(h.name)}</b> ${hamletLine(world, realm, h)} ${hamletButtons(world, realm, h)}`;
   }
-  if (!html) html = '<span class="muted">Click a building, squad or den on the map to see what it is doing. Drag to move the map, scroll to zoom, H for home.</span>';
+  else if (sel?.kind === 'villager') {
+    const v = snap!.villagers.find((x) => x.id === sel!.id);
+    if (v) html = `<b>${escapeHtml(v.name ?? 'Villager')}</b> <span class="muted">Click another person or building, or Esc to close.</span>`;
+    else sel = null;
+  }
+  renderInspector(world, realm);
+  if (!html) html = '<span class="muted">Click a building, a person, a squad or a den on the map to see what it is doing. Click your town hall for the village ledger. Drag to move the map, scroll to zoom, H for home.</span>';
   if (html !== selKey) {
     selKey = html;
     $('selbar').innerHTML = html;
@@ -1494,6 +1501,79 @@ function renderSelection(world: World, realm: Realm) {
   if (orderMode) $('ordermode').textContent = `Click where the squad should ${orderMode === 'move' ? 'go' : orderMode === 'guard' ? 'stand guard' : 'scout'}. Esc cancels.`;
 }
 
+
+// ---- The inspector card (selected building, person, or the town hall's ledger) ----
+let inspectKey = '';
+let ledgerSort = 'job';
+function focusOf(): { x: number; y: number; w: number; h: number; people: number[] } | null {
+  if (sel?.kind !== 'building' || !snap) return null;
+  const b = snap.buildings.find((x) => x.id === sel!.id);
+  if (!b) return null;
+  return { x: b.x, y: b.y, w: 1, h: 1, people: b.type === 'hut' ? [] : snap.villagers.filter((v) => v.bid === b.id).map((v) => v.id) };
+}
+function renderInspector(world: World, realm: Realm): void {
+  const el = $('inspect');
+  let html = '';
+  if (sel?.kind === 'building') {
+    const b = snap!.buildings.find((x) => x.id === sel!.id);
+    if (b && b.type === 'hut' && b.realmId === realm.id) {
+      const people = snap!.villagers.filter((v) => v.realmId === realm.id);
+      const housing = snap!.buildings.filter((x) => x.realmId === realm.id && x.built).reduce((n, x) => n + (config!.buildings[x.type]?.housing ?? 0), 0);
+      html = ledgerCard(snap!, config!, realm, people, housing, ledgerSort);
+    } else if (b) {
+      let up = '';
+      const bdef = config!.buildings[b.type];
+      if (b.realmId === realm.id && b.built && bdef?.output && bdef.workers && (b.level ?? 1) < config!.growth.upgrade.maxLevel) {
+        const p = upgradeProblem(world, realm, b);
+        up = `<button data-upgrade="${b.id}"${p ? ` data-short="1" title="${escapeHtml(p)}"` : ''}>Upgrade to level ${(b.level ?? 1) + 1} (${resText(upgradeCost(world, b))})</button>${p ? ` <span class="muted small">${escapeHtml(p)}</span>` : ''}`;
+      }
+      html = buildingCard(world, snap!, config!, realm, b, up);
+    }
+  } else if (sel?.kind === 'villager') {
+    const v = snap!.villagers.find((x) => x.id === sel!.id);
+    const pop = snap!.villagers.filter((x) => x.realmId === realm.id).length;
+    const housing = snap!.buildings.filter((x) => x.realmId === realm.id && x.built).reduce((n, x) => n + (config!.buildings[x.type]?.housing ?? 0), 0);
+    if (v) html = personCard(snap!, config!, realm, v, pop >= housing);
+  }
+  if (html) html = `<button class="ins-x" data-ins-close="1" title="Close (Esc)">×</button>${html}`;
+  if (html === inspectKey) return;
+  inspectKey = html;
+  el.innerHTML = html;
+  el.classList.toggle('hidden', !html);
+  const pic = document.getElementById('ins-pic') as HTMLCanvasElement | null;
+  const pv = sel?.kind === 'villager' ? snap!.villagers.find((x) => x.id === sel!.id) : undefined;
+  if (pic && pv) paintPerson(pic, pv.people, pv.sub);
+}
+$('inspect').addEventListener('click', (e) => {
+  const t = e.target as HTMLElement;
+  if (t.closest('[data-ins-close]')) {
+    sel = null;
+    return updateHud();
+  }
+  const sort = t.closest<HTMLElement>('[data-sort]');
+  if (sort) {
+    ledgerSort = sort.dataset.sort!;
+    return updateHud();
+  }
+  const row = t.closest<HTMLElement>('[data-person]');
+  if (row) {
+    const v = snap?.villagers.find((x) => x.id === Number(row.dataset.person));
+    if (v) {
+      sel = { kind: 'villager', id: v.id };
+      centerOn(v.x, v.y);
+    }
+    return updateHud();
+  }
+  const gb = t.closest<HTMLElement>('[data-goto-b]');
+  if (gb) {
+    const b = snap?.buildings.find((x) => x.id === Number(gb.dataset.gotoB));
+    if (b) {
+      sel = { kind: 'building', id: b.id };
+      centerOn(b.x, b.y);
+    }
+    return updateHud();
+  }
+});
 
 // ---- Neighbour villages (hamlets) ----
 const HAMLET_STATUS = { free: 'independent', pact: '<span class="good">trading with you</span>', yours: '<span class="good">yours</span>' } as const;
@@ -1721,6 +1801,12 @@ function centerOnHut() {
   cam.y = hut.y * TILE + 8 - canvas.height / 2 / cam.zoom;
 }
 
+function centerOn(x: number, y: number) {
+  cam.zoom = Math.max(cam.zoom, 3);
+  cam.x = x * TILE + 8 - canvas.width / 2 / cam.zoom;
+  cam.y = y * TILE + 8 - canvas.height / 2 / cam.zoom;
+}
+
 function tileAt(clientX: number, clientY: number) {
   const rect = canvas.getBoundingClientRect();
   return { x: Math.floor(((clientX - rect.left) / cam.zoom + cam.x) / TILE), y: Math.floor(((clientY - rect.top) / cam.zoom + cam.y) / TILE) };
@@ -1734,7 +1820,7 @@ function squadNow(sq: Squad): { x: number; y: number } {
 }
 
 /** What is under the mouse: one of your squads, a den you know, or a building. */
-function thingAt(t: { x: number; y: number }): { kind: 'building' | 'squad' | 'den' | 'hamlet'; id: number } | null {
+function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }): { kind: 'building' | 'squad' | 'den' | 'hamlet' | 'villager'; id: number } | null {
   const realm = myRealm();
   if (!snap || !realm) return null;
   const sq = realm.squads.find((s) => {
@@ -1747,7 +1833,25 @@ function thingAt(t: { x: number; y: number }): { kind: 'building' | 'squad' | 'd
   const h = hamletAt(t);
   if (h) return { kind: 'hamlet', id: h.id };
   const b = snap.buildings.find((x) => x.x === t.x && x.y === t.y);
-  return b ? { kind: 'building', id: b.id } : null;
+  if (b) return { kind: 'building', id: b.id };
+  // One of your people (not soldiers: those are picked as a squad).
+  if (exact && config) {
+    const since = Math.min(((performance.now() - snapAt) / 1000) * config.time.ticksPerSecond * snap.speed, 40);
+    let best: { id: number; d: number } | null = null;
+    for (const v of snap.villagers) {
+      if (v.realmId !== welcome!.realmId || v.squadId !== null) continue;
+      const at = along(v.x, v.y, v.path, v.mt, since, config.villager.ticksPerTile);
+      const d = Math.hypot(at.x + 0.5 - exact.x, at.y + 0.4 - exact.y);
+      if (d < 0.55 && (!best || d < best.d)) best = { id: v.id, d };
+    }
+    if (best) return { kind: 'villager', id: best.id };
+  }
+  return null;
+}
+/** The exact (fractional) tile position under the mouse. */
+function exactAt(clientX: number, clientY: number): { x: number; y: number } {
+  const rect = canvas.getBoundingClientRect();
+  return { x: ((clientX - rect.left) / cam.zoom + cam.x) / TILE, y: ((clientY - rect.top) / cam.zoom + cam.y) / TILE };
 }
 
 function hamletAt(t: { x: number; y: number }): Hamlet | undefined {
@@ -1839,8 +1943,8 @@ window.addEventListener('mouseup', (e) => {
     buildKey = '';
     return updateHud();
   }
-  sel = thingAt(t);
-  if (sel && sel.kind !== 'building' && tab !== 'security') openTab('security');
+  sel = thingAt(t, exactAt(e.clientX, e.clientY));
+  if (sel && sel.kind !== 'building' && sel.kind !== 'villager' && tab !== 'security') openTab('security');
   securityKey = '';
   updateHud();
 });
@@ -1912,6 +2016,10 @@ window.addEventListener('keydown', (e) => {
     orderMode = null;
     if (!$('modal').classList.contains('hidden')) $('modal').classList.add('hidden');
     buildKey = '';
+    if (sel) {
+      sel = null;
+      $("inspect").classList.add("hidden");
+    }
     updateHud();
     return;
   }
@@ -1971,6 +2079,8 @@ function frame(now: number) {
       selectedDen: sel?.kind === 'den' ? sel.id : null,
       selectedHamlet: sel?.kind === 'hamlet' ? sel.id : null,
       selectedBuilding: sel?.kind === 'building' ? sel.id : null,
+      selectedVillager: sel?.kind === 'villager' ? sel.id : null,
+      focus: focusOf(),
       flash,
       walkable: (x, y) => {
         const t = welcome!.terrain[y * welcome!.width + x];

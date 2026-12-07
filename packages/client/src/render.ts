@@ -253,6 +253,10 @@ export interface DrawOptions {
   selectedDen: number | null;
   selectedHamlet: number | null;
   selectedBuilding: number | null;
+  /** A selected person: an arrow over their head. */
+  selectedVillager?: number | null;
+  /** Spotlight: dim everything except this building (tile) and point out these people (its workers). */
+  focus?: { x: number; y: number; w: number; h: number; people: number[] } | null;
   /** A "look here" marker after Locate, until this time (performance.now()). */
   flash: { x: number; y: number; until: number } | null;
   /** Land you can stand on (walls are not drawn over water). */
@@ -449,8 +453,6 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     px(ctx, b.x * TILE + 12, b.y * TILE + 1, 2, 2, c);
   }
 
-  const selB = o.selectedBuilding === null ? undefined : snap.buildings.find((b) => b.id === o.selectedBuilding);
-  if (selB) selectionRing(ctx, selB.x * TILE + 8, selB.y * TILE + 9, 11);
 
   // Squads: where each one is right now, a ring in the realm's colour and a banner.
   const squadAt = new Map<number, { x: number; y: number }>();
@@ -522,6 +524,35 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.lineWidth = 1;
+  }
+
+  // Spotlight on a selected building: the rest of the village dims, its workers are pointed out.
+  if (o.focus) {
+    const f = o.focus;
+    const hx = f.x * TILE - 3;
+    const hy = f.y * TILE - 6;
+    const hw = f.w * TILE + 6;
+    const hh = f.h * TILE + 8;
+    ctx.fillStyle = 'rgba(6, 8, 12, 0.55)';
+    ctx.beginPath();
+    ctx.rect(cam.x - 50, cam.y - 50, width / cam.zoom + 100, height / cam.zoom + 100);
+    ctx.rect(hx, hy, hw, hh);
+    ctx.fill('evenodd');
+    corners(ctx, hx, hy, hw, hh, '#f6e7a8');
+    for (const v of snap.villagers) if (f.people.includes(v.id)) pointAt(ctx, along(v.x, v.y, v.path, v.mt, ticksSinceSnapshot, ticksPerTile), '#f6e7a8', now, false);
+  }
+  if (o.selectedVillager != null) {
+    const v = snap.villagers.find((x) => x.id === o.selectedVillager);
+    if (v) {
+      const at = along(v.x, v.y, v.path, v.mt, ticksSinceSnapshot, ticksPerTile);
+      // Soft spotlight around the chosen person, so they are easy to follow.
+      ctx.fillStyle = 'rgba(6, 8, 12, 0.45)';
+      ctx.beginPath();
+      ctx.rect(cam.x - 50, cam.y - 50, width / cam.zoom + 100, height / cam.zoom + 100);
+      ctx.arc(at.x * TILE + 8, at.y * TILE + 6, 14, 0, Math.PI * 2, true);
+      ctx.fill('evenodd');
+      pointAt(ctx, at, '#ffffff', now, true);
+    }
   }
 
   if (ghost) {
@@ -706,6 +737,33 @@ function drawDanger(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale
   ctx.fillStyle = '#fff';
   ctx.fillRect(Math.round(cx) - 0.5, cy - s * 0.4, 1, s * 0.6);
   ctx.fillRect(Math.round(cx) - 0.5, cy + s * 0.35, 1, 1);
+}
+
+/** Pixel corner brackets around a box (a crisp selection frame). */
+function corners(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  const L = 4;
+  ctx.fillStyle = '#000';
+  for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]] as const) {
+    ctx.fillRect(cx - (dx < 0 ? L + 1 : 0) - 0.5, cy - (dy < 0 ? 2 : 0) - 0.5, L + 2, 2);
+    ctx.fillRect(cx - (dx < 0 ? 2 : 0) - 0.5, cy - (dy < 0 ? L + 1 : 0) - 0.5, 2, L + 2);
+  }
+  ctx.fillStyle = color;
+  for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]] as const) {
+    ctx.fillRect(cx - (dx < 0 ? L : 0), cy - (dy < 0 ? 1 : 0), L, 1);
+    ctx.fillRect(cx - (dx < 0 ? 1 : 0), cy - (dy < 0 ? L : 0), 1, L);
+  }
+}
+
+/** A little bobbing arrow over someone's head. */
+function pointAt(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, color: string, now: number, big: boolean) {
+  const bob = Math.round(Math.sin(now / 6) * 1.5);
+  const x = Math.round(at.x * TILE + 8);
+  const y = Math.round(at.y * TILE) - 6 + bob - (big ? 2 : 0);
+  const s = big ? 3 : 2;
+  ctx.fillStyle = '#000';
+  for (let i = 0; i <= s; i++) ctx.fillRect(x - s + i - 1, y + i - 1, (s - i) * 2 + 3, 1);
+  ctx.fillStyle = color;
+  for (let i = 0; i < s; i++) ctx.fillRect(x - s + i + 1 - 1, y + i, (s - i) * 2 - 1, 1);
 }
 
 function selectionRing(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
