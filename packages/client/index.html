@@ -231,6 +231,13 @@
       .unit.ok { border-color: #4c6a3c; }
       .ustats { display: flex; gap: 8px; flex-wrap: wrap; color: var(--accent); }
       .hidden { display: none !important; }
+      #chat { position: absolute; right: 10px; bottom: 10px; width: 320px; z-index: 2; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+      #chat-lines { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+      #chat-lines div { background: rgba(20, 22, 27, 0.8); padding: 3px 6px; border-left: 3px solid var(--line); transition: opacity 1s; }
+      #chat-lines div.old { opacity: 0; }
+      #chat.open #chat-lines div.old { opacity: 1; }
+      #chat input { pointer-events: auto; font: inherit; font-size: 12px; padding: 5px; background: rgba(13, 15, 19, 0.85); color: var(--text); border: 1px solid var(--line); opacity: 0.5; }
+      #chat.open input, #chat input:focus { opacity: 1; border-color: var(--accent); }
       #goals { position: absolute; top: 10px; left: 10px; width: 270px; z-index: 2; background: rgba(20, 22, 27, 0.88); border: 1px solid var(--line); border-top: 3px solid var(--accent); font-size: 12px; }
       #goals:empty { display: none; }
       #goals .gh { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; cursor: pointer; color: var(--accent); font-weight: bold; letter-spacing: 1px; }
@@ -315,6 +322,7 @@
         <canvas id="game"></canvas>
         <div id="alerts"></div>
         <div id="goals"></div>
+        <div id="chat"><div id="chat-lines"></div><input id="chat-input" maxlength="300" placeholder="Press Enter to chat" autocomplete="off" /></div>
         <div id="toasts"></div>
         <div id="tip" class="hidden"></div>
         <div id="ordermode" class="hidden"></div>

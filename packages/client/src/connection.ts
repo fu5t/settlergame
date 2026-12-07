@@ -96,6 +96,11 @@ export function connectLocal(): Connection {
 
   return {
     send(msg) {
+      if (msg.t === 'chat') {
+        const line = me ? host.say(me, msg.text) : null;
+        if (line) deliver({ t: 'chat', lines: [line] });
+        return;
+      }
       if (msg.t === 'join') {
         const first = host.players.length === 0;
         const r = host.join(msg.name, msg.token, msg.people, msg.sub);

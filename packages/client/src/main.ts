@@ -1,6 +1,6 @@
 // The browser client: draws the world, shows the HUD, and sends the player's commands.
 // The server is the boss: everything here is display plus requests.
-import type { BuildingType, ClientCommand, Den, GameInfo, Hamlet, Headcounts, LogEntry, Realm, ServerMessage, Snapshot, Squad, Welcome } from '@game/shared';
+import type { BuildingType, ChatLine, ClientCommand, Den, GameInfo, Hamlet, Headcounts, LogEntry, Realm, ServerMessage, Snapshot, Squad, Welcome } from '@game/shared';
 import {
   buyPrice,
   costText,
@@ -208,6 +208,9 @@ conn.onMessage((msg: ServerMessage) => {
     case 'gstate':
       grandView.setState(msg.state);
       break;
+    case 'chat':
+      addChat(msg.lines);
+      break;
     case 'gresult':
       grandView.onResult(msg.ok, msg.error, msg.message);
       break;
@@ -259,6 +262,34 @@ function showMenu(): void {
     }
   };
 }
+
+// ---- Chat (bottom right of the map) ----
+const chatLines: ChatLine[] = [];
+function addChat(lines: ChatLine[]): void {
+  chatLines.push(...lines);
+  if (chatLines.length > 60) chatLines.splice(0, chatLines.length - 60);
+  const box = $('chat-lines');
+  box.innerHTML = chatLines
+    .slice(-12)
+    .map((l) => `<div data-at="${Date.now()}" style="border-left-color:${colorOf(l.realmId)}"><b style="color:${colorOf(l.realmId)}">${escapeHtml(l.from)}:</b> ${escapeHtml(l.text)}</div>`)
+    .join('');
+  // Only the newest lines stay visible while the chat is closed; they fade after a while.
+  const rows = [...box.children] as HTMLElement[];
+  rows.forEach((r, i) => r.classList.toggle('old', i < rows.length - 3));
+  setTimeout(() => rows.forEach((r) => r.classList.add('old')), 15000);
+}
+const chatInput = $<HTMLInputElement>('chat-input');
+chatInput.addEventListener('focus', () => $('chat').classList.add('open'));
+chatInput.addEventListener('blur', () => $('chat').classList.remove('open'));
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const text = chatInput.value.trim();
+    if (text) conn.send({ t: 'chat', text });
+    chatInput.value = '';
+    chatInput.blur();
+  } else if (e.key === 'Escape') chatInput.blur();
+  e.stopPropagation();
+});
 
 // ---- Goals box (top left of the map) ----
 let goalsKey = '';
@@ -1084,12 +1115,25 @@ function renderGoods(world: World, realm: Realm) {
   }
 }
 
+const GIFT_GOODS = ['grain', 'bread', 'fish', 'wood', 'stone', 'planks', 'tools', 'metal', 'coin'];
+let playersKey = '';
+$('players').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-give]');
+  if (!b || !welcome) return;
+  const to = Number(b.dataset.give);
+  const sel = document.querySelector<HTMLSelectElement>(`select[data-give-res="${to}"]`);
+  send({ type: 'Give', realmId: welcome.realmId, to, resource: sel?.value ?? 'grain', amount: Number(b.dataset.n) });
+});
 function renderPlayers() {
+  const key = JSON.stringify(snap!.players.map((p) => [p.realmId, p.online])) + snap!.villagers.length;
+  if (key === playersKey) return;
+  playersKey = key;
   $('players').innerHTML = snap!.players
     .map((p) => {
       const r = snap!.realms.find((x) => x.id === p.realmId);
       const pop = snap!.villagers.filter((v) => v.realmId === p.realmId).length;
-      return `<div><span class="dot" style="background:${colorOf(p.realmId)}"></span>${escapeHtml(r?.name ?? p.name)}${p.realmId === welcome?.realmId ? ' (you)' : ''}<span class="muted">${pop} people, ${p.online ? 'online' : 'offline'}</span></div>`;
+      const give = p.realmId !== welcome?.realmId ? `<div class="give"><select data-give-res="${p.realmId}">${GIFT_GOODS.map((g) => `<option value="${g}">${config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${p.realmId}" data-n="10">Send 10</button> <button data-give="${p.realmId}" data-n="50">Send 50</button></div>` : '';
+      return `<div><span class="dot" style="background:${colorOf(p.realmId)}"></span>${escapeHtml(r?.name ?? p.name)}${p.realmId === welcome?.realmId ? ' (you)' : ''}<span class="muted">${pop} people, ${p.online ? 'online' : 'offline'}</span>${give}</div>`;
     })
     .join('');
 }
@@ -1602,6 +1646,11 @@ window.addEventListener('keydown', (e) => {
     if (!$('modal').classList.contains('hidden')) $('modal').classList.add('hidden');
     buildKey = '';
     updateHud();
+    return;
+  }
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    chatInput.focus();
     return;
   }
   if (k === 'h') centerOnHut();

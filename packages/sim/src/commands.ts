@@ -68,6 +68,20 @@ export function applyCommand(world: World, command: Command): CommandResult {
       else if (command.action === 'festival') error = holdFestival(world, realm);
       return error ? fail(error) : { ok: true };
     }
+    case 'Give': {
+      const to = world.realms.find((r) => r.id === command.to);
+      const amount = Math.floor(Number(command.amount));
+      const res = world.config.resources[command.resource];
+      if (!to || to.id === realm.id) return fail('Pick another village.');
+      if (!res || command.resource === 'mana' || command.resource === 'lore') return fail('That cannot be sent.');
+      if (!(amount >= 1)) return fail('Pick an amount.');
+      if ((realm.stock[command.resource] ?? 0) < amount) return fail(`You have only ${Math.floor(realm.stock[command.resource] ?? 0)} ${res.name.toLowerCase()}.`);
+      realm.stock[command.resource] = (realm.stock[command.resource] ?? 0) - amount;
+      to.stock[command.resource] = (to.stock[command.resource] ?? 0) + amount;
+      log(world, realm.id, 'trade', `You sent ${amount} ${res.name.toLowerCase()} to ${to.name}.`);
+      log(world, to.id, 'trade', `${realm.name} sent you ${amount} ${res.name.toLowerCase()}.`);
+      return { ok: true };
+    }
     case 'Hamlet': {
       const error = hamletAction(world, realm, command.hamletId, command.action);
       return error ? fail(error) : { ok: true };

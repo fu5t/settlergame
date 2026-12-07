@@ -1,7 +1,7 @@
 // The game host: owns the world, the players, the command queue and game speed.
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
-import type { ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
+import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
 import { hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
@@ -24,6 +24,7 @@ export interface HostSave {
   grand?: GrandWorld;
   /** Lobby details: the game's name, single-player or not, invite code for private games. */
   meta?: GameMeta;
+  chat?: ChatLine[];
 }
 
 export interface GameMeta {
@@ -57,6 +58,8 @@ export class GameHost {
   speed: number;
   hostPlayerId: string | null;
   meta: GameMeta = { name: 'Main world', solo: false, code: '' };
+  /** Recent chat (kept in the save). */
+  chat: ChatLine[] = [];
   private online = new Set<string>();
   private queue: Queued[] = [];
   private tickDebt = 0;
@@ -71,6 +74,7 @@ export class GameHost {
       this.speed = init.save.speed;
       this.hostPlayerId = init.save.hostPlayerId;
       if (init.save.meta) this.meta = init.save.meta;
+      this.chat = init.save.chat ?? [];
       if (init.save.grand) this.grand = restoreGrand(JSON.stringify(init.save.grand));
       else {
         this.grand = createGrandWorld(this.world.seed, defaultGrandConfig());
@@ -116,6 +120,18 @@ export class GameHost {
         realm.magic = { school: (this.grand.config as GrandConfig).schools[school]?.name ?? 'none', power: Math.max(0, Math.min(3, power)) };
       }
     }
+  }
+
+  /** Add a chat line from a player; returns it (or null if empty). */
+  say(playerId: string, text: string): ChatLine | null {
+    const p = this.players.find((x) => x.id === playerId);
+    const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!p || !clean) return null;
+    const realm = this.world.realms.find((r) => r.id === p.realmId);
+    const line: ChatLine = { from: realm?.name ?? p.name, realmId: p.realmId, text: clean, tick: this.world.tick };
+    this.chat.push(line);
+    if (this.chat.length > 80) this.chat.splice(0, this.chat.length - 80);
+    return line;
   }
 
   /** How many players have a page open right now. */
@@ -351,6 +367,6 @@ export class GameHost {
   }
 
   toSave(): HostSave {
-    return { meta: this.meta, version: 1, world: JSON.parse(serializeWorld(this.world)) as World, players: this.players, speed: this.speed, hostPlayerId: this.hostPlayerId, grand: JSON.parse(serializeGrand(this.grand)) as GrandWorld };
+    return { chat: this.chat, meta: this.meta, version: 1, world: JSON.parse(serializeWorld(this.world)) as World, players: this.players, speed: this.speed, hostPlayerId: this.hostPlayerId, grand: JSON.parse(serializeGrand(this.grand)) as GrandWorld };
   }
 }

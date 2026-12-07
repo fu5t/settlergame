@@ -130,4 +130,22 @@ describe('server', () => {
     expect([...again.rooms.keys()].sort()).toEqual(['main', String(priv.id), String(solo.id)].sort());
     await again.close();
   });
+
+  it('chat reaches everyone in the same game only', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'game-'));
+    const server = await startServer({ port: 0, savePath: join(dir, 'world.json'), seed: 4, log: quiet });
+    const a = connect(server.port);
+    const b = connect(server.port);
+    await Promise.all([a.opened, b.opened]);
+    a.send({ t: 'join', name: 'Ann' });
+    b.send({ t: 'join', name: 'Bob' });
+    await a.waitFor('welcome');
+    await b.waitFor('welcome');
+    a.send({ t: 'chat', text: '  hello   there ' });
+    const got = await b.waitFor('chat');
+    expect(got.lines[0]!.text).toBe('hello there');
+    expect(got.lines[0]!.from).toBe('Ann');
+    expect(server.host.chat.length).toBe(1);
+    await server.close();
+  });
 });

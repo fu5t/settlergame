@@ -446,6 +446,16 @@ export interface ChooseEventCommand {
   option: number;
 }
 
+/** Send goods to another player's village. */
+export interface GiveCommand {
+  type: 'Give';
+  actor: string;
+  realmId: number;
+  to: number;
+  resource: string;
+  amount: number;
+}
+
 /** Peaceful dealings with a neighbour village (taking one by force is a squad attack order). */
 export interface HamletCommand {
   type: 'Hamlet';
@@ -473,7 +483,7 @@ export interface ClearDenCommand {
   denId: number;
 }
 
-export type Command = HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
+export type Command = GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -489,13 +499,24 @@ export type ClientCommand =
   | Omit<ChooseEventCommand, 'actor'>
   | Omit<ClearDenCommand, 'actor'>
   | Omit<GrowthCommand, 'actor'>
-  | Omit<HamletCommand, 'actor'>;
+  | Omit<HamletCommand, 'actor'>
+  | Omit<GiveCommand, 'actor'>;
 
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string; people?: string; sub?: string; game?: string; code?: string }
   | { t: 'cmd'; id: number; cmd: ClientCommand }
   | { t: 'setSpeed'; speed: number; id?: number }
-  | { t: 'gcmd'; id: number; cmd: GrandCommand };
+  | { t: 'gcmd'; id: number; cmd: GrandCommand }
+  | { t: 'chat'; text: string };
+
+/** A chat line in a game. */
+export interface ChatLine {
+  from: string;
+  realmId: number;
+  text: string;
+  /** Game tick it was said. */
+  tick: number;
+}
 
 /** What clients need to draw a villager (no paths or internals). */
 export interface VillagerView {
@@ -595,7 +616,8 @@ export type ServerMessage =
   | { t: 'error'; error: string }
   /** The grand campaign's changing parts, sent when a day has passed. */
   | { t: 'gstate'; state: GrandState }
-  | { t: 'gresult'; id: number; ok: boolean; error?: string; message?: string };
+  | { t: 'gresult'; id: number; ok: boolean; error?: string; message?: string }
+  | { t: 'chat'; lines: ChatLine[] };
 export * from './grand';
 import type { GrandCommand, GrandWorld } from './grand';
 

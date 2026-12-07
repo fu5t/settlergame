@@ -224,7 +224,9 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         host.setOnline(p.id, true);
         log(`${p.name} (${p.id}) joined ${room.id === 'main' ? 'the main world' : `"${host.meta.name}"`}.`);
         const w = host.world;
-        return send(ws, { t: 'welcome', token: p.token, playerId: p.id, realmId: p.realmId, isHost: host.isHost(p.id), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot(), grand: host.grand, characterId: host.characterOf(p.id), game: roomInfo(room, true) });
+        send(ws, { t: 'welcome', token: p.token, playerId: p.id, realmId: p.realmId, isHost: host.isHost(p.id), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot(), grand: host.grand, characterId: host.characterOf(p.id), game: roomInfo(room, true) });
+        if (host.chat.length) send(ws, { t: 'chat', lines: host.chat.slice(-30) });
+        return;
       }
       if (!seat) return send(ws, { t: 'error', error: 'Join first.' });
       const { room, playerId } = seat;
@@ -235,6 +237,12 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       } else if (msg.t === 'gcmd') {
         const id = msg.id;
         host.submitGrand(playerId, msg.cmd, (r) => send(ws, { t: 'gresult', id, ok: r.ok, error: r.error, message: r.message }));
+      } else if (msg.t === 'chat') {
+        const line = host.say(playerId, msg.text);
+        if (line) {
+          const out = JSON.stringify({ t: 'chat', lines: [line] } satisfies ServerMessage);
+          for (const [other, s] of sockets) if (s?.room === room && other.readyState === other.OPEN) other.send(out);
+        }
       } else if (msg.t === 'setSpeed') {
         const r = host.setSpeed(playerId, msg.speed);
         // Always answer, so the button can confirm or undo its instant highlight.
