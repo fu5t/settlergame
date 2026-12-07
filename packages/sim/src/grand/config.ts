@@ -338,6 +338,9 @@ export interface GrandConfig {
     lairRaid: number;
     /** Lairs that always exist somewhere in the world (new ones appear each year below this). */
     minLairs: number;
+    /** War score needed to take the loser's capital as well, or the whole realm when all of it is occupied. */
+    capitalScore: number;
+    annexScore: number;
   };
   diplomacy: {
     /** Trade pacts: opinion needed, share of the smaller partner's goods income each earns, bonus for goods you lack, most pacts. */
@@ -614,13 +617,15 @@ export const DEFAULT_GRAND: GrandConfig = {
     goalScore: 2,
     battleScore: 5,
     occupyScorePerDev: 0.6,
-    truceDays: 5 * 365,
+    truceDays: 3 * 360,
     wearinessPerMonth: 0.25,
     noClaimStability: 1,
     mobiliseWarnDays: 30,
     whitePeaceDays: 3 * 360,
     lairRaid: 0.006,
     minLairs: 10,
+    capitalScore: 70,
+    annexScore: 60,
   },
   diplomacy: { tradeOpinion: 20, tradeShare: 0.12, tradeNewGood: 0.5, maxTrade: 4, drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
   ai: { thinkEvery: 10 },

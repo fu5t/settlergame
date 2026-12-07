@@ -213,7 +213,18 @@ export function diplomacyMonth(world: GrandWorld): void {
     for (const id of [...near]) for (const x of neighboursOf(world, id)) if (x !== n.id) near.add(x);
     const others = [...near].map((id) => world.nations[id]!).filter((o) => o.alive);
     // Break alliances that went sour.
-    for (const a of alliesOf(world, n)) if (relationOf(n, a.id).opinion < -10) diplomacy(world, n, a.id, 'break');
+    for (const a of alliesOf(world, n)) if (relationOf(n, a.id).opinion < 0) diplomacy(world, n, a.id, 'break');
+    // Ambitious rulers turn on a much weaker neighbour, even an ally, when they have a claim on its land.
+    if (pers.war > 1.2 && grandRandom(world) < 0.12) {
+      const land = (id: number) => world.provinces.reduce((s, p) => s + (p.owner === id ? devOf(p) : 0), 0);
+      const mine = land(n.id);
+      const prey = alliesOf(world, n).find((a) => near.has(a.id) && neighboursOf(world, n.id).includes(a.id) && land(a.id) * 2 < mine && world.provinces.some((p) => p.owner === a.id && p.claims.includes(n.id)));
+      if (prey) {
+        diplomacy(world, n, prey.id, 'break');
+        relationOf(prey, n.id).opinion -= 40;
+        glog(world, null, 'diplomacy', `${n.name} turns its back on its ally ${prey.name}: old claims matter more than old friends.`);
+      }
+    }
     // Seek an ally: someone who likes us, ideally against a rival.
     if (alliesOf(world, n).length < Math.round(cfg.diplomacy.maxAllies * pers.ally * 0.7)) {
       const pick = others

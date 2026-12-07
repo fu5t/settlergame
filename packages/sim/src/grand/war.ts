@@ -352,10 +352,12 @@ export function aiTerms(world: GrandWorld, war: War, winner: 0 | 1): 'conquer' |
   const sides = winner === 0 ? war.attackers : war.defenders;
   const held = world.provinces.filter((p) => p.owner === l.id && p.id !== l.capital && p.controller !== null && sides.includes(p.controller));
   const near = held.filter((p) => p.neighbors.some((id) => world.provinces[id]!.owner === w.id));
+  const cap = world.provinces[l.capital];
+  if (cap && cap.controller !== null && sides.includes(cap.controller) && Math.abs(war.score) >= cfg.war.annexScore) return 'conquer';
   if (!held.length) return 'tribute';
   const pers = cfg.personalities[w.ai] ?? cfg.personalities.builder!;
   // Claims, the war goal and greedy rulers favour land; a rich loser and a gentle ruler favour gold.
-  let land = 0.4 + 0.3 * (pers.war - 1) + (near.length ? 0.3 : -0.3);
+  let land = 0.6 + 0.3 * (pers.war - 1) + (near.length ? 0.3 : -0.3);
   if (war.goal.province !== null && held.some((p) => p.id === war.goal.province)) land += 0.4;
   if (held.some((p) => p.claims.includes(w.id) || p.cores.includes(w.id))) land += 0.3;
   if (l.treasury > 150) land -= 0.2;
@@ -379,7 +381,22 @@ export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, ter
         .filter((p) => p.owner === l.id && p.controller !== null && sides.includes(p.controller) && p.id !== l.capital)
         .sort((a, b) => (a.id === war.goal.province ? -1 : b.id === war.goal.province ? 1 : touches(b) - touches(a) || devOf(b) - devOf(a)));
       const take: Province[] = [];
-      for (const p of held) if (peaceCost(world, [...take, p], loserDev) <= Math.max(score, 10)) take.push(p);
+      const theirs = world.provinces.filter((p) => p.owner === l.id);
+      const capital = world.provinces[l.capital];
+      const capHeld = !!capital && capital.owner === l.id && capital.controller !== null && sides.includes(capital.controller);
+      if (capHeld && score >= cfg.war.annexScore && theirs.every((p) => p.controller !== null && sides.includes(p.controller))) {
+        // Every province and the capital are occupied: the realm is swallowed whole.
+        take.push(...theirs);
+      } else {
+        for (const p of held) if (peaceCost(world, [...take, p], loserDev) <= Math.max(score, 10)) take.push(p);
+        // A crushing win with the capital in hand may take the capital too, if the realm keeps other land.
+        if (capHeld && capital && score >= cfg.war.capitalScore && theirs.length > take.length + 1) take.push(capital);
+      }
+      if (take.some((p) => p.id === l.capital)) {
+        const rest = theirs.filter((p) => !take.includes(p));
+        const next = rest.sort((a, b) => devOf(b) - devOf(a))[0];
+        if (next) l.capital = next.id;
+      }
       for (const p of take) cede(world, p, w.id);
       text = take.length ? `${l.name} cedes ${take.map((p) => p.name).join(', ')} to ${w.name}` : `${l.name} pays for peace`;
       if (!take.length) terms = 'tribute';
@@ -503,6 +520,12 @@ function battleDay(world: GrandWorld, b: Battle): void {
   const sides: [BattleSide, BattleSide] = [side(att, !homeSide), side(def, !!homeSide)];
   const name = (armies: Army[]) => world.nations[armies[0]?.nation ?? 0]?.adjective ?? '?';
   const names: [string, string] = [name(att), name(def)];
+  if (!att.length || !def.length || !sides[0].regs.length || !sides[1].regs.length) {
+    // One side has melted away (merged, disbanded or starved): no battle to report.
+    for (const a of [...att, ...def]) a.battle = null;
+    world.battles = world.battles.filter((x) => x.id !== b.id);
+    return;
+  }
   const r = att.length && def.length ? fightRound(cfg, sides, b.round, p.terrain, () => grandRandom(world), names) : { broken: (att.length ? 1 : 0) as 0 | 1, story: [] as string[] };
   b.round += 1;
   b.lost[0] += sides[0].lost;
@@ -920,7 +943,7 @@ export function aiWar(world: GrandWorld, n: Nation): void {
     if (land) settle(world, n, land.id);
   }
   // Plan a war: a weaker neighbour, best with a claim or a grudge.
-  if (world.day < 360 || n.stability < 0 || n.weariness > 4 || grandRandom(world) > 0.05 * pers.war) return;
+  if (world.day < 360 || n.stability < 0 || n.weariness > 4 || grandRandom(world) > 0.08 * pers.war) return;
   const mePow = nationPower(world, n) + alliesOf(world, n).reduce((s, x) => s + nationPower(world, x) * 0.5, 0);
   let best: { t: Nation; score: number } | null = null;
   for (const id of neighboursOf(world, n.id)) {
@@ -932,5 +955,5 @@ export function aiWar(world: GrandWorld, n: Nation): void {
     const score = (mePow / Math.max(1, theirPow)) * pers.war * (claims ? 1.4 : 1) * (rel.rival ? 1.3 : 1) * (rel.opinion < -50 ? 1.2 : 1);
     if (!best || score > best.score) best = { t, score };
   }
-  if (best && best.score > 1.7) declareWar(world, n, best.t);
+  if (best && best.score > 1.45) declareWar(world, n, best.t);
 }

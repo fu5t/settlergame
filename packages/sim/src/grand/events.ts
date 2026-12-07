@@ -159,6 +159,8 @@ export function fireEvent(world: GrandWorld, id: string, n: Nation, province: nu
   const ruler = charOf(world, n.ruler);
   const human = c ? !!c.player : !!ruler?.player;
   if (human) {
+    // The same question is never asked twice while the first is still open.
+    if (world.events.some((e) => e.event === id && e.nation === n.id && e.character === ev.character)) return;
     world.events.push(ev);
     return;
   }
