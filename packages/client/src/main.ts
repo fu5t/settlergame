@@ -1168,7 +1168,7 @@ function renderCaravans(world: World, realm: Realm) {
     .join(' ');
   $('caravans').innerHTML =
     `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select id="caravan-res">${ids.map((r) => `<option value="${r}"${r === caravanRes ? ' selected' : ''}>${escapeHtml(config!.resources[r]?.name ?? r)} (${Math.floor(realm.stock[r] ?? 0)})</option>`).join('')}</select>${buttons || `<span class="muted small">You need at least ${cc.minAmount} of it.</span>`}</div>` +
-    `<div class="muted small" style="margin:4px 0">Pays about ${Math.round(cc.priceMult * 100 - 100)}% more than selling here, comes back in ${cc.days} days. ${Math.round(cc.lossChance * 100)}% chance bandits take half. At most ${cc.maxOut} on the road.</div>` +
+    `<div class="muted small" style="margin:4px 0">Pays about ${Math.round(cc.priceMult * 100 - 100)}% more than selling here, comes back in ${cc.days} days. ${Math.round(cc.lossChance * 100)}% chance bandits take half. At most ${cc.maxOut} on the road.${realm.allies?.length ? ` Your allies' roads: +${Math.min(2, realm.allies.length) * 10}% coin and half the bandits (the ally takes a 5% toll).` : ' Allied villages make caravans pay more and travel safer.'}</div>` +
     (out || '<div class="muted small">No caravans on the road.</div>');
 }
 $('caravans').addEventListener('change', (e) => {

@@ -470,6 +470,8 @@ export interface Caravan {
   back: number;
   /** Coin it should bring home. */
   coin: number;
+  /** An allied village whose roads it travels (safer, and the ally takes a small toll). */
+  via?: number;
 }
 
 /** Send a caravan of goods to a far market (needs a Market). */

@@ -387,3 +387,24 @@ describe('ages reach the village', () => {
     expect(growthMultiplier(world, realm, 'food', undefined)).toBe(f0);
   });
 });
+
+describe('caravans through allies', () => {
+  it('pay more and give the ally a toll', async () => {
+    const { sendCaravan, caravansEndOfDay, caravanValue } = await import('../src/market');
+    const world = newWorld(7, 2, calm);
+    const [a, b] = world.realms as [typeof world.realms[0], typeof world.realms[0]];
+    const hut = hutOf(world, a)!;
+    addBuilding(world, a.id, 'market', hut.x + 3, hut.y + 3, true);
+    a.stock.wood = 300;
+    a.allies = [b.id];
+    b.allies = [a.id];
+    expect(sendCaravan(world, a, 'wood', 100)).toBeNull();
+    const c = a.caravans![0]!;
+    expect(c.via).toBe(b.id);
+    expect(c.coin).toBe(Math.round(caravanValue(world, 'wood', 100) * 1.1));
+    const bCoin = b.stock.coin ?? 0;
+    world.tick += (world.config.caravan.days + 1) * world.config.time.ticksPerDay;
+    caravansEndOfDay(world, a);
+    expect(b.stock.coin).toBeGreaterThan(bCoin);
+  });
+});

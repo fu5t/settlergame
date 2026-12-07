@@ -1,5 +1,6 @@
 // The market: trade with an abstract outside trader. One set of prices for the
 // whole world (so realms affect each other), moved by trading and a seeded wobble.
+import { alliesOf } from './alliance';
 import type { MarketState, Realm } from '@game/shared';
 import { resourceIds, type GameConfig } from './config';
 import { addStock, storageCap } from './economy';
@@ -114,9 +115,12 @@ export function sendCaravan(world: World, realm: Realm, resource: string, amount
   const day = Math.floor(world.tick / world.config.time.ticksPerDay);
   const to = cfg.places[Math.floor(random(world) * cfg.places.length)] ?? 'a far market';
   realm.stock[resource] = (realm.stock[resource] ?? 0) - amount;
-  const coin = caravanValue(world, resource, amount);
-  realm.caravans = [...(realm.caravans ?? []), { resource, amount, to, back: day + cfg.days, coin }];
-  log(world, realm.id, 'trade', `A caravan of ${amount} ${world.config.resources[resource]?.name.toLowerCase() ?? resource} sets out for ${to}. It should bring back about ${coin} coin in ${cfg.days} days.`);
+  // Allies open their roads: better prices (+10% per ally, up to 2) and safer travel.
+  const allies = alliesOf(world, realm);
+  const via = allies.length ? allies[Math.floor(random(world) * allies.length)] : undefined;
+  const coin = Math.round(caravanValue(world, resource, amount) * (1 + 0.1 * Math.min(2, allies.length)));
+  realm.caravans = [...(realm.caravans ?? []), { resource, amount, to, back: day + cfg.days, coin, ...(via ? { via: via.id } : {}) }];
+  log(world, realm.id, 'trade', `A caravan of ${amount} ${world.config.resources[resource]?.name.toLowerCase() ?? resource} sets out for ${to}${via ? ` along the roads of your ally ${via.name}` : ''}. It should bring back about ${coin} coin in ${cfg.days} days.`);
   return null;
 }
 
@@ -131,9 +135,15 @@ export function caravansEndOfDay(world: World, realm: Realm): void {
       still.push(c);
       continue;
     }
-    const robbed = random(world) < cfg.lossChance;
+    const ally = c.via === undefined ? undefined : world.realms.find((r) => r.id === c.via);
+    const robbed = random(world) < cfg.lossChance * (ally ? 0.5 : 1);
     const coin = robbed ? Math.round(c.coin * (1 - cfg.lossShare)) : c.coin;
     realm.stock.coin = (realm.stock.coin ?? 0) + coin;
+    if (ally) {
+      const toll = Math.max(1, Math.round(coin * 0.05));
+      ally.stock.coin = (ally.stock.coin ?? 0) + toll;
+      log(world, ally.id, 'trade', `A caravan from your ally ${realm.name} passed along your roads: ${toll} coin of toll.`);
+    }
     log(world, realm.id, 'trade', robbed ? `Bandits fell on the caravan back from ${c.to}! It limps home with only ${coin} coin.` : `The caravan is back from ${c.to} with ${coin} coin.`);
   }
   realm.caravans = still;
