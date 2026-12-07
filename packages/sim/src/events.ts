@@ -27,6 +27,7 @@ export function canTrigger(world: World, realm: Realm, id: string, followUp = fa
   if (!def) return false;
   const t = def.trigger;
   if (t.chainOnly && !followUp) return false;
+  if (t.people && !t.people.includes(realm.founders)) return false;
   const flags = activeFlags(world, realm);
   if (t.flags && !t.flags.every((f) => flags.includes(f))) return false;
   if (followUp) return true;

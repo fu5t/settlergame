@@ -301,3 +301,22 @@ describe('special buildings per people', () => {
     for (const t of ['guildhall', 'runeforge', 'moongrove', 'warpit', 'pantry']) expect(world.config.buildings[t]!.people?.length).toBe(1);
   });
 });
+
+describe('events per people', () => {
+  it('only reach villages of that people, each with one free safe option', async () => {
+    const { canTrigger } = await import('../src/events');
+    const { world, realm } = grown(14);
+    world.tick = 40 * world.config.time.ticksPerDay;
+    realm.founders = 'elves';
+    expect(canTrigger(world, realm, 'long_council')).toBe(true);
+    expect(canTrigger(world, realm, 'drum_challenge')).toBe(false);
+    realm.founders = 'orcs';
+    expect(canTrigger(world, realm, 'drum_challenge')).toBe(true);
+    expect(canTrigger(world, realm, 'long_council')).toBe(false);
+    for (const [id, def] of Object.entries(world.config.events.list)) {
+      const safe = def.options.filter((o) => o.safe);
+      expect(safe.length, id).toBe(1);
+      expect(safe[0]!.cost, id).toBeUndefined();
+    }
+  });
+});

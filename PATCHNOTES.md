@@ -64,6 +64,14 @@ Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into 
 - **The crown's quartermaster** comes while your realm is at war (and you are not its ruler): give 40 grain or 30 coin for crown favour +6 and prestige +1, or refuse for favour -6.
 - QA: the median longest stretch with nothing new fell from 11 to 9 days.
 
+### New: events for each people (11)
+Some events now only happen to villages founded by one people:
+- **Humans**: a **harvest fair** in autumn (20 grain: unrest -6, +15 coin) and **merchants asking for a charter** (60 coin now, unrest +4; once).
+- **Dwarves**: the elders want an **ancestor carving** (30 stone: unrest -8) and an **echo in the deep** under the mine; dig towards it for 20 ore and, 4 days later, a **sealed door** (open it: 15 metal + 3 essence, but the dens grow bolder).
+- **Elves**: **the long council** (let them talk: +15 lore, unrest -3) and **a white stag** (hunt it for hides and anger the village, or let it go for +20 mana).
+- **Orcs**: a **challenge for the war drum** (let them fight: unrest -7, one hurt) and **the great hunt** in autumn (hides, bones, 30 berries).
+- **Halflings**: **a quarrel about mealtimes** (20 bread: unrest -8) and **an old uncle comes home** with coin (once).
+
 ### Changed: a living world map
 - Realms can now **fall**. If a winner occupies every province of the loser, capital included, with a war score of 60+, the whole realm is annexed. With a score of 70+ and the capital held, the capital can be taken while the realm lives on (it moves its capital).
 - Computer winners take **land more often** than gold (base chance 40% → 60%).
