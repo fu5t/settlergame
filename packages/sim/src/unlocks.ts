@@ -12,6 +12,7 @@ function builtTypes(world: World, realmId: number): Set<string> {
 export function isUnlocked(world: World, realm: Realm, type: string): boolean {
   const def = world.config.buildings[type];
   if (!def || !def.placeable) return false;
+  if ((def.hall ?? 1) > (realm.hall ?? 1)) return false;
   if (def.requires.length === 0) return true;
   const built = builtTypes(world, realm.id);
   return def.requires.some((r) => built.has(r));
@@ -56,7 +57,7 @@ export function checkUnlocks(world: World, realm: Realm): void {
   const fresh = now.filter((t) => !realm.unlocked.includes(t));
   realm.unlocked = now;
   for (const t of fresh) {
-    if (t === 'job:guard') log(world, realm.id, 'unlock', 'New: Soldiers. Assign people to Security in the People tab, then command their squads in the Security tab.');
+    if (t === 'job:guard') log(world, realm.id, 'unlock', 'New: the Soldiers tab (S). Raise soldiers there and move their squads yourself: right-click the map or a den.');
     else if (t.startsWith('job:')) log(world, realm.id, 'unlock', `New job: ${world.config.jobs[t.slice(4)]?.name ?? t} (People tab).`);
     else log(world, realm.id, 'unlock', `New: ${world.config.buildings[t]!.name} now available to build.`);
   }

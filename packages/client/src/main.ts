@@ -31,6 +31,12 @@ import {
   type GameConfig,
   type World,
   defaultConfig,
+  hallName,
+  hallProblem,
+  upgradeCost,
+  upgradeProblem,
+  studyProblem,
+  castProblem,
 } from '@game/sim';
 import { connectLocal, connectWebSocket, resetLocal, type Connection } from './connection';
 import { along, drawWorld, setPeopleLooks, paintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
@@ -394,6 +400,7 @@ function updateHud() {
     renderActivity(realm);
   }
   if (tab === 'security') renderSecurity(world, realm);
+  if (tab === 'town') renderTown(world, realm);
   if (tab === 'economy') {
     renderGoods(world, realm);
     renderMarket(world, realm);
@@ -430,6 +437,7 @@ function openTab(t: Tab) {
   // Force a fresh draw of the tab's contents.
   peopleKey = '';
   securityKey = '';
+  townKey = '';
   buildKey = '';
   lastLogKey = '';
   eventKey = '';
@@ -1073,6 +1081,15 @@ function renderSelection(world: World, realm: Realm) {
     if (b) {
       const owner = snap!.realms.find((r) => r.id === b.realmId);
       html = `<b>${escapeHtml(config!.buildings[b.type]?.name ?? b.type)}</b>${b.realmId === realm.id ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`} <span>${b.damaged ? STATUS_LABEL.damaged : (STATUS_LABEL[b.status] ?? b.status)}</span>${b.realmId === realm.id && b.statusReason ? ` <span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
+      const bdef = config!.buildings[b.type];
+      if (b.realmId === realm.id && b.built && bdef?.output && bdef.workers) {
+        const lvl = b.level ?? 1;
+        if (lvl > 1) html += ` <span class="muted">level ${lvl} (+${Math.round((lvl - 1) * config!.growth.upgrade.outputPerLevel * 100)}% work)</span>`;
+        if (lvl < config!.growth.upgrade.maxLevel) {
+          const p = upgradeProblem(world, realm, b);
+          html += ` <button data-upgrade="${b.id}"${p ? ` data-short="1" title="${escapeHtml(p)}"` : ''}>Upgrade to level ${lvl + 1} (${resText(upgradeCost(world, b))})</button>${p ? ` <span class="muted small">${escapeHtml(p)}</span>` : ''}`;
+        }
+      }
     }
   } else if (sel?.kind === 'squad') {
     const sq = realm.squads.find((s) => s.id === sel!.id);
@@ -1089,6 +1106,89 @@ function renderSelection(world: World, realm: Realm) {
   $('ordermode').classList.toggle('hidden', !orderMode);
   if (orderMode) $('ordermode').textContent = `Click where the squad should ${orderMode === 'move' ? 'go' : orderMode === 'guard' ? 'stand guard' : 'scout'}. Esc cancels.`;
 }
+
+
+// ---- Town tab: hall, research, magic ----
+let townKey = '';
+const resText = (cost: Record<string, number>) =>
+  Object.entries(cost)
+    .filter(([, n]) => n > 0)
+    .map(([r, n]) => `${n} ${config!.resources[r]?.name.toLowerCase() ?? r}`)
+    .join(', ');
+function renderTown(world: World, realm: Realm) {
+  const g = config!.growth;
+  const day = Math.floor(snap!.tick / config!.time.ticksPerDay);
+  const key = `${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}`;
+  if (key === townKey) return;
+  townKey = key;
+  const built = (t: string) => snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === t);
+  // Hall.
+  const cur = g.hall[realm.hall - 1];
+  const next = g.hall[realm.hall];
+  const hp = hallProblem(world, realm);
+  let hall = `<div><b>${escapeHtml(hallName(world, realm))}</b> (level ${realm.hall} of ${g.hall.length}). <span class="muted">${escapeHtml(cur?.desc ?? '')}</span></div>`;
+  if (next) {
+    const unlocks = [
+      ...Object.values(config!.buildings).filter((d) => d.hall === realm.hall + 1).map((d) => d.name),
+      ...Object.values(g.research).filter((r) => r.hall === realm.hall + 1).map((r) => r.name),
+    ];
+    hall += `<div style="margin-top:6px">Next: <b>${escapeHtml(next.name)}</b>. Costs ${resText(next.cost)}, needs ${next.minPop} people.${unlocks.length ? ` Unlocks: ${escapeHtml(unlocks.join(', '))}.` : ''} Every building can then be upgraded one more level, and storage grows.</div>`;
+    hall += `<button data-hall="1" ${hp ? `data-short="1" title="${escapeHtml(hp)}"` : ''} style="margin-top:4px">Upgrade to ${escapeHtml(next.name)}</button>${hp ? ` <span class="muted small">${escapeHtml(hp)}</span>` : ''}`;
+  }
+  hall += `<div class="muted small" style="margin-top:6px">Workplaces can be upgraded too: click one on the map and press Upgrade (each level +${Math.round(g.upgrade.outputPerLevel * 100)}% work). A building cannot be a higher level than your hall.</div>`;
+  $('hall').innerHTML = hall;
+  // Research.
+  const rs = realm.research;
+  let res = '';
+  if (!built('school')) res += `<div class="muted">Build a <b>School</b> (Build tab, Civic; needs a ${escapeHtml(g.hall[1]?.name ?? 'Village hall')}) and put Scholars in it (People tab, Crafting). Scholars make study points every day. You can pick a study now; it starts once you have scholars.</div>`;
+  if (rs.current) {
+    const r = g.research[rs.current]!;
+    res += `<div style="margin:6px 0">Studying <b>${escapeHtml(r.name)}</b>: ${Math.floor(rs.progress)} / ${r.cost}</div>`;
+  } else res += `<div style="margin:6px 0" class="warn">Nothing being studied: pick one below.</div>`;
+  res += Object.entries(g.research)
+    .map(([id, r]) => {
+      const done = rs.done.includes(id);
+      const p = done ? null : studyProblem(world, realm, id);
+      const status = done ? '<span class="good">learned</span>' : rs.current === id ? '<span class="good">studying</span>' : p ? `<span class="muted">${escapeHtml(p)}</span>` : `<button data-study="${id}">Study (${r.cost})</button>`;
+      return `<div class="row" style="margin:3px 0"><b>${escapeHtml(r.name)}</b> ${status}<div class="muted small">${escapeHtml(r.desc)}</div></div>`;
+    })
+    .join('');
+  $('research').innerHTML = res;
+  // Magic.
+  const m = realm.magic ?? { school: 'none', power: 1 };
+  const powerWord = ['none', 'weak', 'steady', 'strong'][m.power] ?? 'steady';
+  let mg = `<div>The land here has <b>${powerWord}</b> magic${m.school && m.school !== 'none' ? ` (${escapeHtml(m.school)})` : ''}: a Shrine makes ${g.manaByPower[m.power] ?? 1}x mana here.</div>`;
+  mg += `<div>Mana: <b>${Math.floor(realm.stock.mana ?? 0)}</b> / ${g.manaCap}</div>`;
+  if (!built('shrine')) mg += `<div class="muted">Build a <b>Shrine</b> (Build tab, Civic; needs a ${escapeHtml(g.hall[1]?.name ?? 'Village hall')}) and put Mystics in it to gather mana.</div>`;
+  mg += Object.entries(g.spells)
+    .map(([id, s]) => {
+      const until = realm.spells[id] ?? -1;
+      const on = until >= day;
+      const p = castProblem(world, realm, id);
+      const status = on ? `<span class="good">in effect, ${until - day + 1} days left</span>` : p ? `<span class="muted">${escapeHtml(p)}</span>` : `<button data-cast="${id}">Cast (${s.mana} mana)</button>`;
+      return `<div style="margin:3px 0"><b>${escapeHtml(s.name)}</b> ${status}<div class="muted small">${escapeHtml(s.desc)}${s.days ? ` Lasts ${s.days} days.` : ''}</div></div>`;
+    })
+    .join('');
+  $('magic').innerHTML = mg;
+}
+$('pane-town').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+  if (!b || !welcome) return;
+  if (b.dataset.short) return toast(b.title);
+  const realmId = welcome.realmId;
+  if (b.dataset.hall) send({ type: 'Growth', realmId, action: 'hall' });
+  if (b.dataset.study) send({ type: 'Growth', realmId, action: 'study', id: b.dataset.study });
+  if (b.dataset.cast) send({ type: 'Growth', realmId, action: 'cast', id: b.dataset.cast });
+  townKey = '';
+});
+
+$('selbar').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-upgrade]');
+  if (!b || !welcome) return;
+  if (b.dataset.short) return toast(b.title);
+  send({ type: 'Growth', realmId: welcome.realmId, action: 'upgrade', buildingId: Number(b.dataset.upgrade) });
+  selKey = '';
+});
 
 // ---- Policies (People tab) ----
 const POLICY_INFO = {

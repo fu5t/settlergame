@@ -1,0 +1,175 @@
+// Growing the village: town hall levels, building upgrades, the village's own
+// research (Scholars at a School) and magic (Mystics at a Shrine, spells).
+// All numbers come from config.growth.
+import type { Building, Realm } from '@game/shared';
+import { log } from './log';
+import { buildingsOf, villagersOf, type World } from './world';
+
+const day = (world: World) => Math.floor(world.tick / world.config.time.ticksPerDay);
+
+// ---- Town hall ----
+
+export function hallName(world: World, realm: Realm): string {
+  return world.config.growth.hall[realm.hall - 1]?.name ?? 'Village hut';
+}
+
+export function hallProblem(world: World, realm: Realm): string | null {
+  const next = world.config.growth.hall[realm.hall];
+  if (!next) return 'Your hall is as grand as it gets.';
+  const people = villagersOf(world, realm.id).length;
+  if (people < next.minPop) return `Needs ${next.minPop} people (you have ${people}).`;
+  const missing = Object.entries(next.cost).filter(([r, n]) => (realm.stock[r] ?? 0) < n);
+  if (missing.length) return `Needs ${missing.map(([r, n]) => `${n} ${world.config.resources[r]?.name.toLowerCase() ?? r}`).join(', ')}.`;
+  return null;
+}
+
+export function upgradeHall(world: World, realm: Realm): string | null {
+  const problem = hallProblem(world, realm);
+  if (problem) return problem;
+  const next = world.config.growth.hall[realm.hall]!;
+  for (const [r, n] of Object.entries(next.cost)) realm.stock[r] = (realm.stock[r] ?? 0) - n;
+  realm.hall += 1;
+  log(world, realm.id, 'unlock', `Your hut is now a ${next.name}! ${next.desc}`);
+  return null;
+}
+
+// ---- Building upgrades ----
+
+export function upgradeCost(world: World, b: Building): Record<string, number> {
+  const def = world.config.buildings[b.type];
+  const mult = world.config.growth.upgrade.costMult[b.level] ?? 0;
+  const out: Record<string, number> = {};
+  for (const [r, n] of Object.entries(def?.cost ?? {})) out[r] = Math.ceil(n * mult);
+  return out;
+}
+
+export function upgradeProblem(world: World, realm: Realm, b: Building | undefined): string | null {
+  if (!b || b.realmId !== realm.id) return 'No such building.';
+  const def = world.config.buildings[b.type];
+  if (!def || !def.output || !def.workers) return 'Only workplaces can be upgraded.';
+  if (!b.built) return 'Finish building it first.';
+  if (b.level >= world.config.growth.upgrade.maxLevel) return 'Already at the highest level.';
+  if (realm.hall < b.level + 1) return `Needs a ${world.config.growth.hall[b.level]?.name ?? 'bigger hall'} first (upgrade your hall).`;
+  const missing = Object.entries(upgradeCost(world, b)).filter(([r, n]) => (realm.stock[r] ?? 0) < n);
+  if (missing.length) return `Needs ${missing.map(([r, n]) => `${n} ${world.config.resources[r]?.name.toLowerCase() ?? r}`).join(', ')}.`;
+  return null;
+}
+
+export function upgradeBuilding(world: World, realm: Realm, b: Building | undefined): string | null {
+  const problem = upgradeProblem(world, realm, b);
+  if (problem || !b) return problem;
+  for (const [r, n] of Object.entries(upgradeCost(world, b))) realm.stock[r] = (realm.stock[r] ?? 0) - n;
+  b.level += 1;
+  const def = world.config.buildings[b.type]!;
+  log(world, realm.id, 'built', `${def.name} upgraded to level ${b.level}: it works ${Math.round((b.level - 1) * world.config.growth.upgrade.outputPerLevel * 100)}% faster.`, { x: b.x, y: b.y, buildingId: b.id });
+  return null;
+}
+
+// ---- Research ----
+
+export function studyProblem(world: World, realm: Realm, id: string): string | null {
+  const r = world.config.growth.research[id];
+  if (!r) return 'Unknown study.';
+  if (realm.research.done.includes(id)) return 'Already learned.';
+  if (realm.hall < r.hall) return `Needs a ${world.config.growth.hall[r.hall - 1]?.name ?? 'bigger hall'}.`;
+  const missing = r.requires.filter((x) => !realm.research.done.includes(x));
+  if (missing.length) return `First learn ${missing.map((x) => world.config.growth.research[x]?.name ?? x).join(', ')}.`;
+  return null;
+}
+
+export function setStudy(world: World, realm: Realm, id: string): string | null {
+  const problem = studyProblem(world, realm, id);
+  if (problem) return problem;
+  if (realm.research.current !== id) realm.research.progress = 0;
+  realm.research.current = id;
+  return null;
+}
+
+// ---- Magic ----
+
+export function castProblem(world: World, realm: Realm, id: string): string | null {
+  const s = world.config.growth.spells[id];
+  if (!s) return 'Unknown spell.';
+  if (!buildingsOf(world, realm.id).some((b) => b.built && b.type === 'shrine')) return 'Build a Shrine first.';
+  if ((realm.spells[id] ?? -1) >= day(world)) return 'Already in effect.';
+  if ((realm.stock.mana ?? 0) < s.mana) return `Needs ${s.mana} mana (you have ${Math.floor(realm.stock.mana ?? 0)}).`;
+  if (s.smite && !world.dens.some((d) => d.discoveredBy.includes(realm.id) && day(world) >= d.quietUntil)) return 'You know of no active den.';
+  return null;
+}
+
+export function cast(world: World, realm: Realm, id: string): string | null {
+  const problem = castProblem(world, realm, id);
+  if (problem) return problem;
+  const s = world.config.growth.spells[id]!;
+  realm.stock.mana = (realm.stock.mana ?? 0) - s.mana;
+  if (s.days > 0) realm.spells[id] = day(world) + s.days;
+  if (s.heal) for (const v of villagersOf(world, realm.id)) v.sick = 0;
+  if (s.smite) {
+    const hut = buildingsOf(world, realm.id).find((b) => b.type === 'hut') ?? { x: 0, y: 0 };
+    const den = world.dens
+      .filter((d) => d.discoveredBy.includes(realm.id) && day(world) >= d.quietUntil)
+      .sort((a, b) => Math.hypot(a.x - hut.x, a.y - hut.y) - Math.hypot(b.x - hut.x, b.y - hut.y))[0];
+    if (den) den.threat *= 1 - s.smite;
+  }
+  log(world, realm.id, 'knowledge', `${s.name}: ${s.desc}`);
+  return null;
+}
+
+function activeSpells(world: World, realm: Realm): string[] {
+  const today = day(world);
+  return Object.entries(realm.spells ?? {})
+    .filter(([, until]) => until >= today)
+    .map(([id]) => id);
+}
+
+// ---- Effects used by the rest of the sim ----
+
+/** Work speed from the building's level, the village's research and spells in effect. */
+export function growthMultiplier(world: World, realm: Realm, job: string, building: Building | undefined, resource?: string): number {
+  const g = world.config.growth;
+  let m = 1 + ((building?.level ?? 1) - 1) * g.upgrade.outputPerLevel;
+  let extra = 0;
+  let mana = 0;
+  for (const id of realm.research?.done ?? []) {
+    const fx = g.research[id]?.effects;
+    extra += fx?.jobOutput?.[job] ?? 0;
+    mana += fx?.mana ?? 0;
+  }
+  for (const id of activeSpells(world, realm)) extra += g.spells[id]?.jobOutput?.[job] ?? 0;
+  m *= 1 + extra;
+  if (resource === 'mana') m *= (g.manaByPower[realm.magic?.power ?? 1] ?? 1) * (1 + mana);
+  return m;
+}
+
+export function growthDefence(world: World, realm: Realm): number {
+  return activeSpells(world, realm).reduce((s, id) => s + (world.config.growth.spells[id]?.defence ?? 0), 0);
+}
+
+export function growthStorage(world: World, realm: Realm): number {
+  const g = world.config.growth;
+  let extra = g.hall[(realm.hall ?? 1) - 1]?.storage ?? 0;
+  for (const id of realm.research?.done ?? []) extra += g.research[id]?.effects.storage ?? 0;
+  return extra;
+}
+
+export function taxMultiplier(world: World, realm: Realm): number {
+  return 1 + (realm.research?.done ?? []).reduce((s, id) => s + (world.config.growth.research[id]?.effects.tax ?? 0), 0);
+}
+
+/** End of day: study points become progress, mana is capped. */
+export function growthEndOfDay(world: World, realm: Realm): void {
+  const g = world.config.growth;
+  const lore = realm.stock.lore ?? 0;
+  realm.stock.lore = 0;
+  const cur = realm.research.current;
+  if (cur && g.research[cur]) {
+    realm.research.progress += lore;
+    if (realm.research.progress >= g.research[cur]!.cost) {
+      realm.research.done.push(cur);
+      realm.research.current = null;
+      realm.research.progress = 0;
+      log(world, realm.id, 'knowledge', `Your scholars finished ${g.research[cur]!.name}: ${g.research[cur]!.desc} Choose the next study in the Town tab.`);
+    }
+  }
+  realm.stock.mana = Math.min(g.manaCap, realm.stock.mana ?? 0);
+}

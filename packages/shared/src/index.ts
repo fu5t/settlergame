@@ -57,6 +57,8 @@ export interface Building {
   blocked: { status: 'noInput' | 'outputFull'; reason: string } | null;
   /** Damaged by a raid, fire or storm: it works again once builders repair it (built is false meanwhile). */
   damaged: string | null;
+  /** Upgrade level, 1 to 3: each level above 1 makes it work faster. */
+  level: number;
 }
 
 /**
@@ -158,6 +160,14 @@ export interface Realm extends RealmExtensions {
   squads: Squad[];
   /** Buildings this realm can build (unlocked), for "New: ..." log lines. */
   unlocked: string[];
+  /** Town hall level (1 = the first hut): higher levels unlock buildings, upgrades and more storage. */
+  hall: number;
+  /** The village's own learning: finished studies, the one in progress and its points. */
+  research: { done: string[]; current: string | null; progress: number };
+  /** Spells in effect: spell id -> day it ends. */
+  spells: Record<string, number>;
+  /** The magic of the land the village stands on (from the world map): strongest school and how strong (0-3). */
+  magic: { school: string; power: number };
   /** Units of goods produced so far (all kinds), for stats. */
   produced: number;
   /** Game days in a row the realm ended with no food. */
@@ -411,6 +421,17 @@ export interface ChooseEventCommand {
   option: number;
 }
 
+export interface GrowthCommand {
+  type: 'Growth';
+  actor: string;
+  realmId: number;
+  /** Upgrade the town hall, upgrade a building, choose what to study, or cast a spell. */
+  action: 'hall' | 'upgrade' | 'study' | 'cast';
+  buildingId?: number;
+  id?: string;
+  denId?: number;
+}
+
 export interface ClearDenCommand {
   type: 'ClearDen';
   actor: string;
@@ -418,7 +439,7 @@ export interface ClearDenCommand {
   denId: number;
 }
 
-export type Command = PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
+export type Command = GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -432,7 +453,8 @@ export type ClientCommand =
   | Omit<TradeCommand, 'actor'>
   | Omit<SetPolicyCommand, 'actor'>
   | Omit<ChooseEventCommand, 'actor'>
-  | Omit<ClearDenCommand, 'actor'>;
+  | Omit<ClearDenCommand, 'actor'>
+  | Omit<GrowthCommand, 'actor'>;
 
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string; people?: string; sub?: string }

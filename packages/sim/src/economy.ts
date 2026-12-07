@@ -5,7 +5,8 @@ import type { Realm, Villager } from '@game/shared';
 import { edibleIds, resourceIds, type SeasonCurve, type StorageClass } from './config';
 import { log } from './log';
 import { random } from './rng';
-import { buildingsOf, villagersOf, type World } from './world';
+import { buildingsOf, getRealm, villagersOf, type World } from './world';
+import { growthStorage } from './growth';
 
 // ---- Calendar ----
 
@@ -35,7 +36,8 @@ export function seasonMultiplier(world: World, curve: SeasonCurve): number {
 export function storageCap(world: World, realmId: number, resource: string): number {
   const cls: StorageClass = world.config.resources[resource]?.storage ?? 'goods';
   if (cls === 'none') return Infinity;
-  let cap = world.config.storage.base[cls];
+  const realm = getRealm(world, realmId);
+  let cap = world.config.storage.base[cls] + (realm ? growthStorage(world, realm) : 0);
   for (const b of buildingsOf(world, realmId)) if (b.built) cap += world.config.buildings[b.type]?.storage[cls] ?? 0;
   return cap;
 }

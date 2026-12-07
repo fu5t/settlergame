@@ -3,11 +3,12 @@
 import type { Headcounts, LogEntry } from '@game/shared';
 import type { GameConfig } from '@game/sim';
 
-export const TABS = ['build', 'people', 'security', 'economy', 'events', 'log'] as const;
+export const TABS = ['build', 'people', 'town', 'security', 'economy', 'events', 'log'] as const;
 export type Tab = (typeof TABS)[number];
 export const TAB_INFO: Record<Tab, { label: string; icon: string; key: string; help: string }> = {
   build: { label: 'Build', icon: '⚒', key: 'b', help: 'Place buildings (B)' },
   people: { label: 'People', icon: '☺', key: 'p', help: 'Who does which job, plus tax, rations and work hours (P)' },
+  town: { label: 'Town', icon: '⌂', key: 't', help: 'Upgrade your town hall, research improvements and use magic (T)' },
   security: { label: 'Soldiers', icon: '⚔', key: 's', help: 'Raise soldiers, command squads, find and attack monster dens (S). Opens when you build a Watchtower.' },
   economy: { label: 'Economy', icon: '⚖', key: 'e', help: 'All goods, storage and the market (E)' },
   events: { label: 'Events', icon: '!', key: 'v', help: 'Decisions waiting for you (V)' },
@@ -46,6 +47,7 @@ export function tabForLog(e: LogEntry): Tab | null {
   if (e.type === 'unlock') return /Soldiers/.test(e.message) ? 'security' : /New job/.test(e.message) ? 'people' : 'build';
   if (e.type === 'raid' || e.type === 'den' || e.type === 'squad') return 'security';
   if (e.type === 'event') return 'events';
+  if (e.type === 'knowledge') return 'town';
   return null;
 }
 

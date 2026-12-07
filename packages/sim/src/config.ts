@@ -46,6 +46,8 @@ export interface BuildingDef {
   group: 'Food' | 'Materials' | 'Industry' | 'Civic' | 'Defence';
   /** Built buildings needed before this one can be built (any one of them unlocks it). Empty = available from the start. */
   requires: string[];
+  /** Town hall level needed to build it (1 = from the start). */
+  hall?: number;
   desc: string;
   cost: Record<string, number>;
   /** Villager-days of work to build. */
@@ -156,6 +158,44 @@ export interface DenKind {
   terrain: TerrainName | 'shore';
   /** Drops per point of raid or den strength. */
   drops: Record<string, number>;
+}
+
+export interface ResearchDef {
+  name: string;
+  desc: string;
+  /** Study points needed (Scholars at a School make about 1 a day each). */
+  cost: number;
+  hall: number;
+  requires: string[];
+  effects: { jobOutput?: Record<string, number>; tax?: number; mana?: number; storage?: number };
+}
+
+export interface SpellDef {
+  name: string;
+  desc: string;
+  mana: number;
+  /** How long it lasts (0 = at once). */
+  days: number;
+  /** Extra work from these jobs while it lasts. */
+  jobOutput?: Record<string, number>;
+  /** Extra defence against raids while it lasts. */
+  defence?: number;
+  /** Heals every sick villager. */
+  heal?: boolean;
+  /** Weakens a den (share of its threat). */
+  smite?: number;
+}
+
+export interface GrowthConfig {
+  /** Town hall levels: [0] is the starting hut. */
+  hall: { name: string; desc: string; cost: Record<string, number>; minPop: number; storage: number }[];
+  /** Building upgrades: cost multiplier per level (of the building's own cost) and extra output per level. */
+  upgrade: { maxLevel: number; costMult: number[]; outputPerLevel: number };
+  research: Record<string, ResearchDef>;
+  /** Mana from a Shrine is multiplied by the land's magic (power 0..3). */
+  manaByPower: number[];
+  manaCap: number;
+  spells: Record<string, SpellDef>;
 }
 
 export interface GameConfig {
@@ -336,6 +376,7 @@ export interface GameConfig {
     /** Threat level names by raid strength: below each number. */
     threatLevels: { name: string; below: number }[];
   };
+  growth: GrowthConfig;
   squads: {
     size: number;
     ticksPerTile: number;
@@ -437,6 +478,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     herbs: { name: 'Herbs', nourishment: 0, spoilPerDay: 0.01, storage: 'goods', basePrice: 2, color: '#6ab86a' },
     hide: { name: 'Hide', nourishment: 0, spoilPerDay: 0, storage: 'goods', basePrice: 4, color: '#a8784a' },
     bone: { name: 'Bone', nourishment: 0, spoilPerDay: 0, storage: 'goods', basePrice: 3, color: '#e8e0c8' },
+    lore: { name: 'Study', nourishment: 0, spoilPerDay: 0, storage: 'none', basePrice: 0, color: '#a0b8e0' },
+    mana: { name: 'Mana', nourishment: 0, spoilPerDay: 0, storage: 'none', basePrice: 0, color: '#9a6ae8' },
     essence: { name: 'Essence', nourishment: 0, spoilPerDay: 0, storage: 'goods', basePrice: 12, color: '#b070e0' },
     coin: { name: 'Coin', nourishment: 0, spoilPerDay: 0, storage: 'none', basePrice: 0, color: '#f0d060' },
   },
@@ -452,6 +495,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     smelting: { name: 'Smelting', group: 'Crafts', help: 'Smelter workers: ore and wood into metal.', gather: null },
     smithing: { name: 'Smithing', group: 'Crafts', help: 'Smithy workers: metal and wood into tools.', gather: null },
     herbs: { name: 'Herbs', group: 'Materials', help: 'Gather healing herbs in the forest (used by the Healer).', gather: { terrain: ['forest'], output: 'herbs', perDay: 0.6, season: 'forage' } },
+    scholar: { name: 'Scholars', group: 'Crafts', help: 'Study at a School: every day of study brings your village\'s own research closer (Town tab). Needs a School.', gather: null },
+    mystic: { name: 'Mystics', group: 'Other', help: 'Tend a Shrine and gather mana from the land\'s magic, for spells (Town tab). Stronger where the land\'s magic is strong. Needs a Shrine.', gather: null },
     healing: { name: 'Healing', group: 'Other', help: 'Staff a Healer, who treats the sick with herbs (or coin when there are none). Needs a Healer.', gather: null, duty: true },
     guard: { name: 'Soldiers', group: 'Other', help: 'Soldiers, in squads of 5 that you command in the Security tab. Squads on guard meet raiders; you can send them to clear dens.', gather: null, duty: true, soldier: true },
     build: { name: 'Builders', group: 'Other', help: 'Builders put up your construction sites (repairs first, then oldest first). With no sites they wait.', gather: null },
@@ -459,7 +504,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   workforce: {
     groups: {
       resources: { name: 'Resources', jobs: ['food', 'fishing', 'wood', 'stone', 'mining', 'herbs'], help: 'Farming, fishing, wood, stone, ore and herbs.', requires: [] },
-      crafting: { name: 'Crafting', jobs: ['milling', 'baking', 'sawing', 'smelting', 'smithing', 'healing'], help: 'Workshop jobs: mill, bakery, sawmill, smelter, smithy, healer.', requires: [] },
+      crafting: { name: 'Crafting', jobs: ['milling', 'baking', 'sawing', 'smelting', 'smithing', 'healing', 'scholar', 'mystic'], help: 'Workshop jobs: mill, bakery, sawmill, smelter, smithy, healer.', requires: [] },
       building: { name: 'Building', jobs: ['build'], help: 'Construction and repair.', requires: [] },
       security: { name: 'Security', jobs: ['guard'], help: 'Soldiers, organised in squads that you command.', requires: ['watchtower', 'barracks'] },
     },
@@ -494,6 +539,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     market: b({ name: 'Market', group: 'Civic', requires: ['sawmill'], desc: 'Buy and sell with travelling traders. Prices move with supply and demand.', cost: { wood: 20, planks: 15, stone: 10 }, buildDays: 3, upkeep: 1 }),
     healer: b({ name: 'Healer', group: 'Civic', requires: ['sawmill'], desc: 'With one Healing worker it treats up to 6 sick at a time: far fewer die, they recover faster, wounded soldiers heal faster.', cost: { wood: 15, planks: 5 }, buildDays: 2, workers: 1, job: 'healing', treats: 6 }),
     well: b({ name: 'Well', group: 'Civic', desc: 'Clean water: fires much less likely, a little less sickness.', cost: { stone: 10, wood: 5 }, buildDays: 1, fireRisk: 0.35, sicknessRisk: 0.85 }),
+    school: b({ name: 'School', group: 'Civic', hall: 2, desc: 'Scholars study here: your village researches its own improvements (Town tab).', cost: { wood: 30, planks: 10, stone: 20 }, buildDays: 3, workers: 2, job: 'scholar', output: { resource: 'lore', perDay: 1, season: null } }),
+    shrine: b({ name: 'Shrine', group: 'Civic', hall: 2, desc: 'Mystics gather mana from the land for spells (Town tab). Strong magic land gives much more.', cost: { stone: 25, wood: 15 }, buildDays: 2, workers: 2, job: 'mystic', output: { resource: 'mana', perDay: 1, season: null } }),
     watchtower: b({ name: 'Watchtower', group: 'Defence', desc: 'Defence +6 against raids near it and early warning (fewer caught outside). Unlocks soldiers.', cost: { wood: 20, stone: 5 }, buildDays: 2, defence: 6, earlyWarning: true }),
     barracks: b({ name: 'Barracks', group: 'Defence', requires: ['watchtower'], desc: 'Home post for your squads: they wait and heal here. Defence +3.', cost: { wood: 25, stone: 10 }, buildDays: 3, defence: 3 }),
   },
@@ -868,6 +915,38 @@ export const DEFAULT_CONFIG: GameConfig = {
       { name: 'High', below: 20 },
       { name: 'Severe', below: 1e9 },
     ],
+  },
+  growth: {
+    hall: [
+      { name: 'Village hut', desc: 'Where it all starts.', cost: {}, minPop: 0, storage: 0 },
+      { name: 'Village hall', desc: 'A proper hall for the moot. Unlocks the School, the Shrine and level 2 buildings. +60 storage.', cost: { wood: 60, stone: 40, coin: 40 }, minPop: 25, storage: 60 },
+      { name: 'Town hall', desc: 'Stone walls and a bell tower: a real town. Unlocks level 3 buildings and deeper studies. +120 storage.', cost: { planks: 50, stone: 90, coin: 120, tools: 5 }, minPop: 40, storage: 120 },
+      { name: 'Keep', desc: 'A stone keep: the seat of a lord. +200 storage, and the crown takes you seriously.', cost: { planks: 90, stone: 160, metal: 20, coin: 300 }, minPop: 60, storage: 200 },
+    ],
+    upgrade: { maxLevel: 3, costMult: [0, 1.5, 2.5], outputPerLevel: 0.4 },
+    research: {
+      rotation: { name: 'Crop rotation', desc: 'Rest a field every third year: farms give +20%.', cost: 20, hall: 2, requires: [], effects: { jobOutput: { food: 0.2 } } },
+      nets: { name: 'Better nets', desc: 'Fishing +25%.', cost: 15, hall: 2, requires: [], effects: { jobOutput: { fishing: 0.25 } } },
+      felling: { name: 'Felling saws', desc: 'Wood and sawmills +20%.', cost: 20, hall: 2, requires: [], effects: { jobOutput: { wood: 0.2, sawing: 0.2 } } },
+      ledgers: { name: 'Ledgers', desc: 'Written accounts: taxes bring in +25% coin.', cost: 25, hall: 2, requires: [], effects: { tax: 0.25 } },
+      masonry: { name: 'Masonry', desc: 'Quarries and mines +25%.', cost: 30, hall: 2, requires: ['felling'], effects: { jobOutput: { stone: 0.25, mining: 0.25 } } },
+      herblore: { name: 'Herb lore', desc: 'Herbs and healing +30%.', cost: 25, hall: 2, requires: [], effects: { jobOutput: { herbs: 0.3, healing: 0.3 } } },
+      mysteries: { name: 'Lesser mysteries', desc: 'Mystics understand the land: mana +30%.', cost: 25, hall: 2, requires: [], effects: { mana: 0.3 } },
+      cellars: { name: 'Cellars', desc: 'Dug cellars: +80 storage for everything.', cost: 35, hall: 2, requires: ['masonry'], effects: { storage: 80 } },
+      bellows: { name: 'Bellows', desc: 'Smelters and smithies +30%.', cost: 45, hall: 3, requires: ['masonry'], effects: { jobOutput: { smelting: 0.3, smithing: 0.3 } } },
+      ovens: { name: 'Brick ovens', desc: 'Mills and bakeries +30%.', cost: 40, hall: 3, requires: ['rotation'], effects: { jobOutput: { milling: 0.3, baking: 0.3 } } },
+      academy: { name: 'Village academy', desc: 'Scholars teach scholars: study +40%.', cost: 50, hall: 3, requires: ['ledgers'], effects: { jobOutput: { scholar: 0.4 } } },
+      greater: { name: 'Greater mysteries', desc: 'Mana +60%.', cost: 60, hall: 3, requires: ['mysteries'], effects: { mana: 0.6 } },
+    },
+    manaByPower: [0.5, 1, 1.6, 2.4],
+    manaCap: 150,
+    spells: {
+      bless: { name: 'Bless the fields', desc: 'Farms, fishing and herbs +40% for 15 days.', mana: 30, days: 15, jobOutput: { food: 0.4, fishing: 0.4, herbs: 0.4 } },
+      ward: { name: 'Ward the village', desc: 'A ring of old signs: +12 defence against raids for 20 days.', mana: 40, days: 20, defence: 12 },
+      mend: { name: 'Healing light', desc: 'Every sick villager is healed at once.', mana: 25, days: 0, heal: true },
+      smite: { name: 'Curse the den', desc: 'Halve the threat of the nearest monster den you know of.', mana: 50, days: 0, smite: 0.5 },
+      haste: { name: 'Quickening', desc: 'Builders and crafters +30% for 10 days.', mana: 35, days: 10, jobOutput: { build: 0.3, milling: 0.3, baking: 0.3, sawing: 0.3, smelting: 0.3, smithing: 0.3 } },
+    },
   },
   squads: {
     size: 5,

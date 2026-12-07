@@ -92,6 +92,12 @@ export class GameHost {
       c.village.pop = people.length;
       c.village.men = people.filter((v) => v.role === 'guard' && v.hp >= 0.3).length;
       c.village.wealth = Math.max(0, realm.stock.coin ?? 0);
+      // The village's magic comes from the land it stands on.
+      const prov = this.grand.provinces[c.village.province];
+      if (prov) {
+        const [school, power] = Object.entries(prov.magic ?? {}).sort((a, b) => b[1] - a[1])[0] ?? ['none', 0];
+        realm.magic = { school: (this.grand.config as GrandConfig).schools[school]?.name ?? 'none', power: Math.max(0, Math.min(3, power)) };
+      }
     }
   }
 

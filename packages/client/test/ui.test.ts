@@ -15,7 +15,7 @@ describe('side panel: only unlocked things are listed', () => {
     const listed = buildCategories(world.config, realm.unlocked).flatMap((c) => c.types);
     expect(listed).toEqual(expect.arrayContaining(['house', 'farm', 'fishinghut', 'woodcutter', 'quarry', 'storehouse', 'well', 'watchtower']));
     for (const t of ['mill', 'bakery', 'mine', 'smelter', 'smithy', 'barracks', 'sawmill', 'granary', 'market', 'healer', 'hut']) expect(listed).not.toContain(t);
-    expect(lockedCount(world.config, realm.unlocked)).toBe(10); // mine, mill, bakery, sawmill, smelter, smithy, granary, market, healer, barracks
+    expect(lockedCount(world.config, realm.unlocked)).toBe(12); // school, shrine, mine, mill, bakery, sawmill, smelter, smithy, granary, market, healer, barracks
     expect(openJobs(world.config, realm.unlocked).map((g) => g.group)).toEqual(['resources', 'building']);
   });
 

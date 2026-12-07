@@ -4,6 +4,7 @@ import { addStock, debtMultiplier, seasonMultiplier, storageCap } from './econom
 import { flagOutputMultiplier, unrestMultiplier, workHoursMultiplier } from './unrest';
 import { checkUnlocks } from './unlocks';
 import { workerMultiplier } from './workforce';
+import { growthMultiplier } from './growth';
 import { log } from './log';
 import { findPath } from './path';
 import { buildingName } from './status';
@@ -107,7 +108,8 @@ function work(world: World, v: Villager): void {
       v.state = 'idle';
       return;
     }
-    building.workDone += realmWorkMultiplier(world, v.realmId) * workerMultiplier(world, v);
+    const builderRealm = getRealm(world, v.realmId);
+    building.workDone += realmWorkMultiplier(world, v.realmId) * workerMultiplier(world, v) * (builderRealm ? growthMultiplier(world, builderRealm, 'build', undefined) : 1);
     if (building.workDone >= building.workNeeded) {
       building.workDone = building.workNeeded;
       building.built = true;
@@ -148,7 +150,7 @@ function work(world: World, v: Villager): void {
     for (const [r, n] of Object.entries(inputs)) realm.stock[r] = (realm.stock[r] ?? 0) - n * unit;
     v.batchPaid = true;
   }
-  let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId) * flagOutputMultiplier(world, realm, job.kind) * workerMultiplier(world, v);
+  let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId) * flagOutputMultiplier(world, realm, job.kind) * workerMultiplier(world, v) * growthMultiplier(world, realm, job.kind, building, res);
   if (v.tool > 0) {
     rate *= cfg.tools.bonus;
     v.tool -= 1;

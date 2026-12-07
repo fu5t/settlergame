@@ -9,6 +9,7 @@ import { discoverDens, monstersEndOfDay, updateMonsters } from './monsters';
 import { squadsEndOfDay, syncSquads, updateSquads } from './squads';
 import { sicknessEndOfDay } from './sickness';
 import { unrestEndOfDay } from './unrest';
+import { growthEndOfDay } from './growth';
 import { pickLeast, removePeople, workforceEndOfDay } from './workforce';
 import { updateStatuses } from './status';
 import { updateVillager } from './villager';
@@ -72,6 +73,7 @@ function endOfDay(world: World): void {
     workforceEndOfDay(world, realm);
     squadsEndOfDay(world, realm);
     unrestEndOfDay(world, realm, cold);
+    growthEndOfDay(world, realm);
     eventsEndOfDay(world, realm);
     peoplesEndOfDay(world, realm);
     // Births: while food is plentiful and there is free housing.

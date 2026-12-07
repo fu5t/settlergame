@@ -8,6 +8,7 @@ import { log } from './log';
 import { random } from './rng';
 import { housingOf, villagersOf, type World } from './world';
 import { pickLeast, removePeople } from './workforce';
+import { taxMultiplier } from './growth';
 
 const level = (arr: number[], i: number): number => arr[Math.max(0, Math.min(arr.length - 1, Math.round(i)))] ?? 0;
 
@@ -27,7 +28,7 @@ export function rationMultiplier(world: World, realm: Realm): number {
 
 /** Coin each villager pays per day under the current tax. */
 export function taxPerVillager(world: World, realm: Realm): number {
-  return level(world.config.policy.tax.coinPerVillager, realm.policy.tax);
+  return level(world.config.policy.tax.coinPerVillager, realm.policy.tax) * taxMultiplier(world, realm);
 }
 
 /** Work speed from the work hours slider. */

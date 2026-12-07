@@ -12,7 +12,7 @@ import { random } from './rng';
 export type World = WorldState<GameConfig>;
 
 /** Save format version. Bump it and add a step to migrateWorld whenever the world's shape changes. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export function createWorld(seed: number, config: GameConfig): World {
   const terrain = generateTerrain(seed, config);
@@ -70,6 +70,7 @@ export function addBuilding(world: World, realmId: number, type: BuildingType, x
     statusReason: '',
     blocked: null,
     damaged: null,
+    level: 1,
   };
   world.buildings.push(b);
   return b;
@@ -120,6 +121,10 @@ export function addRealm(world: World, player: NewRealm): Realm {
     founders: player.people && config.peoples.kinds[player.people] ? player.people : config.peoples.default,
     foundersSub: '',
     familiarity: 1,
+    hall: 1,
+    research: { done: [], current: null, progress: 0 },
+    spells: {},
+    magic: { school: '', power: 1 },
   };
   const race = config.peoples.kinds[realm.founders]!;
   realm.foundersSub = player.sub && race.subraces[player.sub] ? player.sub : Object.keys(race.subraces)[0]!;
@@ -206,6 +211,14 @@ export function serializeWorld(world: World): string {
 
 export function restoreWorld(json: string): World {
   return migrateWorld(JSON.parse(json) as World);
+}
+
+function fillMissing(into: Record<string, unknown>, from: Record<string, unknown>): void {
+  for (const [k, v] of Object.entries(from)) {
+    const have = into[k];
+    if (have === undefined) into[k] = v;
+    else if (have && v && typeof have === 'object' && typeof v === 'object' && !Array.isArray(have) && !Array.isArray(v)) fillMissing(have as Record<string, unknown>, v as Record<string, unknown>);
+  }
 }
 
 /** Bring an older save up to the current format, one version at a time. */
@@ -358,6 +371,21 @@ export function migrateWorld(world: World): World {
     world.config.peoples = fresh.peoples;
     for (const [id, ev] of Object.entries(fresh.events.list)) if (id.startsWith("migrants_")) world.config.events.list[id] ??= ev;
   }
+  if (world.version === 6) {
+    // Feedback round 2: town hall levels, building upgrades, village research and magic.
+    for (const b of world.buildings) (b as { level?: number }).level ??= 1;
+    for (const r of world.realms) {
+      const x = r as Partial<typeof r>;
+      x.hall ??= 1;
+      x.research ??= { done: [], current: null, progress: 0 };
+      x.spells ??= {};
+      x.magic ??= { school: '', power: 1 };
+    }
+    world.version = 7;
+  }
+  // The world keeps its own copy of the rules: anything added to the game since is filled in from today's defaults.
+  fillMissing(world.config as unknown as Record<string, unknown>, defaultConfig() as unknown as Record<string, unknown>);
+  for (const r of world.realms) r.stock = fullStock(world.config, r.stock);
   if (world.version !== SAVE_VERSION) {
     throw new Error(`Save version ${world.version} is not supported (expected ${SAVE_VERSION}).`);
   }

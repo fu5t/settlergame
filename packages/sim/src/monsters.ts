@@ -13,6 +13,7 @@ import { freeSquad, isFit, isSoldier, orderSquad, postOf, redirect, soldierPower
 import { buildingName } from './status';
 import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
 import { removePeople } from './workforce';
+import { growthDefence } from './growth';
 
 const TERRAIN = { grass: Terrain.Grass, forest: Terrain.Forest, rock: Terrain.Rock, water: Terrain.Water } as const;
 
@@ -103,6 +104,7 @@ export function defenceAt(world: World, realm: Realm, at: Tile): { total: number
     if (def.defence > 0 && distance(b, at) <= cfg.squads.guardRadius) buildings += def.defence;
   }
   const power = soldiers.reduce((s, v) => s + soldierPower(world, v), 0);
+  buildings += growthDefence(world, realm);
   return { total: Math.round((power + buildings) * 10) / 10, guards: soldiers.length, buildings, warned, soldiers };
 }
 

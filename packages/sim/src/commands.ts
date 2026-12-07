@@ -9,6 +9,8 @@ import { orderSquad } from './squads';
 import { validPolicy } from './unrest';
 import { isUnlocked } from './unlocks';
 import { setWorkforce } from './workforce';
+import { cast, setStudy, upgradeBuilding, upgradeHall } from './growth';
+import { checkUnlocks } from './unlocks';
 import { addBuilding, getRealm, hutOf, type World } from './world';
 
 /** A player's display name for "ordered by" lines (realm owners are named after their realm). */
@@ -52,6 +54,16 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'ChooseEvent': {
       const error = chooseEvent(world, realm, command.uid, command.option);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'Growth': {
+      let error: string | null = 'Unknown action.';
+      if (command.action === 'hall') {
+        error = upgradeHall(world, realm);
+        if (!error) checkUnlocks(world, realm);
+      } else if (command.action === 'upgrade') error = upgradeBuilding(world, realm, world.buildings.find((b) => b.id === command.buildingId));
+      else if (command.action === 'study') error = setStudy(world, realm, command.id ?? '');
+      else if (command.action === 'cast') error = cast(world, realm, command.id ?? '');
       return error ? fail(error) : { ok: true };
     }
     case 'ClearDen': {
