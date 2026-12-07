@@ -1,5 +1,6 @@
 // Drawing the world on a canvas with placeholder pixel art.
 import { Terrain, type Building, type Den, type Hamlet, type Fight, type Monster, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
+import { drawBuildingArt } from './sprites';
 
 export const TILE = 16;
 /** Realm colours. No red: red is kept for danger only (monsters, dens, raids). */
@@ -222,194 +223,8 @@ export function tintTerrain(base: HTMLCanvasElement, season: 'autumn' | 'winter'
   return c;
 }
 
-/** The town hall as it grows: a timber hall, a stone town hall with a bell tower, a keep. Bigger than one tile. */
-function drawHall(ctx: CanvasRenderingContext2D, ox: number, oy: number, level: number, color: string) {
-  const stone = level >= 3;
-  const wall = stone ? '#a8a294' : '#c9a878';
-  const wallDark = stone ? '#7e786c' : '#a08458';
-  const roof = level >= 4 ? '#4a4e5a' : stone ? '#6a3a2a' : '#8a5a2a';
-  if (level >= 4) {
-    // Keep: a square stone tower with battlements and two side walls.
-    px(ctx, ox - 6, oy + 6, 28, 10, wallDark);
-    for (let i = 0; i < 7; i++) px(ctx, ox - 6 + i * 4, oy + 4, 2, 2, wallDark);
-    px(ctx, ox + 1, oy - 8, 14, 24, wall);
-    for (let i = 0; i < 4; i++) px(ctx, ox + 1 + i * 4, oy - 10, 2, 2, wall);
-    px(ctx, ox + 6, oy + 9, 4, 7, '#2a1a10');
-    px(ctx, ox + 4, oy - 3, 2, 3, '#1a1a22');
-    px(ctx, ox + 10, oy - 3, 2, 3, '#1a1a22');
-    px(ctx, ox + 14, oy - 8, 1, 24, wallDark);
-    px(ctx, ox + 7, oy - 18, 1, 8, '#2a2a2a');
-    px(ctx, ox + 8, oy - 18, 6, 4, color);
-    return;
-  }
-  // Hall body, wider than a tile.
-  px(ctx, ox - 4, oy + 5, 24, 11, wall);
-  px(ctx, ox - 4, oy + 14, 24, 2, wallDark);
-  for (let i = 0; i < 5; i++) px(ctx, ox - 2 + i * 5, oy + 8, 2, 3, '#2a2018');
-  px(ctx, ox + 6, oy + 10, 4, 6, '#4a2f1a');
-  // Roof.
-  px(ctx, ox - 6, oy + 3, 28, 3, roof);
-  px(ctx, ox - 4, oy + 1, 24, 2, roof);
-  px(ctx, ox - 2, oy - 1, 20, 2, roof);
-  px(ctx, ox - 6, oy + 3, 28, 1, 'rgba(255,255,255,0.15)');
-  if (stone) {
-    // Bell tower.
-    px(ctx, ox + 5, oy - 10, 6, 10, wall);
-    px(ctx, ox + 7, oy - 7, 2, 3, '#2a2018');
-    px(ctx, ox + 4, oy - 13, 8, 3, roof);
-    px(ctx, ox + 7, oy - 16, 2, 3, roof);
-  }
-  px(ctx, ox + 18, oy - 6, 1, 9, '#2a2a2a');
-  px(ctx, ox + 19, oy - 6, 5, 3, color);
-}
-
 function drawBuildingSprite(ctx: CanvasRenderingContext2D, b: Building, ox: number, oy: number, color: string, hall = 1) {
-  if (b.type === 'hut' && hall >= 2) return drawHall(ctx, ox, oy, hall, color);
-  switch (b.type) {
-    default:
-      px(ctx, ox + 2, oy + 2, 12, 12, '#8a7a6a');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'hut':
-    case 'house': {
-      const roof = b.type === 'hut' ? '#8a5a2a' : '#a8432f';
-      px(ctx, ox + 3, oy + 8, 10, 7, '#c9a878');
-      px(ctx, ox + 7, oy + 11, 3, 4, '#4a2f1a');
-      px(ctx, ox + 2, oy + 6, 12, 2, roof);
-      px(ctx, ox + 3, oy + 4, 10, 2, roof);
-      px(ctx, ox + 5, oy + 2, 6, 2, roof);
-      px(ctx, ox + 7, oy + 1, 2, 1, roof);
-      // Realm flag
-      px(ctx, ox + 12, oy, 1, 5, '#2a2a2a');
-      px(ctx, ox + 13, oy, 3, 2, color);
-      break;
-    }
-    case 'farm':
-      px(ctx, ox + 1, oy + 1, 14, 14, '#7a5a32');
-      for (let r = 0; r < 4; r++) px(ctx, ox + 2, oy + 2 + r * 3 + 1, 12, 2, r % 2 ? '#d8c04a' : '#9ab84a');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'woodcutter':
-      px(ctx, ox + 2, oy + 4, 7, 6, '#8a6a42');
-      px(ctx, ox + 1, oy + 2, 9, 2, '#5a3a22');
-      for (let i = 0; i < 3; i++) px(ctx, ox + 9, oy + 9 + i * 2, 6, 2, i % 2 ? '#a87a4a' : '#7a5230');
-      px(ctx, ox + 9, oy + 9, 1, 6, '#d8b080');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'fishinghut':
-      px(ctx, ox + 2, oy + 5, 9, 7, '#8a6a42');
-      px(ctx, ox + 1, oy + 3, 11, 2, '#5a3a22');
-      px(ctx, ox + 11, oy + 9, 4, 1, '#c8b080');
-      px(ctx, ox + 14, oy + 10, 1, 4, '#c8b080');
-      px(ctx, ox + 4, oy + 12, 5, 2, '#7ab8d8');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'mine':
-      px(ctx, ox + 1, oy + 4, 14, 11, '#6e6a62');
-      px(ctx, ox + 5, oy + 7, 6, 8, '#1a1612');
-      px(ctx, ox + 4, oy + 6, 8, 1, '#8a6a42');
-      px(ctx, ox + 4, oy + 6, 1, 9, '#8a6a42');
-      px(ctx, ox + 11, oy + 6, 1, 9, '#8a6a42');
-      px(ctx, ox + 12, oy + 12, 3, 2, '#8a6a5a');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'mill':
-      px(ctx, ox + 4, oy + 6, 8, 9, '#d8c8a8');
-      px(ctx, ox + 3, oy + 4, 10, 2, '#8a5a2a');
-      px(ctx, ox + 7, oy + 0, 2, 9, '#5a3a22');
-      px(ctx, ox + 2, oy + 4, 12, 1, '#5a3a22');
-      px(ctx, ox + 7, oy + 11, 2, 4, '#4a2f1a');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'bakery':
-      px(ctx, ox + 2, oy + 6, 12, 9, '#c9a878');
-      px(ctx, ox + 1, oy + 4, 14, 2, '#a8432f');
-      px(ctx, ox + 11, oy + 1, 2, 4, '#6e6a62');
-      px(ctx, ox + 5, oy + 9, 6, 4, '#2a1a10');
-      px(ctx, ox + 6, oy + 10, 4, 2, '#e08a30');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'sawmill':
-      px(ctx, ox + 1, oy + 5, 10, 8, '#8a6a42');
-      px(ctx, ox + 0, oy + 3, 12, 2, '#5a3a22');
-      for (let i = 0; i < 3; i++) px(ctx, ox + 11, oy + 7 + i * 3, 5, 2, '#d8a868');
-      px(ctx, ox + 4, oy + 8, 4, 4, '#c9cbcf');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'smelter':
-      px(ctx, ox + 3, oy + 5, 10, 10, '#6e6a62');
-      px(ctx, ox + 5, oy + 1, 4, 4, '#55524b');
-      px(ctx, ox + 6, oy + 9, 4, 4, '#e0602a');
-      px(ctx, ox + 7, oy + 10, 2, 2, '#f0c040');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'smithy':
-      px(ctx, ox + 2, oy + 5, 12, 10, '#7a6a5a');
-      px(ctx, ox + 1, oy + 3, 14, 2, '#3d3b36');
-      px(ctx, ox + 5, oy + 10, 6, 2, '#b8c8d8');
-      px(ctx, ox + 7, oy + 12, 2, 3, '#3d3b36');
-      px(ctx, ox + 12, oy + 1, 2, 3, '#55524b');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'storehouse':
-      px(ctx, ox + 1, oy + 5, 14, 10, '#9a7a4a');
-      px(ctx, ox + 0, oy + 3, 16, 2, '#6a4a2a');
-      px(ctx, ox + 5, oy + 9, 6, 6, '#4a2f1a');
-      px(ctx, ox + 5, oy + 11, 6, 1, '#9a7a4a');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'granary':
-      px(ctx, ox + 3, oy + 4, 10, 11, '#d8c088');
-      px(ctx, ox + 4, oy + 1, 8, 3, '#8a5a2a');
-      px(ctx, ox + 3, oy + 8, 10, 1, '#b89858');
-      px(ctx, ox + 3, oy + 12, 10, 1, '#b89858');
-      px(ctx, ox + 7, oy + 12, 2, 3, '#4a2f1a');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'market':
-      px(ctx, ox + 1, oy + 4, 14, 3, '#c04040');
-      for (let i = 0; i < 4; i++) px(ctx, ox + 1 + i * 4, oy + 4, 2, 3, '#f0e8d0');
-      px(ctx, ox + 2, oy + 7, 1, 8, '#5a3a22');
-      px(ctx, ox + 13, oy + 7, 1, 8, '#5a3a22');
-      px(ctx, ox + 3, oy + 10, 10, 2, '#8a6a42');
-      px(ctx, ox + 4, oy + 9, 2, 1, '#e8c547');
-      px(ctx, ox + 8, oy + 9, 2, 1, '#c0406a');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'healer':
-      px(ctx, ox + 3, oy + 7, 10, 8, '#d8d0b8');
-      px(ctx, ox + 2, oy + 5, 12, 2, '#5a7a4a');
-      px(ctx, ox + 4, oy + 3, 8, 2, '#5a7a4a');
-      px(ctx, ox + 7, oy + 9, 2, 5, '#c04040');
-      px(ctx, ox + 5, oy + 11, 6, 2, '#c04040');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'well':
-      px(ctx, ox + 4, oy + 8, 8, 6, '#8a857b');
-      px(ctx, ox + 5, oy + 9, 6, 3, '#2a4a6a');
-      px(ctx, ox + 4, oy + 3, 1, 5, '#5a3a22');
-      px(ctx, ox + 11, oy + 3, 1, 5, '#5a3a22');
-      px(ctx, ox + 3, oy + 2, 10, 2, '#8a5a2a');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-    case 'watchtower':
-      px(ctx, ox + 5, oy + 5, 6, 10, '#7a5a3a');
-      px(ctx, ox + 6, oy + 7, 1, 8, '#5a3a22');
-      px(ctx, ox + 9, oy + 7, 1, 8, '#5a3a22');
-      px(ctx, ox + 3, oy + 2, 10, 3, '#9a7a52');
-      px(ctx, ox + 4, oy + 1, 2, 1, '#9a7a52');
-      px(ctx, ox + 10, oy + 1, 2, 1, '#9a7a52');
-      px(ctx, ox + 12, oy, 1, 4, '#2a2a2a');
-      px(ctx, ox + 13, oy, 3, 2, color);
-      break;
-    case 'quarry':
-      px(ctx, ox + 1, oy + 3, 14, 11, '#55524b');
-      px(ctx, ox + 3, oy + 5, 10, 7, '#3d3b36');
-      px(ctx, ox + 4, oy + 7, 4, 3, '#a59f93');
-      px(ctx, ox + 9, oy + 8, 3, 2, '#8a857b');
-      px(ctx, ox + 1, oy + 1, 3, 2, color);
-      break;
-  }
+  drawBuildingArt(ctx, b.type, ox, oy, color, hall);
 }
 
 export interface Camera {
@@ -490,7 +305,9 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   const halls = new Map(snap.realms.map((r) => [r.id, r.hall ?? 1]));
-  for (const b of snap.buildings) {
+  // Draw from the top of the map down so taller sprites overlap correctly.
+  const ordered = [...snap.buildings].sort((p, q) => p.y - q.y || p.x - q.x);
+  for (const b of ordered) {
     const ox = b.x * TILE;
     const oy = b.y * TILE;
     const color = colorOf(b.realmId);
