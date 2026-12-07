@@ -157,6 +157,17 @@ export class GrandView {
     this.renderTabs();
   }
 
+  /** Your rank, the next one and the whole ladder in plain words (for the village bar). */
+  rankInfo(): { name: string; next: string; ladder: string } | null {
+    const me = this.me();
+    if (!me || !this.cfg) return null;
+    const ranks = Object.entries(this.cfg.ranks).sort((a, b) => a[1].tier - b[1].tier);
+    const tier = this.cfg.ranks[me.rank]?.tier ?? 0;
+    const next = ranks.find(([, r]) => r.tier === tier + 1)?.[1];
+    const ladder = ranks.map(([id, r]) => `${id === me.rank ? '▶ ' : '   '}${r.name}: ${r.desc}${r.tier > 0 && id !== 'ruler' ? ` (needs prestige ${r.prestige}, favour ${r.favour})` : ''}`).join('\n');
+    return { name: this.cfg.ranks[me.rank]?.name ?? me.rank, next: next ? `${next.name}: prestige ${Math.floor(me.prestige)}/${next.prestige}, favour ${Math.floor(me.favour)}/${next.favour}` : '', ladder };
+  }
+
   me(): Character | undefined {
     return this.world?.characters.find((c) => c.player === this.playerId && c.alive);
   }

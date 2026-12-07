@@ -28,7 +28,9 @@
       #hud .stat { display: flex; gap: 4px; align-items: center; padding: 2px 4px; border: 1px solid transparent; }
       #hud .stat:hover { border-color: var(--line); }
       #hud .stat b { font-size: 14px; }
-      #warn { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+      #warn { position: fixed; top: 46px; left: 40%; transform: translateX(-50%); z-index: 20; background: rgba(20, 22, 27, 0.92); border: 1px solid var(--bad); padding: 4px 12px; font-size: 13px; font-weight: bold; }
+      #warn:empty { display: none; }
+      body.grand #warn { display: none; }
       #hud .swatch { width: 10px; height: 10px; display: inline-block; }
       #hud .spacer { flex: 1; }
       #speed button { min-width: 34px; padding: 3px 6px; }
@@ -247,6 +249,7 @@
     <div id="app">
       <div id="hud">
         <span class="title" id="realm-name">-</span>
+        <button id="rank" class="small" title="">Village elder</button>
         <span class="stat" id="calendar" title="">Day <b id="day">1</b> <span id="season" class="muted"></span></span>
         <span class="stat" id="popstat" title=""><span class="swatch" style="background: #e7e3d8"></span>People <b id="pop">0</b><span class="muted" id="housing"></span></span>
         <span class="stat" id="foodstat" title=""><span class="swatch" style="background: #e8c547"></span>Food <b id="fooddays">0</b><span class="muted small">days</span></span>
@@ -255,7 +258,7 @@
         <span class="stat" id="coinstat" title=""><span class="swatch" style="background: #f0d060"></span>Coin <b id="coin">0</b><span class="delta" id="coin-delta"></span></span>
         <span class="stat" id="unreststat" title=""><span class="swatch" style="background: #e06a5a"></span>Unrest <b id="unrest">0</b><span class="delta" id="unrest-delta"></span></span>
         <button id="more-goods" class="small" title="All goods, storage and prices (Economy tab, E)">All goods ▸</button>
-        <span class="stat small" id="warn"></span>
+        <span class="stat small" id="warn" style="cursor: pointer"></span>
         <span class="spacer"></span>
         <button id="to-map" title="The world map: the realm your village belongs to, and your climb to power (M)">World map (M)</button>
         <span class="stat" id="speed"><span class="muted">Speed</span> <span id="speed-label">1x</span></span>

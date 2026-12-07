@@ -371,8 +371,18 @@ function updateHud() {
   const striking = people.filter((v) => v.striking).length;
   const raiding = snap.monsters.some((m) => m.realmId === realm.id);
   const warn = raiding ? 'Raid! Monsters in your land' : striking > 0 ? `Strike! ${striking} refuse to work` : realm.daysWithoutFood > 0 ? 'Starving!' : days < 2 ? 'Food running low' : (realm.stock.coin ?? 0) < 0 ? 'In debt: work is slower' : people.length >= housing && days > 4 ? 'Housing full: build a House to grow' : '';
-  $('warn').textContent = warn;
-  $('warn').style.color = raiding || striking > 0 || realm.daysWithoutFood > 0 || days < 2 || (realm.stock.coin ?? 0) < 0 ? 'var(--bad)' : 'var(--muted)';
+  // People problems come right after emergencies: idle hands and workers with nowhere to work are easy to miss.
+  const probs = workforceProblems(world, realm);
+  const peopleWarn = probs.idle ? `${probs.idle} idle: give them jobs (People)` : probs.stuckTotal ? `${probs.stuckTotal} workers have nowhere to work (People)` : '';
+  const urgent = raiding || striking > 0 || realm.daysWithoutFood > 0 || days < 2;
+  $('warn').textContent = urgent ? warn : peopleWarn || warn;
+  $('warn').dataset.go = !urgent && peopleWarn ? 'people' : '';
+  $('warn').style.color = urgent || peopleWarn || (realm.stock.coin ?? 0) < 0 ? 'var(--bad)' : 'var(--muted)';
+  const ri = grandView.rankInfo();
+  if (ri) {
+    $('rank').textContent = ri.name;
+    $('rank').title = `Your rank in the realm (click to open the world map).${ri.next ? ` Next: ${ri.next}.` : ''}\n\n${ri.ladder}`;
+  }
 
   updateSpeedButtons();
   renderTabs(realm);
@@ -608,15 +618,17 @@ function renderPeople(world: World, realm: Realm) {
         .map((j) => {
           const n = jobs[j] ?? 0;
           const atWork = people.filter((v) => v.role === j && v.job === j).length;
+          const stuckHere = workforceProblems(world, realm).stuck[j] ?? 0;
           const name = c.jobs[j]?.name ?? j;
-          return `<div class="job" title="${escapeHtml(c.jobs[j]?.help ?? '')}"><span>${name} <span class="muted small">${j === 'guard' ? '' : `${atWork} at work`}</span></span><button class="step" data-step="-1" data-g="${group}" data-j="${j}" title="${escapeHtml(minusTitle(name, group))}">−</button><span class="n">${n}</span><button class="step" data-step="1" data-g="${group}" data-j="${j}" title="${escapeHtml(plusTitle(j, group))}">+</button></div>`;
+          return `<div class="job" title="${escapeHtml(c.jobs[j]?.help ?? '')}"><span>${name} <span class="muted small">${j === 'guard' ? '' : `${atWork} at work`}</span>${stuckHere ? ` <span class="bad small" title="These people have the job but no free workplace: build one, or move them.">${stuckHere} with nowhere to work</span>` : ''}</span><button class="step" data-step="-1" data-g="${group}" data-j="${j}" title="${escapeHtml(minusTitle(name, group))}">−</button><span class="n">${n}</span><button class="step" data-step="1" data-g="${group}" data-j="${j}" title="${escapeHtml(plusTitle(j, group))}">+</button></div>`;
         })
         .join('');
       const lockText = lock > 0 ? `<span class="lock" title="Changed recently: moving people out of ${def.name} costs extra for ${lock} more days.">🔒 ${lock}d</span>` : '<span title="Not locked: moves cost the normal amount.">unlocked</span>';
+      const speed = Math.round((avg / 100) * c.workforce.proficiencyBonus * 100);
       return (
         `<div class="grp${openGroups.has(group) ? ' open' : ''}">` +
         `<div class="row"><span class="name">${def.name} <button class="toggle" data-toggle="${group}" title="Show the jobs in this group">${openGroups.has(group) ? '▾' : '▸'}</button></span><button class="step" data-step="-1" data-g="${group}" title="${escapeHtml(minusTitle(def.name, group))}">−</button><span class="n">${total(group)}</span><button class="step" data-step="1" data-g="${group}" title="${escapeHtml(plusTitle(undefined, group))}">+</button></div>` +
-        `<div class="meta"><span title="Average skill in this group (0 to 100; at 100 they work 25% faster). Grows by 1 every 3 days.">skill ${avg}</span>${training ? `<span title="People still retraining after a move: they work slower for a while.">${training} retraining</span>` : ''}${lockText}</div>` +
+        `<div class="meta"><span title="Average skill in this group (0 to 100; at 100 they work 25% faster). Grows by 1 every 3 days of work.">skill ${avg}/100 <span class="${speed ? 'up' : 'muted'}">(+${speed}% speed)</span></span>${training ? `<span title="People still retraining after a move: they work slower for a while.">${training} retraining</span>` : ''}${lockText}</div>` +
         `<div class="jobs">${jobRows}</div></div>`
       );
     })
@@ -635,14 +647,31 @@ function renderPeople(world: World, realm: Realm) {
       ? `<div class="small muted" title="A mixed village learns from every people in it, but strangers grumble until they get used to each other (familiarity grows every day).">Getting used to each other: ${Math.round(realm.familiarity * 100)}%${strangers >= 0.5 ? ` · unrest +${strangers.toFixed(0)} from strangers` : ''}</div>`
       : `<div class="small muted" title="A village of one people learns a little faster (close-knit). Migrant bands of other peoples sometimes ask to join: they bring their own strengths.">One people: close-knit, learns a little faster.</div>`) +
     `</div>` +
-    `<div style="margin-bottom:8px">Idle pool: <b>${idle}</b> <span class="muted small">${idle ? 'waiting for a job: press + somewhere' : 'everyone has a job'}</span></div>` +
+    problemsHtml(world, realm) +
+    `<div style="margin-bottom:8px">Idle pool: <b class="${idle ? 'bad' : ''}">${idle}</b> <span class="muted small">${idle ? 'doing nothing: press + on a job, or use the button above' : 'everyone has a job'}</span></div>` +
+    `<details class="small" style="margin-bottom:8px"><summary>How jobs, skill and tools work</summary><div class="muted">` +
+    `<p><b>Jobs:</b> every villager has one job. Press + on a job to give it one more person (from the idle pool first), − to send one back to the idle pool. Workshop jobs (Milling, Sawing, Smithing...) need their building: without a Mill, a miller has nothing to do. Farming, Wood, Stone, Fishing and Herbs work by hand when no building is free.</p>` +
+    `<p><b>Skill (0 to 100):</b> each of the four groups gets better with practice, +1 every ${Math.round(1 / c.workforce.proficiencyPerDay)} days of work. At 100 they work ${Math.round(c.workforce.proficiencyBonus * 100)}% faster. Moving someone to another group keeps only ${Math.round(c.workforce.switchKeep * 100)}% of their skill and they work at half speed for ${c.workforce.switchDays} days while they learn. Moving inside a group (Farming to Wood) is cheap.</p>` +
+    `<p><b>🔒 Lock:</b> after you change a group it is locked for ${c.workforce.lockDays} days. You can still move people, it just costs more. Plan changes, don't shuffle every day.</p>` +
+    `<p><b>Tools:</b> a worker with tools works ${Math.round((c.tools.bonus - 1) * 100)}% faster. Tools are handed out from the store automatically and wear out after ${c.tools.lifeWorkDays} working days. Make more at a Smithy (Mine → Smelter → Smithy: ore and wood become metal, metal and wood become tools) or buy them at a Market.</p>` +
+    `</div></details>` +
     rows +
     `<label class="small" title="Where newborns and newcomers go.">New villagers join: <select id="autoassign">${[`<option value=""${auto === null ? ' selected' : ''}>the idle pool</option>`, ...groups.map((g) => `<option value="${g.group}"${auto === g.group ? ' selected' : ''}>${c.workforce.groups[g.group]!.name}</option>`)].join('')}</select></label>` +
     `${openJobs(c, realm.unlocked).some((g) => g.group === 'security') ? '' : '<div class="muted small" style="margin-top:6px">Security (soldiers) opens when you build a Watchtower.</div>'}`;
 }
 
+$('warn').addEventListener('click', () => {
+  if ($('warn').dataset.go === 'people') openTab('people');
+});
+$('rank').addEventListener('click', () => toggleMap(true));
 $('people').addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
+  if (t.closest('#fix-workforce')) {
+    const realm = myRealm();
+    const world = worldView();
+    if (realm && world) fixWorkforce(world, realm);
+    return;
+  }
   const toggle = t.closest<HTMLButtonElement>('button[data-toggle]');
   if (toggle) {
     const g = toggle.dataset.toggle!;
@@ -682,6 +711,84 @@ $('people').addEventListener('change', (e) => {
   if (t.id !== 'autoassign' || !realm) return;
   send({ type: 'SetWorkforce', realmId: realm.id, jobs: jobsNow(realm), autoAssign: t.value || null });
 });
+
+/** Idle people, people whose job has no workplace, and workers without tools. */
+function workforceProblems(world: World, realm: Realm): { idle: number; stuck: Record<string, number>; stuckTotal: number; noTools: number; workers: number } {
+  const people = snap!.villagers.filter((v) => v.realmId === realm.id);
+  // Structural, so it doesn't flicker: workshop jobs (no gathering by hand) beyond their built workplaces.
+  void world;
+  const jobs = jobsNow(realm);
+  const cap: Record<string, number> = {};
+  for (const b of snap!.buildings) {
+    if (b.realmId !== realm.id || !b.built) continue;
+    const def = config!.buildings[b.type];
+    if (def?.job && def.workers) cap[def.job] = (cap[def.job] ?? 0) + def.workers;
+  }
+  const stuck: Record<string, number> = {};
+  for (const [j, n] of Object.entries(jobs)) {
+    const def = config!.jobs[j];
+    if (!def || def.gather || def.soldier || j === 'build' || !n) continue;
+    const over = n - (cap[j] ?? 0);
+    if (over > 0) stuck[j] = over;
+  }
+  const workers = people.filter((v) => v.role && !config!.jobs[v.role]?.soldier);
+  return {
+    idle: people.filter((v) => v.role === null).length,
+    stuck,
+    stuckTotal: Object.values(stuck).reduce((s, n) => s + n, 0),
+    noTools: workers.filter((v) => !v.hasTool).length,
+    workers: workers.length,
+  };
+}
+
+/** Free workplace slots per job: built workplaces minus the people already assigned to that job. */
+function freeSlots(realm: Realm, jobs: Headcounts): Record<string, number> {
+  const cap: Record<string, number> = {};
+  for (const b of snap!.buildings) {
+    if (b.realmId !== realm.id || !b.built) continue;
+    const def = config!.buildings[b.type];
+    if (def?.job && def.workers) cap[def.job] = (cap[def.job] ?? 0) + def.workers;
+  }
+  const out: Record<string, number> = {};
+  for (const [j, n] of Object.entries(cap)) out[j] = Math.max(0, n - (jobs[j] ?? 0));
+  return out;
+}
+
+function problemsHtml(world: World, realm: Realm): string {
+  const p = workforceProblems(world, realm);
+  const lines: string[] = [];
+  if (p.idle) lines.push(`<b>${p.idle} ${p.idle === 1 ? 'person is' : 'people are'} idle</b>: they eat but don't work.`);
+  for (const [j, n] of Object.entries(p.stuck)) {
+    const where = Object.values(config!.buildings).find((b) => b.job === j)?.name;
+    lines.push(`<b>${n} ${config!.jobs[j]?.name ?? j}</b> ${n === 1 ? 'has' : 'have'} nowhere to work${where ? `: build a ${where} or move them` : ''}.`);
+  }
+  if (p.noTools && (realm.stock.tools ?? 0) < 1) lines.push(`${p.noTools} of ${p.workers} workers have no tools (they work slower). See "How jobs, skill and tools work" below.`);
+  if (!lines.length) return '';
+  const fixable = p.idle + p.stuckTotal > 0;
+  return `<div class="den" style="margin-bottom:8px"><b class="bad">Needs your attention</b><div class="rows">${lines.join('<br>')}</div>${fixable ? `<button id="fix-workforce" title="Idle people and workers with nowhere to work go to free workplaces first, the rest to Farming. You can change it after.">Put everyone to work</button>` : ''}</div>`;
+}
+
+/** One click: idle people and stuck workers go where there are free workplaces, the rest to farming. */
+function fixWorkforce(world: World, realm: Realm) {
+  const probs = workforceProblems(world, realm);
+  const jobs: Headcounts = { ...jobsNow(realm) };
+  let spare = probs.idle;
+  for (const [j, n] of Object.entries(probs.stuck)) {
+    jobs[j] = Math.max(0, (jobs[j] ?? 0) - n);
+    spare += n;
+  }
+  const open = new Set(openJobs(config!, realm.unlocked).flatMap((g) => g.jobs));
+  const free = freeSlots(realm, jobs);
+  for (const [j, n] of Object.entries(free).sort((a, b) => b[1] - a[1])) {
+    if (!open.has(j) || config!.jobs[j]?.soldier) continue;
+    const take = Math.min(n, spare);
+    jobs[j] = (jobs[j] ?? 0) + take;
+    spare -= take;
+  }
+  if (spare > 0) jobs.food = (jobs.food ?? 0) + spare;
+  sendWorkforce(jobs);
+  toast('Done: everyone has somewhere to work.');
+}
 
 function sendWorkforce(jobs: Headcounts) {
   const realm = myRealm();

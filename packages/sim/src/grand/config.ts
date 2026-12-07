@@ -379,7 +379,7 @@ export const DEFAULT_GRAND: GrandConfig = {
   peoples: PEOPLES,
   ranks: {
     elder: { name: 'Village elder', desc: 'You lead one village. The crown barely knows your name.', tier: 0, prestige: 0, favour: -100, taxShare: 0 },
-    reeve: { name: 'Reeve', desc: 'The crown recognises you: you collect taxes in your province and may raise a few men.', tier: 1, prestige: 20, favour: 10, taxShare: 0.1 },
+    reeve: { name: 'Reeve', desc: 'The crown\'s officer for your province (an old word for a local royal official). You collect the province\'s taxes and keep 10%, and may raise a few men for the realm.', tier: 1, prestige: 20, favour: 10, taxShare: 0.1 },
     lord: { name: 'Lord', desc: 'You hold a province for the crown: its taxes, its levies and its fort are yours to manage.', tier: 2, prestige: 60, favour: 25, taxShare: 0.35 },
     count: { name: 'Count', desc: 'You hold a whole region for the crown: up to two more provinces near your village, and their lords answer to you.', tier: 3, prestige: 90, favour: 30, taxShare: 0.4 },
     councillor: { name: 'Councillor', desc: 'A seat at the ruler\'s table. You speak on policy, war and succession.', tier: 4, prestige: 140, favour: 45, taxShare: 0.4 },
