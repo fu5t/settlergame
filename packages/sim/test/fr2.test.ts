@@ -286,3 +286,18 @@ describe('school spells', () => {
     expect(realm.grievance).toBe(g - 12);
   });
 });
+
+describe('special buildings per people', () => {
+  it('only the right people can build their special building', () => {
+    const { world, realm, hut } = grown();
+    growth(world, realm, 'hall');
+    addBuilding(world, realm.id, 'smelter', hut.x + 4, hut.y + 4, true);
+    realm.founders = 'humans';
+    expect(isUnlocked(world, realm, 'guildhall')).toBe(true);
+    expect(isUnlocked(world, realm, 'runeforge')).toBe(false);
+    realm.founders = 'dwarves';
+    expect(isUnlocked(world, realm, 'runeforge')).toBe(true);
+    expect(isUnlocked(world, realm, 'guildhall')).toBe(false);
+    for (const t of ['guildhall', 'runeforge', 'moongrove', 'warpit', 'pantry']) expect(world.config.buildings[t]!.people?.length).toBe(1);
+  });
+});

@@ -13,6 +13,7 @@ export function isUnlocked(world: World, realm: Realm, type: string): boolean {
   const def = world.config.buildings[type];
   if (!def || !def.placeable) return false;
   if ((def.hall ?? 1) > (realm.hall ?? 1)) return false;
+  if (def.people && !def.people.includes(realm.founders)) return false;
   if (def.requires.length === 0) return true;
   const built = builtTypes(world, realm.id);
   return def.requires.some((r) => built.has(r));

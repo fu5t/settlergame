@@ -290,11 +290,12 @@ export function showHub(opts: { standalone: boolean; hasLocalSave: boolean; rese
       .concat(Object.entries(sub.work ?? {}).filter(([j]) => !(j in k.work)))
       .filter(([, n]) => n !== 1)
       .map(([job, n]) => `${defaultConfig().jobs[job]?.name ?? job} ${pct(n)}`);
+    const special = Object.values(defaultConfig().buildings).find((b) => b.people?.includes(choice.people));
     $('hub-kind').innerHTML = `
       <div class="hub-kind-top"><canvas width="64" height="96" id="hub-big"></canvas><div><b>${esc(k.name)}</b><div class="small">${esc(k.desc)}</div></div></div>
       <div id="hub-subs">${Object.entries(k.subraces).map(([id, s]) => `<button data-sub="${id}" class="${id === choice.sub ? 'on' : ''}">${esc(s.name)}</button>`).join('')}</div>
       <div class="small"><b>${esc(sub.name)}:</b> ${esc(sub.desc)}</div>
-      <div class="small hub-traits">${traits.map(([n, v]) => `<span>${n} ${v}</span>`).join('')}${work.length ? `<span>Work: ${esc(work.join(', '))}</span>` : ''}</div>`;
+      <div class="small hub-traits">${traits.map(([n, v]) => `<span>${n} ${v}</span>`).join('')}${work.length ? `<span>Work: ${esc(work.join(', '))}</span>` : ''}</div>${special ? `<div class="small" style="margin-top:4px"><b>Special building: ${esc(special.name)}</b> <span class="muted">${esc(special.desc.replace(/^[A-Za-z]+ special: /, ''))}</span></div>` : ''}`;
     drawPortrait($<HTMLCanvasElement>('hub-big'), k.look, sub.dress, sub.skin, sub.hair);
   };
   renderKinds();

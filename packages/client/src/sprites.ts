@@ -397,6 +397,74 @@ function draw(g: G, type: string, color: string, hall: number) {
       p(g, 14, 12, 3, 1, '#5a3a20');
       flag(g, 1, -6, color, 6);
       break;
+    case 'guildhall':
+      wall(g, 0, 3, 16, 13, PLASTER[0], PLASTER[1]);
+      timbers(g, 0, 3, 15, 6);
+      timbers(g, 0, 9, 15, 7);
+      win(g, 2, 5, true);
+      win(g, 11, 5, true);
+      win(g, 2, 11);
+      win(g, 11, 11);
+      door(g, 6, 10, 4, 6);
+      gable(g, -1, -6, 18, 10, SLATE[0], SLATE[1], SLATE[2]);
+      // Guild banners either side of the door.
+      p(g, 5, 4, 1, 5, '#c8a040');
+      p(g, 10, 4, 1, 5, '#c8a040');
+      flag(g, 7, -10, color, 5);
+      break;
+    case 'runeforge':
+      wall(g, 0, 5, 16, 11, '#8a8478', '#5e5a50');
+      for (let r = 7; r < 15; r += 3) p(g, 0, r, 14, 1, 'rgba(0,0,0,0.18)');
+      p(g, 3, 8, 8, 8, '#1a1210');
+      p(g, 4, 11, 4, 4, '#e0602a');
+      p(g, 5, 12, 2, 2, '#f8d050');
+      // Blue runes glowing on the stones.
+      for (const [rx, ry] of [[12, 7], [13, 10], [12, 13], [1, 7]]) p(g, rx!, ry!, 2, 2, '#6ad0ff');
+      gable(g, -1, -1, 18, 7, SLATE[0], SLATE[1], SLATE[2]);
+      p(g, 12, -5, 3, 6, '#5e5a50');
+      smoke(g, 13, -8);
+      break;
+    case 'moongrove':
+      // A ring of silver-leaved trees round a pale stone.
+      p(g, 1, 13, 14, 3, '#5a7a5a');
+      for (const [tx, ty] of [[1, 4], [11, 4], [6, 1], [0, 9], [12, 9]]) {
+        p(g, tx! + 1, ty! + 4, 1, 4, '#d8d8e8');
+        p(g, tx!, ty!, 4, 4, '#b8d0d8');
+        p(g, tx!, ty!, 2, 2, '#e8f4ff');
+      }
+      p(g, 6, 9, 4, 5, '#d8d4e8');
+      p(g, 6, 9, 4, 1, '#ffffff');
+      p(g, 5, 8, 6, 7, 'rgba(180,200,255,0.25)');
+      break;
+    case 'warpit':
+      // A round pit behind a stake fence, a skull on a pole.
+      p(g, 1, 6, 14, 9, '#6a4a2a');
+      p(g, 3, 8, 10, 5, '#4a3018');
+      p(g, 3, 8, 10, 1, '#2a1a0c');
+      for (let i = 1; i < 16; i += 3) {
+        p(g, i, 4, 1, 4, '#8a6238');
+        p(g, i, 13, 1, 3, '#8a6238');
+      }
+      p(g, 13, -2, 1, 8, '#5a3a20');
+      p(g, 12, -4, 3, 3, '#e8e0c8');
+      p(g, 12, -3, 1, 1, '#1c140e');
+      p(g, 14, -3, 1, 1, '#1c140e');
+      flag(g, 1, -3, color, 5);
+      break;
+    case 'pantry':
+      // A grassy mound with a round green door and a little window.
+      p(g, 0, 8, 16, 8, '#6a9a44');
+      p(g, 2, 5, 12, 3, '#6a9a44');
+      p(g, 4, 3, 8, 2, '#7aaa50');
+      p(g, 0, 8, 16, 1, '#8ac060');
+      p(g, 6, 9, 5, 7, '#3a6a2a');
+      p(g, 7, 8, 3, 1, '#3a6a2a');
+      p(g, 8, 12, 1, 1, '#e8c547');
+      p(g, 2, 11, 2, 2, '#f0c060');
+      p(g, 12, 11, 2, 2, '#f0c060');
+      p(g, 13, 1, 2, 4, '#7a6e62');
+      smoke(g, 13, -2);
+      break;
     default:
       wall(g, 2, 5, 12, 11, '#9a8a78', '#7a6a58');
       gable(g, 1, 0, 14, 6, THATCH[0], THATCH[1], THATCH[2]);

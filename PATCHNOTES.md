@@ -41,6 +41,14 @@ Big village projects that soak up the stone, wood and coin that piled up late in
 - **Caravans** (Economy tab, needs a Market): pick a good and send 50, 100, 200 or all of it (40-400) to a far market. It pays **40% more** than selling at home (the price is fixed when it leaves), comes back after **12 days**, and has a **12% chance** that bandits take half on the way back. At most 2 caravans on the road. A good use for piles of wood and stone.
 - **Hired swords** (world map → You tab → Your war band): with the band at your village, hire 5 swords for 30 gold (6 each), up to twice your own soldiers. They fight like your men, **fall first**, and leave when the band stands down, so your village loses fewer soldiers.
 
+### New: a special building for each people
+Each people has one building only its villages can build (the launcher's race picker shows it):
+- **Humans: Guildhall** (Village hall; 40 wood, 40 stone, 40 coin): unrest -3, +2 prestige a month.
+- **Dwarves: Rune forge** (Village hall, after a Smelter; 40 stone, 10 planks, 5 metal): makes tools twice as fast as a Smithy, defence +2.
+- **Elves: Moon grove** (Village hall; 30 wood, 10 herbs): Mystics gather twice a Shrine's mana; unrest -2.
+- **Orcs: War pit** (from the start; 25 wood, 15 stone): defence +8 near it, unrest -2.
+- **Halflings: Great pantry** (from the start; 25 wood, 20 stone): +400 storage for every food, unrest -3.
+
 ### New: a spell for each kind of magic
 Land with one strong kind of magic now teaches one extra spell (Town tab, Magic; only that land's spell is listed):
 - **Greenwake** (Verdant, 45 mana): farms, herbs and woodcutters +50% for 15 days.
@@ -78,7 +86,7 @@ Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into 
 - Alerts moved to the bottom-left (at most 3), smaller speed buttons, "Map (M)" button.
 
 ### Under the hood
-- Tests: 219, all passing. New tests for annexation, duplicate event cards, monster hordes, ages, caravans, hired swords and town works.
+- Tests: 220, all passing. New tests for annexation, duplicate event cards, monster hordes, ages, caravans, hired swords and town works.
 - Village saves stay at version 7 (town works are optional data, so old saves load as they are).
 
 ---

@@ -29,9 +29,9 @@ export function buildCategories(config: GameConfig, unlocked: readonly string[])
 }
 
 /** How many placeable buildings are still locked (for "N more unlock as you build"). */
-export function lockedCount(config: GameConfig, unlocked: readonly string[]): number {
+export function lockedCount(config: GameConfig, unlocked: readonly string[], people?: string): number {
   const open = new Set(unlocked);
-  return Object.entries(config.buildings).filter(([t, d]) => d.placeable && !open.has(t)).length;
+  return Object.entries(config.buildings).filter(([t, d]) => d.placeable && !open.has(t) && (!d.people || people === undefined || d.people.includes(people))).length;
 }
 
 /** Groups and jobs the realm can use (from the realm's unlocked list: "job:<id>"). */

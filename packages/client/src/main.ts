@@ -725,7 +725,7 @@ function renderBuild(world: World, realm: Realm) {
         const open = first || openCats.has(c.name) || c.types.some((t) => freshBuild.has(t));
         return `<details class="cat" data-cat="${c.name}"${open ? ' open' : ''}><summary>${c.name} (${c.types.length})</summary><div class="build">${items}</div></details>`;
       })
-      .join('') + `<div class="muted small" style="margin-top:8px">${lockedCount(config!, realm.unlocked)} more buildings unlock as you build.</div>`;
+      .join('') + `<div class="muted small" style="margin-top:8px">${lockedCount(config!, realm.unlocked, realm.founders)} more buildings unlock as you build.</div>`;
   if (standalone) el.insertAdjacentHTML('beforeend', `<button id="reset-world" class="small" style="margin-top:8px" title="Throw this world away and start again.">Start a new world</button>`);
 }
 $('build').addEventListener('click', (e) => {
