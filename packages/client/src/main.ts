@@ -1783,7 +1783,51 @@ function frame(now: number) {
         return t !== undefined && t !== Terrain.Water;
       },
     });
+    drawWeather(now);
   }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+/** Weather over the map: snow in winter, rain while a storm flag is set, falling leaves in autumn. Screen space, no state. */
+function drawWeather(now: number): void {
+  const realm = myRealm();
+  const season = seasonOf({ tick: snap!.tick, config: config! } as unknown as World).index;
+  const storm = realm ? (realm.flags.storm ?? -1) >= 0 : false;
+  const kind = storm ? 'rain' : season === 3 ? 'snow' : season === 2 ? 'leaves' : null;
+  if (!kind) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const count = kind === 'rain' ? 200 : kind === 'snow' ? 220 : 40;
+  const t = now / 1000;
+  for (let i = 0; i < count; i++) {
+    // Each particle has a fixed lane and speed from its index: smooth, endless, no memory.
+    const a = Math.sin(i * 12.9898) * 43758.5453;
+    const r1 = a - Math.floor(a);
+    const b = Math.sin(i * 78.233) * 12345.678;
+    const r2 = b - Math.floor(b);
+    if (kind === 'rain') {
+      const speed = 500 + r2 * 300;
+      const y = (r1 * h + t * speed) % (h + 20);
+      const x = (r2 * w + y * 0.25) % w;
+      ctx.strokeStyle = 'rgba(180,200,230,0.45)';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 3, y - 12);
+      ctx.stroke();
+    } else if (kind === 'snow') {
+      const speed = 25 + r2 * 35;
+      const y = (r1 * h + t * speed) % h;
+      const x = (r2 * w + Math.sin(t * 0.8 + i) * 12) % w;
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      const size = r2 > 0.6 ? 4 : 3;
+      ctx.fillRect(Math.round(x), Math.round(y), size, size);
+    } else {
+      const speed = 30 + r2 * 30;
+      const y = (r1 * h + t * speed) % h;
+      const x = (r2 * w + Math.sin(t * 1.2 + i) * 30 + t * 15) % w;
+      ctx.fillStyle = ['#c8742a', '#d8a040', '#a8502a'][i % 3]!;
+      ctx.fillRect(Math.round(x), Math.round(y), 4, 3);
+    }
+  }
+}
