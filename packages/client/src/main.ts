@@ -417,6 +417,11 @@ function tabControls() {
 }
 
 function openTab(t: Tab) {
+  const mine = myRealm();
+  if (t === 'security' && mine && !mine.unlocked.includes('job:guard')) {
+    toast('Soldiers open when you build a Watchtower (Build tab, Defence).');
+    return;
+  }
   tab = t;
   store?.setItem('untitled-tab', t);
   lit.delete(t);
@@ -449,6 +454,11 @@ function renderTabs(realm: Realm) {
       on = true;
       danger = true;
       text = '!';
+    }
+    if (t === 'security') {
+      const open = realm.unlocked.includes('job:guard');
+      b.style.display = open ? '' : 'none';
+      if (!open && tab === 'security') setTimeout(() => openTab('build'), 0);
     }
     b.classList.toggle('lit', on);
     badge.textContent = text;
@@ -608,6 +618,7 @@ function renderPeople(world: World, realm: Realm) {
   };
   const minusTitle = (name: string, g: string) => `−1 ${name}: the least skilled one goes to the idle pool (no cost now). Giving them another job later costs retraining.${lockDaysLeft(world, realm, g) > 0 ? '' : ` This locks ${c.workforce.groups[g]!.name} for ${c.workforce.lockDays} days.`}`;
   const rows = groups
+    .filter(({ group }) => group !== 'security')
     .map(({ group, jobs: open }) => {
       const def = c.workforce.groups[group]!;
       const members = people.filter((v) => v.role && groupOfJob(c, v.role) === group);
@@ -657,14 +668,14 @@ function renderPeople(world: World, realm: Realm) {
     `</div></details>` +
     rows +
     `<label class="small" title="Where newborns and newcomers go.">New villagers join: <select id="autoassign">${[`<option value=""${auto === null ? ' selected' : ''}>the idle pool</option>`, ...groups.map((g) => `<option value="${g.group}"${auto === g.group ? ' selected' : ''}>${c.workforce.groups[g.group]!.name}</option>`)].join('')}</select></label>` +
-    `${openJobs(c, realm.unlocked).some((g) => g.group === 'security') ? '' : '<div class="muted small" style="margin-top:6px">Security (soldiers) opens when you build a Watchtower.</div>'}`;
+    `${openJobs(c, realm.unlocked).some((g) => g.group === 'security') ? `<div class="muted small" style="margin-top:6px">Soldiers: ${jobsNow(realm).guard ?? 0}, raised in the Soldiers tab.</div>` : '<div class="muted small" style="margin-top:6px">Soldiers open when you build a Watchtower (Defence).</div>'}`;
 }
 
 $('warn').addEventListener('click', () => {
   if ($('warn').dataset.go === 'people') openTab('people');
 });
 $('rank').addEventListener('click', () => toggleMap(true));
-$('people').addEventListener('click', (e) => {
+function peopleClick(e: Event) {
   const t = e.target as HTMLElement;
   if (t.closest('#fix-workforce')) {
     const realm = myRealm();
@@ -704,7 +715,9 @@ $('people').addEventListener('click', (e) => {
     );
   }
   send();
-});
+}
+$('people').addEventListener('click', peopleClick);
+$('raise').addEventListener('click', peopleClick);
 $('people').addEventListener('change', (e) => {
   const t = e.target as HTMLSelectElement;
   const realm = myRealm();
@@ -852,7 +865,7 @@ function renderSecurity(world: World, realm: Realm) {
   const open = realm.unlocked.includes('job:guard');
   let html: string;
   if (!open) html = '<div class="muted">Build a <b>Watchtower</b> to open Security. Then put people into Security on the People tab: every 5 soldiers form a squad that you command here.</div>';
-  else if (soldiers.length === 0) html = '<div class="muted">No soldiers yet. On the People tab, press + on Security: every 5 soldiers form a squad.</div>';
+  else if (soldiers.length === 0) html = '<div class="muted">No soldiers yet. Press + above: every 5 soldiers form a squad that you move yourself.</div>';
   else {
     const fit = soldiers.filter((v) => v.hp >= c.squads.fitHp && !v.sick).length;
     html = `<div style="margin-bottom:6px">${soldiers.length} soldiers, ${fit} fit to fight. <span class="muted">Click a squad, then right-click the map.</span></div>`;
@@ -871,13 +884,18 @@ function renderSecurity(world: World, realm: Realm) {
             `<button data-order="guard" class="${orderMode === 'guard' ? 'on' : ''}" title="Then click a place: the squad waits there and meets any raid aimed within ${c.squads.guardRadius} tiles.">Guard / patrol</button>` +
             `<button data-order="scout" class="${orderMode === 'scout' ? 'on' : ''}" title="Then click a place: the squad walks there and finds dens within ${c.squads.scoutRadius} tiles of its path.">Scout</button>` +
             `<button data-order="post" title="Back to the Barracks, Watchtower or town hall to rest and heal.">Return to post</button>` +
-            `</div><div class="muted small" style="margin-top:4px">Attack: right-click a den on the map, or use "Deal with it" below.</div>`
+            `</div><div class="muted small" style="margin-top:4px">Attack: right-click a den on the map, or press "Attack with..." on a den below.</div>`
           : '';
         return `<div class="squad${isSel ? ' sel' : ''}" data-squad="${sq.id}"><div class="top"><b>${sq.name}</b><span>${members.length} soldiers</span></div><div class="bar" title="Health ${Math.round(hp * 100)}%"><i style="width:${Math.round(hp * 100)}%;background:${hp < 0.5 ? 'var(--bad)' : 'var(--good)'}"></i></div><div>${state}, ${squadPlace(world, realm, sq)}</div><div class="muted small">${cond}${sq.order.by ? ` · last order by ${escapeHtml(sq.order.by)}` : ''}</div>${orders}</div>`;
       })
       .join('');
   }
   $('squads').innerHTML = html;
+  const nGuard = jobsNow(realm).guard ?? 0;
+  const idleNow = snap!.villagers.filter((v) => v.realmId === realm.id && v.role === null).length;
+  $('raise').innerHTML = open
+    ? `<div class="job"><span>Soldiers <span class="muted small">${idleNow ? `${idleNow} idle can join` : 'none idle: + takes a worker from the biggest job'}</span></span><button class="step" data-step="-1" data-g="security" data-j="guard" title="One soldier back to the idle pool.">−</button><span class="n">${nGuard}</span><button class="step" data-step="1" data-g="security" data-j="guard" title="One more soldier, from the idle pool first.">+</button></div><div class="muted small">Every 5 soldiers form a squad. Soldiers train like any group: skill grows with time, and they fight better at full skill.</div>`
+    : '';
   $('dens').innerHTML = dens.length
     ? dens
         .map((d) => {
@@ -899,7 +917,7 @@ function renderSecurity(world: World, realm: Realm) {
           const details = isSel
             ? `<div class="rows">${activity}<br>Inside: about ${Math.max(1, Math.round(raidStrength(world, d) / c.monsters.strengthPerMonster))} ${monstersName(world, d).toLowerCase()} (raid strength ${raidStrength(world, d).toFixed(0)}).<br>To clear it: strength ${denStrength(world, d).toFixed(0)}, about ${soldiersNeeded(world, d)} fully trained soldiers.<br>Reward: ${drops || 'nothing much'}, and no raids from it for ${c.monsters.quietDays} days.</div>`
             : `<div class="rows">${activity}</div>`;
-          const btns = `<span><button data-locate="${d.id}" title="Show it on the map">Locate</button>${quiet ? '' : ` <button data-deal="${d.id}" title="Send the nearest free squads to attack it.">Deal with it</button>`}</span>`;
+          const btns = `<span><button data-locate="${d.id}" title="Show it on the map">Locate</button>${quiet || sel?.kind !== 'squad' ? '' : ` <button data-deal="${d.id}" title="Order the selected squad to march there and attack. You can also right-click the den on the map.">Attack with ${escapeHtml(realm.squads.find((s) => s.id === sel!.id)?.name ?? 'squad')}</button>`}</span>`;
           return `<div class="den${quiet ? ' quiet' : ''}${isSel ? ' sel' : ''}" data-den="${d.id}"><div class="top"><span><b>${escapeHtml(denName(world, d))}</b> ${meter} ${quiet ? 'cleared' : level}</span>${btns}</div>${details}</div>`;
         })
         .join('')
@@ -932,7 +950,7 @@ $('dens').addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   const den = snap?.dens.find((d) => d.id === Number(t.closest<HTMLElement>('[data-den]')?.dataset.den));
   if (!den) return;
-  if (t.closest('button[data-deal]')) send({ type: 'ClearDen', realmId: welcome!.realmId, denId: den.id });
+  if (t.closest('button[data-deal]') && sel?.kind === 'squad') send({ type: 'SquadOrder', realmId: welcome!.realmId, squadId: sel.id, order: { kind: 'attack', denId: den.id } });
   else if (t.closest('button[data-locate]')) locate(den.x, den.y, den.id);
   else sel = sel?.kind === 'den' && sel.id === den.id ? null : { kind: 'den', id: den.id };
   securityKey = '';
@@ -1061,7 +1079,7 @@ function renderSelection(world: World, realm: Realm) {
     if (sq) html = `<b>${sq.name}</b> ${snap!.villagers.filter((v) => v.squadId === sq.id).length} soldiers, ${sq.state === 'fighting' ? '<span class="bad">fighting</span>' : ORDER_TEXT[sq.order.kind]}, ${squadPlace(world, realm, sq)}. <span class="muted">Right-click the map to move; right-click a den to attack. Orders in the Security tab.</span>`;
   } else if (sel?.kind === 'den') {
     const d = snap!.dens.find((x) => x.id === sel!.id);
-    if (d) html = `<b>${escapeHtml(denLabel(world, d))}</b> threat ${threatLevel(world, d)}. <span class="muted">Details and "Deal with it" in the Security tab. With a squad selected, right-click the den to attack.</span>`;
+    if (d) html = `<b>${escapeHtml(denLabel(world, d))}</b> threat ${threatLevel(world, d)}. <span class="muted">Details in the Soldiers tab. Select a squad, then right-click the den to attack.</span>`;
   }
   if (!html) html = '<span class="muted">Click a building, squad or den on the map to see what it is doing. Drag to move the map, scroll to zoom, H for home.</span>';
   if (html !== selKey) {

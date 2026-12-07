@@ -8,7 +8,7 @@ export type Tab = (typeof TABS)[number];
 export const TAB_INFO: Record<Tab, { label: string; icon: string; key: string; help: string }> = {
   build: { label: 'Build', icon: '⚒', key: 'b', help: 'Place buildings (B)' },
   people: { label: 'People', icon: '☺', key: 'p', help: 'Who does which job, plus tax, rations and work hours (P)' },
-  security: { label: 'Security', icon: '⚔', key: 's', help: 'Soldier squads, orders and monster dens (S)' },
+  security: { label: 'Soldiers', icon: '⚔', key: 's', help: 'Raise soldiers, command squads, find and attack monster dens (S). Opens when you build a Watchtower.' },
   economy: { label: 'Economy', icon: '⚖', key: 'e', help: 'All goods, storage and the market (E)' },
   events: { label: 'Events', icon: '!', key: 'v', help: 'Decisions waiting for you (V)' },
   log: { label: 'Log', icon: '≡', key: 'l', help: 'Everything that happened, with Locate buttons (L)' },
