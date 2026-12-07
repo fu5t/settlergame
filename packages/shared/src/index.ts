@@ -170,6 +170,8 @@ export interface Realm extends RealmExtensions {
   works?: Record<string, number>;
   /** Caravans out on the road: goods sold in a far market, coin coming back on day `back`. */
   caravans?: Caravan[];
+  /** The age of the world (from the world map): later ages bring better guns and workshops, and weaker magic. */
+  age?: number;
   /** A steward who runs the village (buildings, jobs, trade, events, squads) when its leader is away, or always. Missing = off. */
   steward?: 'off' | 'away' | 'always';
   /** Player villages allied with this one, and offers of alliance waiting for an answer (from those villages). */

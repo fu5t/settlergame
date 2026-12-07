@@ -30,7 +30,9 @@ export function isFit(world: World, v: Villager): boolean {
 /** One soldier's fighting power: base, times health, proficiency bonus and retraining. */
 export function soldierPower(world: World, v: Villager): number {
   if (!isFit(world, v)) return 0;
-  return world.config.monsters.guardPower * (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v) * peopleMight(world, v);
+  const age = world.realms.find((r) => r.id === v.realmId)?.age ?? 0;
+  const arms = 1 + (world.config.ages?.soldier[age] ?? 0);
+  return world.config.monsters.guardPower * (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v) * peopleMight(world, v) * arms;
 }
 
 export function squadPower(world: World, squad: Squad): number {

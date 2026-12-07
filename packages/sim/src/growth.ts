@@ -204,8 +204,11 @@ export function growthMultiplier(world: World, realm: Realm, job: string, buildi
   }
   for (const id of activeSpells(world, realm)) extra += g.spells[id]?.jobOutput?.[job] ?? 0;
   if (resource !== 'mana' && job !== 'scholar') extra += worksEffect(world, realm, 'output');
+  const ages = world.config.ages;
+  const age = realm.age ?? 0;
+  if (ages && ages.workshopJobs.includes(job)) extra += ages.workshop[age] ?? 0;
   m *= 1 + extra;
-  if (resource === 'mana') m *= (g.manaByPower[realm.magic?.power ?? 1] ?? 1) * (1 + mana);
+  if (resource === 'mana') m *= Math.max(0.1, (g.manaByPower[realm.magic?.power ?? 1] ?? 1) * (1 + mana + (ages?.mana[age] ?? 0)));
   return m;
 }
 

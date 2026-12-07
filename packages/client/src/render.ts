@@ -552,6 +552,11 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
 /** How each people looks (set from the game config on joining). */
 export interface LookDef { skin: string[]; hair: string[]; height: number; build: number; ears: string; tusks: boolean; beard: number }
 let LOOKS: Record<string, LookDef> = {};
+let ERA = 0;
+/** The age of the world, for how soldiers look. */
+export function setEra(age: number | undefined): void {
+  ERA = age ?? 0;
+}
 export function setPeopleLooks(looks: Record<string, LookDef>): void {
   LOOKS = looks;
 }
@@ -834,22 +839,48 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   px(ctx, x - 1, y + 3, 8, 6, dark);
   px(ctx, x + 1, y + 8, 1, 3, '#2a2a2a'); // legs
   px(ctx, x + 4, y + 8, 1, 3, '#2a2a2a');
-  px(ctx, x, y + 4, 6, 4, '#6a6e76'); // mail
-  px(ctx, x + 2, y + 4, 2, 4, color); // tabard in the realm's colour
+  // The age of the world changes the kit: spear, helmet and shield; then a broad steel hat and a musket; then a shako and a rifle.
+  const era = ERA >= 4 ? 2 : ERA >= 2 ? 1 : 0;
+  if (era === 0) {
+    px(ctx, x, y + 4, 6, 4, '#6a6e76'); // mail
+    px(ctx, x + 2, y + 4, 2, 4, color); // tabard in the realm's colour
+  } else if (era === 1) {
+    px(ctx, x, y + 4, 6, 4, '#b89868'); // buff coat
+    px(ctx, x, y + 5, 6, 1, color); // sash in the realm's colour
+  } else {
+    px(ctx, x, y + 4, 6, 4, color); // coat in the realm's colour
+    px(ctx, x + 1, y + 4, 1, 1, '#f0f0f0'); // white cross-belt
+    px(ctx, x + 2, y + 5, 1, 1, '#f0f0f0');
+    px(ctx, x + 3, y + 6, 1, 1, '#f0f0f0');
+  }
   px(ctx, x, y + 6, 6, 1, '#3a2a1a'); // belt
   px(ctx, x + 1, y, 4, 4, look.skin); // face
-  px(ctx, x + 1, y - 1, 4, 2, '#a8aeb8'); // grey helmet: soldiers stand out from villagers
-  px(ctx, x + 1, y - 2, 4, 1, '#c8ccd4');
-  px(ctx, x + 3, y + 1, 1, 2, '#a8aeb8'); // nose guard
   px(ctx, x + 2, y + 1, 1, 1, '#1a1410');
   px(ctx, x + 4, y + 1, 1, 1, '#1a1410');
   if (look.def?.tusks) px(ctx, x + 1, y + 3, 1, 1, '#f4efe0');
-  // Shield on the left arm, spear in the right hand.
-  px(ctx, x - 3, y + 3, 4, 5, dark);
-  px(ctx, x - 2, y + 4, 3, 4, color);
-  px(ctx, x - 1, y + 5, 1, 2, '#f0e8c0');
-  px(ctx, x + 7, y - 4, 1, 14, '#c8b088');
-  px(ctx, x + 7, y - 6, 1, 2, '#e8e8f0');
+  if (era === 0) {
+    px(ctx, x + 1, y - 1, 4, 2, '#a8aeb8'); // grey helmet: soldiers stand out from villagers
+    px(ctx, x + 1, y - 2, 4, 1, '#c8ccd4');
+    px(ctx, x + 3, y + 1, 1, 2, '#a8aeb8'); // nose guard
+    // Shield on the left arm, spear in the right hand.
+    px(ctx, x - 3, y + 3, 4, 5, dark);
+    px(ctx, x - 2, y + 4, 3, 4, color);
+    px(ctx, x - 1, y + 5, 1, 2, '#f0e8c0');
+    px(ctx, x + 7, y - 4, 1, 14, '#c8b088');
+    px(ctx, x + 7, y - 6, 1, 2, '#e8e8f0');
+  } else if (era === 1) {
+    px(ctx, x - 1, y - 1, 8, 1, '#a8aeb8'); // broad steel hat, still grey
+    px(ctx, x + 1, y - 3, 4, 2, '#c8ccd4');
+    px(ctx, x + 7, y - 5, 1, 11, '#2e2e30'); // musket
+    px(ctx, x + 7, y + 6, 1, 3, '#7a5030');
+  } else {
+    px(ctx, x + 1, y - 4, 4, 4, '#4a4e56'); // shako
+    px(ctx, x + 1, y - 1, 4, 1, '#a8aeb8');
+    px(ctx, x + 3, y - 6, 1, 2, color); // plume
+    px(ctx, x + 7, y - 3, 1, 11, '#2a2a2c'); // rifle
+    px(ctx, x + 7, y + 8, 1, 2, '#7a5030');
+    px(ctx, x + 7, y - 6, 1, 3, '#e8e8f0'); // bayonet
+  }
   if (v.hp < 1) {
     px(ctx, x - 1, y - 5, 8, 1, '#000');
     px(ctx, x - 1, y - 5, Math.max(1, Math.round(8 * v.hp)), 1, v.hp < 0.3 ? DANGER : '#7cc46a');

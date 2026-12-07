@@ -348,3 +348,22 @@ describe('alliances between villages', () => {
     expect(allyStudy(world, a)).toBe(1);
   });
 });
+
+describe('ages reach the village', () => {
+  it('later ages make soldiers stronger, workshops faster and magic weaker', async () => {
+    const { soldierPower } = await import('../src/squads');
+    const { growthMultiplier } = await import('../src/growth');
+    const { world, realm } = grown(10);
+    const v = villagersOf(world, realm.id)[0]!;
+    v.role = 'guard' as never;
+    const p0 = soldierPower(world, v);
+    const w0 = growthMultiplier(world, realm, 'smithing', undefined);
+    const m0 = growthMultiplier(world, realm, 'mystic', undefined, 'mana');
+    const f0 = growthMultiplier(world, realm, 'food', undefined);
+    realm.age = 4;
+    expect(soldierPower(world, v)).toBeCloseTo(p0 * 1.3);
+    expect(growthMultiplier(world, realm, 'smithing', undefined)).toBeGreaterThan(w0);
+    expect(growthMultiplier(world, realm, 'mystic', undefined, 'mana')).toBeLessThan(m0);
+    expect(growthMultiplier(world, realm, 'food', undefined)).toBe(f0);
+  });
+});

@@ -37,7 +37,7 @@ import {
   rankTier,
   type GrandConfig,
 } from '@game/sim';
-import { drawSprite, LAIR_SPRITE } from './sprites';
+import { drawSprite, LAIR_SPRITE, soldierSprite } from './sprites';
 import { MAP_MODES, nationLabels, paintHighlight, paintMap, provinceAt, RACE_COLORS, S, shortName, type MapCamera, type MapMode } from './map';
 
 type GTab = 'you' | 'realm' | 'province' | 'learn' | 'army' | 'world';
@@ -463,7 +463,7 @@ export class GrandView {
       // A little pole down to a soldier in the realm's colours.
       g.fillStyle = '#120e0a';
       g.fillRect(Math.round(sx(x)) - 1, py + bh, 2, Math.max(2, m * 2.2 - k * (bh + 2)));
-      if (k === 0) drawSprite(g, 'soldier', sx(x), sy(y) - 2, z < 4 ? 1 : 2, n.color);
+      if (k === 0) drawSprite(g, soldierSprite(w.age), sx(x), sy(y) - 2, z < 4 ? 1 : 2, n.color);
       if (a.siege) {
         const t = a.siege.progress / Math.max(1, a.siege.days);
         g.strokeStyle = '#e8c252';
@@ -517,7 +517,7 @@ export class GrandView {
       g.textBaseline = 'middle';
       g.fillStyle = '#120e0a';
       g.fillText(`⚑${label}`, px + bw / 2, py + bh / 2 + 1);
-      drawSprite(g, 'soldier', sx(x) + m * 1.2, sy(y), z < 4 ? 1 : 2, mine ? '#e8c252' : '#a0a0a0');
+      drawSprite(g, soldierSprite(this.world!.age), sx(x) + m * 1.2, sy(y), z < 4 ? 1 : 2, mine ? '#e8c252' : '#a0a0a0');
       if (band.fighting) drawSprite(g, 'swords', sx(here.cx), sy(here.cy) - Math.round(Math.sin(now / 150) * 2), z < 4 ? 2 : 3);
     }
     // Battles: crossed swords that bob.

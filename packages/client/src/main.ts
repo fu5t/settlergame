@@ -49,7 +49,7 @@ import {
   hamletProblem,
 } from '@game/sim';
 import { connectLocal, connectWebSocket, hasLocalSave, resetLocal, type Connection } from './connection';
-import { along, drawWorld, setPeopleLooks, paintTerrain, tintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
+import { along, drawWorld, setEra, setPeopleLooks, paintTerrain, tintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
 import { SpeedControl } from './speed';
 import { chooseName, choosePeople, chosenPeople, gameLink, rememberGame, showHub } from './hub';
 import { GrandView } from './grand/view';
@@ -1786,6 +1786,7 @@ function frame(now: number) {
       const realm = myRealm();
       ghost = { ...hover, ok: !!world && !!realm && placementProblem(world, realm, placing, hover.x, hover.y) === null };
     }
+    setEra(snap.realms.find((r) => r.id === welcome!.realmId)?.age);
     drawWorld(ctx, terrainFor(snap.tick), snap, cam, {
       colorOf,
       sinceTicks,

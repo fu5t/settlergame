@@ -113,6 +113,12 @@ export class GameHost {
       c.village.pop = people.length + hamletPeople(realm);
       c.village.men = people.filter((v) => v.role === 'guard' && v.hp >= 0.3).length;
       c.village.wealth = Math.max(0, realm.stock.coin ?? 0);
+      // The age of the world reaches the village: guns, workshops, fading magic.
+      if (realm.age !== (this.grand.age ?? 0)) {
+        const ages = (this.grand.config as GrandConfig).ages;
+        if (realm.age !== undefined && ages?.[this.grand.age ?? 0]) log(this.world, realm.id, 'info', `News from the world: the ${ages[this.grand.age ?? 0]!.name} has begun. ${ages[this.grand.age ?? 0]!.desc}`);
+        realm.age = this.grand.age ?? 0;
+      }
       // The village's magic comes from the land it stands on.
       const prov = this.grand.provinces[c.village.province];
       if (prov) {

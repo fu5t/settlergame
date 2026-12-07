@@ -91,6 +91,33 @@ const GRIDS: Record<string, string[]> = {
     '.k.k...',
     'kk.kk..',
   ],
+  // Later ages: a musketeer in a broad hat, then a rifleman in a shako.
+  musketeer: [
+    '..kkk..',
+    'kkbbbkk',
+    '.kffk.k',
+    '.kffk.k',
+    'kttttkk',
+    'kttttkb',
+    '.kttk.b',
+    '.kTTk.b',
+    '.k.k...',
+    '.k.k...',
+    'kk.kk..',
+  ],
+  rifleman: [
+    '..ky..w',
+    '.kkkk.k',
+    '.kttk.k',
+    '.kffk.k',
+    'kttttkk',
+    'kwwttkk',
+    '.kttk.k',
+    '.kTTk.k',
+    '.k.k..k',
+    '.k.k...',
+    'kk.kk..',
+  ],
   swords: [
     'w.......w',
     '.w.....w.',
@@ -209,4 +236,10 @@ export function sprite(name: string, tint = '#c0c0c0', scale = 2): HTMLCanvasEle
 export function drawSprite(g: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, tint?: string): void {
   const c = sprite(name, tint, scale);
   g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
+}
+
+/** The foot soldier drawn for an army, by the age of the world. */
+export function soldierSprite(age: number | undefined): string {
+  const a = age ?? 0;
+  return a >= 4 ? 'rifleman' : a >= 2 ? 'musketeer' : 'soldier';
 }

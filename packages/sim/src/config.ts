@@ -427,6 +427,8 @@ export interface GameConfig {
   /** Holding a festival (Town tab): cost, calm, and how often. */
   festival: { coin: number; food: number; grievance: number; everyDays: number };
   /** Caravans to far markets: sell bulk goods for more than at home, but they take days and may meet bandits. */
+  /** What each age of the world (index from the world map) does to the village: soldier power, workshop output and mana, as +shares. */
+  ages?: { soldier: number[]; workshop: number[]; mana: number[]; workshopJobs: string[] };
   /** Alliances between player villages: share of an ally's soldier strength that rides to help against a raid (capped per ally), study speed per ally, most allies. */
   alliance?: { helpShare: number; helpCap: number; studyBonus: number; maxAllies: number };
   caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[] };
@@ -1201,6 +1203,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     },
   },
   festival: { coin: 40, food: 40, grievance: -15, everyDays: 30 },
+  ages: { soldier: [0, 0, 0.15, 0.15, 0.3, 0.3], workshop: [0, 0.05, 0.05, 0.1, 0.15, 0.2], mana: [0, 0, 0, -0.05, -0.1, -0.15], workshopJobs: ['milling', 'baking', 'sawing', 'smelting', 'smithing'] },
   alliance: { helpShare: 0.35, helpCap: 12, studyBonus: 0.1, maxAllies: 3 },
   caravan: { minAmount: 40, maxAmount: 400, days: 12, priceMult: 1.4, lossChance: 0.12, lossShare: 0.5, maxOut: 2, places: ['the river towns', 'the southern ports', 'the hill holds', 'the great autumn fair', 'the capital', 'the salt road markets'] },
   goals: [

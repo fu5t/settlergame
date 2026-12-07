@@ -78,6 +78,13 @@ Some events now only happen to villages founded by one people:
 - **Orcs**: a **challenge for the war drum** (let them fight: unrest -7, one hurt) and **the great hunt** in autumn (hides, bones, 30 berries).
 - **Halflings**: **a quarrel about mealtimes** (20 bread: unrest -8) and **an old uncle comes home** with coin (once).
 
+### New: the ages reach your village
+When the world moves into a new age (world map), your village log says so, and:
+- **Soldiers change their kit and get stronger**: spear, helmet and shield in the Age of Swords and Banners; a broad steel hat, buff coat and musket in the Ages of Powder and Clockwork (**+15% soldier strength**); a shako, a coat in your colour and a rifle with bayonet in the Ages of Steam and Industry (**+30%**). Soldiers keep their grey headgear so they still stand out.
+- **Workshops** (mill, bakery, sawmill, smelter, smithy) work 5% / 5% / 10% / 15% / 20% faster from the Age of Banners on.
+- **Magic fades a little**: mana -5% in the Age of Clockwork, -10% in Steam, -15% in Industry.
+- Armies on the world map wear the same kit: musketeers from the Age of Powder, riflemen from the Age of Steam.
+
 ### New: peoples on the move (world map)
 - About once every two years (45% a year, at most 3 at a time) a band of 800-2,600 people leaves a province that is **war-torn** (devastation 35+) or **crowded** (wealth 16+). The land they leave loses 1 manpower.
 - They walk one province a month toward a new home, shown as a **covered wagon** with a dotted trail in their people's colour (hover the province for who and where).
