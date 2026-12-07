@@ -133,6 +133,9 @@ The village now knows the faith of the land it stands on (from the world map), a
 - **World map**: shallows and surf along the coasts, deeper blue out at sea, a soft dark band inside each realm's border, snow on mountain peaks.
 - Alerts moved to the bottom-left (at most 3), smaller speed buttons, "Map (M)" button.
 
+### New: What's new in the launcher
+- A **What's new** tab under How to play shows these patch notes (the newest version) right in the launcher.
+
 ### Under the hood
 - Tests: 220, all passing. New tests for annexation, duplicate event cards, monster hordes, ages, caravans, hired swords and town works.
 - Village saves stay at version 7 (town works are optional data, so old saves load as they are).
@@ -144,7 +147,6 @@ The village now knows the faith of the land it stands on (from the world map), a
 The owner's Feedback Round 2 and the launcher request.
 
 ### New: the launcher (hub)
-- **What's new** tab under How to play: the newest patch notes, right in the launcher.
 Opening the game link now shows a launcher instead of dropping you straight into a world.
 - **Single-player**: makes a world of your own with two computer neighbours (Northmarch, dwarves, and Eastvale, orcs). It **pauses while you are away**.
 - **Host a game for friends**: give it a name; "Invite only" is on by default. You get an invite link (Menu ☰ in the game: "Copy invite link"). When the server runs on your PC, the link uses your PC's home-network address (e.g. 192.168.1.35) rather than "localhost", so it works for friends on the same network.
