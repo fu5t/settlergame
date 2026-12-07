@@ -268,6 +268,8 @@ function soldiersWanted(c: Ctx): number {
   const dens = c.world.dens.filter((d) => d.realmId === c.realm.id && c.day >= d.quietUntil);
   const soon = dens.filter((d) => d.nextRaidDay - c.day <= 8);
   const already = c.realm.workforce.jobs.guard ?? 0;
+  // At war: a fifth of the village under arms.
+  if (c.realm.wars?.length) return Math.max(already, Math.ceil(c.pop * 0.2));
   if (soon.length === 0) return already;
   const worst = Math.max(...soon.map((d) => raidStrength(c.world, d) + 2));
   const need = Math.ceil(worst / (c.world.config.monsters.guardPower * 1.05)) + 1;

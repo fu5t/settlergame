@@ -189,6 +189,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "unrest.start": "Roadmap default: start at 20.",
  "unrest.strikeAt": "Strikes from this unrest (ending 5 below it): share of workers who strike at the threshold and at 100.",
  "unrest.variety": "By kinds of food eaten yesterday (0, 1, 2, 3, 4+).",
+ "villageWar": "Wars between villages. sackCooldownDays: a village can be sacked again only after this many days. lootPerSoldier: goods each fit attacker carries off; coinShare / goodsShare: share of the victim's coin and of each good taken. chaseRadius: squads at their post or on guard go for enemies this close. Computer villages: may declare war from day botDeclareFromDay, with botDeclareChance a day, on a village with botDeclareRatio times less power; march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war. deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).",
  "visitors": "Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer.",
  "visitors.ticksPerTile": "Carts are slow.",
  "visitors.traderEveryDays": "With a Market, a trader's cart comes this often (days) and stays this long.",
@@ -398,6 +399,7 @@ export const USED_IN: Record<string, string[]> = {
  "battle": [
   "battle",
   "soldiers",
+  "villagewar",
   "world map: player orders",
   "world map: war"
  ],
@@ -428,6 +430,7 @@ export const USED_IN: Record<string, string[]> = {
   "unlocks",
   "unrest and policies",
   "village events",
+  "villagewar",
   "visitors",
   "work output",
   "world map: actions",
@@ -616,7 +619,8 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "fitHp": [
   "job assignment",
-  "soldiers"
+  "soldiers",
+  "villagewar"
  ],
  "flagEffects": [
   "sickness",
@@ -708,7 +712,8 @@ export const USED_IN: Record<string, string[]> = {
   "battle",
   "monsters and raids",
   "soldiers",
-  "steward and computer players"
+  "steward and computer players",
+  "villagewar"
  ],
  "guardRadius": [
   "monsters and raids"
@@ -908,6 +913,7 @@ export const USED_IN: Record<string, string[]> = {
   "soldiers",
   "steward and computer players",
   "village events",
+  "villagewar",
   "world map: war"
  ],
  "moraleRecover": [
@@ -966,7 +972,8 @@ export const USED_IN: Record<string, string[]> = {
   "daily cycle",
   "monsters and raids",
   "sickness",
-  "soldiers"
+  "soldiers",
+  "villagewar"
  ],
  "perOpinion": [
   "intel"
@@ -1232,6 +1239,7 @@ export const USED_IN: Record<string, string[]> = {
   "troops",
   "unrest and policies",
   "village events",
+  "villagewar",
   "work output",
   "yearly chronicle"
  ],
@@ -1379,7 +1387,8 @@ export const USED_IN: Record<string, string[]> = {
  "troops": [
   "battle",
   "soldiers",
-  "troops"
+  "troops",
+  "villagewar"
  ],
  "truceDays": [
   "world map: war"
@@ -1400,6 +1409,7 @@ export const USED_IN: Record<string, string[]> = {
   "town hall, research and magic",
   "unrest and policies",
   "village events",
+  "villagewar",
   "world map: actions",
   "world map: ai",
   "world map: food, storage and coin",
@@ -1440,7 +1450,11 @@ export const USED_IN: Record<string, string[]> = {
   "soldiers",
   "steward and computer players",
   "troops",
-  "village events"
+  "village events",
+  "villagewar"
+ ],
+ "villageWar": [
+  "villagewar"
  ],
  "visitors": [
   "visitors"

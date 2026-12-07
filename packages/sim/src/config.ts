@@ -446,6 +446,14 @@ export interface GameConfig {
   ages?: { soldier: number[]; workshop: number[]; mana: number[]; workshopJobs: string[] };
   /** Alliances between player villages: share of an ally's soldier strength that rides to help against a raid (capped per ally), study speed per ally, most allies. */
   alliance?: { helpShare: number; helpCap: number; studyBonus: number; maxAllies: number };
+  /**
+   * Wars between villages. sackCooldownDays: a village can be sacked again only after this many days. lootPerSoldier: goods each fit attacker carries off;
+   * coinShare / goodsShare: share of the victim's coin and of each good taken. chaseRadius: squads at their post or on guard go for enemies this close.
+   * Computer villages: may declare war from day botDeclareFromDay, with botDeclareChance a day, on a village with botDeclareRatio times less power;
+   * march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war.
+   * deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).
+   */
+  villageWar?: { sackCooldownDays: number; lootPerSoldier: number; coinShare: number; goodsShare: number; chaseRadius: number; botDeclareFromDay: number; botDeclareChance: number; botDeclareRatio: number; botAttackRatio: number; botPeaceDays: number; warUnrest: number; deathShare: number };
   caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[] };
   /** Goals that guide a new player, in order; a few are shown at a time. */
   goals: GoalDef[];
@@ -1331,6 +1339,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     conquestUnrest: 6,
     conquestOpinion: 30,
   },
+  villageWar: { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35 },
   troops: {
     gear: {
       club: { name: 'Club', slot: 'weapon', attack: 0, defence: 0, cost: {}, desc: 'A stout stick. Free, and every soldier has one.' },

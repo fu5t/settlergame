@@ -19,6 +19,7 @@ import { updateVillager } from './villager';
 import { updateVisitors } from './visitors';
 import { updateBattles } from './battle';
 import { troopsEndOfDay } from './troops';
+import { updateClashes } from './villagewar';
 import { housingOf, spawnVillager, villagersOf, type World } from './world';
 
 export function tick(world: World): void {
@@ -35,6 +36,7 @@ export function tick(world: World): void {
   }
   // Soldiers in a squad move with it (squads.ts), not on their own.
   for (const v of world.villagers) if (v.squadId === null) updateVillager(world, v);
+  updateClashes(world);
   updateSquads(world);
   updateBattles(world);
   updateMonsters(world);

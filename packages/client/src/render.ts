@@ -496,6 +496,24 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     }
   }
 
+  // Wars between villages: enemy squads get a red marker, and squads close to an enemy show their health.
+  const me = snap.realms.find((r) => r.id === myRealmId);
+  const foes = new Set((me?.wars ?? []).map((w) => w.with));
+  if (snap.realms.some((r) => r.wars?.length)) {
+    const all = snap.realms.flatMap((r) => (r.squads ?? []).map((sq) => ({ r, sq, at: squadAt.get(sq.id) ?? sq })));
+    for (const a of all) {
+      if (foes.has(a.r.id)) {
+        px(ctx, Math.round(a.at.x * TILE + 6), Math.round(a.at.y * TILE - 12), 4, 4, DANGER);
+        px(ctx, Math.round(a.at.x * TILE + 7), Math.round(a.at.y * TILE - 11), 2, 2, '#fff');
+      }
+      const near = all.some((b) => b.r.wars?.some((w) => w.with === a.r.id) && Math.hypot(b.at.x - a.at.x, b.at.y - a.at.y) <= 6);
+      if (!near) continue;
+      const hp = snap.villagers.filter((v) => v.squadId === a.sq.id);
+      const avg = hp.length ? hp.reduce((s2, v) => s2 + Math.max(0, v.hp), 0) / hp.length : 0;
+      healthBar(ctx, a.at.x * TILE - 2, a.at.y * TILE - 8, 20, avg, a.r.id === myRealmId ? '#7cc46a' : DANGER);
+    }
+  }
+
   // Villagers, smoothly walking along their next few tiles. Soldiers stand with their squad.
   const sorted = [...snap.villagers].sort((a, b) => a.y - b.y);
   for (const v of sorted) {

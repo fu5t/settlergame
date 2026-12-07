@@ -161,6 +161,18 @@ export interface Kit {
   shield: string;
 }
 
+/** One side's record of a war between two villages. */
+export interface VillageWar {
+  with: number;
+  since: number;
+  kills: number;
+  losses: number;
+  sacked: number;
+  wasSacked: number;
+  lastSack: number;
+  peaceOffer?: boolean;
+}
+
 /** A kind of soldier the player designs: a name and the gear its soldiers should carry. */
 export interface TroopDesign extends Kit {
   id: number;
@@ -187,8 +199,8 @@ export interface Realm extends RealmExtensions {
   troopDesigns?: TroopDesign[];
   armoury?: Record<string, number>;
   forge?: Record<string, number>;
-  /** Villages this one is at war with (realm ids). */
-  enemies?: number[];
+  /** Wars with other villages: since which day, soldiers killed and lost, times sacked (by us / them), and a peace offer waiting from them. */
+  wars?: VillageWar[];
   /** Buildings this realm can build (unlocked), for "New: ..." log lines. */
   unlocked: string[];
   /** Town hall level (1 = the first hut): higher levels unlock buildings, upgrades and more storage. */
@@ -275,6 +287,8 @@ export interface SquadOrder {
   hamletId?: number;
   /** Den being attacked. */
   denId?: number;
+  /** Enemy village being attacked. */
+  targetRealm?: number;
   /** Name of the player who gave it. */
   by: string;
   tick: number;
@@ -548,7 +562,7 @@ export interface SquadOrderCommand {
   actor: string;
   realmId: number;
   squadId: number;
-  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number };
+  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number };
 }
 
 export interface TradeCommand {
@@ -622,7 +636,7 @@ export interface AllianceCommand {
   actor: string;
   realmId: number;
   to: number;
-  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy';
+  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'war' | 'peace' | 'acceptPeace';
 }
 
 export interface GrowthCommand {
@@ -746,6 +760,8 @@ export interface PlayerView {
   name: string;
   realmId: number;
   online: boolean;
+  /** A computer-run village. */
+  bot?: boolean;
 }
 
 export interface Snapshot {

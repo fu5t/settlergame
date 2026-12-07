@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { ensureFamily, ticksPerTileFor, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import { ensureFamily, ticksPerTileFor, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, botWarTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -268,6 +268,7 @@ export class GameHost {
           continue;
         }
         botTurn(this.world, realm);
+        if (this.world.tick % this.world.config.time.ticksPerDay === 0) botWarTurn(this.world, realm);
         // Computer neighbours take any alliance offered to them.
         for (const from of [...(realm.allyOffers ?? [])]) applyCommand(this.world, { type: 'Alliance', actor: realm.owner, realmId: realm.id, to: from, action: 'accept' });
       }
@@ -553,7 +554,7 @@ export class GameHost {
         ...(v.squadId !== null ? { xp: Math.floor(v.xp ?? 0), rank: v.rank ?? 0, kit: v.kit } : {}),
       };
     });
-    const players: PlayerView[] = this.players.map((p) => ({ playerId: p.id, name: p.name, realmId: p.realmId, online: p.bot ? true : this.online.has(p.id) }));
+    const players: PlayerView[] = this.players.map((p) => ({ playerId: p.id, name: p.name, realmId: p.realmId, online: p.bot ? true : this.online.has(p.id), ...(p.bot ? { bot: true } : {}) }));
     // Newest log lines per realm (plus lines for everyone), oldest first.
     const perRealm = this.world.config.log.perRealmInSnapshot;
     const counts = new Map<number | null, number>();

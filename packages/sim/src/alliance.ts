@@ -6,6 +6,7 @@ import { log } from './log';
 import { guardsOnDuty } from './monsters';
 import { soldierPower } from './squads';
 import type { World } from './world';
+import { atWar, warAction } from './villagewar';
 
 const DEFAULTS = { helpShare: 0.35, helpCap: 12, studyBonus: 0.1, maxAllies: 3 };
 
@@ -17,7 +18,8 @@ export function alliesOf(world: World, realm: Realm): Realm[] {
   return (realm.allies ?? []).map((id) => world.realms.find((r) => r.id === id)).filter((r): r is Realm => !!r);
 }
 
-export function allianceAction(world: World, realm: Realm, to: number, action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy'): string | null {
+export function allianceAction(world: World, realm: Realm, to: number, action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'war' | 'peace' | 'acceptPeace'): string | null {
+  if (action === 'war' || action === 'peace' || action === 'acceptPeace') return warAction(world, realm, to, action);
   const other = world.realms.find((r) => r.id === to);
   if (!other || other.id === realm.id) return 'Pick another village.';
   const cfg = allianceCfg(world);
@@ -37,6 +39,7 @@ export function allianceAction(world: World, realm: Realm, to: number, action: '
       return err;
     }
     case 'propose':
+      if (atWar(realm, to)) return `You are at war with ${other.name}: make peace first.`;
       if (allied) return `You are already allied with ${other.name}.`;
       if (realm.allies.length >= cfg.maxAllies) return `You can have at most ${cfg.maxAllies} allies.`;
       if (realm.allyOffers.includes(to)) return allianceAction(world, realm, to, 'accept');
