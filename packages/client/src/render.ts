@@ -19,64 +19,251 @@ function px(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
   ctx.fillRect(x, y, w, h);
 }
 
-/** Paint the whole terrain once into an offscreen canvas (1 tile = 16 px). */
+/** Smooth value noise (0..1) for patches of colour across many tiles. */
+function noise(x: number, y: number, scale: number, s = 0): number {
+  const gx = x / scale;
+  const gy = y / scale;
+  const x0 = Math.floor(gx);
+  const y0 = Math.floor(gy);
+  const fx = gx - x0;
+  const fy = gy - y0;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const a = hash(x0, y0, s);
+  const b = hash(x0 + 1, y0, s);
+  const c = hash(x0, y0 + 1, s);
+  const d = hash(x0 + 1, y0 + 1, s);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+/** Mix two #rrggbb colours. */
+function mix(c1: string, c2: string, t: number): string {
+  const p = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
+  const v = [0, 1, 2].map((i) => Math.round(p(c1, i) + (p(c2, i) - p(c1, i)) * Math.max(0, Math.min(1, t))));
+  return `#${v.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+}
+
+const GRASS = ['#4a7a36', '#5a8a3e', '#6b9644'];
+const FLOWERS = ['#e8d86a', '#e89ac8', '#f0f0e8', '#a8b8f0'];
+
+/** Paint the whole terrain once into an offscreen canvas (1 tile = 16 px). Own pixel art. */
 export function paintTerrain(width: number, height: number, terrain: TerrainCode[]): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = width * TILE;
   canvas.height = height * TILE;
   const ctx = canvas.getContext('2d')!;
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= width || y >= height ? Terrain.Water : terrain[y * width + x]);
+  // Distance to land for water (for shallows), up to 3 tiles.
+  const shore = (x: number, y: number) => {
+    for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (at(x + dx, y + dy) !== Terrain.Water) return r;
+    return 4;
+  };
+  // Pass 1: ground (grass, rock, water) per pixel block of 2x2 for soft patches.
   for (let ty = 0; ty < height; ty++) {
     for (let tx = 0; tx < width; tx++) {
       const t = at(tx, ty);
       const ox = tx * TILE;
       const oy = ty * TILE;
       if (t === Terrain.Water) {
-        px(ctx, ox, oy, TILE, TILE, '#2a5a8a');
-        for (let i = 0; i < 3; i++) {
-          if (hash(tx, ty, i) < 0.6) px(ctx, ox + Math.floor(hash(tx, ty, i + 9) * 12), oy + Math.floor(hash(tx, ty, i + 19) * 14), 4, 1, '#4a7eb0');
-        }
+        const d = shore(tx, ty);
+        const deep = mix('#3f86b0', '#24527e', (d - 1) / 3);
+        for (let y = 0; y < TILE; y += 2)
+          for (let x = 0; x < TILE; x += 2) {
+            const n = noise(ox + x, oy + y, 24, 3);
+            px(ctx, ox + x, oy + y, 2, 2, mix(deep, '#1c4670', n * 0.35));
+          }
+        for (let i = 0; i < 3; i++) if (hash(tx, ty, i) < 0.5) px(ctx, ox + Math.floor(hash(tx, ty, i + 9) * 11), oy + Math.floor(hash(tx, ty, i + 19) * 14), 3 + Math.floor(hash(tx, ty, i + 29) * 3), 1, '#6aa6cc');
         continue;
       }
-      // Grass base under everything on land.
-      px(ctx, ox, oy, TILE, TILE, '#4f7a3a');
-      for (let i = 0; i < 10; i++) {
-        const c = hash(tx, ty, i + 40) < 0.5 ? '#5a8742' : '#456c33';
-        px(ctx, ox + Math.floor(hash(tx, ty, i) * 16), oy + Math.floor(hash(tx, ty, i + 70) * 16), 1, 1, c);
-      }
-      if (t === Terrain.Forest) {
-        // Two or three little pine trees.
-        const n = 2 + Math.floor(hash(tx, ty, 5) * 2);
-        for (let i = 0; i < n; i++) {
-          const cx = ox + 3 + Math.floor(hash(tx, ty, i + 100) * 9);
-          const cy = oy + 2 + Math.floor(hash(tx, ty, i + 200) * 7);
-          px(ctx, cx + 2, cy + 7, 1, 2, '#5a3a22');
-          px(ctx, cx + 1, cy, 3, 2, '#2d5a2a');
-          px(ctx, cx, cy + 2, 5, 2, '#27502a');
-          px(ctx, cx - 1, cy + 4, 7, 3, '#21462a');
-          px(ctx, cx + 1, cy + 1, 1, 1, '#3d7a3a');
+      for (let y = 0; y < TILE; y += 2)
+        for (let x = 0; x < TILE; x += 2) {
+          const n = noise(ox + x, oy + y, 40, 1) * 0.7 + noise(ox + x, oy + y, 9, 2) * 0.3;
+          const c = n < 0.42 ? GRASS[0]! : n < 0.62 ? GRASS[1]! : GRASS[2]!;
+          px(ctx, ox + x, oy + y, 2, 2, c);
         }
-      } else if (t === Terrain.Rock) {
-        px(ctx, ox, oy, TILE, TILE, '#6e6a62');
-        for (let i = 0; i < 4; i++) {
-          const rx = ox + Math.floor(hash(tx, ty, i + 300) * 11);
-          const ry = oy + Math.floor(hash(tx, ty, i + 400) * 11);
-          px(ctx, rx, ry, 5, 4, '#8a857b');
-          px(ctx, rx, ry, 4, 1, '#a59f93');
-          px(ctx, rx + 1, ry + 4, 4, 1, '#55524b');
+      // Grass tufts and the odd flower.
+      for (let i = 0; i < 5; i++) {
+        const gx = ox + Math.floor(hash(tx, ty, i) * 15);
+        const gy = oy + Math.floor(hash(tx, ty, i + 70) * 14);
+        px(ctx, gx, gy, 1, 2, '#3d6a2c');
+        px(ctx, gx + 1, gy + 1, 1, 1, '#7aa64e');
+      }
+      if (t === Terrain.Grass && hash(tx, ty, 77) < 0.12) {
+        const fx = ox + 2 + Math.floor(hash(tx, ty, 78) * 11);
+        const fy = oy + 2 + Math.floor(hash(tx, ty, 79) * 11);
+        const fc = FLOWERS[Math.floor(hash(tx, ty, 80) * FLOWERS.length)]!;
+        px(ctx, fx, fy, 1, 1, fc);
+        px(ctx, fx + 2, fy + 1, 1, 1, fc);
+        px(ctx, fx + 1, fy + 2, 1, 1, fc);
+      }
+      if (t === Terrain.Rock) {
+        // Rocky ground with boulders, lit from the top left; darker deeper in.
+        const inner = [at(tx - 1, ty), at(tx + 1, ty), at(tx, ty - 1), at(tx, ty + 1)].filter((n) => n === Terrain.Rock).length;
+        const base = mix('#7a756b', '#5e5a52', inner / 4);
+        for (let y = 0; y < TILE; y += 2) for (let x = 0; x < TILE; x += 2) px(ctx, ox + x, oy + y, 2, 2, mix(base, '#4e4a44', noise(ox + x, oy + y, 7, 5) * 0.5));
+        for (let i = 0; i < 3; i++) {
+          const rx = ox + Math.floor(hash(tx, ty, i + 300) * 10);
+          const ry = oy + Math.floor(hash(tx, ty, i + 400) * 10);
+          const w = 4 + Math.floor(hash(tx, ty, i + 500) * 3);
+          px(ctx, rx + 1, ry + 4, w, 2, 'rgba(20,18,16,0.45)');
+          px(ctx, rx, ry, w, 4, '#948e82');
+          px(ctx, rx, ry, w - 1, 1, '#b8b0a2');
+          px(ctx, rx, ry + 1, 1, 2, '#aaa396');
+          px(ctx, rx + w - 1, ry + 1, 1, 3, '#6a655c');
         }
       }
-      // Soft shoreline.
-      if (at(tx, ty - 1) === Terrain.Water) px(ctx, ox, oy, TILE, 1, '#c8b77a');
-      if (at(tx, ty + 1) === Terrain.Water) px(ctx, ox, oy + 15, TILE, 1, '#c8b77a');
-      if (at(tx - 1, ty) === Terrain.Water) px(ctx, ox, oy, 1, TILE, '#c8b77a');
-      if (at(tx + 1, ty) === Terrain.Water) px(ctx, ox + 15, oy, 1, TILE, '#c8b77a');
+      // Sandy shore with a line of foam on the water side.
+      const sand = '#d6c58a';
+      const foam = '#e8f0f0';
+      if (at(tx, ty - 1) === Terrain.Water) {
+        px(ctx, ox, oy, TILE, 2, sand);
+        px(ctx, ox, oy - 1, TILE, 1, foam);
+      }
+      if (at(tx, ty + 1) === Terrain.Water) {
+        px(ctx, ox, oy + 14, TILE, 2, sand);
+        px(ctx, ox, oy + 16, TILE, 1, foam);
+      }
+      if (at(tx - 1, ty) === Terrain.Water) {
+        px(ctx, ox, oy, 2, TILE, sand);
+        px(ctx, ox - 1, oy, 1, TILE, foam);
+      }
+      if (at(tx + 1, ty) === Terrain.Water) {
+        px(ctx, ox + 14, oy, 2, TILE, sand);
+        px(ctx, ox + 16, oy, 1, TILE, foam);
+      }
+    }
+  }
+  // Pass 2: trees, drawn top to bottom so lower trees overlap higher ones, with shadows.
+  for (let ty = 0; ty < height; ty++) {
+    for (let tx = 0; tx < width; tx++) {
+      if (at(tx, ty) !== Terrain.Forest) continue;
+      const ox = tx * TILE;
+      const oy = ty * TILE;
+      const n = 2 + Math.floor(hash(tx, ty, 5) * 2);
+      for (let i = 0; i < n; i++) {
+        const cx = ox + 1 + Math.floor(hash(tx, ty, i + 100) * 11);
+        const cy = oy - 2 + Math.floor(hash(tx, ty, i + 200) * 9);
+        const leafy = noise(ox, oy, 60, 9) > 0.55;
+        // Shadow on the ground.
+        ctx.fillStyle = 'rgba(16,32,12,0.35)';
+        ctx.fillRect(cx, cy + 10, 8, 2);
+        px(ctx, cx + 3, cy + 8, 2, 3, '#5a3a22');
+        if (leafy) {
+          // Broadleaf: a round canopy with light on top.
+          px(ctx, cx + 1, cy + 1, 6, 7, '#2f6a2a');
+          px(ctx, cx, cy + 3, 8, 4, '#2f6a2a');
+          px(ctx, cx + 2, cy + 1, 3, 2, '#4a8a3a');
+          px(ctx, cx + 1, cy + 3, 2, 2, '#3f7a32');
+          px(ctx, cx + 5, cy + 6, 2, 2, '#245222');
+        } else {
+          // Pine: stacked tiers.
+          px(ctx, cx + 3, cy, 2, 2, '#2d5a2a');
+          px(ctx, cx + 2, cy + 2, 4, 2, '#27502a');
+          px(ctx, cx + 1, cy + 4, 6, 2, '#22482a');
+          px(ctx, cx, cy + 6, 8, 3, '#1d4026');
+          px(ctx, cx + 3, cy + 1, 1, 1, '#4a8a3a');
+          px(ctx, cx + 2, cy + 4, 1, 1, '#3d7a3a');
+        }
+      }
     }
   }
   return canvas;
 }
 
-function drawBuildingSprite(ctx: CanvasRenderingContext2D, b: Building, ox: number, oy: number, color: string) {
+/** A winter (snow) or autumn version of the terrain, painted once from the summer one. */
+export function tintTerrain(base: HTMLCanvasElement, season: 'autumn' | 'winter'): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = base.width;
+  c.height = base.height;
+  const g = c.getContext('2d')!;
+  g.drawImage(base, 0, 0);
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i]!;
+    const gr = d[i + 1]!;
+    const b = d[i + 2]!;
+    const green = gr > r + 12 && gr > b + 12;
+    const water = b > r + 30 && b > gr;
+    const pxi = i / 4;
+    const x = pxi % c.width;
+    const y = Math.floor(pxi / c.width);
+    if (season === 'autumn') {
+      if (green && gr < 112) {
+        // Tree leaves turn gold and red in patches (pines mostly stay green).
+        const n = noise(x, y, 14, 11);
+        if (n > 0.35) {
+          d[i] = Math.min(255, r + 90 + n * 50);
+          d[i + 1] = Math.max(0, gr - 10 + n * 20);
+          d[i + 2] = Math.max(0, b - 20);
+        }
+      } else if (green) {
+        // Grass dries a little.
+        d[i] = Math.min(255, r + 22);
+        d[i + 1] = Math.max(0, gr - 4);
+      }
+    } else {
+      if (water) {
+        // Ice near the shore look: lighter and greyer.
+        d[i] = Math.min(255, r + 70);
+        d[i + 1] = Math.min(255, gr + 60);
+        d[i + 2] = Math.min(255, b + 40);
+      } else {
+        const snow = green ? 0.75 : 0.45;
+        const n = hash(x >> 1, y >> 1, 12) * 0.2;
+        d[i] = Math.round(r + (236 - r) * (snow + n - 0.1));
+        d[i + 1] = Math.round(gr + (240 - gr) * (snow + n - 0.1));
+        d[i + 2] = Math.round(b + (248 - b) * (snow + n - 0.1));
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+/** The town hall as it grows: a timber hall, a stone town hall with a bell tower, a keep. Bigger than one tile. */
+function drawHall(ctx: CanvasRenderingContext2D, ox: number, oy: number, level: number, color: string) {
+  const stone = level >= 3;
+  const wall = stone ? '#a8a294' : '#c9a878';
+  const wallDark = stone ? '#7e786c' : '#a08458';
+  const roof = level >= 4 ? '#4a4e5a' : stone ? '#6a3a2a' : '#8a5a2a';
+  if (level >= 4) {
+    // Keep: a square stone tower with battlements and two side walls.
+    px(ctx, ox - 6, oy + 6, 28, 10, wallDark);
+    for (let i = 0; i < 7; i++) px(ctx, ox - 6 + i * 4, oy + 4, 2, 2, wallDark);
+    px(ctx, ox + 1, oy - 8, 14, 24, wall);
+    for (let i = 0; i < 4; i++) px(ctx, ox + 1 + i * 4, oy - 10, 2, 2, wall);
+    px(ctx, ox + 6, oy + 9, 4, 7, '#2a1a10');
+    px(ctx, ox + 4, oy - 3, 2, 3, '#1a1a22');
+    px(ctx, ox + 10, oy - 3, 2, 3, '#1a1a22');
+    px(ctx, ox + 14, oy - 8, 1, 24, wallDark);
+    px(ctx, ox + 7, oy - 18, 1, 8, '#2a2a2a');
+    px(ctx, ox + 8, oy - 18, 6, 4, color);
+    return;
+  }
+  // Hall body, wider than a tile.
+  px(ctx, ox - 4, oy + 5, 24, 11, wall);
+  px(ctx, ox - 4, oy + 14, 24, 2, wallDark);
+  for (let i = 0; i < 5; i++) px(ctx, ox - 2 + i * 5, oy + 8, 2, 3, '#2a2018');
+  px(ctx, ox + 6, oy + 10, 4, 6, '#4a2f1a');
+  // Roof.
+  px(ctx, ox - 6, oy + 3, 28, 3, roof);
+  px(ctx, ox - 4, oy + 1, 24, 2, roof);
+  px(ctx, ox - 2, oy - 1, 20, 2, roof);
+  px(ctx, ox - 6, oy + 3, 28, 1, 'rgba(255,255,255,0.15)');
+  if (stone) {
+    // Bell tower.
+    px(ctx, ox + 5, oy - 10, 6, 10, wall);
+    px(ctx, ox + 7, oy - 7, 2, 3, '#2a2018');
+    px(ctx, ox + 4, oy - 13, 8, 3, roof);
+    px(ctx, ox + 7, oy - 16, 2, 3, roof);
+  }
+  px(ctx, ox + 18, oy - 6, 1, 9, '#2a2a2a');
+  px(ctx, ox + 19, oy - 6, 5, 3, color);
+}
+
+function drawBuildingSprite(ctx: CanvasRenderingContext2D, b: Building, ox: number, oy: number, color: string, hall = 1) {
+  if (b.type === 'hut' && hall >= 2) return drawHall(ctx, ox, oy, hall, color);
   switch (b.type) {
     default:
       px(ctx, ox + 2, oy + 2, 12, 12, '#8a7a6a');
@@ -281,7 +468,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   const now = snap.tick + ticksSinceSnapshot;
   const { width, height } = ctx.canvas;
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#0d0f13';
+  // Beyond the edge of the map: open sea.
+  ctx.fillStyle = '#1c4670';
   ctx.fillRect(0, 0, width, height);
   ctx.save();
   ctx.scale(cam.zoom, cam.zoom);
@@ -300,12 +488,21 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     ctx.setLineDash([]);
   }
 
+  const halls = new Map(snap.realms.map((r) => [r.id, r.hall ?? 1]));
   for (const b of snap.buildings) {
     const ox = b.x * TILE;
     const oy = b.y * TILE;
     const color = colorOf(b.realmId);
     if (b.built) {
-      drawBuildingSprite(ctx, b, ox, oy, color);
+      // A soft shadow to the lower right gives buildings some depth.
+      ctx.fillStyle = 'rgba(10,16,6,0.28)';
+      ctx.fillRect(ox + 3, oy + 13, 14, 4);
+      drawBuildingSprite(ctx, b, ox, oy, color, halls.get(b.realmId));
+      // Upgraded workplaces: one gold pip per level above 1.
+      for (let l = 1; l < (b.level ?? 1); l++) {
+        px(ctx, ox + 1 + (l - 1) * 4, oy + 12, 3, 3, '#1a1406');
+        px(ctx, ox + 1 + (l - 1) * 4, oy + 12, 2, 2, '#f0c850');
+      }
     } else {
       ctx.globalAlpha = 0.45;
       drawBuildingSprite(ctx, b, ox, oy, color);
@@ -368,7 +565,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   // Status dots on your own buildings.
-  const STATUS_COLORS: Record<string, string> = { working: '#7cc46a', idle: '#e0b450', waiting: '#e0b450', noInput: '#e06a5a', outputFull: '#e06a5a', construction: '#4a8fe0' };
+  // Only problems are marked (working buildings show their workers instead).
+  const STATUS_COLORS: Record<string, string> = { idle: '#e0b450', waiting: '#e0b450', noInput: '#e06a5a', outputFull: '#e06a5a' };
   for (const b of snap.buildings) {
     const c = b.realmId === myRealmId ? STATUS_COLORS[b.status] : undefined;
     if (!c) continue;
@@ -520,28 +718,87 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
     fy = cy;
   }
   // Spread people standing on the same tile a little.
-  const jx = ((v.id * 7) % 9) - 4;
-  const jy = ((v.id * 5) % 7) - 3;
-  const x = Math.round(fx * TILE + 6 + (v.path.length ? 0 : jx));
-  const y = Math.round(fy * TILE + 4 + (v.path.length ? 0 : jy));
-  const resting = v.state === 'resting';
-  ctx.globalAlpha = resting ? 0.5 : 1;
-  const bob = v.path.length && Math.floor((v.mt + sinceTicks) * 2) % 2 ? 1 : 0;
+  const jx = ((v.id * 7) % 7) - 3;
+  const jy = ((v.id * 5) % 5) - 2;
   const look = lookOf(v);
   const tall = look.def && look.def.height >= 1.1 ? 1 : 0;
-  const short = look.def && look.def.height <= 0.8 ? 1 : 0;
-  px(ctx, x + 1, y + bob - tall + short, 2, 2, look.skin); // head
-  px(ctx, x + 1, y + bob - tall + short - 1, 2, 1, look.hair); // hair
-  if (look.def?.ears === 'pointed') px(ctx, x, y + bob - tall + short, 1, 1, look.skin);
-  if (look.def?.tusks) px(ctx, x + 1, y + bob - tall + short + 2, 2, 1, '#f4efe0');
-  else if (look.beard) px(ctx, x + 1, y + bob - tall + short + 2, 2, 1, look.hair);
-  px(ctx, x - (look.def && look.def.build >= 1.25 ? 1 : 0), y + 2 + bob, 4 + (look.def && look.def.build >= 1.25 ? 1 : 0), 3 - short, v.sick ? '#7aa860' : color); // body (green when sick)
-  px(ctx, x, y + 5, 1, 2, '#3a2a1a'); // legs
-  px(ctx, x + 3, y + 5, 1, 2, '#3a2a1a');
-  if (v.carrying) px(ctx, x + 3, y + 1 + bob, 3, 3, RESOURCE_COLORS[v.carrying] ?? '#ffffff');
-  if (v.state === 'working') px(ctx, x - 1, y + 2 + (Math.floor(sinceTicks) % 2), 1, 2, '#e7e3d8'); // tool
-  if (mine && v.state !== 'resting') px(ctx, x + 1, y - 2 + bob, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
-  if (v.striking) px(ctx, x + 4, y - 3, 1, 4, '#e06a5a'); // a raised fist
+  const short = look.def && look.def.height <= 0.8 ? 2 : 0;
+  const wide = look.def && look.def.build >= 1.25 ? 1 : 0;
+  const x = Math.round(fx * TILE + 5 + (v.path.length ? 0 : jx));
+  const y = Math.round(fy * TILE + 2 + (v.path.length ? 0 : jy)) + short - tall;
+  const resting = v.state === 'resting';
+  ctx.globalAlpha = resting ? 0.55 : 1;
+  const walking = v.path.length > 0;
+  const step = walking ? Math.floor((v.mt + sinceTicks) * 2) % 2 : 0;
+  const legs = 3 - (short ? 1 : 0);
+  const body = v.sick ? '#7aa860' : color;
+  const dark = 'rgba(14,12,10,0.85)';
+  // Shadow, then a dark outline so people read against grass and buildings.
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(x, y + 8 + legs, 6 + wide, 1);
+  px(ctx, x, y - 1, 6, 6, dark);
+  px(ctx, x - 1 - wide, y + 3, 8 + wide * 2, 6, dark);
+  // Legs (walking: they swap).
+  px(ctx, x + 1, y + 8, 1, legs - step, '#3a2a1a');
+  px(ctx, x + 4, y + 8, 1, legs - (1 - step) * (walking ? 1 : 0), '#3a2a1a');
+  // Body in the realm's colour, a belt, and arms.
+  px(ctx, x - wide, y + 4, 6 + wide * 2, 4, body);
+  px(ctx, x - wide, y + 6, 6 + wide * 2, 1, 'rgba(40,24,12,0.6)');
+  px(ctx, x - 1 - wide, y + 4, 1, 3, body);
+  px(ctx, x + 6 + wide, y + 4, 1, 3, body);
+  px(ctx, x - 1 - wide, y + 7, 1, 1, look.skin);
+  px(ctx, x + 6 + wide, y + 7, 1, 1, look.skin);
+  // Head: face, hair, eyes.
+  px(ctx, x + 1, y, 4, 4, look.skin);
+  px(ctx, x + 1, y - 1, 4, 1, look.hair);
+  px(ctx, x + 1, y, 1, 2, look.hair);
+  px(ctx, x + 2, y + 1, 1, 1, '#1a1410');
+  px(ctx, x + 4, y + 1, 1, 1, '#1a1410');
+  if (look.def?.ears === 'pointed' || look.def?.ears === 'long') {
+    px(ctx, x, y, 1, 2, look.skin);
+    px(ctx, x + 5, y, 1, 2, look.skin);
+    if (look.def.ears === 'long') {
+      px(ctx, x - 1, y - 1, 1, 1, look.skin);
+      px(ctx, x + 6, y - 1, 1, 1, look.skin);
+    }
+  }
+  if (look.def?.tusks) {
+    px(ctx, x + 1, y + 3, 1, 1, '#f4efe0');
+    px(ctx, x + 4, y + 3, 1, 1, '#f4efe0');
+  } else if (look.beard) px(ctx, x + 1, y + 3, 4, 2, look.hair);
+  // What they carry home, on their back.
+  if (v.carrying) {
+    px(ctx, x - 3 - wide, y + 3, 3, 4, '#2a1e14');
+    px(ctx, x - 3 - wide, y + 3, 2, 3, RESOURCE_COLORS[v.carrying] ?? '#ffffff');
+  }
+  // A tool for the job, swinging while working.
+  if (v.state === 'working' || walking) {
+    const swing = v.state === 'working' ? Math.floor(sinceTicks / 2) % 2 : 0;
+    const hx = x + 7 + wide;
+    const hy = y + 3 + swing;
+    const job = v.job ?? v.role;
+    if (job === 'wood') {
+      px(ctx, hx, hy, 1, 5, '#6a4a2a');
+      px(ctx, hx + 1, hy, 2, 2, '#b8bcc4');
+    } else if (job === 'stone' || job === 'mining') {
+      px(ctx, hx, hy, 1, 5, '#6a4a2a');
+      px(ctx, hx - 1, hy, 4, 1, '#9aa0a8');
+    } else if (job === 'food' || job === 'herbs') {
+      px(ctx, hx, hy - 1, 1, 6, '#7a5a32');
+      px(ctx, hx + 1, hy - 1, 2, 1, '#c8c8b8');
+    } else if (job === 'fishing') {
+      px(ctx, hx, hy - 2, 1, 2, '#7a5a32');
+      px(ctx, hx + 1, hy - 4, 1, 2, '#7a5a32');
+      px(ctx, hx + 2, hy - 3, 1, 6, 'rgba(230,230,230,0.5)');
+    } else if (job === 'build') {
+      px(ctx, hx, hy, 1, 4, '#6a4a2a');
+      px(ctx, hx - 1, hy - 1, 3, 2, '#8a8a8a');
+    } else if (v.state === 'working') {
+      px(ctx, hx, hy + 1, 1, 3, '#e7e3d8');
+    }
+  }
+  if (mine && v.state !== 'resting') px(ctx, x + 2, y - 3, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
+  if (v.striking) px(ctx, x + 7, y - 2, 2, 5, '#e06a5a'); // a raised fist
   ctx.globalAlpha = 1;
 }
 
@@ -690,21 +947,37 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
     [-3, -3],
     [3, -3],
   ][slot]!;
-  const x = Math.round(base.x * TILE + 6 + offs[0]!);
-  const y = Math.round(base.y * TILE + 4 + offs[1]!);
+  const x = Math.round(base.x * TILE + 5 + offs[0]!);
+  const y = Math.round(base.y * TILE + 2 + offs[1]!);
   const wounded = v.hp < 0.3;
+  const look = lookOf(v);
   ctx.globalAlpha = wounded ? 0.55 : 1;
-  px(ctx, x, y - 1, 4, 3, '#9aa0a8'); // grey helmet: soldiers stand out from villagers
-  px(ctx, x + 1, y + 1, 2, 1, '#f0c8a0');
-  px(ctx, x - 1, y + 2, 6, 3, '#55585e'); // mail shirt
-  px(ctx, x + 1, y + 2, 2, 3, color); // tabard in the realm's colour
-  px(ctx, x, y + 5, 1, 2, '#2a2a2a');
-  px(ctx, x + 3, y + 5, 1, 2, '#2a2a2a');
-  px(ctx, x + 5, y - 3, 1, 9, '#c8c0a8'); // spear
-  px(ctx, x + 5, y - 4, 1, 1, '#e8e8f0');
+  const dark = 'rgba(14,12,10,0.85)';
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(x - 1, y + 11, 8, 1);
+  px(ctx, x, y - 2, 6, 7, dark);
+  px(ctx, x - 1, y + 3, 8, 6, dark);
+  px(ctx, x + 1, y + 8, 1, 3, '#2a2a2a'); // legs
+  px(ctx, x + 4, y + 8, 1, 3, '#2a2a2a');
+  px(ctx, x, y + 4, 6, 4, '#6a6e76'); // mail
+  px(ctx, x + 2, y + 4, 2, 4, color); // tabard in the realm's colour
+  px(ctx, x, y + 6, 6, 1, '#3a2a1a'); // belt
+  px(ctx, x + 1, y, 4, 4, look.skin); // face
+  px(ctx, x + 1, y - 1, 4, 2, '#a8aeb8'); // grey helmet: soldiers stand out from villagers
+  px(ctx, x + 1, y - 2, 4, 1, '#c8ccd4');
+  px(ctx, x + 3, y + 1, 1, 2, '#a8aeb8'); // nose guard
+  px(ctx, x + 2, y + 1, 1, 1, '#1a1410');
+  px(ctx, x + 4, y + 1, 1, 1, '#1a1410');
+  if (look.def?.tusks) px(ctx, x + 1, y + 3, 1, 1, '#f4efe0');
+  // Shield on the left arm, spear in the right hand.
+  px(ctx, x - 3, y + 3, 4, 5, dark);
+  px(ctx, x - 2, y + 4, 3, 4, color);
+  px(ctx, x - 1, y + 5, 1, 2, '#f0e8c0');
+  px(ctx, x + 7, y - 4, 1, 14, '#c8b088');
+  px(ctx, x + 7, y - 6, 1, 2, '#e8e8f0');
   if (v.hp < 1) {
-    px(ctx, x - 1, y - 3, 6, 1, '#000');
-    px(ctx, x - 1, y - 3, Math.max(1, Math.round(6 * v.hp)), 1, v.hp < 0.3 ? DANGER : '#7cc46a');
+    px(ctx, x - 1, y - 5, 8, 1, '#000');
+    px(ctx, x - 1, y - 5, Math.max(1, Math.round(8 * v.hp)), 1, v.hp < 0.3 ? DANGER : '#7cc46a');
   }
   ctx.globalAlpha = 1;
 }

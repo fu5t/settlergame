@@ -41,7 +41,7 @@ import {
   hamletProblem,
 } from '@game/sim';
 import { connectLocal, connectWebSocket, hasLocalSave, resetLocal, type Connection } from './connection';
-import { along, drawWorld, setPeopleLooks, paintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
+import { along, drawWorld, setPeopleLooks, paintTerrain, tintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
 import { SpeedControl } from './speed';
 import { chooseName, choosePeople, chosenPeople, gameLink, rememberGame, showHub } from './hub';
 import { GrandView } from './grand/view';
@@ -83,6 +83,14 @@ let config: GameConfig | null = null;
 let snap: Snapshot | null = null;
 let snapAt = 0;
 let terrainImage: HTMLCanvasElement | null = null;
+/** The terrain per season (autumn and winter painted from the summer one when first needed). */
+const seasonImages: Record<string, HTMLCanvasElement> = {};
+function terrainFor(tick: number): HTMLCanvasElement {
+  const idx = seasonOf({ tick, config: config! } as unknown as World).index;
+  const key = idx === 2 ? 'autumn' : idx === 3 ? 'winter' : 'summer';
+  if (key === 'summer') return terrainImage!;
+  return (seasonImages[key] ??= tintTerrain(terrainImage!, key));
+}
 const cam: Camera = { x: 0, y: 0, zoom: 2 };
 /** Building type being placed (Build tab), or null. */
 let placing: BuildingType | null = null;
@@ -546,7 +554,7 @@ function alert(e: LogEntry) {
   div.className = `alert${danger ? ' danger' : ''}`;
   div.innerHTML = `<span>${escapeHtml(e.message)}</span>${e.x !== undefined ? `<button data-x="${e.x}" data-y="${e.y}"${e.denId !== undefined ? ` data-den="${e.denId}"` : ''}>Locate</button>` : ''}<button data-close="1" title="Dismiss">✕</button>`;
   box.prepend(div);
-  while (box.childElementCount > 4) box.lastElementChild!.remove();
+  while (box.childElementCount > 3) box.lastElementChild!.remove();
   setTimeout(() => div.remove(), danger ? 12000 : 7000);
 }
 $('alerts').addEventListener('click', (e) => {
@@ -1588,7 +1596,7 @@ function frame(now: number) {
       const realm = myRealm();
       ghost = { ...hover, ok: !!world && !!realm && placementProblem(world, realm, placing, hover.x, hover.y) === null };
     }
-    drawWorld(ctx, terrainImage, snap, cam, {
+    drawWorld(ctx, terrainFor(snap.tick), snap, cam, {
       colorOf,
       sinceTicks,
       villagerTicksPerTile: config.villager.ticksPerTile,
