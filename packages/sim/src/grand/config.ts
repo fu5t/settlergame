@@ -341,6 +341,12 @@ export interface GrandConfig {
     /** War score needed to take the loser's capital as well, or the whole realm when all of it is occupied. */
     capitalScore: number;
     annexScore: number;
+    /** Lairs this strong may pour out a horde (monthly chance); hordes ravage a province, then move on after some months. */
+    hordeThreat: number;
+    hordeChance: number;
+    hordeMenPerThreat: number;
+    hordeMonths: number;
+    hordeLoot: number;
   };
   diplomacy: {
     /** Trade pacts: opinion needed, share of the smaller partner's goods income each earns, bonus for goods you lack, most pacts. */
@@ -626,6 +632,11 @@ export const DEFAULT_GRAND: GrandConfig = {
     minLairs: 10,
     capitalScore: 70,
     annexScore: 60,
+    hordeThreat: 8,
+    hordeChance: 0.15,
+    hordeMenPerThreat: 450,
+    hordeMonths: 3,
+    hordeLoot: 60,
   },
   diplomacy: { tradeOpinion: 20, tradeShare: 0.12, tradeNewGood: 0.5, maxTrade: 4, drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
   ai: { thinkEvery: 10 },

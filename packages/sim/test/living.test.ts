@@ -4,7 +4,7 @@ import { defaultGrandConfig } from '../src/grand/config';
 import { fireEvent } from '../src/grand/events';
 import { relationOf } from '../src/grand/nations';
 import { spawnPlayer } from '../src/grand/player';
-import { declareWar, makePeace } from '../src/grand/war';
+import { declareWar, makePeace, rebelPower, revoltsMonth } from '../src/grand/war';
 import { createGrandWorld } from '../src/grand/world';
 
 const cfg = defaultGrandConfig();
@@ -33,5 +33,21 @@ describe('living world', () => {
     fireEvent(w, 'village_dispute', n, me.village!.province, me.id);
     fireEvent(w, 'village_dispute', n, me.village!.province, me.id);
     expect(w.events.length - before).toBe(1);
+  });
+
+  it('a monster horde burns its province, then moves on or scatters', () => {
+    const w = createGrandWorld(7, cfg);
+    const p = w.provinces.find((q) => !q.sea && q.owner !== null && q.id !== w.nations[q.owner]!.capital)!;
+    p.revolt = { men: 4000, since: w.day, kind: 'horde', lair: 'trolls' };
+    p.devastation = 0;
+    expect(rebelPower(p)).toBeGreaterThan(4 * 1.7);
+    revoltsMonth(w);
+    expect(p.devastation).toBeGreaterThan(0);
+    expect(p.revolt?.kind).toBe('horde');
+    w.day += cfg.war.hordeMonths * 30;
+    revoltsMonth(w);
+    expect(p.revolt).toBeNull();
+    // Never a rebel victory: the realm keeps the province.
+    expect(p.owner).not.toBeNull();
   });
 });

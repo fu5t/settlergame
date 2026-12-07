@@ -356,7 +356,7 @@ export class GrandView {
         const big = p.lair.threat >= 8 && sc < 3 ? sc + 1 : sc;
         drawSprite(g, LAIR_SPRITE[p.lair.kind] ?? 'skull', sx(p.cx), sy(p.cy), big);
       }
-      if (p.revolt) drawSprite(g, 'rebels', sx(p.cx) - 6 * sc, sy(p.cy) + 2 * sc, sc + (Math.floor(now / 400) % 2));
+      if (p.revolt) drawSprite(g, p.revolt.kind === 'horde' ? (LAIR_SPRITE[p.revolt.lair ?? ''] ?? 'skull') : 'rebels', sx(p.cx) - 6 * sc, sy(p.cy) + 2 * sc, sc + (Math.floor(now / 400) % 2));
     }
     this.drawArmies(g, sx, sy, m, now);
     const me = this.me();
@@ -650,7 +650,7 @@ export class GrandView {
       `Wealth ${devOf(p)} <span class="muted">(tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man})</span> · ${esc(cfg.goods[p.good]?.name ?? p.good)}`,
     ];
     if (p.lair) lines.push(`<span class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}: threat ${Math.ceil(p.lair.threat)}</span>`);
-    if (p.revolt) lines.push(`<span class="bad">Rebels hold it: ${p.revolt.men} ${p.revolt.kind === 'separatists' ? 'separatists' : 'angry peasants'}</span>`);
+    if (p.revolt) lines.push(`<span class="bad">${p.revolt.kind === 'horde' ? `A horde of ${esc(this.cfg!.lairs[p.revolt.lair ?? '']?.monsters ?? 'monsters')}: ${p.revolt.men} strong` : `Rebels hold it: ${p.revolt.men} ${p.revolt.kind === 'separatists' ? 'separatists' : 'angry peasants'}`}</span>`);
     for (const a of w.armies.filter((x) => x.at === p.id)) lines.push(`<span class="dot" style="background:${w.nations[a.nation]!.color}"></span> ${esc(a.name)}: ${armyMen(a)} men${a.battle !== null ? ' <span class="bad">in battle</span>' : a.siege ? ` besieging (${Math.round((a.siege.progress / a.siege.days) * 100)}%)` : a.retreating ? ' retreating' : ''}`);
     if (p.controller !== null && p.controller !== p.owner) lines.push(`<span class="bad">Occupied by ${esc(w.nations[p.controller]?.name ?? '?')}</span>`);
     if (p.site) lines.push(`<span style="color:#c9a0ff">${esc(cfg.wonders[p.site]?.name ?? p.site)}</span>`);
@@ -862,7 +862,9 @@ export class GrandView {
     const parts: string[] = [];
     const cards = this.eventCards();
     if (cards) parts.push(`<section><h3>Waiting for your answer</h3>${cards}</section>`);
-    if (home?.revolt) {
+    if (home?.revolt?.kind === 'horde') {
+      parts.push(`<section><div class="den"><b class="bad">A monster horde in ${esc(home.name)}</b><div class="rows">${home.revolt.men} ${esc(cfg.lairs[home.revolt.lair ?? '']?.monsters ?? 'monsters')} burn farms here. The dens around your village grow bolder each month it stays. The realm's army must drive it off; hordes also move on after a few months.</div></div></section>`);
+    } else if (home?.revolt) {
       const months = Math.max(0, Math.ceil((cfg.revolt.winMonths * 30 - (w.day - home.revolt.since)) / 30));
       const led = home.revolt.leader === me.id;
       parts.push(`<section><div class="den"><b class="bad">${led ? 'You lead the rising in' : 'Rebels hold'} ${esc(home.name)}</b><div class="rows">${home.revolt.men} rebels (${home.revolt.kind === 'separatists' ? 'they want to rule themselves' : 'angry peasants'}). ${led ? `Hold out ${months} more months and you win${home.revolt.kind === 'separatists' ? ': your own realm' : ''}. If the crown's army comes and wins, you are fined and disgraced.` : `If nobody crushes them, they win in ${months} months.`}</div></div></section>`);
@@ -1195,7 +1197,7 @@ export class GrandView {
         p.unrest > 0 ? `<div class="small ${p.unrest > 5 ? 'bad' : ''}">Unrest ${num(p.unrest)}</div>` : ''
       }${p.devastation > 0 ? `<div class="small bad">Devastation ${Math.round(p.devastation)}</div>` : ''}${magic ? `<div class="small">Magic: ${magic}</div>` : ''}${
         p.site ? `<div class="gcard"><b style="color:#c9a0ff">${esc(cfg.wonders[p.site]?.name ?? p.site)}</b><div class="muted small">${esc(cfg.wonders[p.site]?.desc ?? '')}</div></div>` : ''
-      }${p.revolt ? `<div class="den"><b class="bad">Rising: ${p.revolt.men} rebels</b><div class="rows">${p.revolt.kind === 'separatists' ? 'Its people want to rule themselves. Left alone for a year and a half, they break free.' : 'Peasants angry at taxes and lords. Left alone for a year and a half, they force the crown to give way.'} No taxes or soldiers come from here while they hold it. Send an army to put them down.</div></div>` : ''}${p.lair ? `<div class="den"><b class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}</b> <span class="small">threat ${p.lair.threat}</span><div class="rows">${esc(cfg.lairs[p.lair.kind]?.monsters ?? '')} live here.</div></div>` : ''}</section>`,
+      }${p.revolt?.kind === 'horde' ? `<div class="den"><b class="bad">Horde: ${p.revolt.men} ${esc(cfg.lairs[p.revolt.lair ?? '']?.monsters ?? 'monsters')}</b><div class="rows">Out of a lair that grew too strong. It burns the land (devastation) and stirs up monsters nearby. After a few months it moves to a neighbouring province or scatters. Armies that beat it take loot and prestige.</div></div>` : p.revolt ? `<div class="den"><b class="bad">Rising: ${p.revolt.men} rebels</b><div class="rows">${p.revolt.kind === 'separatists' ? 'Its people want to rule themselves. Left alone for a year and a half, they break free.' : 'Peasants angry at taxes and lords. Left alone for a year and a half, they force the crown to give way.'} No taxes or soldiers come from here while they hold it. Send an army to put them down.</div></div>` : ''}${p.lair ? `<div class="den"><b class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}</b> <span class="small">threat ${p.lair.threat}</span><div class="rows">${esc(cfg.lairs[p.lair.kind]?.monsters ?? '')} live here.</div></div>` : ''}</section>`,
     );
     const built = p.buildings.map((b) => `<span class="chip" title="${esc(cfg.buildings[b]?.desc ?? '')}">${esc(cfg.buildings[b]?.name ?? b)}</span>`).join(' ');
     parts.push(`<section><h3>Buildings</h3>${built || '<span class="muted small">None.</span>'}${p.building ? `<div class="small">Building ${esc(cfg.buildings[p.building.type]?.name ?? p.building.type)}: ${Math.max(0, p.building.done - w.day)} days left</div>` : ''}</section>`);

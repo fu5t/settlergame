@@ -59,7 +59,7 @@ export interface Province {
   /** Monster lair in an unowned wild province (threat 0 = none). */
   lair: { kind: string; threat: number } | null;
   /** Rebels holding the province: their numbers, the day they rose, and what they want. */
-  revolt?: { men: number; since: number; kind: 'peasants' | 'separatists'; leader?: number | null } | null;
+  revolt?: { men: number; since: number; kind: 'peasants' | 'separatists' | 'horde'; leader?: number | null; /** For a monster horde: the lair kind it came from. */ lair?: string } | null;
 }
 
 /** A player's own war band: their village soldiers out on the world map. */

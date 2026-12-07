@@ -596,7 +596,8 @@ function fightLair(world: GrandWorld, a: Army, p: Province): void {
 
 /** How strong a rising is, on the same scale as armyPower (rebels fight like levies). */
 export function rebelPower(p: Province): number {
-  return p.revolt ? (p.revolt.men / 1000) * 1.7 : 0;
+  // Monsters fight far harder than peasants with pitchforks.
+  return p.revolt ? (p.revolt.men / 1000) * 1.7 * (p.revolt.kind === 'horde' ? 2.5 : 1) : 0;
 }
 
 /** Rebels rise where unrest runs high, grow while left alone, and win if nobody comes. */
@@ -609,6 +610,10 @@ export function revoltsMonth(world: GrandWorld): void {
       continue;
     }
     const n = world.nations[p.owner]!;
+    if (p.revolt?.kind === 'horde') {
+      hordeMonth(world, p);
+      continue;
+    }
     if (p.revolt) {
       p.revolt.men = Math.round(p.revolt.men * (1 + rc.growth));
       p.devastation = Math.min(100, p.devastation + 2);
@@ -624,6 +629,26 @@ export function revoltsMonth(world: GrandWorld): void {
     // Village leaders living there must choose a side.
     for (const c of world.characters) if (c.player && c.alive && c.village?.province === p.id && c.nation === n.id) fireEvent(world, 'revolt_home', n, p.id, c.id);
   }
+}
+
+/** A monster horde burns the land, then moves on to a neighbour or melts back into the wild. */
+function hordeMonth(world: GrandWorld, p: Province): void {
+  const cfg = cfgOf(world);
+  const h = p.revolt!;
+  p.devastation = Math.min(100, p.devastation + 8);
+  p.unrest += 1;
+  if (world.day - h.since < cfg.war.hordeMonths * 30) return;
+  const name = cfg.lairs[h.lair ?? '']?.monsters ?? 'monsters';
+  const next = p.neighbors.map((id) => world.provinces[id]!).filter((q) => !q.sea && q.owner !== null && !q.revolt);
+  p.revolt = null;
+  h.men = Math.round(h.men * 0.75);
+  if (h.men < 800 || !next.length || grandRandom(world) < 0.35) {
+    glog(world, p.owner, 'raid', `The horde of ${name} leaves ${p.name} and scatters into the wilds.`, p.id);
+    return;
+  }
+  const to = next[grandInt(world, 0, next.length - 1)]!;
+  to.revolt = { ...h, since: world.day };
+  glog(world, to.owner, 'raid', `The horde of ${name} moves on from ${p.name} into ${to.name} (${h.men} strong).`, to.id);
 }
 
 /** Unchecked rebels get their way: separatists break free, peasants force concessions. */
@@ -666,12 +691,24 @@ function fightRevolt(world: GrandWorld, a: Army, p: Province): void {
   const n = world.nations[a.nation]!;
   const count = Math.max(1, Math.round(p.revolt.men / 1000));
   const per = Math.round(p.revolt.men / count);
-  const rebels: Regiment[] = Array.from({ length: count }, (_, i) => ({ id: -100 - i, unit: 'levy', men: per, morale: 1, xp: 10 }));
+  const horde = p.revolt.kind === 'horde' ? cfg.lairs[p.revolt.lair ?? ''] : undefined;
+  const rebels: Regiment[] = Array.from({ length: count }, (_, i) => ({ id: -100 - i, unit: horde?.unit ?? 'levy', men: per, morale: 1, xp: horde ? 20 : 10 }));
   const mine: BattleSide = { regs: a.regiments, mil: charOf(world, a.general)?.mil ?? 0, defending: false, routed: new Set(a.regiments.filter((r) => r.morale <= 0.01).map((r) => r.id)), lost: 0, mods: battleMods(world, a.nation) };
   const them: BattleSide = { regs: rebels, mil: 1, defending: true, routed: new Set(), lost: 0 };
-  const res = fightOut(cfg, [mine, them], p.terrain, () => grandRandom(world), [n.adjective, 'rebel']);
+  const res = fightOut(cfg, [mine, them], p.terrain, () => grandRandom(world), [n.adjective, horde ? horde.monsters : 'rebel']);
   a.regiments = a.regiments.filter((r) => r.men >= 50);
-  if (res.winner === 0) {
+  if (horde && res.winner === 0) {
+    const loot = Math.round(cfg.war.hordeLoot * (0.6 + grandRandom(world) * 0.8));
+    n.treasury += loot;
+    n.prestige = Math.min(100, n.prestige + 6);
+    glog(world, n.id, 'raid', `${a.name} destroys the horde of ${horde.monsters} in ${p.name} (${mine.lost} men lost, ${loot} gold of loot).`, p.id);
+    p.revolt = null;
+    for (const r of a.regiments) r.xp = Math.min(100, r.xp + 6);
+  } else if (horde) {
+    p.revolt.men = Math.max(400, rebels.reduce((s, r) => s + r.men, 0));
+    glog(world, n.id, 'raid', `${a.name} is beaten by the horde of ${horde.monsters} in ${p.name}, losing ${mine.lost} men.`, p.id);
+    retreat(world, a);
+  } else if (res.winner === 0) {
     glog(world, n.id, 'revolt', `${a.name} crushes the rising in ${p.name} (${mine.lost} men lost).`, p.id);
     const leader = charOf(world, p.revolt.leader ?? null);
     if (leader?.alive && leader.nation === n.id) {
@@ -717,6 +754,14 @@ function siegeDay(world: GrandWorld, a: Army): void {
   } else glog(world, a.nation, 'war', `${a.name} retakes ${p.name}.`, p.id);
 }
 
+/** Rebels are always fought; a monster horde only by an army that stands a chance (or a player's order to stop there). */
+function dareFight(world: GrandWorld, a: Army, p: Province, stopping: boolean): boolean {
+  if (p.revolt?.kind !== 'horde') return true;
+  const ruler = charOf(world, world.nations[a.nation]?.ruler ?? null);
+  if (ruler?.player && stopping) return true;
+  return armyPower(world, a) >= rebelPower(p) * 0.9;
+}
+
 export function armiesDay(world: GrandWorld): void {
   const cfg = cfgOf(world);
   for (const b of [...world.battles]) battleDay(world, b);
@@ -740,7 +785,7 @@ export function armiesDay(world: GrandWorld): void {
           fightLair(world, a, next);
           continue;
         }
-        if (next.revolt && next.owner === a.nation && !a.retreating) {
+        if (next.revolt && next.owner === a.nation && !a.retreating && dareFight(world, a, next, !a.path.length)) {
           fightRevolt(world, a, next);
           continue;
         }
@@ -748,7 +793,7 @@ export function armiesDay(world: GrandWorld): void {
       }
     } else {
       const here = world.provinces[a.at]!;
-      if (here.revolt && here.owner === a.nation && !a.retreating) fightRevolt(world, a, here);
+      if (here.revolt && here.owner === a.nation && !a.retreating && dareFight(world, a, here, true)) fightRevolt(world, a, here);
       else if (!a.retreating && hostileArmiesAt(world, a.nation, a.at).some((h) => !h.retreating)) startBattle(world, a, a.at);
       else siegeDay(world, a);
     }
@@ -806,6 +851,14 @@ export function warsMonth(world: GrandWorld): void {
     const targets = p.neighbors.map((id) => world.provinces[id]!).filter((q) => !q.sea && q.owner !== null);
     if (!targets.length) continue;
     const t = targets[grandInt(world, 0, targets.length - 1)]!;
+    if (p.lair.threat >= cfg.war.hordeThreat && !t.revolt && grandRandom(world) < cfg.war.hordeChance / Math.max(0.01, p.lair.threat * cfg.war.lairRaid)) {
+      // The lair spills over: a horde marches out and holds the province until driven off.
+      const lairDef = cfg.lairs[p.lair.kind]!;
+      t.revolt = { men: p.lair.threat * cfg.war.hordeMenPerThreat, since: world.day, kind: 'horde', lair: p.lair.kind };
+      p.lair.threat = Math.max(2, Math.floor(p.lair.threat / 2));
+      glog(world, null, 'raid', `A horde of ${lairDef.monsters} pours out of ${p.name} into ${t.name} (${world.nations[t.owner!]?.name ?? ''}): ${t.revolt.men} strong. Nobody is safe until an army drives them off.`, t.id);
+      continue;
+    }
     t.devastation = Math.min(100, t.devastation + 10 + p.lair.threat * 2);
     t.unrest += 2;
     const lair = cfg.lairs[p.lair.kind]!;

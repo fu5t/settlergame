@@ -277,7 +277,8 @@ describe('soldier tree', () => {
 
 describe('rebels', () => {
   it('rebels rise from high unrest, stop taxes, and an army can put them down', () => {
-    const w = createGrandWorld(21, cfg);
+    // No monster hordes wandering in during this test.
+    const w = createGrandWorld(21, { ...cfg, war: { ...cfg.war, hordeChance: 0 } });
     const n = w.nations[0]!;
     const p = w.provinces.find((x) => x.owner === n.id && x.id !== n.capital)!;
     for (let i = 0; i < 200 && !p.revolt; i++) {

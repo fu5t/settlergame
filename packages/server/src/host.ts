@@ -263,6 +263,12 @@ export class GameHost {
           log(this.world, realm.id, 'coin', `Tribute to the crown of ${nation.name}: ${due} coin. (Stop paying on the world map, You tab: favour falls.)`);
         }
       }
+      // A monster horde in the village's province stirs up the dens around it.
+      const home = c.village ? this.grand.provinces[c.village.province] : undefined;
+      if (home?.revolt?.kind === 'horde') {
+        for (const d of this.world.dens) if (d.realmId === realm.id) d.threat = Math.min(this.world.config.monsters.maxThreat, d.threat + 3);
+        log(this.world, realm.id, 'monster', `A monster horde is loose in ${home.name}! The dens around the village grow bolder (threat +3). Keep soldiers ready until the realm's army drives the horde off.`);
+      }
       for (const w of this.grand.wars) {
         if (this.warsSeen.has(w.id)) continue;
         const ours = w.attackers.includes(c.nation) || w.defenders.includes(c.nation);
