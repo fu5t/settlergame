@@ -550,11 +550,13 @@ export type ClientCommand =
   | Omit<CaravanCommand, 'actor'>;
 
 export type ClientMessage =
-  | { t: 'join'; name: string; token?: string; people?: string; sub?: string; game?: string; code?: string }
+  | { t: 'join'; name: string; token?: string; people?: string; sub?: string; game?: string; code?: string; admin?: string }
   | { t: 'cmd'; id: number; cmd: ClientCommand }
   | { t: 'setSpeed'; speed: number; id?: number }
   | { t: 'gcmd'; id: number; cmd: GrandCommand }
-  | { t: 'chat'; text: string };
+  | { t: 'chat'; text: string }
+  /** Creative mode (owner and people they gave a key): the server checks the key on every message. */
+  | { t: 'dev'; id: number; key: string; action: string; args?: Record<string, unknown> };
 
 /** A chat line in a game. */
 export interface ChatLine {
@@ -652,6 +654,8 @@ export interface GameInfo {
   players: number;
   online: number;
   day: number;
+  /** A creative world (testing realm): only people with a creative key see or join it. */
+  creative?: boolean;
 }
 
 export type ServerMessage =
@@ -664,7 +668,11 @@ export type ServerMessage =
   /** The grand campaign's changing parts, sent when a day has passed. */
   | { t: 'gstate'; state: GrandState }
   | { t: 'gresult'; id: number; ok: boolean; error?: string; message?: string }
-  | { t: 'chat'; lines: ChatLine[] };
+  | { t: 'chat'; lines: ChatLine[] }
+  /** Answer to a creative-mode message. */
+  | { t: 'devresult'; id: number; ok: boolean; error?: string; message?: string; data?: unknown }
+  /** A setting changed in creative mode: the new village and world map settings for this game. */
+  | { t: 'config'; config: unknown; grandConfig: unknown };
 export * from './grand';
 import type { GrandCommand, GrandWorld } from './grand';
 

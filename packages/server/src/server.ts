@@ -1,7 +1,7 @@
 // The always-on game server: runs the host on a fixed clock, saves to disk,
 // talks to browsers over WebSocket, and serves the built browser client.
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { dirname, extname, join, normalize } from 'node:path';
@@ -25,6 +25,16 @@ export interface ServerOptions {
   /** Real milliseconds between state broadcasts. */
   broadcastMs?: number;
   log?: (msg: string) => void;
+  /** Where the creative-mode keys are kept (default: admin.json next to the save). */
+  adminPath?: string;
+}
+
+/** A creative-mode key: the owner's (made on first start) or one the owner gave a friend. */
+export interface AdminKey {
+  key: string;
+  name: string;
+  owner: boolean;
+  created: string;
 }
 
 export interface RunningServer {
@@ -33,6 +43,8 @@ export interface RunningServer {
   /** Every game on the server, by id ('main' is the main world). */
   rooms: Map<string, { id: string; host: GameHost }>;
   port: number;
+  /** The owner's creative-mode key. */
+  ownerKey: string;
   save(): void;
   close(): Promise<void>;
 }
@@ -79,7 +91,53 @@ function roomInfo(room: Room, withCode: boolean): GameInfo {
     players: h.players.length,
     online: h.onlineCount(),
     day: Math.floor(h.world.tick / h.world.config.time.ticksPerDay) + 1,
+    ...(h.meta.creative ? { creative: true } : {}),
   };
+}
+
+/** Load the creative-mode keys, making the owner's key on first start. */
+function loadKeys(path: string, port: number, log: (m: string) => void): AdminKey[] {
+  let keys: AdminKey[] = [];
+  if (existsSync(path)) {
+    try {
+      keys = (JSON.parse(readFileSync(path, 'utf8')) as { keys: AdminKey[] }).keys.filter((k) => typeof k.key === 'string' && k.key.length >= 16);
+    } catch (e) {
+      log(`Could not read ${path}: ${String(e)}`);
+    }
+  }
+  if (!keys.some((k) => k.owner)) {
+    keys.unshift({ key: randomBytes(12).toString('hex'), name: 'Owner', owner: true, created: new Date().toISOString() });
+    log('Made a new creative-mode key for the owner.');
+  }
+  saveKeys(path, keys);
+  const owner = keys.find((k) => k.owner)!;
+  // A plain note next to the saves, so the owner can always find their link.
+  writeFileSync(
+    join(dirname(path), 'CREATIVE-KEY.txt'),
+    [
+      'Creative mode: your private testing tools.',
+      'Keep this secret. Anyone with this key can change your games.',
+      '',
+      `Your key: ${owner.key}`,
+      '',
+      'Open this link once on this computer (the browser remembers it):',
+      `  http://localhost:${port}/?admin=${owner.key}`,
+      'On another device on your home network, put this PC\'s address in place of "localhost".',
+      '',
+      'Then the launcher shows a "Creative" section, and inside any game the panel opens with F9.',
+      'Give friends their own key from the panel (Keys tab), and take it back there too.',
+      'To change your own key: stop the server, delete admin.json in this folder, and start it again.',
+      '',
+    ].join('\n'),
+  );
+  return keys;
+}
+
+function saveKeys(path: string, keys: AdminKey[]): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = `${path}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ keys }, null, 2));
+  renameSync(tmp, path);
 }
 
 const BOTS: [string, string, string][] = [
@@ -105,11 +163,42 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     }
   }
   const sockets = new Map<WebSocket, { room: Room; playerId: string } | null>();
+  const socketIp = new Map<WebSocket, string>();
 
-  const newGame = (name: string, solo: boolean, isPrivate: boolean): Room => {
+  // ---- Creative mode keys ----
+  const adminPath = opts.adminPath ?? join(dirname(opts.savePath), 'admin.json');
+  const keys = loadKeys(adminPath, opts.port, log);
+  // Too many wrong keys from one address: refuse that address for a while.
+  const failures = new Map<string, { n: number; until: number }>();
+  const blocked = (ip: string) => (failures.get(ip)?.until ?? 0) > Date.now();
+  const checkKey = (key: unknown, ip: string): AdminKey | null => {
+    if (blocked(ip)) return null;
+    const given = Buffer.from(String(key ?? ''));
+    const found = keys.find((k) => {
+      const want = Buffer.from(k.key);
+      return want.length === given.length && timingSafeEqual(want, given);
+    });
+    if (found) {
+      failures.delete(ip);
+      return found;
+    }
+    if (String(key ?? '') !== '') {
+      const f = failures.get(ip) ?? { n: 0, until: 0 };
+      f.n++;
+      if (f.n >= 8) {
+        f.until = Date.now() + 10 * 60_000;
+        f.n = 0;
+        log(`Too many wrong creative keys from ${ip}: blocked for 10 minutes.`);
+      }
+      failures.set(ip, f);
+    }
+    return null;
+  };
+
+  const newGame = (name: string, solo: boolean, isPrivate: boolean, creative = false): Room => {
     const id = randomUUID().slice(0, 8);
     const host = new GameHost({ seed: Math.floor(Math.random() * 1_000_000), config: defaultConfig(), speed: 1 }, randomUUID);
-    host.meta = { name: name.trim().slice(0, 32) || (solo ? 'Single-player' : 'New game'), solo, code: isPrivate ? randomUUID().slice(0, 6).toUpperCase() : '' };
+    host.meta = { name: name.trim().slice(0, 32) || (creative ? 'Creative world' : solo ? 'Single-player' : 'New game'), solo, code: isPrivate ? randomUUID().slice(0, 6).toUpperCase() : '', ...(creative ? { creative: true } : {}) };
     const room: Room = { id, host, savePath: join(gamesDir, `${id}.json`), grandSentDay: -1 };
     rooms.set(id, room);
     writeSave(host, room.savePath);
@@ -147,13 +236,15 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       return;
     }
     if (url === '/api/games' && req.method === 'GET') {
-      const list = [...rooms.values()].filter((r) => !r.host.meta.solo && r.host.meta.code === '').map((r) => roomInfo(r, false));
+      const list = [...rooms.values()].filter((r) => !r.host.meta.solo && !r.host.meta.creative && r.host.meta.code === '').map((r) => roomInfo(r, false));
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(list));
       return;
     }
     if (url.startsWith('/api/games/') && req.method === 'GET') {
-      const room = rooms.get(decodeURIComponent(url.slice('/api/games/'.length)));
+      const found = rooms.get(decodeURIComponent(url.slice('/api/games/'.length)));
+      // Creative worlds stay invisible to everyone else.
+      const room = found?.host.meta.creative ? undefined : found;
       res.writeHead(room ? 200 : 404, { 'content-type': 'application/json' });
       res.end(JSON.stringify(room ? roomInfo(room, false) : { error: 'No such game.' }));
       return;
@@ -168,6 +259,65 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         const room = newGame(String(b.name ?? ''), b.solo === true, b.private === true);
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify(roomInfo(room, true)));
+      });
+      return;
+    }
+    // Creative mode: only with a key. Wrong keys get the same answer as no such page.
+    if (url.startsWith('/api/admin/') && req.method === 'POST') {
+      const ip = req.socket.remoteAddress ?? '?';
+      void readBody(req).then((b) => {
+        const reply = (code: number, body: unknown) => {
+          res.writeHead(code, { 'content-type': 'application/json' });
+          res.end(JSON.stringify(body));
+        };
+        const who = checkKey(b.key, ip);
+        if (!who) return reply(404, { error: 'Not found.' });
+        const what = url.slice('/api/admin/'.length);
+        if (what === 'check') return reply(200, { ok: true, name: who.name, owner: who.owner });
+        if (what === 'games') return reply(200, [...rooms.values()].filter((r) => r.host.meta.creative).map((r) => roomInfo(r, true)));
+        if (what === 'newgame') {
+          if ([...rooms.values()].filter((r) => r.host.meta.creative).length >= 20) return reply(400, { error: 'There are already 20 creative worlds. Delete some first.' });
+          const room = newGame(String(b.name ?? ''), false, false, true);
+          room.host.speed = 4;
+          log(`${who.name} made the creative world "${room.host.meta.name}".`);
+          return reply(200, roomInfo(room, true));
+        }
+        if (what === 'deletegame') {
+          const room = rooms.get(String(b.id ?? ''));
+          if (!room?.host.meta.creative) return reply(400, { error: 'Only creative worlds can be deleted here.' });
+          rooms.delete(room.id);
+          for (const [ws, seat] of sockets) if (seat?.room === room) ws.close();
+          try {
+            unlinkSync(room.savePath);
+          } catch {
+            // already gone
+          }
+          log(`${who.name} deleted the creative world "${room.host.meta.name}".`);
+          return reply(200, { ok: true });
+        }
+        if (what === 'keys') {
+          if (!who.owner) return reply(403, { error: 'Only the owner can give out or take back keys.' });
+          if (b.action === 'add') {
+            const name = String(b.name ?? '').trim().slice(0, 32);
+            if (!name) return reply(400, { error: 'Give the key a name (whose it is).' });
+            if (keys.length >= 50) return reply(400, { error: 'That is a lot of keys. Take some back first.' });
+            const k: AdminKey = { key: randomBytes(12).toString('hex'), name, owner: false, created: new Date().toISOString() };
+            keys.push(k);
+            saveKeys(adminPath, keys);
+            log(`Owner gave a creative key to ${name}.`);
+            return reply(200, { ok: true, key: k.key, name });
+          }
+          if (b.action === 'remove') {
+            const i = keys.findIndex((k) => !k.owner && k.key.startsWith(String(b.prefix ?? '#')) && k.name === b.name);
+            if (i < 0) return reply(400, { error: 'No such key.' });
+            const [gone] = keys.splice(i, 1);
+            saveKeys(adminPath, keys);
+            log(`Owner took back ${gone!.name}'s creative key.`);
+            return reply(200, { ok: true });
+          }
+          return reply(200, keys.map((k) => ({ name: k.name, owner: k.owner, prefix: k.key.slice(0, 6), created: k.created })));
+        }
+        return reply(404, { error: 'Not found.' });
       });
       return;
     }
@@ -193,8 +343,9 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
   };
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
     sockets.set(ws, null);
+    socketIp.set(ws, req.socket.remoteAddress ?? '?');
     ws.on('message', (data) => {
       let msg: ClientMessage;
       try {
@@ -210,6 +361,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         if (!room) return send(ws, { t: 'error', error: 'That game no longer exists. Go back to the launcher.' });
         const host = room.host;
         const known = msg.token ? host.players.find((p) => p.token === msg.token) : undefined;
+        // Creative worlds: only people with a creative key, every time (a key taken back locks them out).
+        if (host.meta.creative && !checkKey(msg.admin, socketIp.get(ws) ?? '?')) return send(ws, { t: 'error', error: 'That game no longer exists. Go back to the launcher.' });
         if (!known) {
           if (host.meta.code && String(msg.code ?? '').toUpperCase() !== host.meta.code) return send(ws, { t: 'error', error: 'This game is private: you need its invite code.' });
           if (host.meta.solo && host.players.length > 0) return send(ws, { t: 'error', error: 'That is someone else\'s single-player game.' });
@@ -253,6 +406,18 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           const update = JSON.stringify({ t: 'state', snapshot: host.snapshot() } satisfies ServerMessage);
           for (const [other, s] of sockets) if (s?.room === room && other !== ws && other.readyState === other.OPEN) other.send(update);
         }
+      } else if (msg.t === 'dev') {
+        const id = msg.id;
+        const who = checkKey(msg.key, socketIp.get(ws) ?? '?');
+        if (!who) return send(ws, { t: 'devresult', id, ok: false, error: 'Unknown message.' });
+        const action = String(msg.action ?? '');
+        const r = host.dev(playerId, action, msg.args && typeof msg.args === 'object' ? msg.args : {});
+        if (action !== 'stats') log(`[Creative] ${who.name} in ${room.id === 'main' ? 'the main world' : `"${host.meta.name}"`}: ${action} -> ${r.ok ? r.message : r.error}`);
+        send(ws, { t: 'devresult', id, ok: r.ok, error: r.error, message: r.message, data: r.data });
+        if (r.configChanged) {
+          const update = JSON.stringify({ t: 'config', config: host.world.config, grandConfig: host.grand.config } satisfies ServerMessage);
+          for (const [other, s] of sockets) if (s?.room === room && other.readyState === other.OPEN) other.send(update);
+        }
       } else {
         send(ws, { t: 'error', error: 'Unknown message.' });
       }
@@ -260,6 +425,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     ws.on('close', () => {
       const seat = sockets.get(ws);
       sockets.delete(ws);
+      socketIp.delete(ws);
       // Offline only if no other tab of the same player is still open.
       if (seat && ![...sockets.values()].some((s) => s?.room === seat.room && s.playerId === seat.playerId)) seat.room.host.setOnline(seat.playerId, false);
     });
@@ -270,7 +436,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
   const loop = setInterval(() => {
     const now = performance.now();
     for (const room of rooms.values()) {
-      if (room.host.meta.solo && room.host.onlineCount() === 0) continue;
+      if ((room.host.meta.solo || room.host.meta.creative) && room.host.onlineCount() === 0) continue;
       room.host.advance(now - last);
     }
     last = now;
@@ -301,6 +467,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         host: main.host,
         rooms,
         port,
+        ownerKey: keys.find((k) => k.owner)!.key,
         save,
         close: () =>
           new Promise<void>((done) => {

@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import { devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -32,9 +32,23 @@ export interface GameMeta {
   solo: boolean;
   /** Private games need this code to join (empty = open to anyone on the server). */
   code: string;
+  /** A creative world (testing realm): hidden from the launcher, joined only with a creative key, faster speeds allowed. */
+  creative?: boolean;
 }
 
 export const MAX_SPEED = 16;
+/** Creative worlds can run much faster, to see the long run quickly. */
+export const CREATIVE_MAX_SPEED = 128;
+
+/** What a creative-mode request did. */
+export interface DevResult {
+  ok: boolean;
+  error?: string;
+  message?: string;
+  data?: unknown;
+  /** A setting changed: everyone in the game needs the new settings. */
+  configChanged?: boolean;
+}
 /** Never run more than this many ticks in one advance() (e.g. after the computer slept). */
 const MAX_TICKS_PER_ADVANCE = 2000;
 
@@ -211,8 +225,9 @@ export class GameHost {
 
   setSpeed(playerId: string, speed: number): { ok: boolean; error?: string } {
     if (!this.isHost(playerId)) return { ok: false, error: 'Only the host can change the game speed.' };
-    if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 0 || speed > MAX_SPEED) {
-      return { ok: false, error: `Speed must be between 0 and ${MAX_SPEED}.` };
+    const max = this.meta.creative ? CREATIVE_MAX_SPEED : MAX_SPEED;
+    if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 0 || speed > max) {
+      return { ok: false, error: `Speed must be between 0 and ${max}.` };
     }
     this.speed = speed;
     return { ok: true };
@@ -225,30 +240,35 @@ export class GameHost {
     let ticks = Math.floor(this.tickDebt);
     this.tickDebt -= ticks;
     if (ticks > MAX_TICKS_PER_ADVANCE) ticks = MAX_TICKS_PER_ADVANCE;
-    const botEvery = this.world.config.work.reassignEveryTicks;
     for (let i = 0; i < ticks; i++) {
       this.applyQueue();
-      if (this.world.tick % botEvery === 0) {
-        for (const p of this.players) {
-          const realm = this.world.realms.find((r) => r.id === p.realmId);
-          if (!realm) continue;
-          if (!p.bot) {
-            // A steward runs a player's village while they are away (or always, if they asked).
-            const mode = realm.steward ?? 'off';
-            if (mode === 'off' || (mode === 'away' && this.online.has(p.id))) continue;
-            const placed = botTurn(this.world, realm);
-            if (placed) log(this.world, realm.id, 'placed', `Your steward started building a ${this.world.config.buildings[placed]?.name ?? placed}.`);
-            continue;
-          }
-          botTurn(this.world, realm);
-          // Computer neighbours take any alliance offered to them.
-          for (const from of [...(realm.allyOffers ?? [])]) applyCommand(this.world, { type: 'Alliance', actor: realm.owner, realmId: realm.id, to: from, action: 'accept' });
-        }
-      }
-      tick(this.world);
-      this.grandCatchUp();
+      this.step();
     }
     return ticks;
+  }
+
+  /** One tick: computer players and stewards, the village world, then the world map catching up. */
+  private step(): void {
+    const botEvery = this.world.config.work.reassignEveryTicks;
+    if (this.world.tick % botEvery === 0) {
+      for (const p of this.players) {
+        const realm = this.world.realms.find((r) => r.id === p.realmId);
+        if (!realm) continue;
+        if (!p.bot) {
+          // A steward runs a player's village while they are away (or always, if they asked).
+          const mode = realm.steward ?? 'off';
+          if (mode === 'off' || (mode === 'away' && this.online.has(p.id))) continue;
+          const placed = botTurn(this.world, realm);
+          if (placed) log(this.world, realm.id, 'placed', `Your steward started building a ${this.world.config.buildings[placed]?.name ?? placed}.`);
+          continue;
+        }
+        botTurn(this.world, realm);
+        // Computer neighbours take any alliance offered to them.
+        for (const from of [...(realm.allyOffers ?? [])]) applyCommand(this.world, { type: 'Alliance', actor: realm.owner, realmId: realm.id, to: from, action: 'accept' });
+      }
+    }
+    tick(this.world);
+    this.grandCatchUp();
   }
 
   /** The world map's calendar runs several days for every village day (GrandConfig.time). */
@@ -317,6 +337,121 @@ export class GameHost {
       }
     }
     for (const w of this.grand.wars) this.warsSeen.add(w.id);
+  }
+
+  /**
+   * Creative mode: stats, cheats, time skips and live setting changes for one
+   * player's village and character. The caller (the server) must already have
+   * checked that this person holds a creative key.
+   */
+  dev(playerId: string, action: string, args: Record<string, unknown> = {}): DevResult {
+    const player = this.players.find((p) => p.id === playerId);
+    const realm = this.world.realms.find((r) => r.id === player?.realmId);
+    const c = playerChar(this.grand, playerId);
+    if (!player || !realm) return { ok: false, error: 'You have no village in this game.' };
+    const gcfg = this.grand.config as GrandConfig;
+    const num = (k: string, min: number, max: number) => {
+      const n = Math.floor(Number(args[k]));
+      if (!Number.isFinite(n) || n < min || n > max) throw new Error(`${k} must be between ${min} and ${max}.`);
+      return n;
+    };
+    try {
+      switch (action) {
+        case 'stats':
+          return {
+            ok: true,
+            data: {
+              village: devStats(this.world, realm),
+              world: c ? grandStats(this.grand, c) : [],
+              creative: !!this.meta.creative,
+              speed: this.speed,
+              dens: this.world.dens.filter((d) => d.realmId === realm.id).map((d) => ({ id: d.id, kind: d.kind, threat: Math.round(d.threat) })),
+              changed: this.changedSettings(),
+            },
+          };
+        case 'speed': {
+          this.speed = num('speed', 0, CREATIVE_MAX_SPEED);
+          return { ok: true, message: `Speed set to ${this.speed}x.` };
+        }
+        case 'skipDays': {
+          const days = num('days', 1, 120);
+          const ticks = days * this.world.config.time.ticksPerDay;
+          for (let i = 0; i < ticks; i++) this.step();
+          devLog(this.world, realm, `Skipped ${days} days.`);
+          return { ok: true, message: `${days} days went by.` };
+        }
+        case 'runYears': {
+          // Only the world map runs; the village stays as it is.
+          const years = num('years', 1, 50);
+          const days = years * 360;
+          for (let d = 0; d < days; d++) {
+            grandTick(this.grand);
+            if (this.grand.day % 30 === 0) this.villagesMonth();
+          }
+          // Keep the two calendars in step: the village "was" this much further along.
+          this.grand.villageTick0 -= Math.ceil((days * this.world.config.time.ticksPerDay) / gcfg.time.daysPerVillageDay);
+          this.syncVillages();
+          return { ok: true, message: `The world map ran ${years} years ahead (the village did not).` };
+        }
+        case 'setConfig': {
+          const scope = args.scope === 'world' ? 'world' : 'village';
+          const path = String(args.path ?? '');
+          const old = setConfigValue((scope === 'world' ? this.grand.config : this.world.config) as object, path, args.value);
+          devLog(this.world, realm, `Setting ${scope === 'world' ? 'world map: ' : ''}${path} changed from ${JSON.stringify(old)} to ${JSON.stringify(args.value)}.`);
+          return { ok: true, message: `${path}: ${JSON.stringify(old)} -> ${JSON.stringify(args.value)}`, configChanged: true };
+        }
+        case 'resetConfig': {
+          const scope = args.scope === 'world' ? 'world' : 'village';
+          const path = String(args.path ?? '');
+          const live = (scope === 'world' ? this.grand.config : this.world.config) as unknown as Record<string, unknown>;
+          const fresh = (scope === 'world' ? defaultGrandConfig() : defaultConfig()) as unknown as Record<string, unknown>;
+          if (!path) {
+            for (const k of Object.keys(fresh)) live[k] = fresh[k];
+            return { ok: true, message: `Every ${scope === 'world' ? 'world map' : 'village'} setting is back to normal.`, configChanged: true };
+          }
+          const value = path.split('.').reduce<unknown>((n, k) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[k] : undefined), fresh);
+          if (value === undefined) return { ok: false, error: `${path} has no normal value.` };
+          setConfigValue(live, path, value);
+          return { ok: true, message: `${path} is back to ${JSON.stringify(value)}.`, configChanged: true };
+        }
+        case 'gold':
+        case 'prestige':
+        case 'favour':
+        case 'rankUp':
+        case 'treasury':
+        case 'age':
+        case 'worldEvent':
+        case 'peace': {
+          if (!c) return { ok: false, error: 'You have no character on the world map.' };
+          const msg = devGrand(this.grand, c, action === 'worldEvent' ? 'event' : action, args);
+          if (action === 'age') this.syncVillages();
+          return { ok: true, message: msg };
+        }
+        default: {
+          const msg = devVillage(this.world, realm, action, args);
+          devLog(this.world, realm, msg);
+          return { ok: true, message: msg };
+        }
+      }
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  /** Settings that differ from the normal ones, for the creative settings editor. */
+  changedSettings(): { scope: 'village' | 'world'; path: string; value: unknown; normal: unknown }[] {
+    const out: { scope: 'village' | 'world'; path: string; value: unknown; normal: unknown }[] = [];
+    const walk = (scope: 'village' | 'world', a: unknown, b: unknown, path: string) => {
+      if (out.length > 300) return;
+      if (a && b && typeof a === 'object' && typeof b === 'object' && !(Array.isArray(a) && (a as unknown[]).every((v) => typeof v !== 'object'))) {
+        for (const k of Object.keys(a as object)) walk(scope, (a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], path ? `${path}.${k}` : k);
+        return;
+      }
+      if (JSON.stringify(a) !== JSON.stringify(b)) out.push({ scope, path, value: a, normal: b });
+    };
+    walk('village', this.world.config, defaultConfig(), '');
+    walk('world', this.grand.config, defaultGrandConfig(), '');
+    return out;
   }
 
   /** Village coin to your purse (deposit) or back (withdraw), at the config's rate. */
