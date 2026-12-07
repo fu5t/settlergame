@@ -1,7 +1,7 @@
 // A player's own war band: their village soldiers marched across the world map
 // by hand (right-click a province) to clear monster lairs. Fights go day by
 // day, so a player can pull out of a fight that is going badly.
-import type { Character, GrandResult, GrandWorld, Province, WarBand } from '@game/shared';
+import type { Character, GrandResult, GrandWorld, Province } from '@game/shared';
 import { cfgOf, glog, grandRandom } from './world';
 
 export function bandPower(world: GrandWorld, c: Character, men: number): number {
