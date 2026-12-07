@@ -334,6 +334,8 @@ export interface GrandConfig {
     whitePeaceDays: number;
     /** Monthly chance per point of lair threat that monsters raid a neighbouring province. */
     lairRaid: number;
+    /** Lairs that always exist somewhere in the world (new ones appear each year below this). */
+    minLairs: number;
   };
   diplomacy: {
     /** Trade pacts: opinion needed, share of the smaller partner's goods income each earns, bonus for goods you lack, most pacts. */
@@ -616,6 +618,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     mobiliseWarnDays: 30,
     whitePeaceDays: 3 * 360,
     lairRaid: 0.006,
+    minLairs: 10,
   },
   diplomacy: { tradeOpinion: 20, tradeShare: 0.12, tradeNewGood: 0.5, maxTrade: 4, drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
   ai: { thinkEvery: 10 },

@@ -803,6 +803,18 @@ export function lairsYear(world: GrandWorld): void {
       glog(world, null, 'lair', `Something has made its lair in ${p.name}.`, p.id);
     }
   }
+  // The wilds never empty: when few lairs are left, monsters creep into the hinterland of the realms
+  // (rough land far from any capital), where village war bands can hunt them.
+  const lairs = world.provinces.filter((p) => p.lair).length;
+  const capitals = new Set(world.nations.map((n) => n.capital));
+  for (let i = lairs; i < cfg.war.minLairs; i++) {
+    const spots = world.provinces.filter((p) => !p.sea && !p.lair && !capitals.has(p.id) && Object.values(cfg.lairs).some((l) => l.terrain.includes(p.terrain)));
+    const p = spots[grandInt(world, 0, spots.length - 1)];
+    if (!p) break;
+    const kinds = Object.entries(cfg.lairs).filter(([, l]) => l.terrain.includes(p.terrain)).map(([id]) => id);
+    p.lair = { kind: kinds[grandInt(world, 0, kinds.length - 1)]!, threat: grandInt(world, 2, 6) };
+    glog(world, p.owner, 'lair', `Monsters have made a lair in ${p.name}, deep in the countryside. Village war bands may hunt them for loot and renown.`, p.id);
+  }
 }
 
 /** Settle a cleared wild province next to the realm. */
