@@ -92,4 +92,24 @@ describe('game host', () => {
     host.advance(1000);
     expect(JSON.stringify(copy.world)).toBe(JSON.stringify(host.world));
   });
+
+  it('village coin and the purse on the world map trade both ways', () => {
+    const host = newHost(1);
+    const r = host.join('Ann');
+    if (!r.ok) throw new Error('join');
+    const realm = host.world.realms.find((x) => x.id === r.player.realmId)!;
+    realm.stock.coin = 100;
+    const results: { ok: boolean; error?: string }[] = [];
+    host.submitGrand(r.player.id, { type: 'Purse', action: 'deposit', gold: 10 } as never, (x) => results.push(x));
+    host.submitGrand(r.player.id, { type: 'Purse', action: 'deposit', gold: 100 } as never, (x) => results.push(x));
+    host.advance(200);
+    expect(results.map((x) => x.ok)).toEqual([true, false]);
+    expect(realm.stock.coin).toBe(60);
+    const me = host.grand.characters.find((c) => c.player === r.player.id)!;
+    const gold = me.gold;
+    host.submitGrand(r.player.id, { type: 'Purse', action: 'withdraw', gold: 5 } as never, (x) => results.push(x));
+    host.advance(200);
+    expect(me.gold).toBe(gold - 5);
+    expect(realm.stock.coin).toBeGreaterThanOrEqual(80);
+  });
 });

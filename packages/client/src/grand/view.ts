@@ -871,6 +871,12 @@ export class GrandView {
     parts.push(`<section><h3>You</h3>${this.charLine(me)}<div class="small" style="margin-top:6px">${esc(cfg.ranks[me.rank]?.name ?? me.rank)} of ${home ? `<a data-goto="${home.id}">${esc(home.name)}</a>` : '-'}${n ? ` in <span class="dot" style="background:${n.color}"></span> ${esc(n.name)}` : ''}</div>${
       me.village ? `<div class="muted small">Village of ${esc(me.village.name)}: ${me.village.pop} people, ${me.village.men} soldiers, ${Math.floor(me.village.wealth)} coin in store.</div>` : ''
     }</section>`);
+    if (me.village) {
+      const rate = cfg.player.coinPerGold ?? 4;
+      parts.push(
+        `<section><h3>Your purse</h3><div class="small">You have <b>${Math.floor(me.gold)} gold</b>. Gold pays for gifts to the crown, petitions and your war band. Your village's coin can be turned into gold and back (${rate} coin = 1 gold).</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${this.btn(`Take 10 gold from the village (${10 * rate} coin)`, { type: 'Purse', action: 'deposit', gold: 10 }, me.village.wealth < 10 * rate ? `The village has only ${Math.floor(me.village.wealth)} coin.` : '')}${this.btn(`Take 50 gold (${50 * rate} coin)`, { type: 'Purse', action: 'deposit', gold: 50 }, me.village.wealth < 50 * rate ? `The village has only ${Math.floor(me.village.wealth)} coin.` : '')}${this.btn(`Send 10 gold home (${10 * rate} coin)`, { type: 'Purse', action: 'withdraw', gold: 10 }, me.gold < 10 ? 'You have less than 10 gold.' : '')}</div></section>`,
+      );
+    }
     if (tier === 0)
       parts.push(
         `<div class="hint">You are a village elder: the crown barely knows your name. To rise:<br>· grow your village (prestige every month)<br>· pay tribute or send gifts (favour)<br>· clear monster lairs nearby (prestige, favour and loot)<br>Then petition the crown to be made Reeve, then Lord, then a seat on the council. The throne itself is won through a faction.</div>`,

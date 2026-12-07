@@ -6,7 +6,7 @@ import type { Policy, Realm } from '@game/shared';
 import { dayNumber, shouldWarn, storedNourishment } from './economy';
 import { log } from './log';
 import { random } from './rng';
-import { housingOf, villagersOf, type World } from './world';
+import { buildingsOf, housingOf, villagersOf, type World } from './world';
 import { pickLeast, removePeople } from './workforce';
 import { taxMultiplier } from './growth';
 
@@ -79,6 +79,7 @@ export function unrestCauses(world: World, realm: Realm, coldToday: boolean): Re
     events: realm.grievance,
     flags: activeFlags(world, realm).reduce((s, f) => s + (world.config.events.flagEffects[f]?.unrest ?? 0), 0),
     strangers: strangersUnrest(world, realm),
+    comforts: buildingsOf(world, realm.id).reduce((a, b) => a + (b.built ? (world.config.buildings[b.type]?.unrest ?? 0) : 0), 0),
   };
   for (const k of Object.keys(parts)) parts[k] = Math.round(parts[k]! * 10) / 10;
   return parts;

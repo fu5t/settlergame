@@ -37,6 +37,7 @@ import {
   upgradeProblem,
   studyProblem,
   castProblem,
+  festivalProblem,
   goalProgress,
   nextGoals,
   hamletDefence,
@@ -1263,7 +1264,7 @@ const resText = (cost: Record<string, number>) =>
 function renderTown(world: World, realm: Realm) {
   const g = config!.growth;
   const day = Math.floor(snap!.tick / config!.time.ticksPerDay);
-  const key = `${sel?.kind}${sel?.id}|${JSON.stringify(realm.hamlets)}|${realm.stock.coin! >= config!.hamlets.gift.coin}|${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}`;
+  const key = `${festivalProblem(world, realm)}|${sel?.kind}${sel?.id}|${JSON.stringify(realm.hamlets)}|${realm.stock.coin! >= config!.hamlets.gift.coin}|${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}`;
   if (key === townKey) return;
   townKey = key;
   const built = (t: string) => snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === t);
@@ -1280,6 +1281,9 @@ function renderTown(world: World, realm: Realm) {
     hall += `<div style="margin-top:6px">Next: <b>${escapeHtml(next.name)}</b>. Costs ${resText(next.cost)}, needs ${next.minPop} people.${unlocks.length ? ` Unlocks: ${escapeHtml(unlocks.join(', '))}.` : ''} Every building can then be upgraded one more level, and storage grows.</div>`;
     hall += `<button data-hall="1" ${hp ? `data-short="1" title="${escapeHtml(hp)}"` : ''} style="margin-top:4px">Upgrade to ${escapeHtml(next.name)}</button>${hp ? ` <span class="muted small">${escapeHtml(hp)}</span>` : ''}`;
   }
+  const fp = festivalProblem(world, realm);
+  const fc = config!.festival;
+  hall += `<div style="margin-top:8px"><button data-festival="1"${fp ? ` data-short="1" title="${escapeHtml(fp)}"` : ''}>Hold a festival (${fc.coin} coin, ${fc.food} food)</button> <span class="muted small">${fp ? escapeHtml(fp) : `Unrest falls (${fc.grievance}). Once every ${fc.everyDays} days.`}</span></div>`;
   hall += `<div class="muted small" style="margin-top:6px">Workplaces can be upgraded too: click one on the map and press Upgrade (each level +${Math.round(g.upgrade.outputPerLevel * 100)}% work). A building cannot be a higher level than your hall.</div>`;
   $('hall').innerHTML = hall;
   // Research.
@@ -1327,6 +1331,7 @@ $('pane-town').addEventListener('click', (e) => {
   if (b.dataset.short) return toast(b.title);
   const realmId = welcome.realmId;
   if (b.dataset.hall) send({ type: 'Growth', realmId, action: 'hall' });
+  if (b.dataset.festival) send({ type: 'Growth', realmId, action: 'festival' });
   if (b.dataset.study) send({ type: 'Growth', realmId, action: 'study', id: b.dataset.study });
   if (b.dataset.cast) send({ type: 'Growth', realmId, action: 'cast', id: b.dataset.cast });
   townKey = '';

@@ -460,7 +460,7 @@ export interface GrowthCommand {
   actor: string;
   realmId: number;
   /** Upgrade the town hall, upgrade a building, choose what to study, or cast a spell. */
-  action: 'hall' | 'upgrade' | 'study' | 'cast';
+  action: 'hall' | 'upgrade' | 'study' | 'cast' | 'festival';
   buildingId?: number;
   id?: string;
   denId?: number;

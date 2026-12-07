@@ -77,6 +77,10 @@ export interface BuildingDef {
   fireRisk: number;
   /** Multiplies the chance of falling sick while built. */
   sicknessRisk: number;
+  /** Unrest change while built (negative calms people). */
+  unrest?: number;
+  /** Prestige on the world map each month while built. */
+  prestige?: number;
 }
 
 /** What choosing an event option does. Negative resources are losses (never below zero, except coin). */
@@ -399,6 +403,8 @@ export interface GameConfig {
     threatLevels: { name: string; below: number }[];
   };
   growth: GrowthConfig;
+  /** Holding a festival (Town tab): cost, calm, and how often. */
+  festival: { coin: number; food: number; grievance: number; everyDays: number };
   /** Goals that guide a new player, in order; a few are shown at a time. */
   goals: GoalDef[];
   /** Neighbour villages around each player's village. */
@@ -593,6 +599,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     healer: b({ name: 'Healer', group: 'Civic', requires: ['sawmill'], desc: 'With one Healing worker it treats up to 6 sick at a time: far fewer die, they recover faster, wounded soldiers heal faster.', cost: { wood: 15, planks: 5 }, buildDays: 2, workers: 1, job: 'healing', treats: 6 }),
     well: b({ name: 'Well', group: 'Civic', desc: 'Clean water: fires much less likely, a little less sickness.', cost: { stone: 10, wood: 5 }, buildDays: 1, fireRisk: 0.35, sicknessRisk: 0.85 }),
     school: b({ name: 'School', group: 'Civic', hall: 2, desc: 'Scholars study here: your village researches its own improvements (Town tab).', cost: { wood: 30, planks: 10, stone: 20 }, buildDays: 3, workers: 2, job: 'scholar', output: { resource: 'lore', perDay: 1, season: null } }),
+    tavern: b({ name: 'Tavern', group: 'Civic', hall: 2, desc: 'Ale, songs and gossip: unrest -5. Upkeep 1 coin a day.', cost: { wood: 30, planks: 15, coin: 25 }, buildDays: 2, upkeep: 1, unrest: -5 }),
+    monument: b({ name: 'Monument', group: 'Civic', hall: 3, desc: 'A great statue of your line: unrest -6 and +2 prestige on the world map every month.', cost: { stone: 150, planks: 30, metal: 5, coin: 120 }, buildDays: 6, unrest: -6, prestige: 2 }),
     shrine: b({ name: 'Shrine', group: 'Civic', hall: 2, desc: 'Mystics gather mana from the land for spells (Town tab). Strong magic land gives much more.', cost: { stone: 25, wood: 15 }, buildDays: 2, workers: 2, job: 'mystic', output: { resource: 'mana', perDay: 1, season: null } }),
     watchtower: b({ name: 'Watchtower', group: 'Defence', desc: 'Defence +6 against raids near it and early warning (fewer caught outside). Unlocks soldiers.', cost: { wood: 20, stone: 5 }, buildDays: 2, defence: 6, earlyWarning: true }),
     barracks: b({ name: 'Barracks', group: 'Defence', requires: ['watchtower'], desc: 'Home post for your squads: they wait and heal here. Defence +3.', cost: { wood: 25, stone: 10 }, buildDays: 3, defence: 3 }),
@@ -686,6 +694,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     desertPer: 5,
     labels: {
       base: 'Everyday grumbling',
+      comforts: 'Taverns and monuments',
       tax: 'Tax rate',
       rations: 'Rations',
       workHours: 'Work hours',
@@ -1001,6 +1010,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       haste: { name: 'Quickening', desc: 'Builders and crafters +30% for 10 days.', mana: 35, days: 10, jobOutput: { build: 0.3, milling: 0.3, baking: 0.3, sawing: 0.3, smelting: 0.3, smithing: 0.3 } },
     },
   },
+  festival: { coin: 40, food: 40, grievance: -15, everyDays: 30 },
   goals: [
     { id: 'wood', text: 'Build a Woodcutter camp', hint: 'Build tab (B), Materials. Place it next to forest.', check: { kind: 'build', type: 'woodcutter', count: 1 }, reward: { stone: 10 } },
     { id: 'farms', text: 'Build 3 Farms', hint: 'Build tab, Food. Farms give most in autumn: start early.', check: { kind: 'build', type: 'farm', count: 3 }, reward: { grain: 20 } },

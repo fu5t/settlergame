@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { hamletPeople, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import { hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -225,7 +225,57 @@ export class GameHost {
     for (let i = 0; i < 20 && this.grand.day < target; i++) {
       if (i === 0) this.syncVillages();
       grandTick(this.grand);
+      if (this.grand.day % 30 === 0) this.villagesMonth();
     }
+  }
+
+  private warsSeen = new Set<number>();
+  /** Each month on the world map: tribute leaves the village, and the village hears of its realm's wars. */
+  private villagesMonth(): void {
+    for (const p of this.players) {
+      const c = playerChar(this.grand, p.id);
+      const realm = this.world.realms.find((r) => r.id === p.realmId);
+      if (!c || !realm || c.nation === null) continue;
+      const nation = this.grand.nations[c.nation];
+      // Monuments in the village bring renown.
+      c.prestige += this.world.buildings.reduce((a, b) => a + (b.realmId === realm.id && b.built ? (this.world.config.buildings[b.type]?.prestige ?? 0) : 0), 0);
+      if (nation && nation.ruler !== c.id && c.tribute) {
+        const due = Math.ceil(villagersOf(this.world, realm.id).length * 0.06);
+        if ((realm.stock.coin ?? 0) >= due) {
+          realm.stock.coin = (realm.stock.coin ?? 0) - due;
+          log(this.world, realm.id, 'coin', `Tribute to the crown of ${nation.name}: ${due} coin. (Stop paying on the world map, You tab: favour falls.)`);
+        }
+      }
+      for (const w of this.grand.wars) {
+        if (this.warsSeen.has(w.id)) continue;
+        const ours = w.attackers.includes(c.nation) || w.defenders.includes(c.nation);
+        if (!ours) continue;
+        const foes = (w.attackers.includes(c.nation) ? w.defenders : w.attackers).map((id) => this.grand.nations[id]?.name ?? '?').join(', ');
+        log(this.world, realm.id, 'event', `War! ${nation?.name ?? 'Your realm'} is at war with ${foes}. A reeve or higher can send village men to the realm's army (world map, You tab).`);
+      }
+    }
+    for (const w of this.grand.wars) this.warsSeen.add(w.id);
+  }
+
+  /** Village coin to your purse (deposit) or back (withdraw), at the config's rate. */
+  private purse(playerId: string, action: 'deposit' | 'withdraw', goldIn: number): GrandResult {
+    const c = playerChar(this.grand, playerId);
+    const player = this.players.find((p) => p.id === playerId);
+    const realm = this.world.realms.find((r) => r.id === player?.realmId);
+    if (!c || !realm) return { ok: false, error: 'You have no village.' };
+    const rate = (this.grand.config as GrandConfig).player.coinPerGold ?? 4;
+    const gold = Math.floor(Number(goldIn));
+    if (!(gold >= 1 && gold <= 10000)) return { ok: false, error: 'Pick an amount.' };
+    if (action === 'deposit') {
+      if ((realm.stock.coin ?? 0) < gold * rate) return { ok: false, error: `That needs ${gold * rate} coin in the village (it has ${Math.floor(realm.stock.coin ?? 0)}).` };
+      realm.stock.coin = (realm.stock.coin ?? 0) - gold * rate;
+      c.gold += gold;
+      return { ok: true, message: `${gold * rate} village coin became ${gold} gold in your purse.` };
+    }
+    if (c.gold < gold) return { ok: false, error: `You only have ${Math.floor(c.gold)} gold.` };
+    c.gold -= gold;
+    realm.stock.coin = (realm.stock.coin ?? 0) + gold * rate;
+    return { ok: true, message: `${gold} gold went home as ${gold * rate} village coin.` };
   }
 
   private applyQueue(): void {
@@ -233,6 +283,10 @@ export class GameHost {
     this.grandQueue = [];
     for (const q of grandQueued) {
       let r: GrandResult;
+      if (q.cmd.type === 'Purse') {
+        q.done(this.purse(q.playerId, q.cmd.action, q.cmd.gold));
+        continue;
+      }
       try {
         r = applyGrandCommand(this.grand, { ...q.cmd, actor: q.playerId } as GrandCommand);
       } catch {

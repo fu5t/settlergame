@@ -368,6 +368,8 @@ export type GrandCommand =
   | { type: 'ClearLair'; actor: string; province: number }
   /** Your own war band of village soldiers: muster it, march it (right-click on the map), or bring it home. */
   | { type: 'Band'; actor: string; action: 'muster' | 'move' | 'home'; to?: number }
+  /** Move money between your village's coin and your own purse (gold) on the world map. */
+  | { type: 'Purse'; actor: string; action: 'deposit' | 'withdraw'; gold: number }
   /** Ruler: settle a cleared wild province next to the realm. */
   | { type: 'Settle'; actor: string; province: number }
   | { type: 'StartFaction'; actor: string; goal: string }

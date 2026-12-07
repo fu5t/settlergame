@@ -197,6 +197,8 @@ export interface GrandConfig {
   factionGoals: Record<string, FactionGoalDef>;
   /** The player's start and climb. */
   player: {
+    /** Village coin for one gold in your purse (both ways). */
+    coinPerGold: number;
     /** Starting gold, prestige and favour of a new village leader, and the size of their village. */
     gold: number;
     prestige: number;
@@ -404,7 +406,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     faith: { name: 'True faith', desc: 'Make the realm convert to their faith.', concession: 'The realm converts.' },
     lowtax: { name: 'Lower taxes', desc: 'Cut the crown\'s taxes on lords.', concession: 'Lords keep more of their taxes.' },
   },
-  player: { gold: 25, prestige: 0, favour: 0, villagePop: 20, tribute: 0.2, tributeFavour: 1, withholdFavour: 3, giftFavour: 0.25 },
+  player: { coinPerGold: 4, gold: 25, prestige: 0, favour: 0, villagePop: 20, tribute: 0.2, tributeFavour: 1, withholdFavour: 3, giftFavour: 0.25 },
   map: { w: 200, h: 130, seaLevel: 0.47, provinceSpacing: 6.5, seaSpacing: 17, minProvinceCells: 10, regionSize: 12 },
   terrainOrder: TERRAIN_ORDER,
   terrains,

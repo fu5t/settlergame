@@ -123,6 +123,34 @@ function activeSpells(world: World, realm: Realm): string[] {
     .map(([id]) => id);
 }
 
+// ---- Festivals ----
+
+export function festivalProblem(world: World, realm: Realm): string | null {
+  const f = world.config.festival;
+  const last = realm.warnedOn.festival;
+  if (last !== undefined && day(world) - last < f.everyDays) return `The last festival was ${day(world) - last} days ago: wait ${f.everyDays - (day(world) - last)} more days.`;
+  const food = (realm.stock.grain ?? 0) + (realm.stock.bread ?? 0) + (realm.stock.fish ?? 0);
+  if ((realm.stock.coin ?? 0) < f.coin || food < f.food) return `A festival needs ${f.coin} coin and ${f.food} food.`;
+  return null;
+}
+
+export function holdFestival(world: World, realm: Realm): string | null {
+  const problem = festivalProblem(world, realm);
+  if (problem) return problem;
+  const f = world.config.festival;
+  realm.stock.coin = (realm.stock.coin ?? 0) - f.coin;
+  let left = f.food;
+  for (const r of ['bread', 'fish', 'grain']) {
+    const take = Math.min(left, realm.stock[r] ?? 0);
+    realm.stock[r] = (realm.stock[r] ?? 0) - take;
+    left -= take;
+  }
+  realm.grievance += f.grievance;
+  realm.warnedOn.festival = day(world);
+  log(world, realm.id, 'people', 'A festival! Music, food and dancing in the square. People are happier (unrest falls).');
+  return null;
+}
+
 // ---- Effects used by the rest of the sim ----
 
 /** Work speed from the building's level, the village's research and spells in effect. */
