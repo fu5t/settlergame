@@ -153,3 +153,26 @@ describe('alliances with computer neighbours', () => {
     expect(realm.allies).toContain(botRealm.id);
   });
 });
+
+describe('steward', () => {
+  it('runs a village while its player is away, and not while they are here', () => {
+    let n = 0;
+    const host = new GameHost({ seed: 6, config: defaultConfig() }, () => `t${n++}`);
+    const r = host.join('Testford');
+    if (!r.ok) throw new Error('join');
+    const realm = host.world.realms.find((x) => x.id === r.player.realmId)!;
+    const sites = () => host.world.buildings.filter((b) => b.realmId === realm.id).length;
+    host.setOnline(r.player.id, true);
+    let ok = false;
+    host.submit(r.player.id, { type: 'Growth', realmId: realm.id, action: 'steward', id: 'away' }, (x) => (ok = x));
+    host.advance(600);
+    expect(ok).toBe(true);
+    expect(realm.steward).toBe('away');
+    const start = sites();
+    for (let i = 0; i < 20; i++) host.advance(6000);
+    expect(sites()).toBe(start);
+    host.setOnline(r.player.id, false);
+    for (let i = 0; i < 20; i++) host.advance(6000);
+    expect(sites()).toBeGreaterThan(start);
+  });
+});

@@ -22,6 +22,11 @@ Big village projects that soak up the stone, wood and coin that piled up late in
 - **Store vaults** (Town hall; 150 stone + 40 planks, then 250 stone + 60 planks + 60 coin): **+100 storage per level**.
 - **Statues of the founders** (Village hall; 200 stone + 100 coin, up to 400 stone + 350 coin + 25 metal): **+1 prestige a month on the world map per level**.
 
+### New: a steward for your village (Town tab)
+- **Steward: Off / When I am away / Always.** A steward places buildings, sets jobs and rations, trades at the market, answers event cards and guards with your squads, using the same planner as the computer villages.
+- *When I am away* (good for games with friends on a server): the steward only works while you are not in the game. *Always*: autopilot, even while you watch; your own orders still work but may be changed back.
+- The log says what the steward started building. Off by default.
+
 ### New: festivals, Tavern and Monument
 - **Hold a festival** (Town tab): 40 coin and 40 food (bread first, then fish, then grain); unrest -15; once every 30 days.
 - **Tavern** (Village hall): unrest -5 while built, upkeep 1 coin a day.

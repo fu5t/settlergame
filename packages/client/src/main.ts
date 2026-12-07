@@ -1384,7 +1384,7 @@ const resText = (cost: Record<string, number>) =>
 function renderTown(world: World, realm: Realm) {
   const g = config!.growth;
   const day = Math.floor(snap!.tick / config!.time.ticksPerDay);
-  const key = `${festivalProblem(world, realm)}|${sel?.kind}${sel?.id}|${JSON.stringify(realm.hamlets)}|${realm.stock.coin! >= config!.hamlets.gift.coin}|${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}|${Object.keys(g.works).map((id) => workProblem(world, realm, id)).join()}`;
+  const key = `${realm.steward}|${festivalProblem(world, realm)}|${sel?.kind}${sel?.id}|${JSON.stringify(realm.hamlets)}|${realm.stock.coin! >= config!.hamlets.gift.coin}|${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}|${Object.keys(g.works).map((id) => workProblem(world, realm, id)).join()}`;
   if (key === townKey) return;
   townKey = key;
   const built = (t: string) => snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === t);
@@ -1401,6 +1401,9 @@ function renderTown(world: World, realm: Realm) {
     hall += `<div style="margin-top:6px">Next: <b>${escapeHtml(next.name)}</b>. Costs ${resText(next.cost)}, needs ${next.minPop} people.${unlocks.length ? ` Unlocks: ${escapeHtml(unlocks.join(', '))}.` : ''} Every building can then be upgraded one more level, and storage grows.</div>`;
     hall += `<button data-hall="1" ${hp ? `data-short="1" title="${escapeHtml(hp)}"` : ''} style="margin-top:4px">Upgrade to ${escapeHtml(next.name)}</button>${hp ? ` <span class="muted small">${escapeHtml(hp)}</span>` : ''}`;
   }
+  const sm = realm.steward ?? 'off';
+  const sbtn = (m: string, label: string) => `<button data-steward="${m}"${sm === m ? ' class="on"' : ''}>${label}</button>`;
+  hall += `<div style="margin-top:8px">Steward: ${sbtn('off', 'Off')}${sbtn('away', 'When I am away')}${sbtn('always', 'Always')}<div class="muted small">${sm === 'off' ? 'Nobody runs the village but you.' : sm === 'away' ? 'While you are not in the game, a steward places buildings, sets jobs and rations, trades, answers events and guards with your squads.' : 'A steward places buildings, sets jobs and rations, trades, answers events and guards with your squads, even while you play. Your own orders still work, but the steward may change them back.'}</div></div>`;
   const fp = festivalProblem(world, realm);
   const fc = config!.festival;
   hall += `<div style="margin-top:8px"><button data-festival="1"${fp ? ` data-short="1" title="${escapeHtml(fp)}"` : ''}>Hold a festival (${fc.coin} coin, ${fc.food} food)</button> <span class="muted small">${fp ? escapeHtml(fp) : `Unrest falls (${fc.grievance}). Once every ${fc.everyDays} days.`}</span></div>`;
@@ -1467,6 +1470,7 @@ $('pane-town').addEventListener('click', (e) => {
   const realmId = welcome.realmId;
   if (b.dataset.hall) send({ type: 'Growth', realmId, action: 'hall' });
   if (b.dataset.festival) send({ type: 'Growth', realmId, action: 'festival' });
+  if (b.dataset.steward) send({ type: 'Growth', realmId, action: 'steward', id: b.dataset.steward });
   if (b.dataset.work) send({ type: 'Growth', realmId, action: 'work', id: b.dataset.work });
   if (b.dataset.study) send({ type: 'Growth', realmId, action: 'study', id: b.dataset.study });
   if (b.dataset.cast) send({ type: 'Growth', realmId, action: 'cast', id: b.dataset.cast });

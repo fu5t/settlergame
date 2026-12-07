@@ -223,8 +223,16 @@ export class GameHost {
       this.applyQueue();
       if (this.world.tick % botEvery === 0) {
         for (const p of this.players) {
-          const realm = p.bot ? this.world.realms.find((r) => r.id === p.realmId) : undefined;
+          const realm = this.world.realms.find((r) => r.id === p.realmId);
           if (!realm) continue;
+          if (!p.bot) {
+            // A steward runs a player's village while they are away (or always, if they asked).
+            const mode = realm.steward ?? 'off';
+            if (mode === 'off' || (mode === 'away' && this.online.has(p.id))) continue;
+            const placed = botTurn(this.world, realm);
+            if (placed) log(this.world, realm.id, 'placed', `Your steward started building a ${this.world.config.buildings[placed]?.name ?? placed}.`);
+            continue;
+          }
           botTurn(this.world, realm);
           // Computer neighbours take any alliance offered to them.
           for (const from of [...(realm.allyOffers ?? [])]) applyCommand(this.world, { type: 'Alliance', actor: realm.owner, realmId: realm.id, to: from, action: 'accept' });

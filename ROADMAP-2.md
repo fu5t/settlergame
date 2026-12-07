@@ -33,5 +33,5 @@ Builds on QA-REPORT-1.md. Each step: code, tests, commit, push, patch notes. Ste
 - More events per people and faith, spell lists per magic school, unique buildings per people.
 
 ## Later
-- Offline play and delegation (a steward runs your village while you are away).
+- Offline play and delegation (steward done 2026-12-07; offline catch-up still open).
 - Mod support (content as data files).

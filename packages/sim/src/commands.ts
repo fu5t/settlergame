@@ -68,6 +68,15 @@ export function applyCommand(world: World, command: Command): CommandResult {
       else if (command.action === 'cast') error = cast(world, realm, command.id ?? '');
       else if (command.action === 'festival') error = holdFestival(world, realm);
       else if (command.action === 'work') error = buildWork(world, realm, command.id ?? '');
+      else if (command.action === 'steward') {
+        const mode = command.id;
+        if (mode !== 'off' && mode !== 'away' && mode !== 'always') error = 'Pick off, away or always.';
+        else {
+          error = null;
+          realm.steward = mode;
+          log(world, realm.id, 'info', mode === 'off' ? 'You dismissed the steward: the village waits for your orders.' : mode === 'away' ? 'A steward will run the village whenever you are away.' : 'A steward now runs the village day to day. You can still give any order yourself.');
+        }
+      }
       return error ? fail(error) : { ok: true };
     }
     case 'Caravan': {
