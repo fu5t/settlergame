@@ -148,6 +148,23 @@ export interface Villager {
   sub: string;
   /** Small number that picks skin, hair and beard from their people's looks. */
   looks: number;
+  /** Soldiers: experience, rank (config.troops.ranks index) and the gear they carry. */
+  xp?: number;
+  rank?: number;
+  kit?: Kit;
+}
+
+/** The gear one soldier carries (config.troops.gear ids; '' = nothing in that slot). */
+export interface Kit {
+  weapon: string;
+  armour: string;
+  shield: string;
+}
+
+/** A kind of soldier the player designs: a name and the gear its soldiers should carry. */
+export interface TroopDesign extends Kit {
+  id: number;
+  name: string;
 }
 
 /** Hooks for later systems (factions, agents of the crown). Unused in this slice. */
@@ -166,6 +183,12 @@ export interface Realm extends RealmExtensions {
   workforce: Workforce;
   /** Soldiers' squads. */
   squads: Squad[];
+  /** Kinds of soldier the player has designed, spare gear in store, and how far each kind of gear has been improved at the forge. */
+  troopDesigns?: TroopDesign[];
+  armoury?: Record<string, number>;
+  forge?: Record<string, number>;
+  /** Villages this one is at war with (realm ids). */
+  enemies?: number[];
   /** Buildings this realm can build (unlocked), for "New: ..." log lines. */
   unlocked: string[];
   /** Town hall level (1 = the first hut): higher levels unlock buildings, upgrades and more storage. */
@@ -269,6 +292,8 @@ export interface Squad {
   moveTicks: number;
   /** marching, holding (at its target), fighting. */
   state: 'marching' | 'holding' | 'fighting';
+  /** Which troop design this squad follows (Realm.troopDesigns id). */
+  design?: number;
 }
 
 /** A monster walking in from its den to raid, or back. */
@@ -620,7 +645,21 @@ export interface ClearDenCommand {
   denId: number;
 }
 
-export type Command = DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
+/** Soldiers' gear, ranks and designs (Soldiers tab). */
+export interface TroopsCommand {
+  type: 'Troops';
+  actor: string;
+  realmId: number;
+  action: 'design' | 'deleteDesign' | 'assign' | 'equip' | 'promote' | 'forge';
+  squadId?: number;
+  designId?: number;
+  /** For 'design': the design to add (no designId) or change (with designId). */
+  design?: { name: string; weapon: string; armour: string; shield: string };
+  /** For 'forge': which gear to improve. */
+  gear?: string;
+}
+
+export type Command = TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -640,7 +679,8 @@ export type ClientCommand =
   | Omit<AllianceCommand, 'actor'>
   | Omit<GiveCommand, 'actor'>
   | Omit<CaravanCommand, 'actor'>
-  | Omit<DemolishCommand, 'actor'>;
+  | Omit<DemolishCommand, 'actor'>
+  | Omit<TroopsCommand, 'actor'>;
 
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string; people?: string; sub?: string; game?: string; code?: string; admin?: string }
@@ -694,6 +734,10 @@ export interface VillagerView {
   female?: boolean;
   born?: number;
   bid?: number | null;
+  /** Soldiers only: experience, rank and gear. */
+  xp?: number;
+  rank?: number;
+  kit?: Kit;
   energy?: number;
 }
 

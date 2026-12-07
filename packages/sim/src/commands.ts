@@ -8,6 +8,7 @@ import { chooseEvent } from './events';
 import { sendCaravan, trade } from './market';
 import { dealWithDen } from './monsters';
 import { orderSquad } from './squads';
+import { troopsAction } from './troops';
 import { validPolicy } from './unrest';
 import { isUnlocked } from './unlocks';
 import { setWorkforce } from './workforce';
@@ -122,6 +123,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'Hamlet': {
       const error = hamletAction(world, realm, command.hamletId, command.action);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'Troops': {
+      const error = troopsAction(world, realm, command);
       return error ? fail(error) : { ok: true };
     }
     case 'ClearDen': {

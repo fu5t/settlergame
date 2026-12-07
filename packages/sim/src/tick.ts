@@ -18,6 +18,7 @@ import { updateStatuses } from './status';
 import { updateVillager } from './villager';
 import { updateVisitors } from './visitors';
 import { updateBattles } from './battle';
+import { troopsEndOfDay } from './troops';
 import { housingOf, spawnVillager, villagersOf, type World } from './world';
 
 export function tick(world: World): void {
@@ -79,6 +80,7 @@ function endOfDay(world: World): void {
     sicknessEndOfDay(world, realm, cold);
     workforceEndOfDay(world, realm);
     squadsEndOfDay(world, realm);
+    troopsEndOfDay(world, realm);
     unrestEndOfDay(world, realm, cold);
     growthEndOfDay(world, realm);
     caravansEndOfDay(world, realm);

@@ -107,6 +107,15 @@
       .pol .fx { color: var(--muted); font-size: 11px; margin: -2px 0 8px; }
       /* Security tab */
       .squad { border: 1px solid var(--line); padding: 6px; margin-bottom: 6px; cursor: pointer; font-size: 12px; }
+      .trooprow { margin: 6px 0 4px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+      .troopers { display: grid; gap: 2px; }
+      .trooper { display: grid; grid-template-columns: 1.2fr 1.5fr 50px; gap: 4px; align-items: center; font-size: 11px; }
+      .xpbar { height: 5px; background: var(--line); display: block; }
+      .xpbar i { display: block; height: 100%; background: var(--accent); }
+      .design { border-bottom: 1px solid var(--line); padding: 4px 0; }
+      .design.editing { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+      .design.editing input { width: 120px; }
+      .forge { display: flex; justify-content: space-between; gap: 4px; align-items: center; padding: 2px 0; }
       .squad.sel { border-color: var(--accent); background: var(--panel-2); }
       .squad .top { display: flex; justify-content: space-between; }
       .bar { height: 5px; background: #000; margin: 4px 0; }
@@ -434,6 +443,7 @@
           <div id="hint-security"></div>
           <section><h3>Raise soldiers</h3><div id="raise"></div></section>
           <section><h3>Squads</h3><div id="squads" class="small"></div></section>
+          <section><h3>Troops and gear</h3><div id="troops" class="small"></div></section>
           <section><h3>Monster dens</h3><div id="dens"></div></section>
         </div>
         <div class="pane" id="pane-economy">

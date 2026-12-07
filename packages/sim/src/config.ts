@@ -478,6 +478,28 @@ export interface GameConfig {
     conquestUnrest: number;
     conquestOpinion: number;
   };
+  /**
+   * Soldiers' gear, ranks and troop designs.
+   * gear: every item a soldier can carry. attack adds to a soldier's power (0.3 = +30%), defence takes that share off the wounds they take,
+   * ranged weapons strike from rangedReach tiles. cost is paid once per soldier when a squad is equipped; needs = a building that must stand.
+   * ranks: experience needed, power multiplier and coin to promote. Soldiers gain xpPerFightTick for every moment in a fight,
+   * xpForWin for a fight won, and xpPerDrillDay at their post (Barracks needed) up to the rank drillCap.
+   * forge: each level makes one kind of gear forgeBonus better (attack and defence), up to forgeLevels, for forgeCost x the next level.
+   */
+  troops: {
+    gear: Record<string, { name: string; slot: 'weapon' | 'armour' | 'shield'; attack: number; defence: number; ranged?: boolean; cost: Record<string, number>; needs?: string; desc: string }>;
+    ranks: { name: string; xp: number; power: number; cost: number }[];
+    xpPerFightTick: number;
+    xpForWin: number;
+    xpPerDrillDay: number;
+    drillCap: number;
+    rangedReach: number;
+    forgeLevels: number;
+    forgeBonus: number;
+    forgeCost: Record<string, number>;
+    maxDesigns: number;
+    designs: { name: string; weapon: string; armour: string; shield: string }[];
+  };
   squads: {
     size: number;
     ticksPerTile: number;
@@ -1308,6 +1330,41 @@ export const DEFAULT_CONFIG: GameConfig = {
     defencePerMan: 2,
     conquestUnrest: 6,
     conquestOpinion: 30,
+  },
+  troops: {
+    gear: {
+      club: { name: 'Club', slot: 'weapon', attack: 0, defence: 0, cost: {}, desc: 'A stout stick. Free, and every soldier has one.' },
+      spear: { name: 'Spear', slot: 'weapon', attack: 0.2, defence: 0.05, cost: { wood: 1, metal: 1 }, desc: 'Cheap and steady: keeps foes at a distance.' },
+      axe: { name: 'Axe', slot: 'weapon', attack: 0.3, defence: 0, cost: { wood: 1, metal: 1, tools: 1 }, needs: 'smithy', desc: 'Hits hard, guards nothing.' },
+      sword: { name: 'Sword', slot: 'weapon', attack: 0.45, defence: 0.05, cost: { metal: 3 }, needs: 'smithy', desc: 'The best hand weapon. Costly metal.' },
+      bow: { name: 'Bow', slot: 'weapon', attack: 0.15, defence: 0, ranged: true, cost: { wood: 2, planks: 1 }, desc: 'Strikes from a distance: archers hit before the enemy reaches them.' },
+      crossbow: { name: 'Crossbow', slot: 'weapon', attack: 0.35, defence: 0, ranged: true, cost: { planks: 2, metal: 1 }, needs: 'smithy', desc: 'Slow but deadly at a distance.' },
+      padded: { name: 'Padded coat', slot: 'armour', attack: 0, defence: 0.12, cost: { hide: 2 }, desc: 'Layers of hide and cloth.' },
+      mail: { name: 'Mail shirt', slot: 'armour', attack: 0, defence: 0.25, cost: { metal: 3 }, needs: 'smithy', desc: 'Rings of iron. Good against cuts.' },
+      plate: { name: 'Plate', slot: 'armour', attack: 0, defence: 0.4, cost: { metal: 6, coin: 10 }, needs: 'barracks', desc: 'Heavy plates over mail. The best armour.' },
+      buckler: { name: 'Wooden shield', slot: 'shield', attack: 0, defence: 0.08, cost: { planks: 1 }, desc: 'Planks and a handle.' },
+      kite: { name: 'Iron-rimmed shield', slot: 'shield', attack: 0, defence: 0.15, cost: { planks: 1, metal: 1 }, needs: 'smithy', desc: 'Covers most of the body.' },
+    },
+    ranks: [
+      { name: 'Recruit', xp: 0, power: 1, cost: 0 },
+      { name: 'Soldier', xp: 30, power: 1.15, cost: 5 },
+      { name: 'Veteran', xp: 100, power: 1.35, cost: 15 },
+      { name: 'Elite', xp: 250, power: 1.6, cost: 35 },
+    ],
+    xpPerFightTick: 0.1,
+    xpForWin: 15,
+    xpPerDrillDay: 2,
+    drillCap: 1,
+    rangedReach: 4,
+    forgeLevels: 3,
+    forgeBonus: 0.15,
+    forgeCost: { metal: 4, coin: 15 },
+    maxDesigns: 6,
+    designs: [
+      { name: 'Spearmen', weapon: 'spear', armour: 'padded', shield: 'buckler' },
+      { name: 'Archers', weapon: 'bow', armour: 'padded', shield: '' },
+      { name: 'Swordsmen', weapon: 'sword', armour: 'mail', shield: 'kite' },
+    ],
   },
   squads: {
     size: 5,

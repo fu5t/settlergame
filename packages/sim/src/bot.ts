@@ -9,6 +9,7 @@
 //            stable never rebalances (only puts idle people to work), thrashing swaps
 //            between two plans every 5 days, adaptive rebalances once, at the start of winter.
 //            Used to check that switching costs reward steady planning.
+import { equipPlan, promoteCost, troopsAction } from './troops';
 import type { BuildingType, Headcounts, Realm, StewardRules } from '@game/shared';
 import { jobCapacity } from './assign';
 import { hallProblem, studyProblem, upgradeProblem, workProblem } from './growth';
@@ -328,7 +329,23 @@ function planWorkforce(c: Ctx, profile: BotProfile): void {
 }
 
 /** Squads guard where the next raid will strike, and clear dens they can beat together. */
+/** Once a day: hand out gear when it costs no more than half of what is in store, and promote soldiers who earned it. */
+function armSquads(c: Ctx): void {
+  if (c.world.tick % c.world.config.time.ticksPerDay !== 0) return;
+  for (const s of c.realm.squads) {
+    const plan = equipPlan(c.world, c.realm, s);
+    if (plan.problem || plan.changes === 0) continue;
+    const coin = plan.cost.coin ?? 0;
+    if (coin > c.spare() * 0.5) continue;
+    if (Object.entries(plan.cost).every(([r, n]) => n <= (c.realm.stock[r] ?? 0) * 0.5)) troopsAction(c.world, c.realm, { action: 'equip', squadId: s.id });
+  }
+  const members = c.world.villagers.filter((v) => v.realmId === c.realm.id && v.squadId !== null);
+  const cost = promoteCost(c.world, members);
+  if (cost > 0 && cost <= c.spare() * 0.4) troopsAction(c.world, c.realm, { action: 'promote' });
+}
+
 function commandSquads(c: Ctx): void {
+  armSquads(c);
   if (c.world.tick % 60 !== 0 || c.realm.squads.length === 0) return;
   const cfg = c.world.config;
   // Leave the soldiers alone while monsters are out.

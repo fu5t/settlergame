@@ -550,6 +550,7 @@ export class GameHost {
         born: v.born,
         bid: v.job?.buildingId ?? null,
         energy: Math.round(v.energy * 100) / 100,
+        ...(v.squadId !== null ? { xp: Math.floor(v.xp ?? 0), rank: v.rank ?? 0, kit: v.kit } : {}),
       };
     });
     const players: PlayerView[] = this.players.map((p) => ({ playerId: p.id, name: p.name, realmId: p.realmId, online: p.bot ? true : this.online.has(p.id) }));

@@ -1,4 +1,5 @@
 // The workforce: fixed headcounts per job, organised in four groups (Resources,
+import { returnKit } from './troops';
 import { peopleWork } from './peoples';
 // Crafting, Building, Security). People keep their job until the player moves
 // them. Each worker builds proficiency in their group; moving people costs
@@ -104,7 +105,10 @@ function assignRole(world: World, realm: Realm, v: Villager, job: string | null)
   // Going idle remembers the old job: a later move is costed from there (no free switches via the idle pool).
   v.prevRole = job === null ? was : null;
   v.role = job;
-  if (!c.jobs[job ?? '']?.soldier) v.squadId = null;
+  if (!c.jobs[job ?? '']?.soldier) {
+    v.squadId = null;
+    returnKit(realm, v);
+  }
   dropWork(v);
 }
 

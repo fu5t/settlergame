@@ -14,6 +14,7 @@ import { findPath } from './path';
 import { randomInt } from './rng';
 import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
 import { efficiency, proficiency, removePeople } from './workforce';
+import { ensureTroops, gainXp, returnKit, soldierDefence, soldierEdge } from './troops';
 
 export function isSoldier(world: World, v: Villager): boolean {
   return !!v.role && !!world.config.jobs[v.role]?.soldier;
@@ -33,7 +34,7 @@ export function soldierPower(world: World, v: Villager): number {
   if (!isFit(world, v)) return 0;
   const age = world.realms.find((r) => r.id === v.realmId)?.age ?? 0;
   const arms = 1 + (world.config.ages?.soldier[age] ?? 0);
-  return world.config.monsters.guardPower * (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v) * peopleMight(world, v) * arms;
+  return world.config.monsters.guardPower * (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v) * peopleMight(world, v) * arms * soldierEdge(world, v);
 }
 
 export function squadPower(world: World, squad: Squad): number {
@@ -61,15 +62,20 @@ export function postOf(world: World, realm: Realm): Tile {
 /** Keep squads in step with the Security headcount: new soldiers join a squad with room, empty squads disband. */
 export function syncSquads(world: World, realm: Realm): void {
   const size = world.config.squads.size;
+  ensureTroops(world, realm);
   const soldiers = villagersOf(world, realm.id).filter((v) => isSoldier(world, v));
-  for (const v of villagersOf(world, realm.id)) if (!isSoldier(world, v)) v.squadId = null;
+  for (const v of villagersOf(world, realm.id)) {
+    if (isSoldier(world, v)) continue;
+    v.squadId = null;
+    returnKit(realm, v);
+  }
   const count = (sq: Squad) => soldiers.filter((v) => v.squadId === sq.id).length;
   for (const v of soldiers.filter((o) => o.squadId === null || !realm.squads.some((s) => s.id === o.squadId)).sort((a, b) => a.id - b.id)) {
     let squad = realm.squads.find((s) => count(s) < size);
     if (!squad) {
       const post = postOf(world, realm);
       const n = realm.squads.length === 0 ? 1 : Math.max(...realm.squads.map((s) => Number(s.name.replace(/\D/g, '')) || 0)) + 1;
-      squad = { id: world.nextId++, name: `Squad ${n}`, order: { kind: 'post', x: post.x, y: post.y, by: '', tick: world.tick }, x: post.x, y: post.y, path: [], moveTicks: 0, state: 'holding' };
+      squad = { id: world.nextId++, name: `Squad ${n}`, order: { kind: 'post', x: post.x, y: post.y, by: '', tick: world.tick }, x: post.x, y: post.y, path: [], moveTicks: 0, state: 'holding', design: realm.troopDesigns![0]?.id };
       realm.squads.push(squad);
       log(world, realm.id, 'squad', `${squad.name} formed at the post. Select it in the Security tab or on the map to give orders.`, post);
     }
@@ -226,10 +232,13 @@ export function woundSoldiers(world: World, realm: Realm, members: Villager[], t
   if (fit.length === 0) return 0;
   const each = totalLoss / fit.length;
   const dead = fit.filter((v) => {
-    // Live fights take tiny bites every tick, so they are not rounded.
-    v.hp = exact ? v.hp - each : Math.round((v.hp - each) * 100) / 100;
+    // Armour and shields turn some of it aside. Live fights take tiny bites every tick, so they are not rounded.
+    const hit = each * (1 - soldierDefence(world, v));
+    v.hp = exact ? v.hp - hit : Math.round((v.hp - hit) * 100) / 100;
     return v.hp <= 0;
   });
+  // A whole fight settled at once: the survivors learn from it.
+  if (!exact) gainXp(world, fit.filter((v) => v.hp > 0), world.config.troops.xpForWin * 0.6);
   if (dead.length) {
     removePeople(world, realm, dead);
     realm.deaths += dead.length;

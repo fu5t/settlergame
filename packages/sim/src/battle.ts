@@ -10,6 +10,7 @@ import { findPath } from './path';
 import { randomInt } from './rng';
 import { isFit, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
 import type { World } from './world';
+import { gainXp, squadReach } from './troops';
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -100,10 +101,14 @@ export function updateBattles(world: World): void {
       if (!target) f.hp = Math.min(f.maxHp, f.hp + f.maxHp / 1200); // they lick their wounds
     }
     // Squads hit the nearest monster within reach (soldiers stand still while fighting unless ordered away).
+    // Archers reach further, so they strike before the monsters close in.
     for (const s of near) {
-      const foe = b.foes.filter((f) => f.hp > 0 && dist(f, s) <= cfg.reach).sort((p, q) => p.hp - q.hp || p.id - q.id)[0];
+      const fit = squadMembers(world, s).filter((v) => isFit(world, v));
+      const reach = squadReach(world, fit, cfg.reach);
+      const foe = b.foes.filter((f) => f.hp > 0 && dist(f, s) <= reach).sort((p, q) => p.hp - q.hp || p.id - q.id)[0];
       if (!foe) continue;
       foe.hp -= squadPower(world, s) * hitRate;
+      gainXp(world, fit, world.config.troops.xpPerFightTick);
     }
     // Squads sent here with nobody left standing fall back to their post.
     for (const s of realm.squads) {
@@ -124,7 +129,11 @@ export function updateBattles(world: World): void {
       realm.grievance -= 3;
       log(world, realm.id, 'squad', `You cleared ${denLabel(world, den)}! No raids from it for ${cfgM.quietDays} days.${got.text}`, { x: den.x, y: den.y, denId: den.id });
       if (got.text) world.incidents.push({ kind: 'loot', realmId: realm.id, x: den.x, y: den.y, tick: world.tick, text: got.short });
-      for (const s of realm.squads) if (s.order.kind === 'attack' && s.order.denId === den.id) goHome(world, realm, s);
+      for (const s of realm.squads) {
+        if (s.order.kind !== 'attack' || s.order.denId !== den.id) continue;
+        gainXp(world, squadMembers(world, s).filter((v) => isFit(world, v)), world.config.troops.xpForWin);
+        goHome(world, realm, s);
+      }
     } else if (world.tick - b.lastContact > cfg.giveUpTicks && den) {
       den.threat = Math.min(world.config.monsters.maxThreat, den.threat + 1);
       log(world, realm.id, 'squad', `Your soldiers left ${denLabel(world, den)}: the ${b.foes.length} monsters still standing went back in and are angrier than before.`, { x: den.x, y: den.y, denId: den.id });

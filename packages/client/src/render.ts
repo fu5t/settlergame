@@ -1041,9 +1041,13 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   px(ctx, x + 4, y + 8, 1, 3, '#2a2a2a');
   // The age of the world changes the kit: spear, helmet and shield; then a broad steel hat and a musket; then a shako and a rifle.
   const era = ERA >= 4 ? 2 : ERA >= 2 ? 1 : 0;
+  const kit = v.kit ?? { weapon: 'club', armour: '', shield: '' };
   if (era === 0) {
-    px(ctx, x, y + 4, 6, 4, '#6a6e76'); // mail
-    px(ctx, x + 2, y + 4, 2, 4, color); // tabard in the realm's colour
+    // Armour shows on the body: tunic, padded coat, mail or plate; the tabard is always the realm's colour.
+    const body = kit.armour === 'plate' ? '#d0d4dc' : kit.armour === 'mail' ? '#6a6e76' : kit.armour === 'padded' ? '#8a6a48' : '#7a6a58';
+    px(ctx, x, y + 4, 6, 4, body);
+    px(ctx, x + 2, y + 4, 2, 4, color);
+    if (kit.armour === 'plate') px(ctx, x, y + 4, 1, 1, '#f0f2f6');
   } else if (era === 1) {
     px(ctx, x, y + 4, 6, 4, '#b89868'); // buff coat
     px(ctx, x, y + 5, 6, 1, color); // sash in the realm's colour
@@ -1062,12 +1066,38 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
     px(ctx, x + 1, y - 1, 4, 2, '#a8aeb8'); // grey helmet: soldiers stand out from villagers
     px(ctx, x + 1, y - 2, 4, 1, '#c8ccd4');
     px(ctx, x + 3, y + 1, 1, 2, '#a8aeb8'); // nose guard
-    // Shield on the left arm, spear in the right hand.
-    px(ctx, x - 3, y + 3, 4, 5, dark);
-    px(ctx, x - 2, y + 4, 3, 4, color);
-    px(ctx, x - 1, y + 5, 1, 2, '#f0e8c0');
-    px(ctx, x + 7, y - 4, 1, 14, '#c8b088');
-    px(ctx, x + 7, y - 6, 1, 2, '#e8e8f0');
+    // Shield on the left arm, weapon in the right hand: what the soldier actually carries.
+    if (kit.shield === 'kite') {
+      px(ctx, x - 3, y + 2, 4, 7, dark);
+      px(ctx, x - 2, y + 3, 3, 5, color);
+      px(ctx, x - 2, y + 3, 3, 1, '#a8aeb8');
+      px(ctx, x - 1, y + 5, 1, 2, '#f0e8c0');
+    } else if (kit.shield === 'buckler') {
+      px(ctx, x - 3, y + 4, 3, 3, dark);
+      px(ctx, x - 2, y + 4, 2, 3, '#9a6a3a');
+    }
+    const w = kit.weapon;
+    if (w === 'spear') {
+      px(ctx, x + 7, y - 4, 1, 14, '#c8b088');
+      px(ctx, x + 7, y - 6, 1, 2, '#e8e8f0');
+    } else if (w === 'sword') {
+      px(ctx, x + 7, y - 1, 1, 7, '#e8e8f0');
+      px(ctx, x + 6, y + 5, 3, 1, '#c8a040');
+    } else if (w === 'axe') {
+      px(ctx, x + 7, y - 1, 1, 9, '#8a5a30');
+      px(ctx, x + 8, y - 1, 2, 3, '#c8ccd4');
+    } else if (w === 'bow') {
+      px(ctx, x + 7, y - 2, 1, 1, '#9a6a3a');
+      px(ctx, x + 8, y - 1, 1, 8, '#9a6a3a');
+      px(ctx, x + 7, y + 7, 1, 1, '#9a6a3a');
+      px(ctx, x + 7, y - 1, 1, 8, 'rgba(240,240,220,0.6)');
+    } else if (w === 'crossbow') {
+      px(ctx, x + 6, y + 3, 4, 1, '#6a4a2a');
+      px(ctx, x + 9, y + 1, 1, 5, '#a8aeb8');
+    } else {
+      px(ctx, x + 7, y + 1, 1, 6, '#7a5030'); // club
+      px(ctx, x + 7, y, 2, 2, '#7a5030');
+    }
   } else if (era === 1) {
     px(ctx, x - 1, y - 1, 8, 1, '#a8aeb8'); // broad steel hat, still grey
     px(ctx, x + 1, y - 3, 4, 2, '#c8ccd4');
@@ -1081,6 +1111,8 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
     px(ctx, x + 7, y + 8, 1, 2, '#7a5030');
     px(ctx, x + 7, y - 6, 1, 3, '#e8e8f0'); // bayonet
   }
+  // Rank: one gold pip per rank above recruit.
+  for (let i = 0; i < (v.rank ?? 0); i++) px(ctx, x + 6 - i * 2, y + 9, 1, 1, '#f0d060');
   if (v.hp < 1) {
     px(ctx, x - 1, y - 5, 8, 1, '#000');
     px(ctx, x - 1, y - 5, Math.max(1, Math.round(8 * v.hp)), 1, v.hp < 0.3 ? DANGER : '#7cc46a');
