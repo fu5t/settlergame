@@ -1,3 +1,4 @@
+import { goalsEndOfDay } from './goals';
 // One fixed step of the simulation.
 import { hamletsEndOfDay } from './hamlets';
 import { averageOf, birthPeople, peopleDef, peoplesEndOfDay } from './peoples';
@@ -76,6 +77,7 @@ function endOfDay(world: World): void {
     unrestEndOfDay(world, realm, cold);
     growthEndOfDay(world, realm);
     hamletsEndOfDay(world, realm);
+    goalsEndOfDay(world, realm);
     eventsEndOfDay(world, realm);
     peoplesEndOfDay(world, realm);
     // Births: while food is plentiful and there is free housing.

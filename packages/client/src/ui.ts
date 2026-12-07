@@ -44,6 +44,7 @@ export function openJobs(config: GameConfig, unlocked: readonly string[]): { gro
 
 /** Which tab a new log line should light up. */
 export function tabForLog(e: LogEntry): Tab | null {
+  if (e.type === 'unlock' && /^Goal reached/.test(e.message)) return null;
   if (e.type === 'unlock') return /Soldiers/.test(e.message) ? 'security' : /New job/.test(e.message) ? 'people' : 'build';
   if (e.type === 'raid' || e.type === 'den' || e.type === 'squad') return 'security';
   if (e.type === 'event') return 'events';

@@ -102,6 +102,7 @@ export function cast(world: World, realm: Realm, id: string): string | null {
   if (problem) return problem;
   const s = world.config.growth.spells[id]!;
   realm.stock.mana = (realm.stock.mana ?? 0) - s.mana;
+  realm.flags.cast_spell = 0;
   if (s.days > 0) realm.spells[id] = day(world) + s.days;
   if (s.heal) for (const v of villagersOf(world, realm.id)) v.sick = 0;
   if (s.smite) {

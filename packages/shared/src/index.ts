@@ -170,6 +170,8 @@ export interface Realm extends RealmExtensions {
   magic: { school: string; power: number };
   /** Small villages around yours (in your part of the land): befriend, trade with, or take them over. */
   hamlets: Hamlet[];
+  /** Goals reached (ids from config.goals), in order. */
+  goals: string[];
   /** Units of goods produced so far (all kinds), for stats. */
   produced: number;
   /** Game days in a row the realm ended with no food. */

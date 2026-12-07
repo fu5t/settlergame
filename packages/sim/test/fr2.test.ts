@@ -201,3 +201,23 @@ describe('neighbour villages', () => {
     void people;
   });
 });
+
+import { goalProgress, nextGoals } from '../src/index';
+import { goalsEndOfDay } from '../src/goals';
+
+describe('goals', () => {
+  it('shows the first goals, rewards them when reached, then moves on', () => {
+    const { world, realm, hut } = grown(20);
+    expect(nextGoals(world, realm).map((g) => g.id)).toEqual(['wood', 'farms', 'fish']);
+    const stone = realm.stock.stone!;
+    addBuilding(world, realm.id, 'woodcutter', hut.x + 3, hut.y + 3, true);
+    expect(goalProgress(world, realm, world.config.goals[0]!)).toEqual([1, 1]);
+    goalsEndOfDay(world, realm);
+    expect(realm.goals).toContain('wood');
+    expect(realm.stock.stone).toBe(stone + 10);
+    expect(nextGoals(world, realm)[0]!.id).toBe('farms');
+    // Reached once only.
+    goalsEndOfDay(world, realm);
+    expect(realm.goals.filter((g) => g === 'wood').length).toBe(1);
+  });
+});

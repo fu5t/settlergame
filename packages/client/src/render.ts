@@ -209,7 +209,8 @@ export function tintTerrain(base: HTMLCanvasElement, season: 'autumn' | 'winter'
         d[i + 1] = Math.min(255, gr + 60);
         d[i + 2] = Math.min(255, b + 40);
       } else {
-        const snow = green ? 0.75 : 0.45;
+        // Trees keep their dark green under a dusting; open grass is white.
+        const snow = green ? (gr < 112 ? 0.3 : 0.75) : 0.45;
         const n = hash(x >> 1, y >> 1, 12) * 0.2;
         d[i] = Math.round(r + (236 - r) * (snow + n - 0.1));
         d[i + 1] = Math.round(gr + (240 - gr) * (snow + n - 0.1));

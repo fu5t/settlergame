@@ -231,6 +231,14 @@
       .unit.ok { border-color: #4c6a3c; }
       .ustats { display: flex; gap: 8px; flex-wrap: wrap; color: var(--accent); }
       .hidden { display: none !important; }
+      #goals { position: absolute; top: 10px; left: 10px; width: 270px; z-index: 2; background: rgba(20, 22, 27, 0.88); border: 1px solid var(--line); border-top: 3px solid var(--accent); font-size: 12px; }
+      #goals:empty { display: none; }
+      #goals .gh { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; cursor: pointer; color: var(--accent); font-weight: bold; letter-spacing: 1px; }
+      #goals .goal { padding: 5px 8px; border-top: 1px solid var(--line); }
+      #goals .goal .ghint { color: var(--muted); font-size: 11px; margin-top: 2px; }
+      #goals .bar { height: 4px; background: #0d0f13; margin-top: 4px; }
+      #goals .bar > div { height: 100%; background: var(--good); }
+      #goals.closed .goal { display: none; }
       #hub { position: fixed; inset: 0; z-index: 11; overflow-y: auto; background: radial-gradient(ellipse at top, #2a2418 0%, #14161b 60%); }
       .hub-wrap { max-width: 1280px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
       .hub-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
@@ -306,6 +314,7 @@
       <div id="view">
         <canvas id="game"></canvas>
         <div id="alerts"></div>
+        <div id="goals"></div>
         <div id="toasts"></div>
         <div id="tip" class="hidden"></div>
         <div id="ordermode" class="hidden"></div>

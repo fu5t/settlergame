@@ -37,6 +37,8 @@ import {
   upgradeProblem,
   studyProblem,
   castProblem,
+  goalProgress,
+  nextGoals,
   hamletDefence,
   hamletProblem,
 } from '@game/sim';
@@ -257,6 +259,43 @@ function showMenu(): void {
   };
 }
 
+// ---- Goals box (top left of the map) ----
+let goalsKey = '';
+let goalsOpen = store?.getItem('untitled-goals-open') !== '0';
+function renderGoals(world: World, realm: Realm): void {
+  const list = nextGoals(world, realm, 3);
+  const doneCount = realm.goals?.length ?? 0;
+  const rows = list.map((g) => {
+    const [now, need] = goalProgress(world, realm, g);
+    return { g, now: Math.min(now, need), need };
+  });
+  const key = `${goalsOpen}|${doneCount}|${rows.map((r) => `${r.g.id}${r.now}`).join()}`;
+  if (key === goalsKey) return;
+  goalsKey = key;
+  const el = $('goals');
+  if (!list.length) {
+    el.innerHTML = '';
+    return;
+  }
+  el.classList.toggle('closed', !goalsOpen);
+  el.innerHTML =
+    `<div class="gh" title="Click to ${goalsOpen ? 'hide' : 'show'} goals">GOALS <span class="muted small">${doneCount}/${config!.goals.length} ${goalsOpen ? '▾' : '▸'}</span></div>` +
+    rows
+      .map(({ g, now, need }) => {
+        const reward = Object.entries(g.reward)
+          .map(([r, n]) => `${n} ${config!.resources[r]?.name.toLowerCase() ?? r}`)
+          .join(', ');
+        return `<div class="goal"><b>${escapeHtml(g.text)}</b>${need > 1 ? ` <span class="muted">${now}/${need}</span>` : ''}<div class="ghint">${escapeHtml(g.hint)} Reward: ${escapeHtml(reward)}.</div>${need > 1 ? `<div class="bar"><div style="width:${Math.round((now / need) * 100)}%"></div></div>` : ''}</div>`;
+      })
+      .join('');
+}
+$('goals').addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('.gh')) return;
+  goalsOpen = !goalsOpen;
+  store?.setItem('untitled-goals-open', goalsOpen ? '1' : '0');
+  goalsKey = '';
+});
+
 function setSnapshot(s: Snapshot) {
   snap = s;
   snapAt = performance.now();
@@ -464,6 +503,7 @@ function updateHud() {
   if (tab === 'events') renderEvents(world, realm);
   if (tab === 'log') renderLog();
   renderSelection(world, realm);
+  renderGoals(world, realm);
 }
 
 // ---- Tabs ----

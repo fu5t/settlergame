@@ -186,6 +186,28 @@ export interface SpellDef {
   smite?: number;
 }
 
+/** A goal: what to reach, a hint where to do it, and a small reward. */
+export interface GoalDef {
+  id: string;
+  text: string;
+  hint: string;
+  check:
+    | { kind: 'build'; type: string; count: number }
+    | { kind: 'pop'; count: number }
+    | { kind: 'soldiers'; count: number }
+    | { kind: 'den' }
+    | { kind: 'food'; amount: number }
+    | { kind: 'hall'; level: number }
+    | { kind: 'gift' }
+    | { kind: 'study'; count: number }
+    | { kind: 'pact' }
+    | { kind: 'spell' }
+    | { kind: 'upgrade' }
+    | { kind: 'hamlets'; count: number }
+    | { kind: 'winter' };
+  reward: Record<string, number>;
+}
+
 export interface GrowthConfig {
   /** Town hall levels: [0] is the starting hut. */
   hall: { name: string; desc: string; cost: Record<string, number>; minPop: number; storage: number }[];
@@ -377,6 +399,8 @@ export interface GameConfig {
     threatLevels: { name: string; below: number }[];
   };
   growth: GrowthConfig;
+  /** Goals that guide a new player, in order; a few are shown at a time. */
+  goals: GoalDef[];
   /** Neighbour villages around each player's village. */
   hamlets: {
     count: number;
@@ -977,6 +1001,29 @@ export const DEFAULT_CONFIG: GameConfig = {
       haste: { name: 'Quickening', desc: 'Builders and crafters +30% for 10 days.', mana: 35, days: 10, jobOutput: { build: 0.3, milling: 0.3, baking: 0.3, sawing: 0.3, smelting: 0.3, smithing: 0.3 } },
     },
   },
+  goals: [
+    { id: 'wood', text: 'Build a Woodcutter camp', hint: 'Build tab (B), Materials. Place it next to forest.', check: { kind: 'build', type: 'woodcutter', count: 1 }, reward: { stone: 10 } },
+    { id: 'farms', text: 'Build 3 Farms', hint: 'Build tab, Food. Farms give most in autumn: start early.', check: { kind: 'build', type: 'farm', count: 3 }, reward: { grain: 20 } },
+    { id: 'fish', text: 'Build a Fishing hut', hint: 'Build tab, Food. It must touch water. Fish all year, even in winter.', check: { kind: 'build', type: 'fishinghut', count: 1 }, reward: { wood: 15 } },
+    { id: 'house', text: 'Build a House', hint: 'Build tab, Civic. More homes, more children.', check: { kind: 'build', type: 'house', count: 1 }, reward: { coin: 10 } },
+    { id: 'tower', text: 'Build a Watchtower', hint: 'Build tab, Defence. It opens the Soldiers tab.', check: { kind: 'build', type: 'watchtower', count: 1 }, reward: { coin: 10 } },
+    { id: 'squad', text: 'Raise a squad of 5 soldiers', hint: 'Soldiers tab (S): press + five times.', check: { kind: 'soldiers', count: 5 }, reward: { tools: 2 } },
+    { id: 'pop25', text: 'Grow to 25 people', hint: 'Houses and plenty of food: people have children when food is plentiful.', check: { kind: 'pop', count: 25 }, reward: { coin: 20 } },
+    { id: 'den', text: 'Clear a monster den', hint: 'Select a squad, then right-click a den on the map.', check: { kind: 'den' }, reward: { coin: 30 } },
+    { id: 'granary', text: 'Store 150 food for winter', hint: 'Build a Granary (Food) and keep farming. Winter starts on day 91.', check: { kind: 'food', amount: 150 }, reward: { coin: 15 } },
+    { id: 'hall2', text: 'Upgrade to a Village hall', hint: 'Town tab (T): needs 25 people, wood, stone and a little coin.', check: { kind: 'hall', level: 2 }, reward: { planks: 15 } },
+    { id: 'gift', text: 'Send a gift to a neighbour village', hint: 'Town tab, Neighbour villages, or click one on the map.', check: { kind: 'gift' }, reward: { grain: 15 } },
+    { id: 'winter', text: 'Live through your first winter', hint: 'Fishing and stored food carry you to spring (day 121).', check: { kind: 'winter' }, reward: { coin: 40 } },
+    { id: 'study', text: 'Finish a study', hint: 'Build a School (Civic), put Scholars in it (People, Crafting), pick a study (Town tab).', check: { kind: 'study', count: 1 }, reward: { coin: 20 } },
+    { id: 'pact', text: 'Make a trade pact with a neighbour', hint: 'Send gifts until they are friendly (opinion 25), then offer a pact.', check: { kind: 'pact' }, reward: { coin: 20 } },
+    { id: 'spell', text: 'Cast a spell', hint: 'Build a Shrine, put Mystics in it, then cast from the Town tab.', check: { kind: 'spell' }, reward: { herbs: 10 } },
+    { id: 'upgrade', text: 'Upgrade a workplace', hint: 'Click a farm, woodcutter or workshop on the map and press Upgrade.', check: { kind: 'upgrade' }, reward: { coin: 20 } },
+    { id: 'pop40', text: 'Grow to 40 people', hint: 'More houses, bread and a steady food supply.', check: { kind: 'pop', count: 40 }, reward: { coin: 40 } },
+    { id: 'hamlet', text: 'Bring a neighbour village into your lands', hint: 'Ask them to join (opinion 60, a Village hall, and bigger than them), or take one with soldiers.', check: { kind: 'hamlets', count: 1 }, reward: { coin: 50 } },
+    { id: 'hall3', text: 'Upgrade to a Town hall', hint: 'Town tab: 40 people, planks, stone, coin and tools.', check: { kind: 'hall', level: 3 }, reward: { metal: 10 } },
+    { id: 'hamlets3', text: 'Hold all three neighbour villages', hint: 'Win them over or take them.', check: { kind: 'hamlets', count: 3 }, reward: { coin: 100 } },
+    { id: 'hall4', text: 'Build a Keep', hint: 'Town tab: 60 people and a great deal of stone. The crown will notice you.', check: { kind: 'hall', level: 4 }, reward: { coin: 150 } },
+  ],
   hamlets: {
     count: 3,
     minDistance: 14,
