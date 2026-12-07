@@ -40,8 +40,14 @@ Feedback round 3. Older notes were renumbered: what was "0.9" is now 0.1.9, and 
 ### Research has its own tab (R)
 Your scholars' studies and the magic of the land moved out of the Town tab into **Research**.
 
+### Only real villages now (0.2 hotfix)
+- **The small made-up neighbour villages are gone.** Every village around you is a real one: another player, or a **computer-run village that plays by exactly the same rules as you** (people, buildings, soldiers, research).
+- **Every game gets at least two computer neighbours**, also games with friends. They show up in the Diplomacy tab and on the map. New ones: Northmarch (dwarves), Eastvale (orcs), Silverbrook (elves), Wheatfold (halflings).
+- Old saves: the made-up villages are cleared when the game loads.
+- **New goals**: send an envoy or a gift, make an alliance, then have two and three allies.
+
 ### Diplomacy tab (D)
-- **Every village around you, nearest first**: other player and computer villages and the small neighbour villages. **Click one to fly there.**
+- **Every village around you, nearest first**: other player and computer villages. **Click one to fly there.**
 - **What you know is a guess.** People and soldiers are shown as a range ("about 9-16 people"). Close by you know about **80%**; it gets vaguer by about 1.2% a tile, down to 25%. **Friendship** (up to +10%), **a trade pact** (+10%), **an alliance** (+25%) and **an envoy** (+20%) sharpen it. The guesses change only every 10 days, so they do not jump about.
 - **Send an envoy** (8 coin): they stay 20 days; you see much more clearly, and a small village likes you a little more (+3).
 - All the old actions are here: gifts, trade pacts, asking for food, invitations to join, alliances, sending goods. (Neighbour villages moved here from the Town tab; *Villages in this game* moved here from Economy.)

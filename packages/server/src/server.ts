@@ -143,7 +143,24 @@ function saveKeys(path: string, keys: AdminKey[]): void {
 const BOTS: [string, string, string][] = [
   ['Northmarch', 'dwarves', 'hill'],
   ['Eastvale', 'orcs', 'mountain'],
+  ['Silverbrook', 'elves', ''],
+  ['Wheatfold', 'halflings', ''],
 ];
+/** Computer villages every game keeps as neighbours. */
+const MIN_NEIGHBOURS = 2;
+function ensureNeighbours(host: GameHost): void {
+  let bots = host.players.filter((p) => p.bot).length;
+  for (const [name, people, sub] of BOTS) {
+    if (bots >= MIN_NEIGHBOURS) break;
+    if (host.world.realms.some((r) => r.name === name)) continue;
+    try {
+      host.addBot(name, people, sub || undefined);
+      bots++;
+    } catch {
+      break; // no room left on the map
+    }
+  }
+}
 
 export function startServer(opts: ServerOptions): Promise<RunningServer> {
   const log = opts.log ?? ((m: string) => console.log(m));
@@ -370,8 +387,9 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         const first = host.players.length === 0;
         const result = host.join(msg.name, msg.token, msg.people, msg.sub);
         if (!result.ok) return send(ws, { t: 'error', error: result.error });
-        // Single-player games get two computer-run neighbours, like the browser-only version.
-        if (first && host.meta.solo) for (const [name, people, sub] of BOTS) host.addBot(name, people, sub);
+        // Every game has at least two real computer-run villages as neighbours (no made-up ones).
+        void first;
+        ensureNeighbours(host);
         const p = result.player;
         sockets.set(ws, { room, playerId: p.id });
         host.setOnline(p.id, true);

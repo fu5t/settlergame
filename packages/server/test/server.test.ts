@@ -112,7 +112,10 @@ describe('server', () => {
     a.send({ t: 'join', name: 'Ann', game: priv.id, code: priv.code });
     const wa = (await a.waitFor('welcome')) as Welcome;
     expect(wa.game?.name).toBe('Friends');
-    expect(server.rooms.get(String(priv.id))!.host.players.length).toBe(1);
+    // Every game gets real computer-run neighbours (no made-up villages).
+    const privHost = server.rooms.get(String(priv.id))!.host;
+    expect(privHost.players.length).toBe(3);
+    expect(privHost.players.filter((p) => !p.bot).length).toBe(1);
     expect(server.host.players.length).toBe(0);
     // Single-player: two computer neighbours, and nobody else may join.
     const b = connect(server.port);

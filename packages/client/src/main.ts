@@ -1397,7 +1397,7 @@ function renderDiplo(world: World, realm: Realm) {
   for (const h of realm.hamlets ?? []) cards.push([d(h), hamletCard(world, realm, h)]);
   cards.sort((a, b) => a[0] - b[0]);
   $('diplo').innerHTML =
-    `<div class="muted small" style="margin-bottom:6px">Every village you know of, nearest first. Click one to fly there. Numbers are your best guess: the further away, the vaguer. Friendship, a trade pact, an alliance or an envoy make them sharper. Small villages can be won with gifts and pacts, invited to join you, or taken by force.</div>` +
+    `<div class="muted small" style="margin-bottom:6px">Every village in this land, nearest first: other players and computer-run villages. Click one to fly there. Their numbers are your best guess: the further away, the vaguer. An alliance or an envoy makes them sharper.</div>` +
     (cards.length ? cards.map((c) => c[1]).join('') : '<div class="muted">No other villages nearby.</div>');
 }
 

@@ -107,7 +107,7 @@ describe('0.2: what you know of other villages', () => {
   });
 
   it('an envoy to a neighbour village costs coin and lasts a while', () => {
-    const world = newWorld(5);
+    const world = newWorld(5, 1, (c) => { c.hamlets.count = 3; });
     const realm = world.realms[0]!;
     const h = realm.hamlets[0]!;
     const coin = realm.stock.coin!;

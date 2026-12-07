@@ -30,6 +30,7 @@ export function allianceAction(world: World, realm: Realm, to: number, action: '
     case 'envoy': {
       const err = sendEnvoyToRealm(world, realm, to);
       if (!err) {
+        realm.flags.reached_out ??= 0;
         log(world, realm.id, 'trade', `Your envoy rode to ${other.name}. You will know how they fare for a while.`);
         log(world, other.id, 'trade', `An envoy from ${realm.name} has come to stay a while.`);
       }

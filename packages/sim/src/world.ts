@@ -456,6 +456,13 @@ export function migrateWorld(world: World): World {
   // The world keeps its own copy of the rules: anything added to the game since is filled in from today's defaults.
   fillMissing(world.config as unknown as Record<string, unknown>, defaultConfig() as unknown as Record<string, unknown>);
   for (const r of world.realms) r.stock = fullStock(world.config, r.stock);
+  // 0.2: the made-up small villages are gone (every neighbour is a real village now), and the goals about them are about real villages.
+  if (world.config.hamlets.count > 0) {
+    world.config.hamlets.count = 0;
+    for (const r of world.realms) r.hamlets = [];
+    const fresh = defaultConfig().goals;
+    world.config.goals = world.config.goals.map((g) => (['gift', 'pact', 'hamlet', 'hamlets3'].includes(g.id) ? (fresh.find((f) => f.id === g.id) ?? g) : g));
+  }
   for (const r of world.realms) if (!r.hamlets) createHamlets(world, r);
   for (const v of world.villagers) if (!v.name) nameVillager(world, v, idDice(world.seed, v.id));
   // 0.2: buildings got bigger. Older ones grow to their new size where there is room (huts first), else stay small.

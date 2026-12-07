@@ -24,17 +24,17 @@ export function goalProgress(world: World, realm: Realm, g: GoalDef): [number, n
     case 'hall':
       return [realm.hall, c.level];
     case 'gift':
-      return [(realm.hamlets ?? []).some((h) => h.lastGift > -999) ? 1 : 0, 1];
+      return [realm.flags.reached_out !== undefined || (realm.hamlets ?? []).some((h) => h.lastGift > -999) ? 1 : 0, 1];
     case 'study':
       return [realm.research.done.length, c.count];
     case 'pact':
-      return [(realm.hamlets ?? []).some((h) => h.status !== 'free') ? 1 : 0, 1];
+      return [(realm.allies ?? []).length > 0 ? 1 : 0, 1];
     case 'spell':
       return [realm.flags.cast_spell !== undefined ? 1 : 0, 1];
     case 'upgrade':
       return [mine().some((b) => (b.level ?? 1) >= 2) ? 1 : 0, 1];
     case 'hamlets':
-      return [(realm.hamlets ?? []).filter((h) => h.status === 'yours').length, c.count];
+      return [(realm.allies ?? []).length, c.count];
     case 'winter':
       return [dayNumber(world) >= world.config.seasons.daysPerSeason * 4 ? 1 : 0, 1];
   }

@@ -5,8 +5,8 @@ import { isUnlocked } from '../src/unlocks';
 import { growthEndOfDay } from '../src/growth';
 import { calm, giveBuilding, newWorld } from './helpers';
 
-function grown(pop = 26) {
-  const world = newWorld(7, 1, calm);
+function grown(pop = 26, hamlets = false) {
+  const world = newWorld(7, 1, (c) => { calm(c); if (hamlets) c.hamlets.count = 3; });
   const realm = world.realms[0]!;
   const hut = hutOf(world, realm)!;
   while (villagersOf(world, realm.id).length < pop) spawnVillager(world, realm);
@@ -164,12 +164,13 @@ describe('war band (lairs cleared by hand)', () => {
 import { hamletDefence, orderSquad, runTicks } from '../src/index';
 import { hamletsEndOfDay } from '../src/hamlets';
 
+// Old made-up villages (switched off by default since 0.2; the code stays for old saves).
 describe('neighbour villages', () => {
   const hc = (world: ReturnType<typeof newWorld>, realm: { id: number; owner: string }, hamletId: number, action: 'gift' | 'pact' | 'invite') =>
     applyCommand(world, { type: 'Hamlet', actor: realm.owner, realmId: realm.id, hamletId, action });
 
   it('every village starts with a few independent neighbours on land', () => {
-    const { world, realm } = grown(20);
+    const { world, realm } = grown(20, true);
     expect(realm.hamlets.length).toBeGreaterThanOrEqual(2);
     for (const h of realm.hamlets) {
       expect(h.status).toBe('free');
@@ -178,7 +179,7 @@ describe('neighbour villages', () => {
   });
 
   it('gifts win them over, then a pact pays and an invitation brings them in', () => {
-    const { world, realm } = grown(40);
+    const { world, realm } = grown(40, true);
     const h = realm.hamlets[0]!;
     expect(hc(world, realm, h.id, 'pact').ok).toBe(false);
     expect(hc(world, realm, h.id, 'gift').ok).toBe(true);
@@ -199,7 +200,7 @@ describe('neighbour villages', () => {
   });
 
   it('soldiers ordered to attack a village take it by force (and the others resent it)', () => {
-    const { world, realm, hut } = grown(30);
+    const { world, realm, hut } = grown(30, true);
     void hut;
     giveBuilding(world, realm, 'watchtower');
     const people = villagersOf(world, realm.id);

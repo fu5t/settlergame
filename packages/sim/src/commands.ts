@@ -112,6 +112,7 @@ export function applyCommand(world: World, command: Command): CommandResult {
       realm.stock[command.resource] = (realm.stock[command.resource] ?? 0) - amount;
       to.stock[command.resource] = (to.stock[command.resource] ?? 0) + amount;
       log(world, realm.id, 'trade', `You sent ${amount} ${res.name.toLowerCase()} to ${to.name}.`);
+      realm.flags.reached_out ??= 0;
       log(world, to.id, 'trade', `${realm.name} sent you ${amount} ${res.name.toLowerCase()}.`);
       return { ok: true };
     }
