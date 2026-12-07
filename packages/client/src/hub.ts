@@ -1,6 +1,7 @@
 // The launcher (hub): the first screen when the game link is opened.
 // Play single-player, host a game for friends, join one (open list or invite
 // link), pick the people you start as, and read how the game works.
+import PATCHNOTES from '../../../PATCHNOTES.md?raw';
 import type { GameInfo } from '@game/shared';
 import { defaultConfig } from '@game/sim';
 
@@ -141,6 +142,33 @@ export function drawPortrait(canvas: HTMLCanvasElement, look: Look, dress: strin
 
 // ---- How to play ----
 
+/** The newest section of the patch notes, as simple HTML (headings, bullets, bold and italics). */
+function whatsNew(): string {
+  const lines = PATCHNOTES.split('\n');
+  const start = lines.findIndex((l) => l.startsWith('## '));
+  if (start < 0) return '';
+  const end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const inline = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/`(.+?)`/g, '<code>$1</code>');
+  let html = `<p><b>${inline(lines[start]!.slice(3))}</b></p>`;
+  let inList = false;
+  for (const l of lines.slice(start + 1, end < 0 ? undefined : end)) {
+    const bullet = l.startsWith('- ');
+    if (inList && !bullet) {
+      html += '</ul>';
+      inList = false;
+    }
+    if (l.startsWith('### ')) html += `<h4>${inline(l.slice(4))}</h4>`;
+    else if (bullet) {
+      if (!inList) html += '<ul>';
+      inList = true;
+      html += `<li>${inline(l.slice(2))}</li>`;
+    } else if (l.trim()) html += `<p>${inline(l)}</p>`;
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+
 const GUIDE: { id: string; title: string; body: string }[] = [
   {
     id: 'start',
@@ -207,6 +235,7 @@ const GUIDE: { id: string; title: string; body: string }[] = [
 </ul>
 <p>Only the host can change the game speed. Single-player games pause while you are away; shared games keep running while the server is on.</p>`,
   },
+  { id: 'new', title: "What's new", body: whatsNew() },
 ];
 
 // ---- The hub screen ----
