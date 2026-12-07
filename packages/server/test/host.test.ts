@@ -113,3 +113,27 @@ describe('game host', () => {
     expect(realm.stock.coin).toBeGreaterThanOrEqual(80);
   });
 });
+
+describe('the realm at war reaches the village', () => {
+  it('flags the village while its realm fights, and answers to the quartermaster change favour', () => {
+    let n = 0;
+    const host = new GameHost({ seed: 3, config: defaultConfig() }, () => `t${n++}`);
+    const r = host.join('Testford');
+    if (!r.ok) throw new Error('join');
+    const realm = host.world.realms.find((x) => x.id === r.player.realmId)!;
+    const me = host.grand.characters.find((c) => c.player === r.player.id)!;
+    const other = host.grand.nations.find((x) => x.alive && x.id !== me.nation)!;
+    host.grand.wars.push({ id: 999, name: 'Test war', attackers: [other.id], defenders: [me.nation!], goal: { kind: 'conquest', province: null }, started: host.grand.day, score: 0, battles: [0, 0], ticking: 0 });
+    const month = () => (host as unknown as { villagesMonth(): void }).villagesMonth();
+    month();
+    expect(realm.flags.realm_at_war).toBe(0);
+    const before = me.favour;
+    realm.flags.crown_helped = 100;
+    month();
+    expect(me.favour).toBe(Math.min(100, before + 6));
+    expect(realm.flags.crown_helped).toBeUndefined();
+    host.grand.wars = [];
+    month();
+    expect(realm.flags.realm_at_war).toBeUndefined();
+  });
+});

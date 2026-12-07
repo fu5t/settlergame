@@ -1082,6 +1082,17 @@ export const DEFAULT_CONFIG: GameConfig = {
           { label: 'Refuse them', result: 'You refused. They are sulking, and so are their friends.', effects: { unrest: 8 }, safe: true },
         ],
       },
+      crown_quartermaster: {
+        title: "The crown's quartermaster",
+        text: "A royal officer rides in with a wagon and a writ: the realm is at war and the army is hungry. He asks what your village will give.",
+        weight: 6,
+        trigger: { minDay: 10, flags: ['realm_at_war'], notFlags: ['crown_asked'] },
+        options: [
+          { label: 'Fill his wagon with grain', result: 'The wagon rolls away full. The crown will hear of it (favour +6).', cost: { grain: 40 }, effects: { setFlags: { crown_helped: 60, crown_asked: 40 } } },
+          { label: 'Give coin instead', result: 'Coin for the war chest. The crown will hear of it (favour +6).', cost: { coin: 30 }, effects: { setFlags: { crown_helped: 60, crown_asked: 40 } } },
+          { label: 'Send him away with nothing', result: 'The officer leaves with an empty wagon and a sour face (favour -6).', effects: { setFlags: { crown_refused: 60, crown_asked: 40 }, unrest: -2 }, safe: true },
+        ],
+      },
       twins: {
         title: 'Twins!',
         text: 'Twins were born in the village, both healthy and loud. The midwife says it is a lucky sign.',

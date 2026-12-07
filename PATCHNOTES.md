@@ -58,9 +58,10 @@ Land with one strong kind of magic now teaches one extra spell (Town tab, Magic;
 - **Fair winds** (Elemental, 40): fishing +80%, mills +40% for 15 days.
 - **Veil of night** (Shadow, 50): +20 defence against raids for 15 days.
 
-### New: 13 more village events (31 in all)
+### New: 14 more village events (32 in all)
 Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into what you have built:
 - A brawl at the **tavern**, a **wandering bard**, an **old map** found at the school (dig for treasure: 45 coin + 6 metal), a **vision at the shrine** (+30 mana), a **travelling fair** at the market (+50 coin for 20 bread), a **wedding** feast, **wolves in the snow** (winter; thin them for hides and bones, or they make dens stronger), a **mine collapse**, a **rich vein** of ore, a smith's **masterwork** (8 metal → 8 tools), a **dry summer**, a **rival family** wanting a voice (40+ people, once), and **twins**.
+- **The crown's quartermaster** comes while your realm is at war (and you are not its ruler): give 40 grain or 30 coin for crown favour +6 and prestige +1, or refuse for favour -6.
 - QA: the median longest stretch with nothing new fell from 11 to 9 days.
 
 ### Changed: a living world map

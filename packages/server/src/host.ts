@@ -264,6 +264,19 @@ export class GameHost {
           log(this.world, realm.id, 'coin', `Tribute to the crown of ${nation.name}: ${due} coin. (Stop paying on the world map, You tab: favour falls.)`);
         }
       }
+      // The realm's wars reach the village: the quartermaster comes asking, and the crown remembers the answer.
+      const atWar = this.grand.wars.some((w) => w.attackers.includes(c.nation!) || w.defenders.includes(c.nation!));
+      if (atWar && nation?.ruler !== c.id) realm.flags.realm_at_war = 0;
+      else delete realm.flags.realm_at_war;
+      if (realm.flags.crown_helped !== undefined) {
+        c.favour = Math.min(100, c.favour + 6);
+        c.prestige += 1;
+        delete realm.flags.crown_helped;
+      }
+      if (realm.flags.crown_refused !== undefined) {
+        c.favour = Math.max(-100, c.favour - 6);
+        delete realm.flags.crown_refused;
+      }
       // A monster horde in the village's province stirs up the dens around it.
       const home = c.village ? this.grand.provinces[c.village.province] : undefined;
       if (home?.revolt?.kind === 'horde') {
