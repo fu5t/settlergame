@@ -307,7 +307,7 @@ export class CreativePanel {
     </div>
     <div><h4>Monsters</h4>
       <div class="row"><span class="lbl">Raid now</span><select id="cr-den">${(this.stats?.dens ?? []).map((d) => `<option value="${d.id}">${esc(c.monsters.kinds[d.kind]?.name ?? d.kind)} (threat ${d.threat})</option>`).join('')}</select><span class="muted small">threat</span><input id="cr-threat" placeholder="as is" /><button data-a="raid">Send raid</button></div>
-      <div class="row"><span class="lbl">All dens</span>${[0, 10, 30, 80].map((n) => `<button data-a="threat" data-threat="${n}">threat ${n}</button>`).join('')}<button data-a="clearMonsters">Remove monsters</button></div>
+      <div class="row"><span class="lbl">All dens</span>${[0, 10, 30, 80].map((n) => `<button data-a="threat" data-threat="${n}">threat ${n}</button>`).join('')}<button data-a="clearMonsters">Remove monsters</button><button data-a="revealDens">Reveal all dens</button></div>
     </div>
     <div><h4>Events</h4>
       <div class="row"><span class="lbl">Open event</span><select id="cr-event">${Object.entries(c.events.list)

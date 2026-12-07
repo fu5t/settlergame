@@ -604,6 +604,7 @@ function updateHud() {
   }
   if (tab === 'log') renderLog();
   renderSelection(world, realm);
+  renderBattleBar(world, realm);
   renderGoals(world, realm);
 }
 
@@ -1685,6 +1686,41 @@ $('inspect').addEventListener('click', (e) => {
     }
     return updateHud();
   }
+});
+
+// ---- Live den fights: a bar at the top while one is on ----
+let battleKey = '';
+function renderBattleBar(world: World, realm: Realm): void {
+  const el = $('battlebar');
+  const b = (snap!.battles ?? []).find((x) => x.realmId === realm.id);
+  if (!b) {
+    if (battleKey) {
+      el.classList.add('hidden');
+      battleKey = '';
+    }
+    return;
+  }
+  const den = snap!.dens.find((d) => d.id === b.denId);
+  const squads = realm.squads.filter((s) => Math.hypot(s.x - b.x, s.y - b.y) <= 9 || (s.order.kind === 'attack' && s.order.denId === b.denId));
+  const sqHtml = squads
+    .map((s) => {
+      const m = snap!.villagers.filter((v) => v.squadId === s.id);
+      const hp = m.length ? m.reduce((a, v) => a + Math.max(0, v.hp), 0) / m.length : 0;
+      return `<span class="sq${sel?.kind === 'squad' && sel.id === s.id ? ' on' : ''}" data-bsq="${s.id}" title="Select ${escapeHtml(s.name)}, then right-click on the map to move it">${escapeHtml(s.name)}<span class="hb"><i style="width:${Math.round(hp * 100)}%"></i></span></span>`;
+    })
+    .join('');
+  const html = `<b>Fight at ${escapeHtml(den ? denLabel(world, den) : 'the den')}</b>: ${b.foes.length} of ${b.total} still standing.<br>${sqHtml || '<span class="muted">None of your squads are there.</span>'}<div class="small muted">Click a squad, then right-click the map to move it. Pull back the wounded, gang up on one monster at a time.</div>`;
+  if (html === battleKey) return;
+  battleKey = html;
+  el.innerHTML = html;
+  el.classList.remove('hidden');
+}
+$('battlebar').addEventListener('click', (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-bsq]');
+  if (!t) return;
+  sel = { kind: 'squad', id: Number(t.dataset.bsq) };
+  battleKey = '';
+  updateHud();
 });
 
 // ---- Neighbour villages (hamlets) ----

@@ -277,19 +277,22 @@ describe('squads', () => {
     expect(order(w, sq.id, { kind: 'attack', denId: den.id }).ok).toBe(false);
   });
 
-  it('attacking a den: arrival starts a fight that lasts a while, then a result', () => {
+  it('attacking a den: its defenders come out and a live fight plays out, then the den is cleared', () => {
     const { w, r } = withSoldiers(5);
     const sq = r.squads[0]!;
     const den = addDen(w, landNear(w, 10), { discoveredBy: [r.id], threat: 2 });
     expect(order(w, sq.id, { kind: 'attack', denId: den.id }).ok).toBe(true);
-    for (let i = 0; i < 400 && sq.state !== 'fighting'; i++) runTicks(w, 1);
-    expect(sq.state).toBe('fighting');
-    const fight = w.fights.find((f) => f.kind === 'den')!;
-    expect(fight.end - fight.start).toBe(w.config.monsters.fightTicks);
-    runTicks(w, w.config.monsters.fightTicks + 1);
-    expect(w.fights).toHaveLength(0);
+    for (let i = 0; i < 400 && !(w.battles ?? []).length; i++) runTicks(w, 1);
+    const battle = w.battles![0]!;
+    expect(battle.foes.length).toBeGreaterThan(1);
+    // The squad can still be given orders while it fights.
+    expect(sq.state).not.toBe('fighting');
+    runTicks(w, 30);
+    expect(w.battles).toHaveLength(1);
+    for (let i = 0; i < 3000 && (w.battles ?? []).length; i++) runTicks(w, 1);
+    expect(w.battles).toHaveLength(0);
     expect(den.quietUntil).toBeGreaterThan(0);
-    expect(w.log.some((e) => /Squad 1 cleared the .*Wolf den/.test(e.message) && e.denId === den.id)).toBe(true);
+    expect(w.log.some((e) => /You cleared the .*Wolf den/.test(e.message) && e.denId === den.id)).toBe(true);
     expect(sq.order.kind).toBe('post');
   });
 

@@ -286,6 +286,36 @@ export interface Monster {
   raidId: number;
 }
 
+/** One den defender in a live battle. */
+export interface Foe {
+  id: number;
+  kind: string;
+  x: number;
+  y: number;
+  path: Tile[];
+  moveTicks: number;
+  hp: number;
+  maxHp: number;
+  power: number;
+  /** Squad it is going for, if any. */
+  target: number | null;
+}
+
+/** A live fight at a monster den: the den's defenders come out, your squads fight them where they stand, and you can move squads about while it lasts. */
+export interface DenBattle {
+  id: number;
+  realmId: number;
+  denId: number;
+  x: number;
+  y: number;
+  start: number;
+  foes: Foe[];
+  /** How many came out at the start. */
+  total: number;
+  /** Last tick any of your squads was close: after a while with nobody near, the monsters go back in. */
+  lastContact: number;
+}
+
 /** A fight in progress, shown over time; its outcome was settled when it began (deterministic). */
 export interface Fight {
   id: number;
@@ -454,6 +484,8 @@ export interface WorldState<C = unknown> {
   fights: Fight[];
   /** People visiting from outside: a wandering merchant, a market trader. Missing in older saves. */
   visitors?: Visitor[];
+  /** Live fights at monster dens. Missing in older saves. */
+  battles?: DenBattle[];
 }
 
 // ---- Commands (what clients ask for; the sim validates and applies them) ----
@@ -692,6 +724,8 @@ export interface Snapshot {
   fights: Fight[];
   /** People visiting from outside: a wandering merchant, a market trader. Missing in older saves. */
   visitors?: Visitor[];
+  /** Live fights at monster dens. Missing in older saves. */
+  battles?: DenBattle[];
 }
 
 export interface Welcome {

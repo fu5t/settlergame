@@ -15,7 +15,8 @@ import { isSoldier, soldierPower, syncSquads } from './squads';
 import { checkUnlocks } from './unlocks';
 import { flagOutputMultiplier, rationMultiplier, taxPerVillager, unrestCauses, unrestMultiplier, workHoursMultiplier } from './unrest';
 import { efficiency, proficiency, reconcile, groupOfJob, workerMultiplier } from './workforce';
-import { buildingsOf, housingOf, spawnVillager, villagersOf, type World } from './world';
+import { addBuilding, buildingsOf, housingOf, spawnVillager, villagersOf, type World } from './world';
+import { findBuildSpot } from './commands';
 
 /** One line of the stats panel: what, how much, and where it comes from. */
 export interface StatRow {
@@ -242,6 +243,11 @@ export function devVillage(world: World, realm: Realm, action: string, args: Rec
       realm.workforce.jobs[job] = (realm.workforce.jobs[job] ?? 0) + n;
       reconcile(world, realm);
       syncSquads(world, realm);
+      // Soldiers need the Soldiers tab: put up a Watchtower if there is none.
+      if (!world.buildings.some((b) => b.realmId === realm.id && b.type === 'watchtower' && b.built)) {
+        const spot = findBuildSpot(world, realm, 'watchtower');
+        if (spot) addBuilding(world, realm.id, 'watchtower', spot.x, spot.y, true);
+      }
       checkUnlocks(world, realm);
       return `${n} soldiers joined (skill ${num('skill', 0, 100)}).`;
     }
@@ -322,6 +328,16 @@ export function devVillage(world: World, realm: Realm, action: string, args: Rec
       const v = num('threat', 0, 500);
       for (const den of world.dens.filter((dd) => dd.realmId === realm.id)) den.threat = v;
       return `Every den's threat set to ${v}.`;
+    }
+    case 'revealDens': {
+      let n = 0;
+      for (const den of world.dens.filter((dd) => dd.realmId === realm.id)) {
+        if (!den.discoveredBy.includes(realm.id)) {
+          den.discoveredBy.push(realm.id);
+          n++;
+        }
+      }
+      return `${n} hidden dens are now on your map.`;
     }
     case 'clearMonsters': {
       const n = world.monsters.filter((m) => m.realmId === realm.id).length;

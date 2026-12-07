@@ -332,7 +332,7 @@ function commandSquads(c: Ctx): void {
   if (c.world.tick % 60 !== 0 || c.realm.squads.length === 0) return;
   const cfg = c.world.config;
   // Leave the soldiers alone while monsters are out.
-  if (c.world.monsters.some((m) => m.realmId === c.realm.id) || c.world.fights.some((f) => f.realmId === c.realm.id)) return;
+  if (c.world.monsters.some((m) => m.realmId === c.realm.id) || c.world.fights.some((f) => f.realmId === c.realm.id) || (c.world.battles ?? []).some((b) => b.realmId === c.realm.id)) return;
   const dens = c.world.dens.filter((d) => d.realmId === c.realm.id && c.day >= d.quietUntil).sort((a, b) => a.nextRaidDay - b.nextRaidDay || a.id - b.id);
   const free = c.realm.squads.filter((s) => s.state !== 'fighting' && s.order.kind !== 'attack');
   const power = free.reduce((a, s) => a + squadPower(c.world, s), 0);

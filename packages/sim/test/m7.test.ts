@@ -456,7 +456,7 @@ describe('monsters', () => {
     expect(r.squads).toHaveLength(1);
     expect(applyCommand(w, { type: 'ClearDen', actor: r.owner, realmId: r.id, denId: den.id }).ok).toBe(true);
     runTicks(w, DAY);
-    expect(w.log.some((e) => /beaten back/.test(e.message))).toBe(true);
+    expect(w.log.some((e) => /falls back|went back in/.test(e.message))).toBe(true);
     expect(villagersOf(w, r.id).some((v) => v.role === 'guard' && v.hp < 1)).toBe(true);
     expect(den.quietUntil).toBe(0);
     for (const v of villagersOf(w, r.id)) v.hp = 1;

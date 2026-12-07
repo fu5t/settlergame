@@ -1,5 +1,6 @@
 // Soldiers: villagers assigned to Security, grouped in squads that the player
 import { assaultHamlet } from './hamlets';
+import { battleAt, startBattle } from './battle';
 import { peopleMight } from './peoples';
 // orders directly (move, attack a den, guard a spot, scout, return to post).
 // Squads walk across the map; fights play out over a short stretch of game time
@@ -156,11 +157,14 @@ function arrive(world: World, realm: Realm, squad: Squad): void {
     if (!den || dayNumber(world) < den.quietUntil) return sendToPost(world, realm, squad);
     // Squads sent at the same den attack together: wait for the others still on the way.
     const team = realm.squads.filter((s) => s.order.kind === 'attack' && s.order.denId === den.id && s.state !== 'fighting');
+    // A fight already going on there: just join in.
+    if (battleAt(world, den.id)) return;
     if (team.some((s) => s.state === 'marching')) {
       log(world, realm.id, 'squad', `${squad.name} reached ${denLabel(world, den)} and is waiting for the other squads.`, { x: den.x, y: den.y, denId: den.id });
       return;
     }
-    startDenFight(world, realm, team, den.id);
+    if (world.config.squads.battle) startBattle(world, realm, team, den.id);
+    else startDenFight(world, realm, team, den.id);
     return;
   }
   if (o.kind === 'scout') {
@@ -217,12 +221,13 @@ function startDenFight(world: World, realm: Realm, team: Squad[], denId: number)
 }
 
 /** Spread health loss over a squad's fit members; those at 0 die. Returns how many died. */
-export function woundSoldiers(world: World, realm: Realm, members: Villager[], totalLoss: number): number {
+export function woundSoldiers(world: World, realm: Realm, members: Villager[], totalLoss: number, exact = false): number {
   const fit = members.filter((v) => isFit(world, v));
   if (fit.length === 0) return 0;
   const each = totalLoss / fit.length;
   const dead = fit.filter((v) => {
-    v.hp = Math.round((v.hp - each) * 100) / 100;
+    // Live fights take tiny bites every tick, so they are not rounded.
+    v.hp = exact ? v.hp - each : Math.round((v.hp - each) * 100) / 100;
     return v.hp <= 0;
   });
   if (dead.length) {

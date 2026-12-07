@@ -495,6 +495,13 @@ export interface GameConfig {
     /** Health lost per soldier in a fight won (times how close it was) and lost (times how outmatched, up to 2x). Full health is 1. */
     winHpLoss: number;
     loseHpLoss: number;
+    /**
+     * Live den fights. foePower: strength of one defender (the den's strength is split into this many).
+     * maxFoes: most defenders that come out. reach: tiles at which squads and monsters hit each other.
+     * aggro: monsters go for squads this close to their den. evenFightTicks: how long an even fight takes.
+     * woundShare: health a squad loses over an even fight (share of its soldiers' total). giveUpTicks: monsters go back in when nobody has come near for this long.
+     */
+    battle: { foePower: number; maxFoes: number; reach: number; aggro: number; foeTicksPerTile: number; evenFightTicks: number; woundShare: number; giveUpTicks: number };
   };
 }
 
@@ -1312,6 +1319,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     fitHp: 0.3,
     winHpLoss: 0.2,
     loseHpLoss: 0.4,
+    battle: { foePower: 4, maxFoes: 8, reach: 1.5, aggro: 6, foeTicksPerTile: 4, evenFightTicks: 360, woundShare: 0.55, giveUpTicks: 600 },
   },
 };
 

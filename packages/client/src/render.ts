@@ -510,6 +510,24 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     drawCart(ctx, at, vis.kind, next ? next.x < vis.x : vis.leaving, now, vis.realmId === myRealmId && !vis.leaving && vis.path.length === 0);
   }
 
+  // Live den fights: each defender with a health bar; your squads in reach get a health bar too.
+  for (const b of snap.battles ?? []) {
+    for (const f of b.foes) {
+      const at = along(f.x, f.y, f.path, f.moveTicks, ticksSinceSnapshot, 4);
+      drawMonster(ctx, { id: f.id, kind: f.kind, denId: b.denId, realmId: b.realmId, x: f.x, y: f.y, path: f.path, moveTicks: f.moveTicks, state: f.target !== null ? 'fighting' : 'marching', raidId: b.id }, at, now);
+      healthBar(ctx, at.x * TILE + 2, at.y * TILE - 2, 12, f.hp / f.maxHp, DANGER);
+    }
+    if (b.realmId !== myRealmId) continue;
+    const realm = snap.realms.find((r) => r.id === b.realmId);
+    for (const sq of realm?.squads ?? []) {
+      if (Math.hypot(sq.x - b.x, sq.y - b.y) > 9) continue;
+      const hp = snap.villagers.filter((v) => v.squadId === sq.id);
+      const avg = hp.length ? hp.reduce((a, v) => a + Math.max(0, v.hp), 0) / hp.length : 0;
+      const at = squadAt.get(sq.id) ?? sq;
+      healthBar(ctx, at.x * TILE - 2, at.y * TILE - 8, 20, avg, '#7cc46a');
+    }
+  }
+
   // Monsters walking in from their den.
   for (const m of snap.monsters ?? []) {
     const at = m.state === 'fighting' ? { x: m.x, y: m.y } : along(m.x, m.y, m.path, m.moveTicks, ticksSinceSnapshot, o.monsterTicksPerTile);
@@ -846,6 +864,11 @@ function selectionRing(ctx: CanvasRenderingContext2D, cx: number, cy: number, r:
   ctx.ellipse(cx, cy, r, r * 0.6, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+}
+
+function healthBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, share: number, color: string): void {
+  px(ctx, x - 1, y - 1, w + 2, 4, '#000000cc');
+  px(ctx, x, y, Math.max(0, Math.round(w * Math.min(1, share))), 2, color);
 }
 
 /** A mule (or ox) pulling a covered cart, with a little coin sign when it is waiting for you. */
