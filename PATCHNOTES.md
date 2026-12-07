@@ -4,6 +4,83 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## 0.2 "Faces and Footpaths" (2026-12-07, afternoon)
+
+Feedback round 3. Older notes were renumbered: what was "0.9" is now 0.1.9, and so on. This is the first version called 0.2.
+
+### Your people have faces now
+- **Every villager has a name, an age, a gender and a people** (e.g. *Liese Northam, woman, 49, Lowlanders (Humans)*). Children are born at 14 and age with the seasons (a year is 4 seasons).
+- **Click a person** on the map to get their card: name, age, people, job and skill, what they are doing right now, health, work speed, what they are carrying, and **how they feel about the village** (a score out of 100 with the reasons, e.g. *-6 crowded homes, -4 tired*). A soft spotlight follows them as they walk.
+- **The leader** is shown as a portrait at the top of the People tab. Click it for their skills, their values (ambition and traits) and **their children**.
+
+### Click a building: spotlight and full information
+- Clicking a building **dims everything else** and frames it with corner brackets; arrows point at the people who work there. The card shows what it does, its level, workers with their skill, what it is doing, any damage, and upgrade and *Pull down* buttons. (The old circle is gone.)
+- **The hut is the heart of the village**: it is now 3x3 tiles and grows into a hall and keep. **Click it for the village ledger**: everyone by name, age, job and what they are doing (sort by name, job, age or doing; click a name to fly to them), plus jobs, who is working, buildings with problems and unrest.
+
+### Bigger buildings and roads
+- **Buildings are bigger: 2x2 tiles** (hut 3x3; Well and Watchtower stay 1x1). They can stand right next to each other. A green or red square shows the whole footprint before you place.
+- **Roads** (Build tab, Civic, free): **click and drag** to lay a line of road. **People walk twice as fast on roads.** They also walk round buildings rather than through them (each building tile counts as 3 tiles of walking), so roads between your buildings pay off.
+- **Pull down** any of your buildings (not the hut) from its card. Roads are removed in one click; other buildings ask you to click twice. Nothing is paid back.
+- New villages get a **bigger map (96x96)** and can build up to **22 tiles** from the hut (was 16). Older villages keep their map; their buildings grow to the new size where there is room and stay small where they are packed.
+
+### Goods are carried, not teleported
+- Workers **carry what they make to the nearest store** (a Storehouse for goods, a Granary or Pantry for food, else the hut), not always to the hut.
+- **Workshops fetch their ingredients on foot**: a baker walks to the store, picks up flour and firewood, carries them back, and only then bakes. If the trip is cut short (tiredness, sickness) the ingredients go back into the store.
+- **Sacks are bigger and easier to see**, coloured by what is inside. A person's card says what they carry.
+- Building your stores near your workshops now matters.
+
+### Visitors you can see
+- **The wandering merchant comes with his mule cart** and waits next to your hut while his offer is open (a gold coin bubble over the cart). **Click the cart** to bring his offer back up. When you answer, he drives off.
+- **With a Market, a trader's wagon calls every 4 days** and stays a day.
+
+### Events pop up
+- Events now appear **in the middle of the screen, above everything**, with a sound. *Decide later* puts one aside: it waits in the Story tab (and still decides itself at its deadline, as before).
+- **Story tab (V)** (was Events): decisions waiting for you, **stories in progress** (event chains that will continue), **all goals** with progress, and recent events.
+
+### Research has its own tab (R)
+Your scholars' studies and the magic of the land moved out of the Town tab into **Research**.
+
+### Diplomacy tab (D)
+- **Every village around you, nearest first**: other player and computer villages and the small neighbour villages. **Click one to fly there.**
+- **What you know is a guess.** People and soldiers are shown as a range ("about 9-16 people"). Close by you know about **80%**; it gets vaguer by about 1.2% a tile, down to 25%. **Friendship** (up to +10%), **a trade pact** (+10%), **an alliance** (+25%) and **an envoy** (+20%) sharpen it. The guesses change only every 10 days, so they do not jump about.
+- **Send an envoy** (8 coin): they stay 20 days; you see much more clearly, and a small village likes you a little more (+3).
+- All the old actions are here: gifts, trade pacts, asking for food, invitations to join, alliances, sending goods. (Neighbour villages moved here from the Town tab; *Villages in this game* moved here from Economy.)
+- **Click another village's town hall** on the map for the same card: alliance, envoy and gifts right there.
+
+### The steward takes orders (Town tab)
+With the steward on, you now choose **what it may do**, each with a Yes/No switch: place new buildings, move people between jobs, buy and sell, answer events, command soldiers, set tax/rations/work hours, grow the village (hall, research, upgrades, spells, town works), and deal with neighbour villages.
+- **Which buildings it may place** (tick the kinds).
+- **Coin it must always keep** (0, 50, 100, 200 or 500): it will not spend below this on buildings, food, gifts or upgrades.
+- **Highest tax it may set** (Very low to Very high).
+
+### Den fights you control
+- When your squads reach a den, **its monsters come out and fight where you can see them**: 2 to 8 of them (one per 4 points of den strength), each with a red health bar. Your squads get a green health bar.
+- Squads hit the weakest monster within reach (1.5 tiles); monsters go for the nearest squad within 6 tiles of their den. **You can give orders during the fight**: select a squad (on the map or in the fight bar at the top) and right-click to move it. Pull back a hurt squad, bring in a fresh one, gang up on one monster at a time.
+- An even fight (your power = den strength) takes about **36 seconds at normal speed** and costs a squad about half its health. Soldiers below 30% health stop fighting; a squad with nobody fit left falls back by itself.
+- Win: the den is cleared as before (loot, 30 quiet days). Walk away for a day: the monsters still standing go back in and the den gets angrier (threat +1).
+- Raids on your village still play out as before.
+
+### The world map: village, kingdom, world
+The **Map button (M) now cycles**: your village → **your kingdom** (zoomed in on your realm, everything outside dimmed, each province labelled with its lord, development, unrest and any occupation) → the whole world → back to the village. There are Village / Kingdom / World buttons on the map too.
+
+### Plain words for every stat
+- The peoples' traits are explained in plain words in the lobby and the People tab, e.g. *"Burn 20% less firewood in the cold"* instead of *"cold 0.8"*, each with a hover explanation, and *compared with an ordinary village*.
+
+### Smaller things
+- The village name label sits above the bigger hut.
+- Status dots sit at the top-right corner of a building's footprint.
+- Fishing huts need water next to any of their tiles.
+- Construction sites show their full footprint and a progress bar across it.
+
+### Numbers you can tune (config.ts)
+- `buildings.*.size` (2; hut 3; well, watchtower, road 1), `placement.maxDistanceFromHut` 22, `map.width/height` 96.
+- `roads.speed` 2, `roads.throughBuildingCost` 3.
+- `visitors.traderEveryDays` 4, `visitors.traderStayDays` 1.
+- `intel.base` 0.8, `intel.lossPerTile` 0.012, `intel.min` 0.25, `intel.envoy` 0.2, `intel.pact` 0.1, `intel.ally` 0.25, `intel.envoyCost` 8 coin, `intel.envoyDays` 20.
+- `squads.battle`: `foePower` 4, `maxFoes` 8, `reach` 1.5, `aggro` 6, `evenFightTicks` 360, `woundShare` 0.55, `giveUpTicks` 600.
+
+---
+
 ## 0.1.9 "Walls and Lanes" (2026-12-07, morning)
 
 Everything built after 0.8 while you were out: the QA report's open items, the roadmap's first steps and a large visual upgrade.
