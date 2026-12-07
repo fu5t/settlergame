@@ -133,12 +133,47 @@ export function paintMap(world: GrandWorld, cfg: GrandConfig, mode: MapMode): HT
     data[i + 2] = c[2];
     data[i + 3] = 255;
   };
+  // Distance (in cells) from each sea cell to land, and from each land cell to its realm's edge.
+  const dist = new Int16Array(w * h).fill(99);
+  const queue: number[] = [];
+  for (let i = 0; i < w * h; i++) {
+    const x = i % w;
+    const y = (i - x) / w;
+    const o = ownerOf(prov[i]!);
+    const edge = [x + 1 < w ? i + 1 : -1, x > 0 ? i - 1 : -1, y + 1 < h ? i + w : -1, y > 0 ? i - w : -1].some((j) => j >= 0 && (o === -2 ? ownerOf(prov[j]!) !== -2 : ownerOf(prov[j]!) !== o));
+    if (edge) {
+      dist[i] = 1;
+      queue.push(i);
+    }
+  }
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q]!;
+    const d = dist[i]!;
+    if (d >= 8) continue;
+    const x = i % w;
+    const sea = ownerOf(prov[i]!) === -2;
+    for (const j of [x + 1 < w ? i + 1 : -1, x > 0 ? i - 1 : -1, i + w < w * h ? i + w : -1, i - w >= 0 ? i - w : -1]) {
+      if (j < 0 || dist[j]! <= d + 1 || (ownerOf(prov[j]!) === -2) !== sea) continue;
+      dist[j] = d + 1;
+      queue.push(j);
+    }
+  }
+  const shallow: [number, number, number] = [58, 128, 160];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const id = prov[y * w + x]!;
       const p = world.provinces[id]!;
       const g0 = grain(x, y);
-      const base = shade(colors[id]!, 0.94 + g0 * 0.1);
+      const d = dist[y * w + x]!;
+      let base = shade(colors[id]!, 0.94 + g0 * 0.1);
+      if (p.sea && p.terrain !== 'lake') {
+        // Shallows near the coast, deeper blue further out.
+        base = d <= 3 ? mix(base, shallow, (4 - d) * 0.18) : shade(base, Math.max(0.78, 1 - (d - 3) * 0.04));
+      } else if (!p.sea && mode === 'political' && p.owner !== null) {
+        // A soft dark band just inside each realm's border, as on a painted map.
+        if (d === 2) base = shade(base, 0.86);
+        else if (d === 3) base = shade(base, 0.93);
+      }
       // Occupied in war: stripes of the occupier's colour.
       const occ = mode === 'political' && !p.sea && p.controller !== null && p.controller !== p.owner ? hex(world.nations[p.controller]?.color ?? '#000000') : null;
       // Neighbours: right, down, left, up.
@@ -161,6 +196,10 @@ export function paintMap(world: GrandWorld, cfg: GrandConfig, mode: MapMode): HT
             else if (p.terrain === 'hills' && dy === 3 && dx >= 1 && dx <= 4 && (x + y) % 2 === 0) c = shade(base, 0.85);
           }
           if (p.sea && (dx + dy + x * 3) % 11 === 0 && g0 > 0.6) c = shade(base, 1.08);
+          // Surf: a broken pale line on the water right next to the shore.
+          if (p.sea && d === 1 && (dx + dy * 2 + x + y) % 4 === 0) c = mix(c, [220, 236, 240], 0.5);
+          // Snow on the highest peaks.
+          if (!p.sea && p.terrain === 'mountains' && (mode === 'terrain' || mode === 'political') && dy === 1 && (dx === 2 || dx === 3) && g0 > 0.55) c = [236, 238, 240];
           if (occ && (x * S + dx + y * S + dy) % 6 < 2) c = occ;
           // Borders on the cell edges.
           const edge = [dx === S - 1 ? kind[0]! : 0, dy === S - 1 ? kind[1]! : 0, dx === 0 ? kind[2]! : 0, dy === 0 ? kind[3]! : 0];
