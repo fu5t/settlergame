@@ -374,6 +374,14 @@ export class GameHost {
               changed: this.changedSettings(),
             },
           };
+        case 'addNeighbour': {
+          const names = ['Ashford', 'Briarwood', 'Copperhill', 'Dunmere', 'Eastwatch', 'Foxden', 'Greyharbour', 'Hollowell'];
+          const name = names.find((n) => !this.world.realms.some((r) => r.name === n)) ?? `Neighbour ${this.world.realms.length + 1}`;
+          const kinds = Object.keys(this.world.config.peoples.kinds);
+          const people = typeof args.people === 'string' && kinds.includes(args.people) ? args.people : kinds[this.world.realms.length % kinds.length];
+          this.addBot(name, people);
+          return { ok: true, message: `A computer village, ${name}, has settled nearby.` };
+        }
         case 'speed': {
           this.speed = num('speed', 0, CREATIVE_MAX_SPEED);
           return { ok: true, message: `Speed set to ${this.speed}x.` };

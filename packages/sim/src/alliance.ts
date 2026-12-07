@@ -1,5 +1,6 @@
 // Alliances between player villages in one game. Allies send riders when raiders come
 // and share what their scholars learn. Either side can break it at any time.
+import { sendEnvoyToRealm } from './intel';
 import type { Realm } from '@game/shared';
 import { log } from './log';
 import { guardsOnDuty } from './monsters';
@@ -16,7 +17,7 @@ export function alliesOf(world: World, realm: Realm): Realm[] {
   return (realm.allies ?? []).map((id) => world.realms.find((r) => r.id === id)).filter((r): r is Realm => !!r);
 }
 
-export function allianceAction(world: World, realm: Realm, to: number, action: 'propose' | 'accept' | 'decline' | 'break'): string | null {
+export function allianceAction(world: World, realm: Realm, to: number, action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy'): string | null {
   const other = world.realms.find((r) => r.id === to);
   if (!other || other.id === realm.id) return 'Pick another village.';
   const cfg = allianceCfg(world);
@@ -26,6 +27,14 @@ export function allianceAction(world: World, realm: Realm, to: number, action: '
   other.allyOffers ??= [];
   const allied = realm.allies.includes(to);
   switch (action) {
+    case 'envoy': {
+      const err = sendEnvoyToRealm(world, realm, to);
+      if (!err) {
+        log(world, realm.id, 'trade', `Your envoy rode to ${other.name}. You will know how they fare for a while.`);
+        log(world, other.id, 'trade', `An envoy from ${realm.name} has come to stay a while.`);
+      }
+      return err;
+    }
     case 'propose':
       if (allied) return `You are already allied with ${other.name}.`;
       if (realm.allies.length >= cfg.maxAllies) return `You can have at most ${cfg.maxAllies} allies.`;

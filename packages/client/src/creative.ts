@@ -303,6 +303,7 @@ export class CreativePanel {
       <div class="row"><span class="lbl">Town hall</span>${c.growth.hall.map((h, i) => `<button data-a="hall" data-level="${i + 1}" title="${esc(h.name)}">${i + 1}</button>`).join('')}</div>
       <div class="row"><span class="lbl">Research</span><select id="cr-study">${Object.entries(c.growth.research).map(([id, r]) => `<option value="${id}">${esc(r.name)}</option>`).join('')}</select><button data-a="research" data-from="cr-study">Learn</button><button data-a="research" data-id="all">Learn all</button></div>
       <div class="row"><span class="lbl">Building</span><button data-a="finishBuilds">Finish all construction</button><button data-a="unlockAll">Unlock everything</button></div>
+      <div class="row"><span class="lbl">Neighbours</span><button data-a="addNeighbour">Add a computer village</button></div>
     </div>
     <div><h4>Monsters</h4>
       <div class="row"><span class="lbl">Raid now</span><select id="cr-den">${(this.stats?.dens ?? []).map((d) => `<option value="${d.id}">${esc(c.monsters.kinds[d.kind]?.name ?? d.kind)} (threat ${d.threat})</option>`).join('')}</select><span class="muted small">threat</span><input id="cr-threat" placeholder="as is" /><button data-a="raid">Send raid</button></div>

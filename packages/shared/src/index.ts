@@ -188,6 +188,8 @@ export interface Realm extends RealmExtensions {
   steward?: 'off' | 'away' | 'always';
   /** What the steward may do. Missing keys = allowed. */
   stewardRules?: StewardRules;
+  /** Envoys you keep in other player villages: realm id -> last day. */
+  envoys?: Record<number, number>;
   /** Player villages allied with this one, and offers of alliance waiting for an answer (from those villages). */
   allies?: number[];
   allyOffers?: number[];
@@ -375,6 +377,8 @@ export interface Hamlet {
   lastGift: number;
   /** Day they last sent you food in hard times. */
   lastAid?: number;
+  /** Your envoy lives there until this day: you know much more about them. */
+  envoyUntil?: number;
 }
 
 export interface Den {
@@ -552,7 +556,7 @@ export interface HamletCommand {
   actor: string;
   realmId: number;
   hamletId: number;
-  action: 'gift' | 'pact' | 'invite' | 'aid';
+  action: 'gift' | 'pact' | 'invite' | 'aid' | 'envoy';
 }
 
 /** Alliances between player villages: allies send riders when raiders come and share what their scholars learn. */
@@ -561,7 +565,7 @@ export interface AllianceCommand {
   actor: string;
   realmId: number;
   to: number;
-  action: 'propose' | 'accept' | 'decline' | 'break';
+  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy';
 }
 
 export interface GrowthCommand {

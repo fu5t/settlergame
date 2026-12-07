@@ -87,3 +87,33 @@ describe('0.2: steward orders', () => {
     expect(placed.every((b) => b.type === 'farm')).toBe(true);
   });
 });
+
+describe('0.2: what you know of other villages', () => {
+  it('guesses get vaguer with distance and sharper with an envoy', async () => {
+    const { intelAccuracy, estimate, defaultConfig } = await import('../src/index');
+    const c = defaultConfig();
+    const near = intelAccuracy(c, { x: 0, y: 0 }, { x: 5, y: 0 }, {});
+    const far = intelAccuracy(c, { x: 0, y: 0 }, { x: 40, y: 0 }, {});
+    expect(near).toBeGreaterThan(far);
+    expect(near).toBeLessThanOrEqual(0.8);
+    expect(intelAccuracy(c, { x: 0, y: 0 }, { x: 40, y: 0 }, { envoy: true })).toBeGreaterThan(far);
+    expect(intelAccuracy(c, { x: 0, y: 0 }, { x: 40, y: 0 }, { yours: true })).toBe(1);
+    const [lo, hi] = estimate(20, 0.5, 7, 3);
+    expect(lo).toBeLessThanOrEqual(20);
+    expect(hi).toBeGreaterThanOrEqual(20);
+    expect(estimate(20, 1, 7, 3)).toEqual([20, 20]);
+    // Stable within ten days, so the numbers do not jump about.
+    expect(estimate(20, 0.5, 7, 1)).toEqual(estimate(20, 0.5, 7, 9));
+  });
+
+  it('an envoy to a neighbour village costs coin and lasts a while', () => {
+    const world = newWorld(5);
+    const realm = world.realms[0]!;
+    const h = realm.hamlets[0]!;
+    const coin = realm.stock.coin!;
+    expect(applyCommand(world, { type: 'Hamlet', actor: realm.owner, realmId: realm.id, hamletId: h.id, action: 'envoy' }).ok).toBe(true);
+    expect(realm.stock.coin).toBe(coin - world.config.intel.envoyCost.coin!);
+    expect(h.envoyUntil).toBe(world.config.intel.envoyDays);
+    expect(applyCommand(world, { type: 'Hamlet', actor: realm.owner, realmId: realm.id, hamletId: h.id, action: 'envoy' }).ok).toBe(false);
+  });
+});

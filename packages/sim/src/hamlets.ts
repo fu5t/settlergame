@@ -46,10 +46,16 @@ export function hamletDefence(world: World, h: Hamlet): number {
   return Math.round(h.men * world.config.hamlets.defencePerMan * 10) / 10;
 }
 
-export function hamletProblem(world: World, realm: Realm, h: Hamlet | undefined, action: 'gift' | 'pact' | 'invite' | 'aid'): string | null {
+export function hamletProblem(world: World, realm: Realm, h: Hamlet | undefined, action: 'gift' | 'pact' | 'invite' | 'aid' | 'envoy'): string | null {
   const cfg = world.config.hamlets;
   if (!h) return 'No such village.';
   if (h.status === 'yours') return `${h.name} is already yours.`;
+  if (action === 'envoy') {
+    const k = world.config.intel;
+    if ((h.envoyUntil ?? -1) >= today(world)) return `Your envoy is still in ${h.name} (until day ${(h.envoyUntil ?? 0) + 1}).`;
+    for (const [r, n] of Object.entries(k.envoyCost)) if ((realm.stock[r] ?? 0) < n) return `An envoy needs ${n} ${world.config.resources[r]?.name.toLowerCase() ?? r}.`;
+    return null;
+  }
   if (action === 'gift') {
     if (today(world) - h.lastGift < cfg.gift.everyDays) return `You sent a gift recently: wait ${cfg.gift.everyDays - (today(world) - h.lastGift)} more days.`;
     if ((realm.stock.coin ?? 0) < cfg.gift.coin || (realm.stock.grain ?? 0) < cfg.gift.grain) return `A gift costs ${cfg.gift.coin} coin and ${cfg.gift.grain} grain.`;
@@ -74,11 +80,19 @@ export function hamletProblem(world: World, realm: Realm, h: Hamlet | undefined,
   return problems.length ? `They will join you when you have ${problems.join(', ')}.` : null;
 }
 
-export function hamletAction(world: World, realm: Realm, hamletId: number, action: 'gift' | 'pact' | 'invite' | 'aid'): string | null {
+export function hamletAction(world: World, realm: Realm, hamletId: number, action: 'gift' | 'pact' | 'invite' | 'aid' | 'envoy'): string | null {
   const cfg = world.config.hamlets;
   const h = realm.hamlets.find((x) => x.id === hamletId);
   const problem = hamletProblem(world, realm, h, action);
   if (problem || !h) return problem;
+  if (action === 'envoy') {
+    const k = world.config.intel;
+    for (const [r, n] of Object.entries(k.envoyCost)) realm.stock[r] = (realm.stock[r] ?? 0) - n;
+    h.envoyUntil = today(world) + k.envoyDays;
+    h.opinion = Math.min(100, h.opinion + k.envoyOpinion);
+    log(world, realm.id, 'people', `Your envoy settled in ${h.name} for ${k.envoyDays} days: you will know how they fare.`, { x: h.x, y: h.y });
+    return null;
+  }
   if (action === 'gift') {
     realm.stock.coin = (realm.stock.coin ?? 0) - cfg.gift.coin;
     realm.stock.grain = (realm.stock.grain ?? 0) - cfg.gift.grain;

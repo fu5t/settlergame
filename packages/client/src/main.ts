@@ -46,11 +46,12 @@ import {
   workProblem,
   goalProgress,
   nextGoals,
-  hamletDefence,
   hamletProblem,
   ageOf,
   familyOf,
   covers,
+  intelAccuracy,
+  estimate,
   type GrandConfig,
 } from '@game/sim';
 import { connectLocal, connectWebSocket, hasLocalSave, resetLocal, type Connection } from './connection';
@@ -347,7 +348,8 @@ function tabForGoal(kind: string): Tab | null {
   if (kind === 'build' || kind === 'food') return 'build';
   if (kind === 'soldiers' || kind === 'den') return 'security';
   if (kind === 'study' || kind === 'spell') return 'research';
-  if (['hall', 'pact', 'gift', 'hamlets'].includes(kind)) return 'town';
+  if (['pact', 'gift', 'hamlets'].includes(kind)) return 'diplo';
+  if (kind === 'hall') return 'town';
   return null;
 }
 function renderGoals(world: World, realm: Realm): void {
@@ -592,8 +594,8 @@ function updateHud() {
     renderGoods(world, realm);
     renderMarket(world, realm);
     renderCaravans(world, realm);
-    renderPlayers();
   }
+  if (tab === 'diplo') renderDiplo(world, realm);
   if (tab === 'events') renderEvents(world, realm);
   if (!grandView.visible) renderEventPopup(world, realm);
   else if (popupKey) {
@@ -1279,41 +1281,123 @@ $('caravans').addEventListener('click', (e) => {
 });
 
 const GIFT_GOODS = ['grain', 'bread', 'fish', 'wood', 'stone', 'planks', 'tools', 'metal', 'coin'];
-let playersKey = '';
-$('players').addEventListener('click', (e) => {
-  const a = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ally]');
+/** Buttons in the Diplomacy tab and on another village's card: alliances, envoys, gifts, fly-to. */
+function diploClick(e: Event): boolean {
+  if (hamletClick(e)) return true;
+  const t = e.target as HTMLElement;
+  const a = t.closest<HTMLButtonElement>('button[data-ally]');
   if (a && welcome) {
-    send({ type: 'Alliance', realmId: welcome.realmId, to: Number(a.dataset.to), action: a.dataset.ally as 'propose' | 'accept' | 'decline' | 'break' });
-    playersKey = '';
-    return;
+    if (a.dataset.short) {
+      toast(a.title);
+      return true;
+    }
+    send({ type: 'Alliance', realmId: welcome.realmId, to: Number(a.dataset.to), action: a.dataset.ally as 'propose' | 'accept' | 'decline' | 'break' | 'envoy' });
+    diploKey = '';
+    inspectKey = '';
+    return true;
   }
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-give]');
-  if (!b || !welcome) return;
-  const to = Number(b.dataset.give);
-  const sel = document.querySelector<HTMLSelectElement>(`select[data-give-res="${to}"]`);
-  send({ type: 'Give', realmId: welcome.realmId, to, resource: sel?.value ?? 'grain', amount: Number(b.dataset.n) });
-});
-function renderPlayers() {
-  const mine = snap!.realms.find((x) => x.id === welcome?.realmId);
-  const key = JSON.stringify([snap!.players.map((p) => [p.realmId, p.online]), mine?.allies, mine?.allyOffers, snap!.realms.map((r) => r.allyOffers)]) + snap!.villagers.length;
-  if (key === playersKey) return;
-  playersKey = key;
-  $('players').innerHTML = snap!.players
-    .map((p) => {
-      const r = snap!.realms.find((x) => x.id === p.realmId);
-      const pop = snap!.villagers.filter((v) => v.realmId === p.realmId).length;
-      const give = p.realmId !== welcome?.realmId ? `<div class="give"><select data-give-res="${p.realmId}">${GIFT_GOODS.map((g) => `<option value="${g}">${config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${p.realmId}" data-n="10">Send 10</button><button data-give="${p.realmId}" data-n="50">Send 50</button></div>` : '';
-      let ally = '';
-      if (mine && p.realmId !== mine.id) {
-        const id = p.realmId;
-        if (mine.allies?.includes(id)) ally = `<div class="give"><span class="good">Allied</span> <button data-ally="break" data-to="${id}" title="End the alliance">Break alliance</button></div>`;
-        else if (mine.allyOffers?.includes(id)) ally = `<div class="give"><span class="good">Offers you an alliance</span> <button data-ally="accept" data-to="${id}">Accept</button><button data-ally="decline" data-to="${id}">Decline</button></div>`;
-        else if (r?.allyOffers?.includes(mine.id)) ally = '<div class="give muted small">Alliance offered, waiting for an answer.</div>';
-        else ally = `<div class="give"><button data-ally="propose" data-to="${id}" title="Allies send riders when raiders come, and each ally makes your study 10% faster (up to 3 allies).">Offer alliance</button></div>`;
+  const g = t.closest<HTMLButtonElement>('button[data-give]');
+  if (g && welcome) {
+    const to = Number(g.dataset.give);
+    const s2 = g.parentElement?.querySelector<HTMLSelectElement>('select[data-give-res]');
+    send({ type: 'Give', realmId: welcome.realmId, to, resource: s2?.value ?? 'grain', amount: Number(g.dataset.n) });
+    return true;
+  }
+  if (t.closest('select, button')) return false;
+  const card = t.closest<HTMLElement>('[data-dcard]');
+  if (card) {
+    const [kind, idText] = card.dataset.dcard!.split(':');
+    const id = Number(idText);
+    if (kind === 'h') {
+      const h = myRealm()?.hamlets.find((x) => x.id === id);
+      if (h) {
+        locate(h.x, h.y);
+        sel = { kind: 'hamlet', id };
       }
-      return `<div><span class="dot" style="background:${colorOf(p.realmId)}"></span>${escapeHtml(r?.name ?? p.name)}${p.realmId === welcome?.realmId ? ' (you)' : ''}${mine?.allies?.includes(p.realmId) ? ' <span class="good">(ally)</span>' : ''}<span class="muted">${pop} people, ${p.online ? 'online' : 'offline'}</span>${ally}${give}</div>`;
-    })
-    .join('');
+    } else {
+      const r = snap?.realms.find((x) => x.id === id);
+      const hut = snap?.buildings.find((x) => x.id === r?.hutId);
+      if (hut) {
+        locate(hut.x, hut.y);
+        sel = { kind: 'building', id: hut.id };
+      }
+    }
+    diploKey = '';
+    updateHud();
+    return true;
+  }
+  return false;
+}
+$('diplo').addEventListener('click', (e) => {
+  diploClick(e);
+});
+
+let diploKey = '';
+/** One other player (or computer) village: what you know of it and what you can do. */
+function realmCard(world: World, realm: Realm, other: Realm, full: boolean): string {
+  const hut = snap!.buildings.find((x) => x.id === other.hutId);
+  if (!hut) return '';
+  const me = myHutAt();
+  const ally = !!realm.allies?.includes(other.id);
+  const envoy = (realm.envoys?.[other.id] ?? -1) >= today();
+  const acc = intelAccuracy(config!, me, hut, { ally, envoy });
+  const people = snap!.villagers.filter((v) => v.realmId === other.id);
+  const fighters = people.filter((v) => v.squadId !== null).length;
+  const pop = estimate(people.length, acc, other.id * 5 + 1, today());
+  const men = estimate(fighters, acc, other.id * 5 + 2, today());
+  const player = snap!.players.find((p) => p.realmId === other.id);
+  const dist = Math.round(Math.hypot(hut.x - me.x, hut.y - me.y));
+  const where = `${dist} tiles ${compass(hut.x - me.x, hut.y - me.y)}`;
+  let acts = '';
+  if (ally) acts += `<span class="good small">Allied</span> <button data-ally="break" data-to="${other.id}" title="End the alliance">Break alliance</button>`;
+  else if (realm.allyOffers?.includes(other.id)) acts += `<span class="good small">Offers you an alliance</span> <button data-ally="accept" data-to="${other.id}">Accept</button><button data-ally="decline" data-to="${other.id}">Decline</button>`;
+  else if (other.allyOffers?.includes(realm.id)) acts += '<span class="muted small">Alliance offered, waiting for an answer.</span>';
+  else acts += `<button data-ally="propose" data-to="${other.id}" title="Allies send riders when raiders come, and each ally makes your study 10% faster (up to 3 allies).">Offer alliance</button>`;
+  const k = config!.intel;
+  acts += envoy ? ` <span class="muted small">Your envoy is there until day ${(realm.envoys?.[other.id] ?? 0) + 1}.</span>` : ` <button data-ally="envoy" data-to="${other.id}" title="Your envoy stays ${k.envoyDays} days: you see their numbers much more clearly.">Send an envoy (${Object.entries(k.envoyCost).map(([r, n]) => `${n} ${r}`).join(', ')})</button>`;
+  if (full) acts += `<div style="margin-top:3px"><select data-give-res="${other.id}">${GIFT_GOODS.map((g) => `<option value="${g}">${config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${other.id}" data-n="10">Send 10</button><button data-give="${other.id}" data-n="50">Send 50</button></div>`;
+  const on = sel?.kind === 'building' && sel.id === hut.id;
+  void world;
+  return `<div class="dcard${on ? ' on' : ''}" data-dcard="r:${other.id}" title="Click to fly there"><div class="top"><span class="dot" style="background:${colorOf(other.id)}"></span><b>${escapeHtml(other.name)}</b><span class="muted small">${player ? (player.online ? 'online' : 'away') : 'computer'}</span></div>
+    <div class="small">${rangeText(pop)} people · ${rangeText(men)} soldiers · ${escapeHtml(hallName(world, other))}</div>
+    <div class="muted small">${where}</div>
+    <div class="kn">What you know: ${Math.round(acc * 100)}%${envoy ? ' (envoy)' : ally ? ' (ally)' : ''}</div><div class="bar"><div style="width:${Math.round(acc * 100)}%"></div></div>
+    <div class="acts">${acts}</div></div>`;
+}
+function hamletCard(world: World, realm: Realm, h: Hamlet): string {
+  const me = myHutAt();
+  const k = hamletIntel(h);
+  const dist = Math.round(Math.hypot(h.x - me.x, h.y - me.y));
+  const on = sel?.kind === 'hamlet' && sel.id === h.id;
+  return `<div class="dcard${on ? ' on' : ''}" data-dcard="h:${h.id}" title="Click to fly there"><div class="top"><span class="dot" style="background:${h.status === 'yours' ? colorOf(realm.id) : h.status === 'pact' ? '#e8c252' : '#9a9a9a'}"></span><b>${escapeHtml(h.name)}</b><span class="muted small">small village</span></div>
+    <div class="small">${hamletLine(world, realm, h)}</div>
+    <div class="muted small">${dist} tiles ${compass(h.x - me.x, h.y - me.y)}</div>
+    <div class="kn">What you know: ${Math.round(k.acc * 100)}%${(h.envoyUntil ?? -1) >= today() ? ' (envoy)' : ''}</div><div class="bar"><div style="width:${Math.round(k.acc * 100)}%"></div></div>
+    <div class="acts">${hamletButtons(world, realm, h)}</div></div>`;
+}
+function compass(dx: number, dy: number): string {
+  if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return 'away';
+  const a = (Math.atan2(-dy, dx) * 180) / Math.PI;
+  const names = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+  return names[(Math.round(a / 45) + 8) % 8]!;
+}
+function renderDiplo(world: World, realm: Realm) {
+  const others = snap!.realms.filter((r) => r.id !== realm.id);
+  const key = JSON.stringify([others.map((r) => [r.id, r.allyOffers, snap!.villagers.filter((v) => v.realmId === r.id).length]), realm.allies, realm.allyOffers, realm.envoys, realm.hamlets, today(), sel, snap!.players.map((p) => p.online), Math.floor((realm.stock.coin ?? 0) / 5)]);
+  if (key === diploKey) return;
+  diploKey = key;
+  const me = myHutAt();
+  const d = (p: { x: number; y: number }) => Math.hypot(p.x - me.x, p.y - me.y);
+  const cards: [number, string][] = [];
+  for (const o of others) {
+    const hut = snap!.buildings.find((x) => x.id === o.hutId);
+    if (hut) cards.push([d(hut), realmCard(world, realm, o, true)]);
+  }
+  for (const h of realm.hamlets ?? []) cards.push([d(h), hamletCard(world, realm, h)]);
+  cards.sort((a, b) => a[0] - b[0]);
+  $('diplo').innerHTML =
+    `<div class="muted small" style="margin-bottom:6px">Every village you know of, nearest first. Click one to fly there. Numbers are your best guess: the further away, the vaguer. Friendship, a trade pact, an alliance or an envoy make them sharper. Small villages can be won with gifts and pacts, invited to join you, or taken by force.</div>` +
+    (cards.length ? cards.map((c) => c[1]).join('') : '<div class="muted">No other villages nearby.</div>');
 }
 
 // ---- Events: a pop-up in the middle of the screen, and the Events tab ----
@@ -1518,7 +1602,10 @@ function renderInspector(world: World, realm: Realm): void {
   let html = '';
   if (sel?.kind === 'building') {
     const b = snap!.buildings.find((x) => x.id === sel!.id);
-    if (b && b.type === 'hut' && b.realmId === realm.id) {
+    const otherRealm = b && b.type === 'hut' && b.realmId !== realm.id ? snap!.realms.find((r) => r.id === b.realmId) : undefined;
+    if (otherRealm) {
+      html = `<div class="ins-title"><b>${escapeHtml(otherRealm.name)}</b>: their town hall</div>${realmCard(world, realm, otherRealm, true)}`;
+    } else if (b && b.type === 'hut' && b.realmId === realm.id) {
       const people = snap!.villagers.filter((v) => v.realmId === realm.id);
       const housing = snap!.buildings.filter((x) => x.realmId === realm.id && x.built).reduce((n, x) => n + (config!.buildings[x.type]?.housing ?? 0), 0);
       html = ledgerCard(snap!, config!, realm, people, housing, ledgerSort);
@@ -1549,6 +1636,10 @@ function renderInspector(world: World, realm: Realm): void {
 }
 $('inspect').addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
+  if (t.closest('button[data-ally], button[data-give], button[data-hamlet]')) {
+    diploClick(e);
+    return;
+  }
   if (t.closest('[data-ins-close]')) {
     sel = null;
     return updateHud();
@@ -1598,23 +1689,41 @@ $('inspect').addEventListener('click', (e) => {
 
 // ---- Neighbour villages (hamlets) ----
 const HAMLET_STATUS = { free: 'independent', pact: '<span class="good">trading with you</span>', yours: '<span class="good">yours</span>' } as const;
+/** Where your hut is (for distances and how well you know a place). */
+function myHutAt(): { x: number; y: number } {
+  const r = myRealm();
+  const b = snap?.buildings.find((x) => x.id === r?.hutId);
+  return b ? { x: b.x, y: b.y } : { x: 0, y: 0 };
+}
+const today = () => (snap && config ? Math.floor(snap.tick / config.time.ticksPerDay) : 0);
+/** What you know of a neighbour village: accuracy 0..1 and guesses of its people and defenders. */
+function hamletIntel(h: Hamlet) {
+  const acc = intelAccuracy(config!, myHutAt(), h, { opinion: h.opinion, pact: h.status === 'pact', envoy: (h.envoyUntil ?? -1) >= today(), yours: h.status === 'yours' });
+  return { acc, pop: estimate(h.pop, acc, h.id * 3 + 1, today()), men: estimate(h.men, acc, h.id * 3 + 2, today()) };
+}
+const rangeText = (r: [number, number]) => (r[0] === r[1] ? `${r[0]}` : `about ${r[0]}-${r[1]}`);
 function hamletLine(world: World, realm: Realm, h: Hamlet): string {
   const c = config!.hamlets;
   const op = Math.round(h.opinion);
   const mood = op >= c.inviteOpinion ? 'they admire you' : op >= c.pactOpinion ? 'friendly' : op >= 0 ? 'wary' : '<span class="bad">they resent you</span>';
   const income = h.status === 'yours' ? ` · sends ${(h.pop * c.yoursFoodPerPop).toFixed(1)} grain and ${(h.pop * c.yoursCoinPerPop).toFixed(1)} coin a day` : h.status === 'pact' ? ` · trade brings ${(h.pop * c.pactCoinPerPop).toFixed(1)} coin a day` : '';
-  return `<span class="muted">${h.pop} people, ${HAMLET_STATUS[h.status]}, opinion ${op} (${mood})${h.status === 'yours' ? '' : `, ${h.men} defenders (strength ${hamletDefence(world, h)})`}${income}</span>`;
+  const k = hamletIntel(h);
+  void world;
+  void realm;
+  return `<span class="muted">${rangeText(k.pop)} people, ${HAMLET_STATUS[h.status]}, opinion ${op} (${mood})${h.status === 'yours' ? '' : `, ${rangeText(k.men)} defenders`}${income}</span>`;
 }
 function hamletButtons(world: World, realm: Realm, h: Hamlet): string {
   if (h.status === 'yours') return '';
   const c = config!.hamlets;
-  const b = (action: 'gift' | 'pact' | 'invite' | 'aid', label: string, help: string) => {
+  const b = (action: 'gift' | 'pact' | 'invite' | 'aid' | 'envoy', label: string, help: string) => {
     if (action === 'pact' && h.status === 'pact') return '';
     const p = hamletProblem(world, realm, h, action);
     return `<button data-hamlet="${h.id}" data-haction="${action}" title="${escapeHtml(p ?? help)}"${p ? ' data-short="1" class="dim"' : ''}>${label}</button>`;
   };
   const squad = sel?.kind === 'squad' ? realm.squads.find((s) => s.id === sel!.id) : undefined;
-  return `${b('gift', `Send a gift (${c.gift.coin} coin, ${c.gift.grain} grain)`, `Opinion +${c.gift.opinion}.`)} ${b('pact', 'Offer a trade pact', 'Both villages earn coin every day.')} ${b('aid', 'Ask for food', `In hard times they send about ${Math.round(h.pop * c.aid.grainPerPop)} grain. Costs ${c.aid.opinion} opinion.`)} ${b('invite', 'Ask them to join you', 'They become part of your lands: food and coin every day, and their people count toward your standing.')} ${squad ? `<button data-hamlet="${h.id}" data-haction="attack" title="March ${escapeHtml(squad.name)} there and take the village by force.">Take by force with ${escapeHtml(squad.name)}</button>` : '<span class="muted small">Or take it by force: select a squad, then right-click the village.</span>'}`;
+  const k = config!.intel;
+  const envoy = b('envoy', `Send an envoy (${Object.entries(k.envoyCost).map(([r, n]) => `${n} ${r}`).join(', ')})`, `They live there ${k.envoyDays} days: you see their numbers much more clearly, and they like you a little more.`);
+  return `${envoy} ${b('gift', `Send a gift (${c.gift.coin} coin, ${c.gift.grain} grain)`, `Opinion +${c.gift.opinion}.`)} ${b('pact', 'Offer a trade pact', 'Both villages earn coin every day.')} ${b('aid', 'Ask for food', `In hard times they send about ${Math.round(h.pop * c.aid.grainPerPop)} grain. Costs ${c.aid.opinion} opinion.`)} ${b('invite', 'Ask them to join you', 'They become part of your lands: food and coin every day, and their people count toward your standing.')} ${squad ? `<button data-hamlet="${h.id}" data-haction="attack" title="March ${escapeHtml(squad.name)} there and take the village by force.">Take by force with ${escapeHtml(squad.name)}</button>` : '<span class="muted small">Or take it by force: select a squad, then right-click the village.</span>'}`;
 }
 function hamletClick(e: Event): boolean {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-hamlet]');
@@ -1633,7 +1742,7 @@ function hamletClick(e: Event): boolean {
     toast(b.title);
     return true;
   }
-  const action = b.dataset.haction as 'gift' | 'pact' | 'invite' | 'aid' | 'attack';
+  const action = b.dataset.haction as 'gift' | 'pact' | 'invite' | 'aid' | 'envoy' | 'attack';
   if (action === 'attack') {
     if (sel?.kind === 'squad') send({ type: 'SquadOrder', realmId: welcome.realmId, squadId: sel.id, order: { kind: 'attack', hamletId } });
   } else send({ type: 'Hamlet', realmId: welcome.realmId, hamletId, action });
@@ -1725,10 +1834,6 @@ function renderTown(world: World, realm: Realm) {
     })
     .join('');
   $('magic').innerHTML = mg;
-  // Neighbour villages.
-  $('hamlets').innerHTML =
-    `<div class="muted small" style="margin-bottom:4px">Small villages around yours. Win them over with gifts and trade, invite them to join once you are bigger, or take them by force with your soldiers. Villages that are yours send food and coin every day and count toward your standing in the realm (world map, M).</div>` +
-    (realm.hamlets ?? []).map((h) => `<div class="den"><div class="top"><b>${escapeHtml(h.name)}</b> <button data-hamlet="${h.id}" data-locate="1">Locate</button></div><div class="rows">${hamletLine(world, realm, h)}</div><div>${hamletButtons(world, realm, h)}</div></div>`).join('');
 }
 const STEWARD_RULES: [string, string, string][] = [
   ['build', 'Place new buildings', 'Starts building sites from its plan (only the kinds ticked below).'],
@@ -2070,7 +2175,8 @@ window.addEventListener('mouseup', (e) => {
     return updateHud();
   }
   sel = thingAt(t, exactAt(e.clientX, e.clientY));
-  if (sel && sel.kind !== 'building' && sel.kind !== 'villager' && tab !== 'security') openTab('security');
+  if (sel?.kind === 'hamlet' && tab !== 'diplo' && tab !== 'security') openTab('diplo');
+  else if (sel && sel.kind !== 'building' && sel.kind !== 'villager' && sel.kind !== 'hamlet' && tab !== 'security') openTab('security');
   securityKey = '';
   updateHud();
 });

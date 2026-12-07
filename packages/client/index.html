@@ -328,6 +328,17 @@
 #inspect .ppl div:hover,#inspect .ledger div:hover{background:rgba(255,255,255,.08)}
 #view:has(#inspect:not(.hidden)) #alerts{left:350px}
 #ins-pic{image-rendering:pixelated;width:48px;height:48px;background:#2a261e;border-radius:4px}
+
+.dcard{border:1px solid #3a3226;border-radius:5px;padding:6px 8px;margin-bottom:6px;cursor:pointer}
+.dcard:hover{border-color:#8a7448}
+.dcard.on{border-color:#f0c850;background:rgba(240,200,80,.06)}
+.dcard .top{display:flex;gap:6px;align-items:center}
+.dcard .top b{flex:1}
+.dcard .kn{font-size:11px;opacity:.75}
+.dcard .acts{margin-top:4px;display:flex;flex-wrap:wrap;gap:3px}
+.dcard .acts button{font-size:11px}
+.dcard .bar{height:4px;background:#2a261e;border-radius:2px;margin-top:3px}
+.dcard .bar div{height:4px;background:#7ab8d8;border-radius:2px}
 </style>
   </head>
   <body>
@@ -403,7 +414,9 @@
         </div>
         <div class="pane" id="pane-town">
           <section><h3>Town hall</h3><div id="hall"></div></section>
-          <section><h3>Neighbour villages</h3><div id="hamlets"></div></section>
+        </div>
+        <div class="pane" id="pane-diplo">
+          <section><h3>Villages around you</h3><div id="diplo"></div></section>
         </div>
         <div class="pane" id="pane-research">
           <section><h3>Research</h3><div id="research"></div></section>
@@ -427,7 +440,7 @@
             <div class="muted small" style="margin-bottom: 6px">Send a wagon of goods to a far market. It sells for more than at home, but takes days and bandits may rob it on the way back.</div>
             <div id="caravans"></div>
           </section>
-          <section><h3>Villages in this game</h3><div id="players" class="players small"></div></section>
+
         </div>
         <div class="pane" id="pane-events">
           <div id="events"></div>

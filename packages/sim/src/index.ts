@@ -42,3 +42,4 @@ export { VILLAGE_DOCS, WORLD_DOCS, VILLAGE_LISTS, WORLD_LISTS, USED_IN } from '.
 export { ticksPerTileFor } from './villager';
 export { footprint, footprintAt, covers, buildingOn } from './world';
 export { onRoad } from './roads';
+export { intelAccuracy, estimate } from './intel';

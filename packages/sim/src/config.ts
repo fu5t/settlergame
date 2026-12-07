@@ -306,6 +306,11 @@ export interface GameConfig {
   placement: { maxDistanceFromHut: number; nearbyRadius: number };
   /** Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings. */
   roads: { speed: number; throughBuildingCost: number };
+  /**
+   * What you know of other villages. Your guess of their people and fighters is right to within
+   * (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.
+   */
+  intel: { base: number; lossPerTile: number; min: number; envoy: number; pact: number; ally: number; perOpinion: number; envoyCost: { coin: number }; envoyDays: number; envoyOpinion: number };
   /** Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer. */
   visitors: { events: string[]; traderEveryDays: number; traderStayDays: number; ticksPerTile: number };
   policy: {
@@ -714,6 +719,19 @@ export const DEFAULT_CONFIG: GameConfig = {
     traderStayDays: 1,
     /** Carts are slow. */
     ticksPerTile: 14,
+  },
+  intel: {
+    base: 0.8,
+    lossPerTile: 0.012,
+    min: 0.25,
+    envoy: 0.2,
+    pact: 0.1,
+    ally: 0.25,
+    /** Accuracy added per point of their opinion of you (100 opinion = +0.1). */
+    perOpinion: 0.001,
+    envoyCost: { coin: 8 },
+    envoyDays: 20,
+    envoyOpinion: 3,
   },
   roads: {
     /** People walk this many times faster on a road tile. */

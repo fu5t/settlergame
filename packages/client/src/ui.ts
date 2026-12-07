@@ -3,12 +3,13 @@
 import type { Headcounts, LogEntry } from '@game/shared';
 import type { GameConfig } from '@game/sim';
 
-export const TABS = ['build', 'people', 'town', 'research', 'security', 'economy', 'events', 'log'] as const;
+export const TABS = ['build', 'people', 'town', 'research', 'diplo', 'security', 'economy', 'events', 'log'] as const;
 export type Tab = (typeof TABS)[number];
 export const TAB_INFO: Record<Tab, { label: string; icon: string; key: string; help: string }> = {
   build: { label: 'Build', icon: '⚒', key: 'b', help: 'Place buildings (B)' },
   people: { label: 'People', icon: '☺', key: 'p', help: 'Who does which job, plus tax, rations and work hours (P)' },
-  town: { label: 'Town', icon: '⌂', key: 't', help: 'Upgrade your town hall and buildings, town works, the steward and neighbour villages (T)' },
+  town: { label: 'Town', icon: '⌂', key: 't', help: 'Upgrade your town hall and buildings, town works and the steward (T)' },
+  diplo: { label: 'Diplo', icon: '⚑', key: 'd', help: 'Every village around you: what you know of them, envoys, gifts, pacts, alliances. Click one to fly there (D)' },
   research: { label: 'Research', icon: '✎', key: 'r', help: 'What your scholars study, and the magic of this land (R)' },
   security: { label: 'Soldiers', icon: '⚔', key: 's', help: 'Raise soldiers, command squads, find and attack monster dens (S). Opens when you build a Watchtower.' },
   economy: { label: 'Economy', icon: '⚖', key: 'e', help: 'All goods, storage and the market (E)' },
