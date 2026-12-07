@@ -333,6 +333,10 @@ describe('events per people', () => {
     realm.faith = 'reason';
     expect(canTrigger(world, realm, 'lantern_lecture')).toBe(true);
     expect(canTrigger(world, realm, 'graveyard_whispers')).toBe(false);
+    expect(canTrigger(world, realm, 'powder_drill')).toBe(false);
+    realm.age = 2;
+    expect(canTrigger(world, realm, 'powder_drill')).toBe(true);
+    expect(canTrigger(world, realm, 'iron_road')).toBe(false);
     for (const [id, def] of Object.entries(world.config.events.list)) {
       const safe = def.options.filter((o) => o.safe);
       expect(safe.length, id).toBe(1);

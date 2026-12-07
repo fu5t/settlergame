@@ -117,6 +117,13 @@ The village now knows the faith of the land it stands on (from the world map), a
 - **Lantern Society**: **a lantern lecture** (20 coin: +20 lore).
 - **Hollow Crown**: **whispers in the graveyard** (leave them be: +25 mana, unrest +5).
 
+### New: events of the later ages (5)
+Some village events only come once the world has moved on (world map ages):
+- **Age of Powder on**: **a printing press for sale** at the school (60 coin: +40 lore; once) and **a drill-master with a musket** (30 coin: dens' threat -3).
+- **Age of Clockwork on**: **the clockmaker's offer** (20 metal + 40 coin: a clock in the hall tower, workshops +10% for good; once).
+- **Age of Steam on**: **surveyors for the iron road** (40 stone + 20 planks: +120 coin, unrest +4; once).
+- **Age of Industry**: **a mill-owner from the city** wants a steam workshop by your river (+80 coin, +10 tools, unrest +6).
+
 ### Changed: a living world map
 - Realms can now **fall**. If a winner occupies every province of the loser, capital included, with a war score of 60+, the whole realm is annexed. With a score of 70+ and the capital held, the capital can be taken while the realm lives on (it moves its capital).
 - Computer winners take **land more often** than gold (base chance 40% → 60%).

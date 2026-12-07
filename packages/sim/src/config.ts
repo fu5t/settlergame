@@ -5,7 +5,7 @@
 // or roadmap are marked "CHANGED" with a reason.
 
 import { migrantEvents, PEOPLES, type PeoplesConfig } from './content/peoples';
-import { FAITH_EVENTS, PEOPLE_EVENTS } from './content/peopleEvents';
+import { AGE_EVENTS, FAITH_EVENTS, PEOPLE_EVENTS } from './content/peopleEvents';
 export type { PeopleDef, PeoplesConfig, PeopleTraits, SubraceDef } from './content/peoples';
 
 export type TerrainName = 'grass' | 'forest' | 'rock' | 'water';
@@ -152,6 +152,8 @@ export interface EventDef {
     people?: string[];
     /** Only villages on land of one of these faiths (world map religion ids). */
     faiths?: string[];
+    /** Only from this age of the world on (index into the world map's ages). */
+    minAge?: number;
     /** Only for migrant bands: rolled more often when the realm is near this terrain. */
     nearTerrain?: string;
   };
@@ -770,11 +772,13 @@ export const DEFAULT_CONFIG: GameConfig = {
       schism: { unrest: 6 },
       shrine: { unrest: -3 },
       blight: { output: { food: 0.7 } },
+      hall_clock: { output: { milling: 1.1, baking: 1.1, sawing: 1.1, smelting: 1.1, smithing: 1.1 } },
     },
     list: {
       ...migrantEvents(PEOPLES),
       ...PEOPLE_EVENTS,
       ...FAITH_EVENTS,
+      ...AGE_EVENTS,
       merchant: {
         title: 'A wandering merchant',
         text: 'A merchant with a mule cart stops at the hut. He sells good iron tools and southern spices, and is in no hurry.',

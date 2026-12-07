@@ -184,3 +184,57 @@ export const FAITH_EVENTS: Record<string, EventDef> = {
     ],
   },
 };
+
+/** Events that only come in later ages of the world (the age is set from the world map). */
+export const AGE_EVENTS: Record<string, EventDef> = {
+  printing_press: {
+    title: 'A printing press for sale',
+    text: 'A pedlar has a heavy wooden press and boxes of metal letters. With it, the school could copy books in days instead of years.',
+    weight: 3,
+    trigger: { minAge: 2, minDay: 20, buildings: ['school'], once: true },
+    options: [
+      { label: 'Buy it (60 coin)', result: 'The press clatters in the school. Books, pamphlets, and a great deal of argument.', cost: { coin: 60 }, effects: { resources: { lore: 40 }, unrest: 2 } },
+      { label: 'Books are fine as they are', result: 'The pedlar sells it in the next town.', effects: {}, safe: true },
+    ],
+  },
+  powder_drill: {
+    title: 'A drill-master with a musket',
+    text: 'An old soldier of the realm\'s wars offers to teach your guards the new drill: load, aim, fire, in ranks.',
+    weight: 3,
+    trigger: { minAge: 2, minDay: 15, minPop: 20 },
+    options: [
+      { label: 'Hire him for a season (30 coin)', result: 'The guards drill every morning. The dens hear the volleys.', cost: { coin: 30 }, effects: { threat: -3, unrest: -2 } },
+      { label: 'Spears were good enough for our parents', result: 'The drill-master shrugs and moves on.', effects: {}, safe: true },
+    ],
+  },
+  clockmaker: {
+    title: 'The clockmaker\'s offer',
+    text: 'A clockmaker will build a clock for the hall tower. Everyone would start and stop work at the same hour. Some think that is a fine idea.',
+    weight: 2,
+    trigger: { minAge: 3, minDay: 20, once: true },
+    options: [
+      { label: 'Build the clock (20 metal, 40 coin)', result: 'The bell rings the hours. Workshops run to time (+10% for good); the old folk grumble about it.', cost: { metal: 20, coin: 40 }, effects: { setFlags: { hall_clock: 0 }, unrest: 3 } },
+      { label: 'The sun is our clock', result: 'The clockmaker packs up his gears.', effects: {}, safe: true },
+    ],
+  },
+  iron_road: {
+    title: 'Surveyors for the iron road',
+    text: 'Surveyors with brass instruments are marking a line for an iron road. It could pass right by the village, or around it.',
+    weight: 3,
+    trigger: { minAge: 4, minDay: 20, once: true },
+    options: [
+      { label: 'Welcome it (40 stone, 20 planks)', result: 'The line will run past the village. Traders come already, and so does the soot.', cost: { stone: 40, planks: 20 }, effects: { resources: { coin: 120 }, unrest: 4 } },
+      { label: 'Keep it away from our fields', result: 'The road will go around. The village stays quiet.', effects: { unrest: -2 }, safe: true },
+    ],
+  },
+  factory_offer: {
+    title: 'A mill-owner from the city',
+    text: 'A mill-owner wants to build a steam workshop by your river. Wages would be good. The work would be long and loud.',
+    weight: 2,
+    trigger: { minAge: 5, minDay: 20, minPop: 30 },
+    options: [
+      { label: 'Let him build', result: 'The workshop smokes day and night. Coin comes in; so do complaints.', effects: { resources: { coin: 80, tools: 10 }, unrest: 6 } },
+      { label: 'Not on our river', result: 'He finds another river.', effects: {}, safe: true },
+    ],
+  },
+};
