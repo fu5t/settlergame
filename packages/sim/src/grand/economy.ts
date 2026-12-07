@@ -178,7 +178,7 @@ export function nationMonth(world: GrandWorld, nation: Nation): void {
     add('Trade pacts', Math.min(myGoods, theirs) * cfg.diplomacy.tradeShare * (1 + cfg.diplomacy.tradeNewGood * fresh));
   }
   // Upkeep.
-  const regiments = world.armies.filter((a) => a.nation === nation.id).reduce((s, a) => s + a.regiments.reduce((t, r) => t + (cfg.units[r.unit]?.upkeep ?? 1), 0), 0);
+  const regiments = world.armies.filter((a) => a.nation === nation.id && a.ledBy === undefined).reduce((s, a) => s + a.regiments.reduce((t, r) => t + (cfg.units[r.unit]?.upkeep ?? 1), 0), 0);
   if (regiments) add('Army upkeep', -regiments * e.regimentUpkeep * (1 + mod(mods, 'upkeep')));
   const forts = world.provinces.filter((p) => p.owner === nation.id && p.buildings.includes('fort')).length;
   if (forts) add('Fort upkeep', -forts * e.fortUpkeep);

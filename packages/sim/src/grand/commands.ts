@@ -109,7 +109,7 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
         }
         return last;
       }
-      const army = world.armies.find((a) => a.id === cmd.army && a.nation === n.id);
+      const army = world.armies.find((a) => a.id === cmd.army && a.nation === n.id && (a.ledBy === undefined || a.ledBy === c.id));
       if (!army) return { ok: false, error: 'No such army.' };
       if (cmd.type === 'ArmyStance') {
         army.stance = cmd.stance;

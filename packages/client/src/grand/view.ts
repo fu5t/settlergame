@@ -477,6 +477,8 @@ export class GrandView {
     // Where each army stands, part way along its march.
     const stacks = new Map<number, number>();
     for (const a of w.armies) {
+      // Players' war bands are drawn as bands (banner and men), not as a second army.
+      if (a.ledBy !== undefined) continue;
       const here = w.provinces[a.at]!;
       let x = here.cx;
       let y = here.cy;
@@ -1008,10 +1010,11 @@ export class GrandView {
       const wars = w.wars.filter((x) => x.attackers.includes(n.id) || x.defenders.includes(n.id));
       if (wars.length) {
         const serving = me.levy !== null;
-        const btn = serving
-          ? this.btn('Call your men home', { type: 'SendLevy', send: false }, '', 'title="Costs 8 favour"')
-          : this.btn(`Send your men to the war`, { type: 'SendLevy', send: true }, tier < 1 ? 'Become a Reeve first.' : (me.village?.men ?? 0) < 3 ? 'You need at least 3 soldiers in your village (Security tab there).' : '');
-        parts.push(`<section><h3 class="bad">${esc(n.name)} is at war</h3>${wars.map((x) => this.warCard(x)).join('')}<div class="small">${serving ? 'Your village\'s men serve in the realm\'s army: +2 favour and +1 prestige a month.' : 'Each soldier of your village leads about 60 of the province\'s men. Serving earns favour and renown every month.'}</div>${btn}</section>`);
+        const btn = serving ? this.btn('Call your men home', { type: 'SendLevy', send: false }, '', 'title="Costs 8 favour"') : '';
+        const howTo = me.band
+          ? 'Your war band is in the field: select it below and right-click a province. March into an enemy army to fight it (a battle lasts days, one side breaks), onto an enemy town to besiege it. March away to pull out.'
+          : `Fight it yourself: muster your war band below. Each of your village's soldiers brings about ${cfg.band.menPerSoldier ?? 60} men of the district; their rank and gear make the band better. You march it on the map, meet enemy armies, besiege their towns. Wins bring renown and the crown's favour.`;
+        parts.push(`<section><h3 class="bad">${esc(n.name)} is at war</h3>${wars.map((x) => this.warCard(x)).join('')}<div class="small">${howTo}</div>${btn}</section>`);
       }
     }
     // Decisions a leader of your rank can take.
@@ -1028,8 +1031,10 @@ export class GrandView {
         bandHtml = `<div class="muted small">Gather your village's soldiers into a war band, then march it yourself: select it, right-click a province, and stop on a lair to attack. Fights last several days; march away to pull out.</div>${this.btn(`Muster war band (${me.village?.men ?? 0} soldiers)`, { type: 'Band', action: 'muster' }, p ?? '')}${p ? `<div class="muted small">${esc(p)}</div>` : ''}`;
       } else {
         const where = w.provinces[band.at]!;
-        const state = band.fighting ? '<span class="bad">fighting</span>' : band.returning ? 'marching home' : band.path.length ? `marching (${band.path.length} provinces to go)` : 'waiting';
-        bandHtml = `<div class="gcard${this.bandSel ? ' sel' : ''}"><div><b>⚑ Your war band</b> <span class="small">${band.men} of ${band.mustered} men</span></div><div class="small muted">${state} in <a data-goto="${where.id}">${esc(where.name)}</a> · strength ${Math.round(power)} · breaks below ${Math.ceil(band.mustered * cfg.band.breakAt)} men</div><button data-army="band">${this.bandSel ? 'Selected: right-click the map' : 'Select and give orders'}</button>${this.btn('Bring them home', { type: 'Band', action: 'home' })}${this.btn(`Hire ${cfg.band.mercBatch ?? 5} swords (${(cfg.band.mercBatch ?? 5) * (cfg.band.mercCost ?? 6)} gold)`, { type: 'Band', action: 'hire' }, bandProblem(w, me, 'hire') ?? '')}${band.mercs ? `<div class="small muted">${band.mercs} of them are hired swords: they fall first and leave when the band stands down.</div>` : ''}</div>`;
+        const army = band.army !== undefined ? w.armies.find((a) => a.id === band.army) : undefined;
+        const fight = army ? (army.battle !== null ? '<span class="bad">in battle</span>' : army.siege ? `besieging (${Math.round((army.siege.progress / army.siege.days) * 100)}%)` : army.retreating ? '<span class="bad">retreating</span>' : '') : '';
+        const state = fight || (band.fighting ? '<span class="bad">fighting</span>' : band.returning ? 'marching home' : band.path.length ? `marching (${band.path.length} provinces to go)` : 'waiting');
+        bandHtml = `<div class="gcard${this.bandSel ? ' sel' : ''}"><div><b>⚑ Your war band</b> <span class="small">${band.men} of ${band.mustered} men</span></div><div class="small muted">${state} in <a data-goto="${where.id}">${esc(where.name)}</a> · ${army ? `at war: ${armyMen(army)} men under your banner (${esc(cfg.units[army.regiments[0]?.unit ?? '']?.name ?? '')}, morale ${Math.round((army.regiments[0]?.morale ?? 0) * 100)}%, experience ${Math.round(army.regiments[0]?.xp ?? 0)})` : `strength ${Math.round(power)} · breaks below ${Math.ceil(band.mustered * cfg.band.breakAt)} men`}</div><button data-army="band">${this.bandSel ? 'Selected: right-click the map' : 'Select and give orders'}</button>${this.btn('Bring them home', { type: 'Band', action: 'home' })}${this.btn(`Hire ${cfg.band.mercBatch ?? 5} swords (${(cfg.band.mercBatch ?? 5) * (cfg.band.mercCost ?? 6)} gold)`, { type: 'Band', action: 'hire' }, bandProblem(w, me, 'hire') ?? '')}${band.mercs ? `<div class="small muted">${band.mercs} of them are hired swords: they fall first and leave when the band stands down.</div>` : ''}</div>`;
       }
       const rows = near
         .map((p) => {

@@ -339,3 +339,46 @@ describe('old saves', () => {
     expect(back.day).toBeGreaterThan(80);
   });
 });
+
+describe('war bands at war (moved by hand, no levy decision)', () => {
+  it('at war the band takes the field as an army that only its leader moves; it fights, and stands down at peace', async () => {
+    const { grandTick } = await import('../src/grand/tick');
+    const { bandArmy } = await import('../src/grand/band');
+    const w = createGrandWorld(21, cfg);
+    const me = spawnPlayer(w, 'p1', 'Testford');
+    const n = w.nations[me.nation!]!;
+    me.village!.men = 10;
+    me.village!.quality = 1.5;
+    const target = w.nations.find((x) => x.alive && x.id !== n.id && !warProblem(w, n, x))!;
+    expect(declareWar(w, n, target).ok).toBe(true);
+    expect(applyGrandCommand(w, { type: 'Band', actor: 'p1', action: 'muster' }).ok).toBe(true);
+    const army = bandArmy(w, me)!;
+    expect(army.ledBy).toBe(me.id);
+    expect(army.regiments[0]!.men).toBe(10 * (cfg.band.menPerSoldier ?? 60));
+    expect(army.regiments[0]!.xp).toBeGreaterThan(30);
+    // The realm's AI leaves it where it is.
+    for (let d = 0; d < 20; d++) grandTick(w);
+    expect(bandArmy(w, me)?.at ?? me.band?.at).toBe(me.village!.province);
+    // March it next door: the army code walks it there.
+    const next = w.provinces[me.village!.province]!.neighbors.find((id) => !w.provinces[id]!.sea)!;
+    expect(applyGrandCommand(w, { type: 'Band', actor: 'p1', action: 'move', to: next }).ok).toBe(true);
+    for (let d = 0; d < 20 && me.band && me.band.at !== next; d++) grandTick(w);
+    expect(me.band!.at).toBe(next);
+    // An enemy army in its way: a battle starts.
+    const foe = { id: w.nextId++, nation: target.id, name: 'Foes', at: next, path: [], progress: 0, regiments: [{ id: w.nextId++, unit: 'levy', men: 300, morale: 0.6, xp: 0 }], general: null, siege: null, battle: null, stance: 'hold' as const, retreating: false };
+    w.armies.push(foe);
+    let fought = false;
+    for (let d = 0; d < 30; d++) {
+      grandTick(w);
+      if (w.battles.length || w.log.some((e) => e.text.includes('war band fought and won') || e.text.includes('war band was beaten'))) fought = true;
+    }
+    expect(fought).toBe(true);
+    // Peace: back to a plain band.
+    while (w.wars.length) makePeace(w, w.wars[0]!, null, 'white');
+    for (let d = 0; d < 3; d++) grandTick(w);
+    if (me.band) {
+      expect(me.band.army).toBeUndefined();
+      expect(w.armies.some((a) => a.ledBy === me.id)).toBe(false);
+    }
+  });
+});

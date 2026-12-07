@@ -1,8 +1,75 @@
 // A player's own war band: their village soldiers marched across the world map
 // by hand (right-click a province) to clear monster lairs. Fights go day by
 // day, so a player can pull out of a fight that is going badly.
-import type { Character, GrandResult, GrandWorld, Province } from '@game/shared';
+import type { Army, Character, GrandResult, GrandWorld, Province } from '@game/shared';
 import { cfgOf, glog, grandRandom } from './world';
+import { armyMen, findPath, unitsFor, warsOf } from './war';
+
+const menPer = (world: GrandWorld) => cfgOf(world).band.menPerSoldier ?? 60;
+
+/** The realm is at war: the band marches as an army. */
+export function bandAtWar(world: GrandWorld, c: Character): boolean {
+  return c.nation !== null && warsOf(world, c.nation).length > 0;
+}
+
+export function bandArmy(world: GrandWorld, c: Character): Army | undefined {
+  const id = c.band?.army;
+  return id === undefined ? undefined : world.armies.find((a) => a.id === id);
+}
+
+/** The band takes the field as an army of the realm, led by its village leader (who moves it by hand). */
+function raiseBandArmy(world: GrandWorld, c: Character): void {
+  const band = c.band!;
+  const n = world.nations[c.nation!]!;
+  const units = unitsFor(world, n);
+  const ranged = (c.village?.ranged ?? 0) > 0.5;
+  const pick = units.filter(([, u]) => (ranged ? u.role === 'ranged' : u.role === 'infantry')).sort((a, b) => a[1].cost - b[1].cost)[0];
+  const unit = pick?.[0] ?? (c.race === 'orcs' && cfgOf(world).units.warband ? 'warband' : 'levy');
+  const quality = c.village?.quality ?? 1;
+  const army: Army = {
+    id: world.nextId++,
+    nation: n.id,
+    name: `${c.village?.name ?? c.name}'s war band`,
+    at: band.at,
+    path: [],
+    progress: 0,
+    regiments: [{ id: world.nextId++, unit, men: band.men * menPer(world), morale: 0.9, xp: Math.max(5, Math.min(100, Math.round((quality - 1) * 120))) }],
+    general: c.id,
+    siege: null,
+    battle: null,
+    stance: 'hold',
+    retreating: false,
+    ledBy: c.id,
+  };
+  world.armies.push(army);
+  band.army = army.id;
+  band.path = [];
+  band.fighting = false;
+  glog(world, c.nation, 'war', `${c.name}'s war band takes the field for ${n.name}: ${band.men} soldiers and ${band.men * menPer(world) - band.men} men of the district. March it yourself to meet the enemy.`, band.at);
+}
+
+/** Back from war footing to a plain band: the army leaves the map and the survivors carry on as a band. */
+function standDownArmy(world: GrandWorld, c: Character, army: Army | undefined): void {
+  const band = c.band!;
+  if (army) {
+    band.at = army.at;
+    world.armies = world.armies.filter((a) => a.id !== army.id);
+  }
+  delete band.army;
+  band.path = [];
+  band.fighting = false;
+}
+
+/** Losses in the army come off the band (hired swords first). */
+function syncLosses(c: Character, survivors: number): void {
+  const band = c.band!;
+  const lost = Math.max(0, band.men - survivors);
+  if (!lost) return;
+  band.men -= lost;
+  const mercsLost = Math.min(band.mercs ?? 0, lost);
+  if (mercsLost) band.mercs = (band.mercs ?? 0) - mercsLost;
+  band.casualties += lost - mercsLost;
+}
 
 export function bandPower(world: GrandWorld, c: Character, men: number): number {
   return men * cfgOf(world).band.powerPerMan * (1 + c.mil * 0.08);
@@ -37,7 +104,8 @@ export function bandProblem(world: GrandWorld, c: Character, action: 'muster' | 
   if (action === 'hire') {
     const bc = cfgOf(world).band;
     if (!c.band) return 'Muster your war band first.';
-    if (c.band.at !== c.village.province || c.band.path.length) return 'Hired swords join at your village: bring the band home first.';
+    const at = bandArmy(world, c)?.at ?? c.band.at;
+    if (at !== c.village.province || c.band.path.length || bandArmy(world, c)?.path.length) return 'Hired swords join at your village: bring the band home first.';
     const own = c.band.men - (c.band.mercs ?? 0);
     if ((c.band.mercs ?? 0) + (bc.mercBatch ?? 5) > own * (bc.mercRatio ?? 2)) return `At most ${(bc.mercRatio ?? 2)}x your own soldiers can be hired swords.`;
     const cost = (bc.mercBatch ?? 5) * (bc.mercCost ?? 6);
@@ -54,8 +122,12 @@ export function bandProblem(world: GrandWorld, c: Character, action: 'muster' | 
   const p = to === undefined ? undefined : world.provinces[to];
   if (!p || p.sea) return 'Pick a land province.';
   const h = home(world, c)!;
-  if (Math.hypot(p.cx - h.cx, p.cy - h.cy) > cfgOf(world).band.range) return 'Too far from your village for a war band.';
-  if (!bandPath(world, c.band.at, p.id).length && p.id !== c.band.at) return 'No way there over land.';
+  const army = bandArmy(world, c);
+  const range = army ? (cfgOf(world).band.warRange ?? cfgOf(world).band.range * 2) : cfgOf(world).band.range;
+  if (Math.hypot(p.cx - h.cx, p.cy - h.cy) > range) return 'Too far from your village for a war band.';
+  if (army?.battle !== null && army?.battle !== undefined) return 'Your band is in a battle: it fights until one side breaks.';
+  const from = army ? army.at : c.band.at;
+  if (p.id !== from && !(army ? findPath(world, army.nation, from, p.id).length || bandPath(world, from, p.id).length : bandPath(world, from, p.id).length)) return 'No way there over land.';
   return null;
 }
 
@@ -69,14 +141,35 @@ export function bandCommand(world: GrandWorld, c: Character, action: 'muster' | 
     c.band!.mercs = (c.band!.mercs ?? 0) + n;
     c.band!.men += n;
     c.band!.mustered += n;
+    const reg = bandArmy(world, c)?.regiments[0];
+    if (reg) reg.men += n * menPer(world);
     return { ok: true, message: `${n} hired swords join your band for ${n * (bc.mercCost ?? 6)} gold. They fall first and leave when the band stands down.` };
   }
   if (action === 'muster') {
     const men = c.village!.men;
     c.band = { at: c.village!.province, path: [], progress: 0, men, mustered: men, casualties: 0, returning: false, fighting: false };
+    if (bandAtWar(world, c)) {
+      raiseBandArmy(world, c);
+      return { ok: true, message: `${men} soldiers gather at your village and take the field. Select the band and right-click a province: march it into enemy armies to fight them, and onto enemy towns to besiege them.` };
+    }
     return { ok: true, message: `${men} soldiers gather at your village. Select the band and right-click a province to march.` };
   }
   const band = c.band!;
+  const army = bandArmy(world, c);
+  if (army) {
+    const to2 = action === 'home' ? c.village!.province : to!;
+    army.path = findPath(world, army.nation, army.at, to2);
+    if (!army.path.length && army.at !== to2) army.path = bandPath(world, army.at, to2);
+    army.progress = 0;
+    army.siege = null;
+    band.returning = action === 'home';
+    if (action === 'home' && army.at === to2) {
+      standDownArmy(world, c, army);
+      c.band = null;
+      return { ok: true, message: 'Your band is home and stood down.' };
+    }
+    return { ok: true, message: action === 'home' ? 'Your band heads home.' : `Marching: ${army.path.length} provinces.` };
+  }
   if (action === 'home') {
     band.path = bandPath(world, band.at, c.village!.province);
     band.progress = 0;
@@ -99,6 +192,33 @@ export function bandsDay(world: GrandWorld): void {
   for (const c of world.characters) {
     const band = c.band;
     if (!band || !c.alive) continue;
+    // At war: the band marches as an army (the army code moves it, fights its battles and sieges).
+    if (band.army === undefined && bandAtWar(world, c) && !band.returning && !band.fighting) raiseBandArmy(world, c);
+    if (band.army !== undefined) {
+      const army = bandArmy(world, c);
+      if (!army) {
+        syncLosses(c, 0);
+        glog(world, c.nation, 'war', `${c.name}'s war band was destroyed in battle.`, band.at);
+        c.prestige = Math.max(0, c.prestige - 5);
+        c.band = null;
+        continue;
+      }
+      syncLosses(c, Math.round(armyMen(army) / menPer(world)));
+      band.at = army.at;
+      band.path = [...army.path];
+      band.fighting = army.battle !== null || !!army.siege;
+      if (band.returning && !army.path.length && army.at === c.village?.province) {
+        standDownArmy(world, c, army);
+        c.band = null;
+        glog(world, c.nation, 'war', `${c.name}'s war band is home and stood down.`, army.at);
+        continue;
+      }
+      if (!bandAtWar(world, c)) {
+        standDownArmy(world, c, army);
+        glog(world, c.nation, 'war', `The war is over: ${c.name}'s war band is a band again.`, band.at);
+      }
+      continue;
+    }
     if (band.path.length) {
       band.fighting = false;
       band.progress += 1;

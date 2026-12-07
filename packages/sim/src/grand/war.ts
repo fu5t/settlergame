@@ -544,6 +544,15 @@ function battleDay(world: GrandWorld, b: Battle): void {
     a.regiments = a.regiments.filter((reg) => reg.men >= 50);
   }
   for (const a of winners) for (const reg of a.regiments) reg.xp = Math.min(100, reg.xp + 6);
+  // A player's war band in the battle: renown and the crown's thanks for a win, shame for a rout.
+  for (const a of [...winners, ...losers]) {
+    const leader = a.ledBy !== undefined ? charOf(world, a.ledBy) : null;
+    if (!leader) continue;
+    const won = winners.includes(a);
+    leader.prestige = Math.max(0, leader.prestige + (won ? 6 : -2));
+    leader.favour = Math.max(-100, Math.min(100, leader.favour + (won ? 4 : 0)));
+    glog(world, a.nation, 'war', `${leader.name}'s war band ${won ? 'fought and won' : 'was beaten'} at ${p.name}.`, p.id);
+  }
   for (const a of losers) retreat(world, a);
   world.armies = world.armies.filter((a) => a.regiments.length);
   // War score.
@@ -750,6 +759,11 @@ function siegeDay(world: GrandWorld, a: Army): void {
   if (!reclaim) {
     p.devastation = Math.min(100, p.devastation + 15);
     glog(world, a.nation, 'war', `${a.name} takes ${p.name}.`, p.id);
+    const leader = a.ledBy !== undefined ? charOf(world, a.ledBy) : null;
+    if (leader) {
+      leader.prestige += 5;
+      leader.favour = Math.min(100, leader.favour + 3);
+    }
     if (p.owner !== null) glog(world, p.owner, 'war', `${p.name} falls to ${world.nations[a.nation]!.name}.`, p.id);
   } else glog(world, a.nation, 'war', `${a.name} retakes ${p.name}.`, p.id);
 }
@@ -930,7 +944,7 @@ export function aiWar(world: GrandWorld, n: Nation): void {
   // Retrain one old regiment a month or so, if the purse allows.
   if (!wars.length && n.treasury > 80 && grandRandom(world) < 0.3) {
     for (const a of armiesOf(world, n.id)) {
-      if (a.battle !== null || a.path.length) continue;
+      if (a.battle !== null || a.path.length || a.ledBy !== undefined) continue;
       const r = a.regiments.find((x) => retrainOptions(world, n, x.unit).length);
       if (!r) continue;
       const best = retrainOptions(world, n, r.unit).sort((x, y) => y[1].cost - x[1].cost)[0]!;
@@ -938,8 +952,8 @@ export function aiWar(world: GrandWorld, n: Nation): void {
       break;
     }
   }
-  // Armies standing together join up.
-  const mine = armiesOf(world, n.id).filter((a) => !a.battle && !a.retreating && !a.path.length);
+  // Armies standing together join up. (Players' war bands go their own way.)
+  const mine = armiesOf(world, n.id).filter((a) => !a.battle && !a.retreating && !a.path.length && a.ledBy === undefined);
   for (const a of mine) {
     const other = mine.find((b) => b !== a && b.at === a.at && world.armies.includes(b));
     if (other && world.armies.includes(a)) {
@@ -947,7 +961,7 @@ export function aiWar(world: GrandWorld, n: Nation): void {
       world.armies = world.armies.filter((x) => x.id !== other.id);
     }
   }
-  const armies = armiesOf(world, n.id).filter((a) => !a.battle && !a.retreating);
+  const armies = armiesOf(world, n.id).filter((a) => !a.battle && !a.retreating && a.ledBy === undefined);
   if (wars.length) {
     const enemies = new Set<number>();
     for (const w of wars) for (const e of w.attackers.includes(n.id) ? w.defenders : w.attackers) enemies.add(e);

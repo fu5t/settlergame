@@ -91,6 +91,8 @@ export interface WarBand {
   returning: boolean;
   /** Fighting the lair in the province it stands in. */
   fighting: boolean;
+  /** While the realm is at war, the band marches as an army on the map (this army's id): it fights enemy armies it meets and besieges their towns. */
+  army?: number;
   /** Hired swords in the band (counted in men; they fall first and leave when the band stands down). */
   mercs?: number;
 }
@@ -124,7 +126,7 @@ export interface Character {
   /** Player id when a person plays this character. */
   player: string | null;
   /** Their own village: province it stands in and the village-view realm id (players), or null. */
-  village: { province: number; realmId: number | null; name: string; pop: number; men: number; wealth: number } | null;
+  village: { province: number; realmId: number | null; name: string; pop: number; men: number; wealth: number; quality?: number; ranged?: number } | null;
   /** Faction they lead or belong to, if any. */
   faction: number | null;
   /** Their mother or father, when known (players' children). */
@@ -198,6 +200,8 @@ export interface Army {
   stance: 'hold' | 'defend' | 'aggressive';
   /** Retreating after a lost battle: cannot be stopped or engaged for a while. */
   retreating: boolean;
+  /** A player's war band at war (that character leads it; the realm's AI never moves it). */
+  ledBy?: number;
 }
 
 export interface Battle {

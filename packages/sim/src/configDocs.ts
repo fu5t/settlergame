@@ -400,6 +400,7 @@ export const USED_IN: Record<string, string[]> = {
   "battle",
   "soldiers",
   "villagewar",
+  "world map: band",
   "world map: player orders",
   "world map: war"
  ],

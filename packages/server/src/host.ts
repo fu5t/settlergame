@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { ensureFamily, ticksPerTileFor, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, botWarTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import { ensureFamily, ticksPerTileFor, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, botWarTurn, soldierEdge, isRanged, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -130,7 +130,11 @@ export class GameHost {
       }
       const people = villagersOf(this.world, realm.id);
       c.village.pop = people.length + hamletPeople(realm);
-      c.village.men = people.filter((v) => v.role === 'guard' && v.hp >= 0.3).length;
+      const fighters = people.filter((v) => v.role === 'guard' && v.hp >= 0.3);
+      c.village.men = fighters.length;
+      // How good the soldiers are (rank and gear) and how many carry bows: the war band takes the field like that.
+      c.village.quality = fighters.length ? Math.round((fighters.reduce((a, v) => a + soldierEdge(this.world, v), 0) / fighters.length) * 100) / 100 : 1;
+      c.village.ranged = fighters.length ? fighters.filter((v) => isRanged(this.world, v)).length / fighters.length : 0;
       c.village.wealth = Math.max(0, realm.stock.coin ?? 0);
       // The age of the world reaches the village: guns, workshops, fading magic.
       if (realm.age !== (this.grand.age ?? 0)) {
