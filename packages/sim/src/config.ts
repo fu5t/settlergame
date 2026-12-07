@@ -5,7 +5,7 @@
 // or roadmap are marked "CHANGED" with a reason.
 
 import { migrantEvents, PEOPLES, type PeoplesConfig } from './content/peoples';
-import { PEOPLE_EVENTS } from './content/peopleEvents';
+import { FAITH_EVENTS, PEOPLE_EVENTS } from './content/peopleEvents';
 export type { PeopleDef, PeoplesConfig, PeopleTraits, SubraceDef } from './content/peoples';
 
 export type TerrainName = 'grass' | 'forest' | 'rock' | 'water';
@@ -150,6 +150,8 @@ export interface EventDef {
     once?: boolean;
     /** Only villages founded by one of these peoples. */
     people?: string[];
+    /** Only villages on land of one of these faiths (world map religion ids). */
+    faiths?: string[];
     /** Only for migrant bands: rolled more often when the realm is near this terrain. */
     nearTerrain?: string;
   };
@@ -772,6 +774,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     list: {
       ...migrantEvents(PEOPLES),
       ...PEOPLE_EVENTS,
+      ...FAITH_EVENTS,
       merchant: {
         title: 'A wandering merchant',
         text: 'A merchant with a mule cart stops at the hut. He sells good iron tools and southern spices, and is in no hurry.',

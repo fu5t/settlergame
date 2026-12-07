@@ -92,6 +92,15 @@ When the world moves into a new age (world map), your village log says so, and:
 - **A thinly settled province of another realm** (wealth 7 or less): a realm of the same people always takes them in, others 55% of the time. Taken in: +1 tax and +1 manpower there, and in a very small province they become its people. Turned away: they try somewhere else, and scatter after the third refusal.
 - Fixed: a rare crash when one peace treaty ended two wars in the same month.
 
+### New: events for each faith (6)
+The village now knows the faith of the land it stands on (from the world map), and each faith brings its own event:
+- **Radiant Choir**: a **dawn procession** in spring (15 bread: unrest -6).
+- **Ancestor Halls**: **the day of the ancestors** in autumn or winter (20 grain: unrest -5, +8 lore).
+- **Green Covenant**: **the grove asks for a tree** (10 wood: +15 mana, unrest -3; or cut harder: +30 wood, unrest +5).
+- **Spirit Drums**: **the storm drums** (drum all night: dens' threat -2, unrest -3).
+- **Lantern Society**: **a lantern lecture** (20 coin: +20 lore).
+- **Hollow Crown**: **whispers in the graveyard** (leave them be: +25 mana, unrest +5).
+
 ### Changed: a living world map
 - Realms can now **fall**. If a winner occupies every province of the loser, capital included, with a war score of 60+, the whole realm is annexed. With a score of 70+ and the capital held, the capital can be taken while the realm lives on (it moves its capital).
 - Computer winners take **land more often** than gold (base chance 40% → 60%).

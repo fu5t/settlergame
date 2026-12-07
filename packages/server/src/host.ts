@@ -122,6 +122,7 @@ export class GameHost {
       // The village's magic comes from the land it stands on.
       const prov = this.grand.provinces[c.village.province];
       if (prov) {
+        realm.faith = prov.religion;
         const [school, power] = Object.entries(prov.magic ?? {}).sort((a, b) => b[1] - a[1])[0] ?? ['none', 0];
         realm.magic = { school: (this.grand.config as GrandConfig).schools[school]?.name ?? 'none', power: Math.max(0, Math.min(3, power)) };
       }

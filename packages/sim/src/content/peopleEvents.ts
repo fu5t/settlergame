@@ -119,3 +119,68 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
     ],
   },
 };
+
+/** Events by the faith of the land the village stands on (set from the world map). */
+export const FAITH_EVENTS: Record<string, EventDef> = {
+  dawn_procession: {
+    title: 'The dawn procession',
+    text: 'The priests of the Radiant Choir want to lead the whole village out at sunrise on the first days of spring, singing, with fresh bread for the poor.',
+    weight: 3,
+    trigger: { faiths: ['radiance'], seasons: [0], minDay: 20 },
+    options: [
+      { label: 'Give the bread (15)', result: 'A fine procession. People walk back to work humming.', cost: { bread: 15 }, effects: { unrest: -6 } },
+      { label: 'Sing, but keep the bread', result: 'The singing is thinner without breakfast.', effects: { unrest: -1 }, safe: true },
+    ],
+  },
+  ancestor_day: {
+    title: 'The day of the ancestors',
+    text: 'In the Ancestor Halls the dead are fed once a year: a feast where the old stories are told again and written down.',
+    weight: 3,
+    trigger: { faiths: ['ancestors'], seasons: [2, 3], minDay: 20 },
+    options: [
+      { label: 'Hold the feast (20 grain)', result: 'The old stories are told and written down. The village feels its roots.', cost: { grain: 20 }, effects: { unrest: -5, resources: { lore: 8 } } },
+      { label: 'A quiet remembrance', result: 'Candles in the windows, nothing more.', effects: {}, safe: true },
+    ],
+  },
+  grove_asks: {
+    title: 'The grove asks for a tree',
+    text: 'The keepers of the Green Covenant say the forest spirits are uneasy: for every hundred trees cut, one must be planted and tended.',
+    weight: 3,
+    trigger: { faiths: ['verdance'], minDay: 15, buildings: ['woodcutter'] },
+    options: [
+      { label: 'Plant and tend a sapling (10 wood)', result: 'A sapling is planted with songs. The forest seems to breathe easier.', cost: { wood: 10 }, effects: { resources: { mana: 15 }, unrest: -3 } },
+      { label: 'Cut harder instead', result: 'The woodcutters bring in a pile of timber. The keepers are furious.', effects: { resources: { wood: 30 }, unrest: 5 } },
+      { label: 'Promise to think about it', result: 'The keepers wait.', effects: {}, safe: true },
+    ],
+  },
+  storm_drums: {
+    title: 'The storm drums',
+    text: 'The shamans of the Spirit Drums want to drum through the night to warn the beasts of the hills away from the village.',
+    weight: 3,
+    trigger: { faiths: ['spirits'], minDay: 15 },
+    options: [
+      { label: 'Let them drum all night', result: 'Nobody slept, but the dens have gone quiet.', effects: { threat: -2, unrest: -3 } },
+      { label: 'Not tonight', result: 'The shamans grumble and pack their drums.', effects: { unrest: 1 }, safe: true },
+    ],
+  },
+  lantern_lecture: {
+    title: 'A lantern lecture',
+    text: 'A travelling lecturer of the Lantern Society offers to teach for a week: measuring, mapping, and why things fall down.',
+    weight: 3,
+    trigger: { faiths: ['reason'], minDay: 15 },
+    options: [
+      { label: 'Pay for the week (20 coin)', result: 'A week of lectures, and the scholars took notes.', cost: { coin: 20 }, effects: { resources: { lore: 20 } } },
+      { label: 'No, thank you', result: 'The lecturer moves on to the next town.', effects: {}, safe: true },
+    ],
+  },
+  graveyard_whispers: {
+    title: 'Whispers in the graveyard',
+    text: 'Hooded followers of the Hollow Crown meet at night in the old graveyard. They offer the shrine a share of what they gather there, if they are left alone.',
+    weight: 3,
+    trigger: { faiths: ['hollow'], minDay: 15 },
+    options: [
+      { label: 'Leave them be', result: 'The shrine hums with dark power. People cross the street to avoid the graveyard.', effects: { resources: { mana: 25 }, unrest: 5 } },
+      { label: 'Drive them out', result: 'The hooded ones are gone, for now.', effects: { unrest: -2 }, safe: true },
+    ],
+  },
+};

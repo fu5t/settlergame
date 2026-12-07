@@ -313,6 +313,10 @@ describe('events per people', () => {
     realm.founders = 'orcs';
     expect(canTrigger(world, realm, 'drum_challenge')).toBe(true);
     expect(canTrigger(world, realm, 'long_council')).toBe(false);
+    expect(canTrigger(world, realm, 'lantern_lecture')).toBe(false);
+    realm.faith = 'reason';
+    expect(canTrigger(world, realm, 'lantern_lecture')).toBe(true);
+    expect(canTrigger(world, realm, 'graveyard_whispers')).toBe(false);
     for (const [id, def] of Object.entries(world.config.events.list)) {
       const safe = def.options.filter((o) => o.safe);
       expect(safe.length, id).toBe(1);
