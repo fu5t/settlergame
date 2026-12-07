@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import { hamletPeople, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -95,7 +95,7 @@ export class GameHost {
         c.band.casualties = 0;
       }
       const people = villagersOf(this.world, realm.id);
-      c.village.pop = people.length;
+      c.village.pop = people.length + hamletPeople(realm);
       c.village.men = people.filter((v) => v.role === 'guard' && v.hp >= 0.3).length;
       c.village.wealth = Math.max(0, realm.stock.coin ?? 0);
       // The village's magic comes from the land it stands on.

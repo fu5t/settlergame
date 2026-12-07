@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addBuilding, applyCommand, hutOf, restoreWorld, serializeWorld, spawnVillager, villagersOf, growthMultiplier } from '../src/index';
 import { isUnlocked } from '../src/unlocks';
 import { growthEndOfDay } from '../src/growth';
-import { calm, newWorld } from './helpers';
+import { calm, giveBuilding, newWorld } from './helpers';
 
 function grown(pop = 26) {
   const world = newWorld(7, 1, calm);
@@ -142,5 +142,62 @@ describe('war band (lairs cleared by hand)', () => {
     for (let d = 0; d < 200 && me.band && !me.band.returning; d++) grandTick(w);
     expect(lair.lair).not.toBeNull();
     expect(!me.band || me.band.men < 5).toBe(true);
+  });
+});
+
+import { hamletDefence, orderSquad, runTicks } from '../src/index';
+import { hamletsEndOfDay } from '../src/hamlets';
+
+describe('neighbour villages', () => {
+  const hc = (world: ReturnType<typeof newWorld>, realm: { id: number; owner: string }, hamletId: number, action: 'gift' | 'pact' | 'invite') =>
+    applyCommand(world, { type: 'Hamlet', actor: realm.owner, realmId: realm.id, hamletId, action });
+
+  it('every village starts with a few independent neighbours on land', () => {
+    const { world, realm } = grown(20);
+    expect(realm.hamlets.length).toBeGreaterThanOrEqual(2);
+    for (const h of realm.hamlets) {
+      expect(h.status).toBe('free');
+      expect(world.terrain[h.y * world.width + h.x]).toBe(0);
+    }
+  });
+
+  it('gifts win them over, then a pact pays and an invitation brings them in', () => {
+    const { world, realm } = grown(40);
+    const h = realm.hamlets[0]!;
+    expect(hc(world, realm, h.id, 'pact').ok).toBe(false);
+    expect(hc(world, realm, h.id, 'gift').ok).toBe(true);
+    expect(hc(world, realm, h.id, 'gift').ok).toBe(false); // too soon
+    h.opinion = 30;
+    expect(hc(world, realm, h.id, 'pact').ok).toBe(true);
+    const coin = realm.stock.coin!;
+    hamletsEndOfDay(world, realm);
+    expect(realm.stock.coin!).toBeGreaterThan(coin);
+    h.opinion = 80;
+    expect(hc(world, realm, h.id, 'invite').ok).toBe(false); // needs a Village hall
+    applyCommand(world, { type: 'Growth', actor: realm.owner, realmId: realm.id, action: 'hall' });
+    expect(hc(world, realm, h.id, 'invite').ok).toBe(true);
+    expect(h.status).toBe('yours');
+    const grain = realm.stock.grain!;
+    hamletsEndOfDay(world, realm);
+    expect(realm.stock.grain!).toBeGreaterThan(grain);
+  });
+
+  it('soldiers ordered to attack a village take it by force (and the others resent it)', () => {
+    const { world, realm, hut } = grown(30);
+    void hut;
+    giveBuilding(world, realm, 'watchtower');
+    const people = villagersOf(world, realm.id);
+    const r = applyCommand(world, { type: 'SetWorkforce', actor: realm.owner, realmId: realm.id, jobs: { food: 18, build: 2, guard: 10 } });
+    expect(r.ok).toBe(true);
+    runTicks(world, 60);
+    expect(realm.squads.length).toBeGreaterThan(0);
+    const h = realm.hamlets[0]!;
+    h.men = 1;
+    expect(hamletDefence(world, h)).toBeLessThan(5);
+    for (const sq of realm.squads) expect(orderSquad(world, realm, sq.id, { kind: 'attack', hamletId: h.id }, 'test')).toBeNull();
+    for (let d = 0; d < 10 && h.status !== 'yours'; d++) runTicks(world, world.config.time.ticksPerDay);
+    expect(h.status).toBe('yours');
+    expect(realm.hamlets[1]!.opinion).toBeLessThan(0);
+    void people;
   });
 });

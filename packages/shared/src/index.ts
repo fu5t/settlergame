@@ -168,6 +168,8 @@ export interface Realm extends RealmExtensions {
   spells: Record<string, number>;
   /** The magic of the land the village stands on (from the world map): strongest school and how strong (0-3). */
   magic: { school: string; power: number };
+  /** Small villages around yours (in your part of the land): befriend, trade with, or take them over. */
+  hamlets: Hamlet[];
   /** Units of goods produced so far (all kinds), for stats. */
   produced: number;
   /** Game days in a row the realm ended with no food. */
@@ -217,6 +219,8 @@ export interface SquadOrder {
   kind: SquadOrderKind;
   x: number;
   y: number;
+  /** Neighbour village being taken by force. */
+  hamletId?: number;
   /** Den being attacked. */
   denId?: number;
   /** Name of the player who gave it. */
@@ -293,6 +297,23 @@ export interface PendingEvent {
 }
 
 /** A monster lair near a realm. */
+/** A small neighbouring village on the map. */
+export interface Hamlet {
+  id: number;
+  name: string;
+  x: number;
+  y: number;
+  pop: number;
+  /** Men who would defend it. */
+  men: number;
+  /** What its people think of you, -100..100. */
+  opinion: number;
+  /** free: on its own; pact: trades with you; yours: part of your village's lands. */
+  status: 'free' | 'pact' | 'yours';
+  /** Day of the last gift (one a week helps). */
+  lastGift: number;
+}
+
 export interface Den {
   id: number;
   /** Kind id in the config (wolves, trolls, drowners). */
@@ -393,7 +414,7 @@ export interface SquadOrderCommand {
   actor: string;
   realmId: number;
   squadId: number;
-  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number };
+  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number };
 }
 
 export interface TradeCommand {
@@ -421,6 +442,15 @@ export interface ChooseEventCommand {
   option: number;
 }
 
+/** Peaceful dealings with a neighbour village (taking one by force is a squad attack order). */
+export interface HamletCommand {
+  type: 'Hamlet';
+  actor: string;
+  realmId: number;
+  hamletId: number;
+  action: 'gift' | 'pact' | 'invite';
+}
+
 export interface GrowthCommand {
   type: 'Growth';
   actor: string;
@@ -439,7 +469,7 @@ export interface ClearDenCommand {
   denId: number;
 }
 
-export type Command = GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
+export type Command = HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -454,7 +484,8 @@ export type ClientCommand =
   | Omit<SetPolicyCommand, 'actor'>
   | Omit<ChooseEventCommand, 'actor'>
   | Omit<ClearDenCommand, 'actor'>
-  | Omit<GrowthCommand, 'actor'>;
+  | Omit<GrowthCommand, 'actor'>
+  | Omit<HamletCommand, 'actor'>;
 
 export type ClientMessage =
   | { t: 'join'; name: string; token?: string; people?: string; sub?: string }

@@ -1,4 +1,5 @@
 // One fixed step of the simulation.
+import { hamletsEndOfDay } from './hamlets';
 import { averageOf, birthPeople, peopleDef, peoplesEndOfDay } from './peoples';
 import { assignJobs } from './assign';
 import { calendarStartOfDay, dailyFoodNeed, eat, economyEndOfDay, storedNourishment } from './economy';
@@ -74,6 +75,7 @@ function endOfDay(world: World): void {
     squadsEndOfDay(world, realm);
     unrestEndOfDay(world, realm, cold);
     growthEndOfDay(world, realm);
+    hamletsEndOfDay(world, realm);
     eventsEndOfDay(world, realm);
     peoplesEndOfDay(world, realm);
     // Births: while food is plentiful and there is free housing.

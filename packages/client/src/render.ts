@@ -1,5 +1,5 @@
 // Drawing the world on a canvas with placeholder pixel art.
-import { Terrain, type Building, type Den, type Fight, type Monster, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
+import { Terrain, type Building, type Den, type Hamlet, type Fight, type Monster, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
 
 export const TILE = 16;
 /** Realm colours. No red: red is kept for danger only (monsters, dens, raids). */
@@ -248,6 +248,7 @@ export interface DrawOptions {
   myRealmId: number;
   selectedSquad: number | null;
   selectedDen: number | null;
+  selectedHamlet: number | null;
   selectedBuilding: number | null;
   /** A "look here" marker after Locate, until this time (performance.now()). */
   flash: { x: number; y: number; until: number } | null;
@@ -334,6 +335,10 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     if (!d.discoveredBy.includes(myRealmId)) continue;
     drawDen(ctx, d, day < d.quietUntil, d.id === o.selectedDen);
   }
+
+  // Neighbour villages around yours: a few small houses with a flag (grey free, gold trading, your colour once yours).
+  const mine = snap.realms.find((r) => r.id === myRealmId);
+  for (const h of mine?.hamlets ?? []) drawHamlet(ctx, h, h.status === 'yours' ? o.colorOf(myRealmId) : h.status === 'pact' ? '#e8c252' : '#9a9a9a', h.id === o.selectedHamlet);
 
   // Raids, fires and storms of the last day: pulsing rings. Raid warnings: a red "!" marker.
   const pulse = (performance.now() / 600) % 1;
@@ -574,6 +579,28 @@ function selectionRing(ctx: CanvasRenderingContext2D, cx: number, cy: number, r:
   ctx.ellipse(cx, cy, r, r * 0.6, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+}
+
+function drawHamlet(ctx: CanvasRenderingContext2D, h: Hamlet, flag: string, selected: boolean) {
+  const ox = h.x * TILE;
+  const oy = h.y * TILE;
+  // Three small cottages: walls and roofs.
+  for (const [dx, dy] of [[-10, 2], [2, -4], [8, 6]] as const) {
+    px(ctx, ox + dx, oy + dy + 4, 9, 6, '#c8b08a');
+    px(ctx, ox + dx - 1, oy + dy + 1, 11, 3, '#8a4a32');
+    px(ctx, ox + dx + 3, oy + dy + 6, 2, 4, '#4a3020');
+  }
+  // Flag pole.
+  px(ctx, ox + 1, oy - 12, 1, 12, '#3a2a1a');
+  px(ctx, ox + 2, oy - 12, 6, 4, flag);
+  if (selected) selectionRing(ctx, ox + 4, oy + 6, 16);
+  ctx.font = '6px ui-monospace, Menlo, Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  const w = ctx.measureText(h.name).width + 4;
+  ctx.fillRect(ox + 4 - w / 2, oy + 17, w, 8);
+  ctx.fillStyle = '#f0e8d0';
+  ctx.fillText(h.name, ox + 4, oy + 23);
 }
 
 function drawDen(ctx: CanvasRenderingContext2D, d: Den, quiet: boolean, selected: boolean) {

@@ -32,3 +32,4 @@ export { acceptance, alliesOf, atWar, atWarWith, baseOpinion, DIPLO_ACTIONS, dip
 export { armiesOf, armyMen, armyPower, controllerOf, retrainCost, retrainOptions, findPath as findArmyPath, forceLimit, nationPower, peaceCost, regimentCount, unitsFor, warGoalFor, warProblem, warsOf, warScore } from './grand/war';
 export { hallName, hallProblem, upgradeCost, upgradeProblem, studyProblem, castProblem, growthMultiplier } from './growth';
 export { bandPath, bandPower, bandProblem } from './grand/band';
+export { hamletDefence, hamletPeople, hamletProblem } from './hamlets';

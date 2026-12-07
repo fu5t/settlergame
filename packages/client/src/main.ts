@@ -1,6 +1,6 @@
 // The browser client: draws the world, shows the HUD, and sends the player's commands.
 // The server is the boss: everything here is display plus requests.
-import type { BuildingType, ClientCommand, Den, Headcounts, LogEntry, Realm, ServerMessage, Snapshot, Squad, Welcome } from '@game/shared';
+import type { BuildingType, ClientCommand, Den, Hamlet, Headcounts, LogEntry, Realm, ServerMessage, Snapshot, Squad, Welcome } from '@game/shared';
 import {
   buyPrice,
   costText,
@@ -37,6 +37,8 @@ import {
   upgradeProblem,
   studyProblem,
   castProblem,
+  hamletDefence,
+  hamletProblem,
 } from '@game/sim';
 import { connectLocal, connectWebSocket, resetLocal, type Connection } from './connection';
 import { along, drawWorld, setPeopleLooks, paintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
@@ -75,7 +77,7 @@ const cam: Camera = { x: 0, y: 0, zoom: 2 };
 /** Building type being placed (Build tab), or null. */
 let placing: BuildingType | null = null;
 /** What is selected on the map. */
-let sel: { kind: 'building' | 'squad' | 'den'; id: number } | null = null;
+let sel: { kind: 'building' | 'squad' | 'den' | 'hamlet'; id: number } | null = null;
 /** A squad order waiting for a click on the map. */
 let orderMode: 'move' | 'guard' | 'scout' | null = null;
 let hover: { x: number; y: number } | null = null;
@@ -1098,6 +1100,10 @@ function renderSelection(world: World, realm: Realm) {
     const d = snap!.dens.find((x) => x.id === sel!.id);
     if (d) html = `<b>${escapeHtml(denLabel(world, d))}</b> threat ${threatLevel(world, d)}. <span class="muted">Details in the Soldiers tab. Select a squad, then right-click the den to attack.</span>`;
   }
+  else if (sel?.kind === 'hamlet') {
+    const h = realm.hamlets.find((x) => x.id === sel!.id);
+    if (h) html = `<b>${escapeHtml(h.name)}</b> ${hamletLine(world, realm, h)} ${hamletButtons(world, realm, h)}`;
+  }
   if (!html) html = '<span class="muted">Click a building, squad or den on the map to see what it is doing. Drag to move the map, scroll to zoom, H for home.</span>';
   if (html !== selKey) {
     selKey = html;
@@ -1107,6 +1113,52 @@ function renderSelection(world: World, realm: Realm) {
   if (orderMode) $('ordermode').textContent = `Click where the squad should ${orderMode === 'move' ? 'go' : orderMode === 'guard' ? 'stand guard' : 'scout'}. Esc cancels.`;
 }
 
+
+// ---- Neighbour villages (hamlets) ----
+const HAMLET_STATUS = { free: 'independent', pact: '<span class="good">trading with you</span>', yours: '<span class="good">yours</span>' } as const;
+function hamletLine(world: World, realm: Realm, h: Hamlet): string {
+  const c = config!.hamlets;
+  const op = Math.round(h.opinion);
+  const mood = op >= c.inviteOpinion ? 'they admire you' : op >= c.pactOpinion ? 'friendly' : op >= 0 ? 'wary' : '<span class="bad">they resent you</span>';
+  const income = h.status === 'yours' ? ` · sends ${(h.pop * c.yoursFoodPerPop).toFixed(1)} grain and ${(h.pop * c.yoursCoinPerPop).toFixed(1)} coin a day` : h.status === 'pact' ? ` · trade brings ${(h.pop * c.pactCoinPerPop).toFixed(1)} coin a day` : '';
+  return `<span class="muted">${h.pop} people, ${HAMLET_STATUS[h.status]}, opinion ${op} (${mood})${h.status === 'yours' ? '' : `, ${h.men} defenders (strength ${hamletDefence(world, h)})`}${income}</span>`;
+}
+function hamletButtons(world: World, realm: Realm, h: Hamlet): string {
+  if (h.status === 'yours') return '';
+  const c = config!.hamlets;
+  const b = (action: 'gift' | 'pact' | 'invite', label: string, help: string) => {
+    if (action === 'pact' && h.status === 'pact') return '';
+    const p = hamletProblem(world, realm, h, action);
+    return `<button data-hamlet="${h.id}" data-haction="${action}" title="${escapeHtml(p ?? help)}"${p ? ' data-short="1" class="dim"' : ''}>${label}</button>`;
+  };
+  const squad = sel?.kind === 'squad' ? realm.squads.find((s) => s.id === sel!.id) : undefined;
+  return `${b('gift', `Send a gift (${c.gift.coin} coin, ${c.gift.grain} grain)`, `Opinion +${c.gift.opinion}.`)} ${b('pact', 'Offer a trade pact', 'Both villages earn coin every day.')} ${b('invite', 'Ask them to join you', 'They become part of your lands: food and coin every day, and their people count toward your standing.')} ${squad ? `<button data-hamlet="${h.id}" data-haction="attack" title="March ${escapeHtml(squad.name)} there and take the village by force.">Take by force with ${escapeHtml(squad.name)}</button>` : '<span class="muted small">Or take it by force: select a squad, then right-click the village.</span>'}`;
+}
+function hamletClick(e: Event): boolean {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-hamlet]');
+  if (!b || !welcome) return false;
+  const realm = myRealm();
+  const hamletId = Number(b.dataset.hamlet);
+  if (b.dataset.locate) {
+    const h = realm?.hamlets.find((x) => x.id === hamletId);
+    if (h) {
+      locate(h.x, h.y);
+      sel = { kind: 'hamlet', id: h.id };
+    }
+    return true;
+  }
+  if (b.dataset.short) {
+    toast(b.title);
+    return true;
+  }
+  const action = b.dataset.haction as 'gift' | 'pact' | 'invite' | 'attack';
+  if (action === 'attack') {
+    if (sel?.kind === 'squad') send({ type: 'SquadOrder', realmId: welcome.realmId, squadId: sel.id, order: { kind: 'attack', hamletId } });
+  } else send({ type: 'Hamlet', realmId: welcome.realmId, hamletId, action });
+  selKey = '';
+  townKey = '';
+  return true;
+}
 
 // ---- Town tab: hall, research, magic ----
 let townKey = '';
@@ -1118,7 +1170,7 @@ const resText = (cost: Record<string, number>) =>
 function renderTown(world: World, realm: Realm) {
   const g = config!.growth;
   const day = Math.floor(snap!.tick / config!.time.ticksPerDay);
-  const key = `${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}`;
+  const key = `${sel?.kind}${sel?.id}|${JSON.stringify(realm.hamlets)}|${realm.stock.coin! >= config!.hamlets.gift.coin}|${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}`;
   if (key === townKey) return;
   townKey = key;
   const built = (t: string) => snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === t);
@@ -1170,8 +1222,13 @@ function renderTown(world: World, realm: Realm) {
     })
     .join('');
   $('magic').innerHTML = mg;
+  // Neighbour villages.
+  $('hamlets').innerHTML =
+    `<div class="muted small" style="margin-bottom:4px">Small villages around yours. Win them over with gifts and trade, invite them to join once you are bigger, or take them by force with your soldiers. Villages that are yours send food and coin every day and count toward your standing in the realm (world map, M).</div>` +
+    (realm.hamlets ?? []).map((h) => `<div class="den"><div class="top"><b>${escapeHtml(h.name)}</b> <button data-hamlet="${h.id}" data-locate="1">Locate</button></div><div class="rows">${hamletLine(world, realm, h)}</div><div>${hamletButtons(world, realm, h)}</div></div>`).join('');
 }
 $('pane-town').addEventListener('click', (e) => {
+  if (hamletClick(e)) return;
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
   if (!b || !welcome) return;
   if (b.dataset.short) return toast(b.title);
@@ -1183,6 +1240,7 @@ $('pane-town').addEventListener('click', (e) => {
 });
 
 $('selbar').addEventListener('click', (e) => {
+  if (hamletClick(e)) return;
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-upgrade]');
   if (!b || !welcome) return;
   if (b.dataset.short) return toast(b.title);
@@ -1271,7 +1329,7 @@ function squadNow(sq: Squad): { x: number; y: number } {
 }
 
 /** What is under the mouse: one of your squads, a den you know, or a building. */
-function thingAt(t: { x: number; y: number }): { kind: 'building' | 'squad' | 'den'; id: number } | null {
+function thingAt(t: { x: number; y: number }): { kind: 'building' | 'squad' | 'den' | 'hamlet'; id: number } | null {
   const realm = myRealm();
   if (!snap || !realm) return null;
   const sq = realm.squads.find((s) => {
@@ -1281,8 +1339,14 @@ function thingAt(t: { x: number; y: number }): { kind: 'building' | 'squad' | 'd
   if (sq) return { kind: 'squad', id: sq.id };
   const den = denAt(t);
   if (den) return { kind: 'den', id: den.id };
+  const h = hamletAt(t);
+  if (h) return { kind: 'hamlet', id: h.id };
   const b = snap.buildings.find((x) => x.x === t.x && x.y === t.y);
   return b ? { kind: 'building', id: b.id } : null;
+}
+
+function hamletAt(t: { x: number; y: number }): Hamlet | undefined {
+  return myRealm()?.hamlets?.find((h) => Math.abs(h.x - t.x) <= 1 && t.y - h.y >= -1 && t.y - h.y <= 1);
 }
 
 function denAt(t: { x: number; y: number }): Den | undefined {
@@ -1391,7 +1455,8 @@ canvas.addEventListener('contextmenu', (e) => {
   if (sel?.kind === 'squad' && welcome) {
     const t = tileAt(e.clientX, e.clientY);
     const den = denAt(t);
-    send({ type: 'SquadOrder', realmId: welcome.realmId, squadId: sel.id, order: den ? { kind: 'attack', denId: den.id } : { kind: 'move', x: t.x, y: t.y } });
+    const h = hamletAt(t);
+    send({ type: 'SquadOrder', realmId: welcome.realmId, squadId: sel.id, order: den ? { kind: 'attack', denId: den.id } : h && h.status !== 'yours' ? { kind: 'attack', hamletId: h.id } : { kind: 'move', x: t.x, y: t.y } });
     securityKey = '';
   }
 });
@@ -1489,6 +1554,7 @@ function frame(now: number) {
       myRealmId: welcome.realmId,
       selectedSquad: sel?.kind === 'squad' ? sel.id : null,
       selectedDen: sel?.kind === 'den' ? sel.id : null,
+      selectedHamlet: sel?.kind === 'hamlet' ? sel.id : null,
       selectedBuilding: sel?.kind === 'building' ? sel.id : null,
       flash,
     });

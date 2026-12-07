@@ -1,4 +1,5 @@
 // Player commands: validate, then apply. The sim never trusts the caller.
+import { hamletAction } from './hamlets';
 import { Terrain, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
 import { log } from './log';
 import { distance, hasTerrainNear, inBounds, isShore, terrainAt, tilesWithin } from './map';
@@ -64,6 +65,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
       } else if (command.action === 'upgrade') error = upgradeBuilding(world, realm, world.buildings.find((b) => b.id === command.buildingId));
       else if (command.action === 'study') error = setStudy(world, realm, command.id ?? '');
       else if (command.action === 'cast') error = cast(world, realm, command.id ?? '');
+      return error ? fail(error) : { ok: true };
+    }
+    case 'Hamlet': {
+      const error = hamletAction(world, realm, command.hamletId, command.action);
       return error ? fail(error) : { ok: true };
     }
     case 'ClearDen': {

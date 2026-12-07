@@ -377,6 +377,34 @@ export interface GameConfig {
     threatLevels: { name: string; below: number }[];
   };
   growth: GrowthConfig;
+  /** Neighbour villages around each player's village. */
+  hamlets: {
+    count: number;
+    minDistance: number;
+    maxDistance: number;
+    pop: [number, number];
+    /** Share of a hamlet's people who would fight for it. */
+    menShare: number;
+    names: string[];
+    gift: { coin: number; grain: number; opinion: number; everyDays: number };
+    /** Opinion needed for a trade pact, and coin a day per hamlet person while it lasts (both sides gain). */
+    pactOpinion: number;
+    pactCoinPerPop: number;
+    /** Joining you peacefully: opinion, hall level, and how much bigger your village must be. */
+    inviteOpinion: number;
+    inviteHall: number;
+    invitePopRatio: number;
+    /** A hamlet that is yours sends food and coin every day, per person. */
+    yoursFoodPerPop: number;
+    yoursCoinPerPop: number;
+    /** Daily: opinion drifts toward 0 by this much; hamlets grow by this many people. */
+    drift: number;
+    growPerDay: number;
+    /** Taking one by force: its defenders' strength per man (squad power units), unrest at home, and what the other hamlets think of it. */
+    defencePerMan: number;
+    conquestUnrest: number;
+    conquestOpinion: number;
+  };
   squads: {
     size: number;
     ticksPerTile: number;
@@ -947,6 +975,27 @@ export const DEFAULT_CONFIG: GameConfig = {
       smite: { name: 'Curse the den', desc: 'Halve the threat of the nearest monster den you know of.', mana: 50, days: 0, smite: 0.5 },
       haste: { name: 'Quickening', desc: 'Builders and crafters +30% for 10 days.', mana: 35, days: 10, jobOutput: { build: 0.3, milling: 0.3, baking: 0.3, sawing: 0.3, smelting: 0.3, smithing: 0.3 } },
     },
+  },
+  hamlets: {
+    count: 3,
+    minDistance: 14,
+    maxDistance: 26,
+    pop: [8, 18],
+    menShare: 0.3,
+    names: ['Oakmere', 'Brackenford', 'Thornby', 'Willowdene', 'Ashcombe', 'Fernhollow', 'Millbrook', 'Stonecross', 'Hazelwick', 'Redmoor', 'Elmstead', 'Barrowby', 'Coldwater', 'Heathfield', 'Larkspur', 'Pebblewick', 'Rookhurst', 'Sedgeley', 'Wrenhall', 'Yarrowby'],
+    gift: { coin: 15, grain: 10, opinion: 12, everyDays: 4 },
+    pactOpinion: 25,
+    pactCoinPerPop: 0.06,
+    inviteOpinion: 60,
+    inviteHall: 2,
+    invitePopRatio: 1.5,
+    yoursFoodPerPop: 0.15,
+    yoursCoinPerPop: 0.1,
+    drift: 0.4,
+    growPerDay: 0.03,
+    defencePerMan: 2,
+    conquestUnrest: 6,
+    conquestOpinion: 30,
   },
   squads: {
     size: 5,

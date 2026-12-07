@@ -1,4 +1,5 @@
 // Creating worlds and realms, lookups, and save/restore.
+import { createHamlets } from './hamlets';
 import type { Building, BuildingType, Realm, Tile, Villager, WorldState } from '@game/shared';
 import { defaultConfig, resourceIds, type GameConfig } from './config';
 import { initialMarket } from './market';
@@ -125,6 +126,7 @@ export function addRealm(world: World, player: NewRealm): Realm {
     research: { done: [], current: null, progress: 0 },
     spells: {},
     magic: { school: '', power: 1 },
+    hamlets: [],
   };
   const race = config.peoples.kinds[realm.founders]!;
   realm.foundersSub = player.sub && race.subraces[player.sub] ? player.sub : Object.keys(race.subraces)[0]!;
@@ -133,6 +135,7 @@ export function addRealm(world: World, player: NewRealm): Realm {
   reconcile(world, realm);
   realm.unlocked = unlockedAll(world, realm);
   createDens(world, realm);
+  createHamlets(world, realm);
   return realm;
 }
 
@@ -386,6 +389,7 @@ export function migrateWorld(world: World): World {
   // The world keeps its own copy of the rules: anything added to the game since is filled in from today's defaults.
   fillMissing(world.config as unknown as Record<string, unknown>, defaultConfig() as unknown as Record<string, unknown>);
   for (const r of world.realms) r.stock = fullStock(world.config, r.stock);
+  for (const r of world.realms) if (!r.hamlets) createHamlets(world, r);
   if (world.version !== SAVE_VERSION) {
     throw new Error(`Save version ${world.version} is not supported (expected ${SAVE_VERSION}).`);
   }
