@@ -252,7 +252,7 @@ function showMenu(): void {
   // "localhost" only works on this computer: use its home-network address instead.
   if (link && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && lanAddress) link = link.replace(location.hostname, lanAddress);
   m.innerHTML = `<div class="box"><b>${escapeHtml(gameInfo?.name ?? (standalone ? 'Single-player' : 'Main world'))}</b>${
-    link && !gameInfo?.solo ? `<div>Invite friends: send them this link.</div><input id="invite-link" readonly value="${escapeHtml(link)}" /><button id="copy-link">Copy invite link</button>` : gameInfo?.solo ? '<div class="muted small">A single-player game: it pauses while you are away.</div>' : ''
+    link && !gameInfo?.solo ? `<div>Invite friends: send them this link.</div><input id="invite-link" readonly value="${escapeHtml(link)}" /><button id="copy-link">Copy invite link</button><div class="muted small" style="margin-top:6px">This works for friends on your home network. For friends elsewhere, run PLAY-ONLINE.bat on the host PC and swap the start of the link for the trycloudflare.com address it shows (see How to play, Playing with friends).</div>` : gameInfo?.solo ? '<div class="muted small">A single-player game: it pauses while you are away.</div>' : ''
   }<div class="btns"><button id="to-hub">Back to the launcher</button><button id="close-menu" class="on">Back to the game</button></div></div>`;
   m.classList.remove('hidden');
   m.onclick = (e) => {
@@ -297,6 +297,14 @@ chatInput.addEventListener('keydown', (e) => {
 // ---- Goals box (top left of the map) ----
 let goalsKey = '';
 let goalsOpen = store?.getItem('untitled-goals-open') !== '0';
+/** The tab that the first open goal is done from (that tab's button glows until opened). */
+let goalTab: Tab | null = null;
+function tabForGoal(kind: string): Tab | null {
+  if (kind === 'build' || kind === 'food') return 'build';
+  if (kind === 'soldiers' || kind === 'den') return 'security';
+  if (['hall', 'study', 'pact', 'gift', 'spell', 'hamlets'].includes(kind)) return 'town';
+  return null;
+}
 function renderGoals(world: World, realm: Realm): void {
   const list = nextGoals(world, realm, 3);
   const doneCount = realm.goals?.length ?? 0;
@@ -304,6 +312,7 @@ function renderGoals(world: World, realm: Realm): void {
     const [now, need] = goalProgress(world, realm, g);
     return { g, now: Math.min(now, need), need };
   });
+  goalTab = list[0] ? tabForGoal(list[0].check.kind) : null;
   const key = `${goalsOpen}|${doneCount}|${rows.map((r) => `${r.g.id}${r.now}`).join()}`;
   if (key === goalsKey) return;
   goalsKey = key;
@@ -320,11 +329,14 @@ function renderGoals(world: World, realm: Realm): void {
         const reward = Object.entries(g.reward)
           .map(([r, n]) => `${n} ${config!.resources[r]?.name.toLowerCase() ?? r}`)
           .join(', ');
-        return `<div class="goal"><b>${escapeHtml(g.text)}</b>${need > 1 ? ` <span class="muted">${now}/${need}</span>` : ''}<div class="ghint">${escapeHtml(g.hint)} Reward: ${escapeHtml(reward)}.</div>${need > 1 ? `<div class="bar"><div style="width:${Math.round((now / need) * 100)}%"></div></div>` : ''}</div>`;
+        const gt = tabForGoal(g.check.kind);
+        return `<div class="goal"${gt ? ` data-goto="${gt}" title="Click to open the ${TAB_INFO[gt].label} tab"` : ''}><b>${escapeHtml(g.text)}</b>${need > 1 ? ` <span class="muted">${now}/${need}</span>` : ''}<div class="ghint">${escapeHtml(g.hint)} Reward: ${escapeHtml(reward)}.</div>${need > 1 ? `<div class="bar"><div style="width:${Math.round((now / need) * 100)}%"></div></div>` : ''}</div>`;
       })
       .join('');
 }
 $('goals').addEventListener('click', (e) => {
+  const go = (e.target as HTMLElement).closest<HTMLElement>('[data-goto]');
+  if (go) return openTab(go.dataset.goto as Tab);
   if (!(e.target as HTMLElement).closest('.gh')) return;
   goalsOpen = !goalsOpen;
   store?.setItem('untitled-goals-open', goalsOpen ? '1' : '0');
@@ -582,6 +594,7 @@ function renderTabs(realm: Realm) {
     const badge = document.getElementById(`badge-${t}`);
     if (!b || !badge) continue;
     let on = lit.has(t) && t !== tab;
+    b.classList.toggle('goalhint', goalTab === t && t !== tab);
     let text = '';
     let danger = false;
     if (t === 'events' && events > 0) {
