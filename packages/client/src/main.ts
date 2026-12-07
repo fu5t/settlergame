@@ -429,7 +429,7 @@ function renderMarket(world: World, realm: Realm) {
   if (!marketBuilt) {
     marketBuilt = true;
     el.innerHTML = ids
-      .map((r) => `<div class="mrow" id="m-${r}"><span>${config!.resources[r]!.name} <span class="muted" id="m-t-${r}"></span></span><span class="small" id="m-p-${r}"></span><button data-r="${r}" data-a="-10" title="Sell 10">Sell</button><button data-r="${r}" data-a="10" title="Buy 10">Buy</button></div>`)
+      .map((r) => `<div class="mrow" id="m-${r}"><span><span class="sw" style="background:${RESOURCE_COLORS[r] ?? '#888'}"></span>${config!.resources[r]!.name} <span class="muted" id="m-t-${r}"></span></span><span class="small" id="m-p-${r}"></span><button data-r="${r}" data-a="-10" title="Sell 10">Sell</button><button data-r="${r}" data-a="10" title="Buy 10">Buy</button></div>`)
       .join('');
     el.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-r]');
@@ -1148,7 +1148,7 @@ function renderPlayers() {
     .map((p) => {
       const r = snap!.realms.find((x) => x.id === p.realmId);
       const pop = snap!.villagers.filter((v) => v.realmId === p.realmId).length;
-      const give = p.realmId !== welcome?.realmId ? `<div class="give"><select data-give-res="${p.realmId}">${GIFT_GOODS.map((g) => `<option value="${g}">${config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${p.realmId}" data-n="10">Send 10</button> <button data-give="${p.realmId}" data-n="50">Send 50</button></div>` : '';
+      const give = p.realmId !== welcome?.realmId ? `<div class="give"><select data-give-res="${p.realmId}">${GIFT_GOODS.map((g) => `<option value="${g}">${config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${p.realmId}" data-n="10">Send 10</button><button data-give="${p.realmId}" data-n="50">Send 50</button></div>` : '';
       return `<div><span class="dot" style="background:${colorOf(p.realmId)}"></span>${escapeHtml(r?.name ?? p.name)}${p.realmId === welcome?.realmId ? ' (you)' : ''}<span class="muted">${pop} people, ${p.online ? 'online' : 'offline'}</span>${give}</div>`;
     })
     .join('');
