@@ -274,7 +274,7 @@ export function launchRaid(world: World, den: Den): void {
   // Squads on guard near the target go to meet the raid.
   const guards = realm.squads.filter((s) => s.order.kind === 'guard' && distance({ x: s.order.x, y: s.order.y }, target.at) <= cfg.squads.guardRadius);
   for (const s of guards) redirect(world, s, target.at);
-  log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} hours).${guards.length ? ` ${guards.map((s) => s.name).join(' and ')} on guard ${guards.length === 1 ? 'is' : 'are'} moving to meet them.` : ''}`, { x: den.x, y: den.y, denId: den.id });
+  log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} ${eta === 1 ? 'hour' : 'hours'}).${guards.length ? ` ${guards.map((s) => s.name).join(' and ')} on guard ${guards.length === 1 ? 'is' : 'are'} moving to meet them.` : ''}`, { x: den.x, y: den.y, denId: den.id });
   if (path.length === 0) startRaidFight(world, realm, den, raidId, target.at);
 }
 

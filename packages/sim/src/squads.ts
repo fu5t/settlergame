@@ -124,7 +124,8 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
   squad.moveTicks = 0;
   squad.state = path.length ? 'marching' : 'holding';
   world.incidents.push({ kind: 'order', realmId: realm.id, x: target.x, y: target.y, tick: world.tick, text: squad.name });
-  const eta = path.length ? `, about ${hours(world, path.length)} hours away` : '';
+  const h = path.length ? hours(world, path.length) : 0;
+  const eta = path.length ? `, about ${h} ${h === 1 ? 'hour' : 'hours'} away` : '';
   log(world, realm.id, 'squad', `${squad.name} ordered to ${what}${eta}${by ? ` (by ${by})` : ''}.`, denId !== undefined ? { x: target.x, y: target.y, denId } : target);
   if (squad.state === 'holding') arrive(world, realm, squad);
   return null;
