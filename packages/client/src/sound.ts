@@ -37,6 +37,7 @@ export function unlockSound(): void {
   master = ac.createGain();
   master.gain.value = soundOn() ? 0.35 : 0;
   master.connect(ac.destination);
+  startMusic();
 }
 
 function tone(freq: number, at: number, dur: number, type: OscillatorType = 'sine', vol = 0.5, slideTo?: number): void {
@@ -132,4 +133,120 @@ export function cueFor(type: string, message: string): Cue | null {
   if (type === 'season') return 'season';
   if (type === 'trade' && /sold|came back/i.test(message)) return 'coin';
   return null;
+}
+
+// ---- Music: a quiet, endless tune made on the fly (no recordings) ----
+// A soft pad holds a chord for a few bars while a plucked melody wanders over a
+// pentatonic scale. The season picks the key and mood. Off and on from the menu.
+const MUSIC_KEY = 'untitled-music';
+let musicGain: GainNode | null = null;
+let musicTimer: number | null = null;
+let nextNote = 0;
+let step = 0;
+let season = 0;
+let seed = 1;
+
+export function musicOn(): boolean {
+  return store()?.getItem(MUSIC_KEY) !== 'off';
+}
+
+function rnd(): number {
+  // A small, fixed pseudo-random sequence: the tune differs bar to bar but costs nothing.
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+}
+
+// Root notes and scales per season (spring bright, summer warm, autumn wistful, winter still).
+const KEYS: { root: number; scale: number[]; tempo: number }[] = [
+  { root: 293.66, scale: [0, 2, 4, 7, 9, 12, 14], tempo: 0.42 },
+  { root: 261.63, scale: [0, 2, 4, 7, 9, 12, 14], tempo: 0.38 },
+  { root: 220.0, scale: [0, 3, 5, 7, 10, 12, 15], tempo: 0.46 },
+  { root: 196.0, scale: [0, 3, 5, 7, 10, 12, 15], tempo: 0.55 },
+];
+const CHORDS = [
+  [0, 4, 7],
+  [5, 9, 12],
+  [7, 11, 14],
+  [-3, 0, 4],
+];
+
+function hz(root: number, semis: number): number {
+  return root * Math.pow(2, semis / 12);
+}
+
+function pluck(freq: number, at: number, vol: number): void {
+  if (!ac || !musicGain) return;
+  const o = ac.createOscillator();
+  const g = ac.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(freq, at);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 1.4);
+  o.connect(g).connect(musicGain);
+  o.start(at);
+  o.stop(at + 1.5);
+}
+
+function pad(freqs: number[], at: number, dur: number): void {
+  if (!ac || !musicGain) return;
+  for (const f of freqs) {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f / 2, at);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(0.05, at + dur * 0.3);
+    g.gain.linearRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(musicGain);
+    o.start(at);
+    o.stop(at + dur + 0.1);
+  }
+}
+
+function schedule(): void {
+  if (!ac || !musicGain || ac.state !== 'running') return;
+  const key = KEYS[season] ?? KEYS[0]!;
+  while (nextNote < ac.currentTime + 1.2) {
+    const bar = Math.floor(step / 8);
+    if (step % 32 === 0) {
+      const chord = CHORDS[Math.floor(rnd() * CHORDS.length)]!;
+      pad(chord.map((s) => hz(key.root, s)), nextNote, key.tempo * 32);
+    }
+    // Sparse melody: rests are part of the tune; phrases end on the root.
+    const end = step % 8 === 7;
+    if (end ? bar % 2 === 1 : rnd() < 0.45) {
+      const deg = end ? 0 : key.scale[Math.floor(rnd() * key.scale.length)]!;
+      pluck(hz(key.root * 2, deg), nextNote, 0.07 + rnd() * 0.04);
+    }
+    nextNote += key.tempo;
+    step += 1;
+  }
+}
+
+/** Tell the music which season it is (0 spring .. 3 winter). */
+export function setMusicSeason(s: number): void {
+  season = s;
+}
+
+export function setMusic(on: boolean): void {
+  store()?.setItem(MUSIC_KEY, on ? 'on' : 'off');
+  startMusic();
+}
+
+/** Start (or stop) the music to match the setting; call after the first click. */
+export function startMusic(): void {
+  if (!ac || !master) return;
+  if (!musicGain) {
+    musicGain = ac.createGain();
+    musicGain.connect(ac.destination);
+  }
+  musicGain.gain.value = musicOn() ? 0.22 : 0;
+  if (musicOn() && musicTimer === null) {
+    nextNote = ac.currentTime + 0.3;
+    musicTimer = window.setInterval(schedule, 300);
+  } else if (!musicOn() && musicTimer !== null) {
+    window.clearInterval(musicTimer);
+    musicTimer = null;
+  }
 }

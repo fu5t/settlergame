@@ -132,7 +132,8 @@ The village now knows the faith of the land it stands on (from the world map), a
 
 ### New: sound
 - Small sounds, made on the fly by the browser (no sound files, nothing to license): a knock when a site is placed, a chime when it is finished, a bell for an event card, a horn when raiders come, a fanfare for a goal, a soft note for a birth, a low one for a death, a little tune for a new season, and a clink when goods are sold or a caravan returns.
-- Turn it off or on in the **☰ Menu** (Sound). It starts after your first click, as browsers require.
+- **Music**: a quiet, endless tune made on the fly: a soft pad under a plucked melody that wanders over a five-note scale. Each season has its own key and pace (bright spring, warm summer, wistful autumn, slow winter). Never the same twice, nothing recorded.
+- Turn sound and music off or on separately in the **☰ Menu**. They start after your first click, as browsers require.
 
 ### Looks: day and night
 - The village now has days and nights: an orange dusk, a dark-blue night in which homes, workshops and the hall glow warm (with a little flicker), and a short dawn. One full day is a minute at 1x speed.

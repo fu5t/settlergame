@@ -48,7 +48,7 @@ Once a player becomes ruler (by faction, succession or a rebellion), the realm s
 ### R10 Art pack and polish (needs your OK to download a licensed pack)
 - Swap the hand-drawn pixel art for a licensed sprite pack (Tiny Swords or another), with a tile-size setting.
 - Animated villagers (walk cycles, working poses) and battle animations on the world map.
-- Music: a few calm, original looping tracks per season (made procedurally like the sound effects, or licensed).
+- Music: a first procedural tune per season is in (2026-12-07); proper composed or licensed tracks later.
 
 ### R11 Playing online for real
 - A small always-on server (a cheap cloud machine) so friends can join without the host's PC being on. Needs your choice of provider and a few euros a month.
