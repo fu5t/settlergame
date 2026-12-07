@@ -151,6 +151,41 @@ export function holdFestival(world: World, realm: Realm): string | null {
   return null;
 }
 
+// ---- Town works ----
+
+export function workLevel(realm: Realm, id: string): number {
+  return realm.works?.[id] ?? 0;
+}
+
+export function workProblem(world: World, realm: Realm, id: string): string | null {
+  const def = world.config.growth.works[id];
+  if (!def) return 'No such work.';
+  if (realm.hall < def.hall) return `Needs a ${world.config.growth.hall[def.hall - 1]?.name ?? 'bigger hall'}.`;
+  const cost = def.levels[workLevel(realm, id)];
+  if (!cost) return 'Finished: nothing more to add.';
+  const missing = Object.entries(cost).filter(([r, n]) => (realm.stock[r] ?? 0) < n);
+  if (missing.length) return `Needs ${missing.map(([r, n]) => `${n} ${world.config.resources[r]?.name.toLowerCase() ?? r}`).join(', ')}.`;
+  return null;
+}
+
+export function buildWork(world: World, realm: Realm, id: string): string | null {
+  const problem = workProblem(world, realm, id);
+  if (problem) return problem;
+  const def = world.config.growth.works[id]!;
+  const level = workLevel(realm, id);
+  for (const [r, n] of Object.entries(def.levels[level]!)) realm.stock[r] = (realm.stock[r] ?? 0) - n;
+  realm.works = { ...(realm.works ?? {}), [id]: level + 1 };
+  log(world, realm.id, 'unlock', `${def.name} ${level + 1 > 1 ? `(level ${level + 1}) ` : ''}finished. ${def.desc}`);
+  return null;
+}
+
+/** The sum of one effect over all finished works. */
+export function worksEffect(world: World, realm: Realm, key: 'output' | 'defence' | 'unrest' | 'storage' | 'prestige'): number {
+  let total = 0;
+  for (const [id, level] of Object.entries(realm.works ?? {})) total += (world.config.growth.works[id]?.per[key] ?? 0) * level;
+  return total;
+}
+
 // ---- Effects used by the rest of the sim ----
 
 /** Work speed from the building's level, the village's research and spells in effect. */
@@ -165,20 +200,21 @@ export function growthMultiplier(world: World, realm: Realm, job: string, buildi
     mana += fx?.mana ?? 0;
   }
   for (const id of activeSpells(world, realm)) extra += g.spells[id]?.jobOutput?.[job] ?? 0;
+  if (resource !== 'mana' && job !== 'scholar') extra += worksEffect(world, realm, 'output');
   m *= 1 + extra;
   if (resource === 'mana') m *= (g.manaByPower[realm.magic?.power ?? 1] ?? 1) * (1 + mana);
   return m;
 }
 
 export function growthDefence(world: World, realm: Realm): number {
-  return activeSpells(world, realm).reduce((s, id) => s + (world.config.growth.spells[id]?.defence ?? 0), 0);
+  return activeSpells(world, realm).reduce((s, id) => s + (world.config.growth.spells[id]?.defence ?? 0), 0) + worksEffect(world, realm, 'defence');
 }
 
 export function growthStorage(world: World, realm: Realm): number {
   const g = world.config.growth;
   let extra = g.hall[(realm.hall ?? 1) - 1]?.storage ?? 0;
   for (const id of realm.research?.done ?? []) extra += g.research[id]?.effects.storage ?? 0;
-  return extra;
+  return extra + worksEffect(world, realm, 'storage');
 }
 
 export function taxMultiplier(world: World, realm: Realm): number {

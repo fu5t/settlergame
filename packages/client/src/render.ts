@@ -255,6 +255,8 @@ export interface DrawOptions {
   selectedBuilding: number | null;
   /** A "look here" marker after Locate, until this time (performance.now()). */
   flash: { x: number; y: number; until: number } | null;
+  /** Land you can stand on (walls are not drawn over water). */
+  walkable?: (tx: number, ty: number) => boolean;
 }
 
 /** Where something walking along a path is between tiles right now. */
@@ -302,6 +304,61 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     ctx.arc(b.x * TILE + 8, b.y * TILE + 8, 16 * TILE, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+
+  // Town works you can see: paved lanes from the hall to each building, and a ring of walls.
+  for (const r of snap.realms) {
+    const hut = snap.buildings.find((b) => b.realmId === r.id && b.type === 'hut');
+    if (!hut) continue;
+    const roads = r.works?.roads ?? 0;
+    if (roads > 0) {
+      const lane = roads >= 2 ? '#a8a294' : '#b89a6a';
+      const edge = roads >= 2 ? '#7e786c' : '#8a7048';
+      const hx = hut.x * TILE + 6;
+      const hy = hut.y * TILE + 12;
+      for (const b of snap.buildings) {
+        if (b.realmId !== r.id || !b.built || b === hut || Math.hypot(b.x - hut.x, b.y - hut.y) > 14) continue;
+        const bx = b.x * TILE + 6;
+        const by = b.y * TILE + 12;
+        // Across, then down: an L-shaped lane, 4 pixels wide with a darker kerb.
+        ctx.fillStyle = edge;
+        ctx.fillRect(Math.min(hx, bx) - 1, hy - 1, Math.abs(bx - hx) + 6, 6);
+        ctx.fillRect(bx - 1, Math.min(hy, by) - 1, 6, Math.abs(by - hy) + 6);
+        ctx.fillStyle = lane;
+        ctx.fillRect(Math.min(hx, bx), hy, Math.abs(bx - hx) + 4, 4);
+        ctx.fillRect(bx, Math.min(hy, by), 4, Math.abs(by - hy) + 4);
+      }
+    }
+    const walls = r.works?.walls ?? 0;
+    if (walls > 0) {
+      const cx = hut.x * TILE + 8;
+      const cy = hut.y * TILE + 8;
+      // The wall hugs the village: just outside its farthest building.
+      const far = snap.buildings.reduce((m, b) => (b.realmId === r.id && b.built && Math.hypot(b.x - hut.x, b.y - hut.y) <= 14 ? Math.max(m, Math.hypot(b.x - hut.x, b.y - hut.y)) : m), 3);
+      const rad = (far + 1.6) * TILE;
+      const steps = Math.round((2 * Math.PI * rad) / 5);
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const x = Math.round(cx + Math.cos(a) * rad);
+        const y = Math.round(cy + Math.sin(a) * rad);
+        if (o.walkable && !o.walkable(Math.floor(x / TILE), Math.floor(y / TILE))) continue;
+        if (walls === 1) {
+          px(ctx, x - 1, y - 5, 3, 7, '#1c140e');
+          px(ctx, x, y - 4, 2, 5, '#8a6238');
+          px(ctx, x, y - 4, 1, 1, '#c8a070');
+        } else {
+          px(ctx, x - 3, y - 6, 6, 8, '#1c140e');
+          px(ctx, x - 2, y - 5, 5, 6, '#a8a294');
+          px(ctx, x - 2, y - 5, 5, 1, '#c8c2b4');
+          if (walls >= 3 && i % 12 === 0) {
+            px(ctx, x - 4, y - 11, 8, 12, '#1c140e');
+            px(ctx, x - 3, y - 10, 6, 10, '#b4ae9e');
+            px(ctx, x - 3, y - 10, 2, 2, '#7e786c');
+            px(ctx, x + 1, y - 10, 2, 2, '#7e786c');
+          }
+        }
+      }
+    }
   }
 
   const halls = new Map(snap.realms.map((r) => [r.id, r.hall ?? 1]));

@@ -166,6 +166,8 @@ export interface Realm extends RealmExtensions {
   research: { done: string[]; current: string | null; progress: number };
   /** Spells in effect: spell id -> day it ends. */
   spells: Record<string, number>;
+  /** Town works finished: work id -> level (roads, walls, gardens...). */
+  works?: Record<string, number>;
   /** The magic of the land the village stands on (from the world map): strongest school and how strong (0-3). */
   magic: { school: string; power: number };
   /** Small villages around yours (in your part of the land): befriend, trade with, or take them over. */
@@ -470,7 +472,7 @@ export interface GrowthCommand {
   actor: string;
   realmId: number;
   /** Upgrade the town hall, upgrade a building, choose what to study, or cast a spell. */
-  action: 'hall' | 'upgrade' | 'study' | 'cast' | 'festival';
+  action: 'hall' | 'upgrade' | 'study' | 'cast' | 'festival' | 'work';
   buildingId?: number;
   id?: string;
   denId?: number;

@@ -222,6 +222,18 @@ export interface GrowthConfig {
   manaByPower: number[];
   manaCap: number;
   spells: Record<string, SpellDef>;
+  /** Town works: village-wide projects bought in levels with surplus goods. */
+  works: Record<string, WorkDef>;
+}
+
+export interface WorkDef {
+  name: string;
+  desc: string;
+  hall: number;
+  /** Cost of each level, in order. */
+  levels: Record<string, number>[];
+  /** Per level: extra output for every job, defence against raids, unrest, storage, prestige on the world map (monthly). */
+  per: { output?: number; defence?: number; unrest?: number; storage?: number; prestige?: number };
 }
 
 export interface GameConfig {
@@ -694,7 +706,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     desertPer: 5,
     labels: {
       base: 'Everyday grumbling',
-      comforts: 'Taverns and monuments',
+      comforts: 'Taverns, monuments and gardens',
       tax: 'Tax rate',
       rations: 'Rations',
       workHours: 'Work hours',
@@ -1008,6 +1020,13 @@ export const DEFAULT_CONFIG: GameConfig = {
       mend: { name: 'Healing light', desc: 'Every sick villager is healed at once.', mana: 25, days: 0, heal: true },
       smite: { name: 'Curse the den', desc: 'Halve the threat of the nearest monster den you know of.', mana: 50, days: 0, smite: 0.5 },
       haste: { name: 'Quickening', desc: 'Builders and crafters +30% for 10 days.', mana: 35, days: 10, jobOutput: { build: 0.3, milling: 0.3, baking: 0.3, sawing: 0.3, smelting: 0.3, smithing: 0.3 } },
+    },
+    works: {
+      roads: { name: 'Paved lanes', desc: 'Stone lanes between the houses: less mud, less time walking. +5% to all work per level.', hall: 2, levels: [{ stone: 80, wood: 30 }, { stone: 160, planks: 30 }, { stone: 260, planks: 60, coin: 60 }], per: { output: 0.05 } },
+      walls: { name: 'Village walls', desc: 'A palisade, then stone walls, then towers on the walls. +6 defence against raids per level.', hall: 2, levels: [{ wood: 150 }, { stone: 220, planks: 40 }, { stone: 320, metal: 15, coin: 80 }], per: { defence: 6 } },
+      gardens: { name: 'Green and gardens', desc: 'A village green, fruit trees and benches. -3 unrest per level.', hall: 2, levels: [{ wood: 60, coin: 40 }, { stone: 100, coin: 80 }, { stone: 160, coin: 140, herbs: 20 }], per: { unrest: -3 } },
+      vaults: { name: 'Store vaults', desc: 'Deep stone vaults under the hall: +100 storage per level.', hall: 3, levels: [{ stone: 150, planks: 40 }, { stone: 250, planks: 60, coin: 60 }], per: { storage: 100 } },
+      statues: { name: 'Statues of the founders', desc: 'Your name in stone on the square: +1 prestige a month on the world map per level.', hall: 2, levels: [{ stone: 200, coin: 100 }, { stone: 300, coin: 200, metal: 10 }, { stone: 400, coin: 350, metal: 25 }], per: { prestige: 1 } },
     },
   },
   festival: { coin: 40, food: 40, grievance: -15, everyDays: 30 },

@@ -8,7 +8,7 @@ import { log } from './log';
 import { random } from './rng';
 import { buildingsOf, housingOf, villagersOf, type World } from './world';
 import { pickLeast, removePeople } from './workforce';
-import { taxMultiplier } from './growth';
+import { taxMultiplier, worksEffect } from './growth';
 
 const level = (arr: number[], i: number): number => arr[Math.max(0, Math.min(arr.length - 1, Math.round(i)))] ?? 0;
 
@@ -79,7 +79,7 @@ export function unrestCauses(world: World, realm: Realm, coldToday: boolean): Re
     events: realm.grievance,
     flags: activeFlags(world, realm).reduce((s, f) => s + (world.config.events.flagEffects[f]?.unrest ?? 0), 0),
     strangers: strangersUnrest(world, realm),
-    comforts: buildingsOf(world, realm.id).reduce((a, b) => a + (b.built ? (world.config.buildings[b.type]?.unrest ?? 0) : 0), 0),
+    comforts: buildingsOf(world, realm.id).reduce((a, b) => a + (b.built ? (world.config.buildings[b.type]?.unrest ?? 0) : 0), 0) + worksEffect(world, realm, 'unrest'),
   };
   for (const k of Object.keys(parts)) parts[k] = Math.round(parts[k]! * 10) / 10;
   return parts;

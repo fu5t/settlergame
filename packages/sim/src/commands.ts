@@ -10,7 +10,7 @@ import { orderSquad } from './squads';
 import { validPolicy } from './unrest';
 import { isUnlocked } from './unlocks';
 import { setWorkforce } from './workforce';
-import { holdFestival, cast, setStudy, upgradeBuilding, upgradeHall } from './growth';
+import { buildWork, holdFestival, cast, setStudy, upgradeBuilding, upgradeHall } from './growth';
 import { checkUnlocks } from './unlocks';
 import { addBuilding, getRealm, hutOf, type World } from './world';
 
@@ -66,6 +66,7 @@ export function applyCommand(world: World, command: Command): CommandResult {
       else if (command.action === 'study') error = setStudy(world, realm, command.id ?? '');
       else if (command.action === 'cast') error = cast(world, realm, command.id ?? '');
       else if (command.action === 'festival') error = holdFestival(world, realm);
+      else if (command.action === 'work') error = buildWork(world, realm, command.id ?? '');
       return error ? fail(error) : { ok: true };
     }
     case 'Give': {

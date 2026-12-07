@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import { hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -255,6 +255,7 @@ export class GameHost {
       const nation = this.grand.nations[c.nation];
       // Monuments in the village bring renown.
       c.prestige += this.world.buildings.reduce((a, b) => a + (b.realmId === realm.id && b.built ? (this.world.config.buildings[b.type]?.prestige ?? 0) : 0), 0);
+      c.prestige += worksEffect(this.world, realm, 'prestige');
       if (nation && nation.ruler !== c.id && c.tribute) {
         const due = Math.ceil(villagersOf(this.world, realm.id).length * 0.06);
         if ((realm.stock.coin ?? 0) >= due) {

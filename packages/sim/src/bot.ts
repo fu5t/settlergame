@@ -11,7 +11,7 @@
 //            Used to check that switching costs reward steady planning.
 import type { BuildingType, Headcounts, Realm } from '@game/shared';
 import { jobCapacity } from './assign';
-import { hallProblem, studyProblem, upgradeProblem } from './growth';
+import { hallProblem, studyProblem, upgradeProblem, workProblem } from './growth';
 import { hamletProblem } from './hamlets';
 import { applyCommand, canAfford, findBuildSpot } from './commands';
 import type { EventEffects } from './config';
@@ -207,6 +207,15 @@ function growTurn(c: Ctx): void {
   if ((realm.stock.coin ?? 0) > 150 && c.day % 5 === 0) {
     const b = buildingsOf(world, realm.id).find((x) => (x.type === 'farm' || x.type === 'woodcutter' || x.type === 'fishinghut') && !upgradeProblem(world, realm, x));
     if (b) act({ action: 'upgrade', buildingId: b.id });
+  }
+  // Surplus piling up: spend it on town works, keeping a reserve.
+  if (c.day % 7 === 3 && foodDays(c) > 10) {
+    const keep: Record<string, number> = { stone: 100, wood: 80, coin: 100, planks: 30 };
+    const id = ['walls', 'roads', 'gardens', 'vaults', 'statues'].find((w) => {
+      const cost = g.works[w]?.levels[realm.works?.[w] ?? 0];
+      return cost && !workProblem(world, realm, w) && Object.entries(cost).every(([r, n]) => (realm.stock[r] ?? 0) - n >= (keep[r] ?? 0));
+    });
+    if (id) applyCommand(world, { type: 'Growth', actor: realm.owner, realmId: realm.id, action: 'work', id });
   }
   // Neighbours: gifts while rich, a pact when friendly, and an invitation when they will come.
   for (const h of realm.hamlets ?? []) {

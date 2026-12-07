@@ -221,3 +221,28 @@ describe('goals', () => {
     expect(realm.goals.filter((g) => g === 'wood').length).toBe(1);
   });
 });
+
+describe('town works', () => {
+  it('need a village hall, cost goods per level, and raise output, defence and storage', async () => {
+    const { growthDefence, growthStorage } = await import('../src/growth');
+    const { world, realm } = grown();
+    const work = (id: string) => applyCommand(world, { type: 'Growth', actor: realm.owner, realmId: realm.id, action: 'work', id });
+    expect(work('roads').ok).toBe(false); // hut only
+    growth(world, realm, 'hall');
+    const out = growthMultiplier(world, realm, 'food', undefined);
+    const def = growthDefence(world, realm);
+    const stone = realm.stock.stone!;
+    expect(work('roads').ok).toBe(true);
+    expect(realm.stock.stone).toBe(stone - 80);
+    expect(growthMultiplier(world, realm, 'food', undefined)).toBeGreaterThan(out);
+    expect(work('walls').ok).toBe(true);
+    expect(growthDefence(world, realm)).toBe(def + 6);
+    expect(work('vaults').ok).toBe(false); // needs a town hall
+    expect(realm.works).toEqual({ roads: 1, walls: 1 });
+    const store = growthStorage(world, realm);
+    expect(store).toBeGreaterThan(0);
+    // Saved and loaded.
+    const back = restoreWorld(serializeWorld(world));
+    expect(back.realms[0]!.works).toEqual({ roads: 1, walls: 1 });
+  });
+});
