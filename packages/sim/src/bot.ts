@@ -13,6 +13,7 @@ import type { BuildingType, Headcounts, Realm } from '@game/shared';
 import { jobCapacity } from './assign';
 import { hallProblem, studyProblem, upgradeProblem, workProblem } from './growth';
 import { hamletProblem } from './hamlets';
+import { caravanProblem } from './market';
 import { applyCommand, canAfford, findBuildSpot } from './commands';
 import type { EventEffects } from './config';
 import { dayNumber, seasonOf, storageCap, storedNourishment } from './economy';
@@ -153,6 +154,10 @@ function trade(c: Ctx): void {
     sell('metal', 20);
     sell('wood', 120);
   }
+  // Piles of wood and stone go to a far market by caravan.
+  for (const r of ['wood', 'stone']) {
+    if ((st[r] ?? 0) > 320 && !caravanProblem(c.world, c.realm, r, 200)) applyCommand(c.world, { type: 'Caravan', actor: c.realm.owner, realmId: c.realm.id, resource: r, amount: 200 });
+  }
   const need = c.pop * 1.15;
   if (storedNourishment(c.world, c.realm) < need * 3 && (st.coin ?? 0) > 20) {
     applyCommand(c.world, { type: 'Trade', actor: c.realm.owner, realmId: c.realm.id, resource: 'grain', amount: Math.min(40, Math.floor((st.coin ?? 0) / 1.5)) });
@@ -194,7 +199,14 @@ function growTurn(c: Ctx): void {
   if (world.tick % world.config.time.ticksPerDay !== 0) return;
   const act = (cmd: { action: 'hall' | 'upgrade' | 'study' | 'cast'; id?: string; buildingId?: number }) => applyCommand(world, { type: 'Growth', actor: realm.owner, realmId: realm.id, ...cmd }).ok;
   const g = world.config.growth;
-  // Keep a winter's food before spending on the hall.
+  // Keep a winter's food before spending on the hall. Big enough but a few goods short? Buy them at the market.
+  const nextHall = g.hall[realm.hall];
+  if (nextHall && c.pop >= nextHall.minPop && c.built('market') > 0 && (realm.stock.coin ?? 0) > 150) {
+    for (const [r, n] of Object.entries(nextHall.cost)) {
+      const short = Math.ceil(n - (realm.stock[r] ?? 0));
+      if (r !== 'coin' && short > 0 && short <= 40) applyCommand(world, { type: 'Trade', actor: realm.owner, realmId: realm.id, resource: r, amount: short });
+    }
+  }
   if (foodDays(c) > 6 && !hallProblem(world, realm)) act({ action: 'hall' });
   if (!realm.research.current) {
     const next = Object.keys(g.research).find((id) => !studyProblem(world, realm, id));

@@ -26,6 +26,7 @@ Big village projects that soak up the stone, wood and coin that piled up late in
 - **Steward: Off / When I am away / Always.** A steward places buildings, sets jobs and rations, trades at the market, answers event cards and guards with your squads, using the same planner as the computer villages.
 - *When I am away* (good for games with friends on a server): the steward only works while you are not in the game. *Always*: autopilot, even while you watch; your own orders still work but may be changed back.
 - The log says what the steward started building. Off by default.
+- The steward (and the computer villages) got smarter: when the village is big enough for the next hall but a few goods short, it buys them at the market (if it has 150+ coin), and it sends caravans of 200 wood or stone when more than 320 pile up. QA: the stand-in player now reaches the **Town hall in 6 of 6 test games** within 240 days (was 1 of 6) and the **Keep in 3 of 6** (was 0).
 
 ### New: festivals, Tavern and Monument
 - **Hold a festival** (Town tab): 40 coin and 40 food (bread first, then fish, then grain); unrest -15; once every 30 days.
