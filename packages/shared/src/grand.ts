@@ -62,6 +62,19 @@ export interface Province {
   revolt?: { men: number; since: number; kind: 'peasants' | 'separatists' | 'horde'; leader?: number | null; /** For a monster horde: the lair kind it came from. */ lair?: string } | null;
 }
 
+/** Something the crown asks of a village leader: clear a lair, pay gold, or show soldiers. */
+export interface CrownTask {
+  kind: 'lair' | 'gold' | 'men';
+  /** The lair's province (kind lair). */
+  province?: number;
+  /** Gold to pay or soldiers to show. */
+  amount: number;
+  /** Day it must be done by. */
+  due: number;
+  reward: { favour: number; prestige: number; gold: number };
+  text: string;
+}
+
 /** A player's own war band: their village soldiers out on the world map. */
 export interface WarBand {
   at: number;
@@ -122,6 +135,8 @@ export interface Character {
   levy: number | null;
   /** Players: their war band on the map, if mustered. */
   band?: WarBand | null;
+  /** Players: what the crown has asked of them, if anything. */
+  task?: CrownTask | null;
 }
 
 export interface Faction {
@@ -385,6 +400,8 @@ export type GrandCommand =
   /** Village leader's actions. */
   | { type: 'Petition'; actor: string; rank: string }
   | { type: 'Tribute'; actor: string; pay: boolean }
+  /** Do (or refuse) what the crown asked. */
+  | { type: 'CrownTask'; actor: string; action: 'deliver' | 'refuse' }
   /** Send gold to the ruler for favour. */
   | { type: 'Gift'; actor: string; gold: number }
   /** Send (or call home) your village's men to fight in the realm's war. */

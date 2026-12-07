@@ -35,3 +35,4 @@ export { bandPath, bandPower, bandProblem } from './grand/band';
 export { hamletDefence, hamletPeople, hamletProblem } from './hamlets';
 export { goalProgress, nextGoals } from './goals';
 export { allianceAction, allyHelp, allyStudy, alliesOf as villageAllies } from './alliance';
+export { taskProblem } from './grand/tasks';

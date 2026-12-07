@@ -295,6 +295,13 @@ export class GameHost {
         c.favour = Math.max(-100, c.favour - 6);
         delete realm.flags.crown_refused;
       }
+      // A new task from the crown: a rider brings the word to the village.
+      const taskKey = c.task ? `${c.task.kind}:${c.task.due}` : '';
+      if (taskKey && realm.flags[`task_${taskKey}`] === undefined) {
+        for (const f of Object.keys(realm.flags)) if (f.startsWith('task_')) delete realm.flags[f];
+        realm.flags[`task_${taskKey}`] = 0;
+        log(this.world, realm.id, 'event', `A rider from the crown: ${c.task!.text} (world map, You tab. Reward: favour +${c.task!.reward.favour}, prestige +${c.task!.reward.prestige}.)`);
+      }
       // A monster horde in the village's province stirs up the dens around it.
       const home = c.village ? this.grand.provinces[c.village.province] : undefined;
       if (home?.revolt?.kind === 'horde') {

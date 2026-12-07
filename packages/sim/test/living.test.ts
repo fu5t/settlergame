@@ -133,3 +133,35 @@ describe('migrations', () => {
     for (const m of w.migrations ?? []) expect(w.provinces[m.at]).toBeDefined();
   });
 });
+
+describe('tasks from the crown', () => {
+  it('arrive, can be done for favour, and lapse if ignored', async () => {
+    const { tasksMonth, taskCommand } = await import('../src/grand/tasks');
+    const w = createGrandWorld(9, { ...cfg, tasks: { monthlyChance: 1, lairDays: 300, otherDays: 150, failFavour: 4, refuseFavour: 2 } });
+    const me = spawnPlayer(w, 'p1', 'Testford');
+    tasksMonth(w);
+    expect(me.task).toBeTruthy();
+    // A gold task, paid.
+    me.task = { kind: 'gold', amount: 20, due: w.day + 150, reward: { favour: 7, prestige: 3, gold: 0 }, text: 'Pay' };
+    me.gold = 5;
+    expect(taskCommand(w, me, 'deliver').ok).toBe(false);
+    me.gold = 30;
+    const f = me.favour;
+    expect(taskCommand(w, me, 'deliver').ok).toBe(true);
+    expect(me.gold).toBe(10);
+    expect(me.favour).toBe(Math.min(100, f + 7));
+    expect(me.task).toBeNull();
+    // A lair task completes by itself once the lair is gone.
+    const lair = w.provinces.find((p) => p.lair && !p.sea)!;
+    me.task = { kind: 'lair', province: lair.id, amount: 0, due: w.day + 300, reward: { favour: 8, prestige: 8, gold: 15 }, text: 'Clear' };
+    lair.lair = null;
+    const pr = me.prestige;
+    tasksMonth(w);
+    expect(me.prestige).toBe(pr + 8);
+    // A soldiers task left too long lapses.
+    me.task = { kind: 'men', amount: 50, due: w.day - 1, reward: { favour: 5, prestige: 5, gold: 0 }, text: 'Show' };
+    const f2 = me.favour;
+    tasksMonth(w);
+    expect(me.favour).toBe(f2 - 4);
+  });
+});

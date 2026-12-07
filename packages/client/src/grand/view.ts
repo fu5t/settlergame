@@ -35,6 +35,7 @@ import {
   controlOf,
   petitionProblem,
   rankTier,
+  taskProblem,
   type GrandConfig,
 } from '@game/sim';
 import { drawSprite, LAIR_SPRITE, soldierSprite } from './sprites';
@@ -893,6 +894,16 @@ export class GrandView {
       const rate = cfg.player.coinPerGold ?? 4;
       parts.push(
         `<section><h3>Your purse</h3><div class="small">You have <b>${Math.floor(me.gold)} gold</b>. Gold pays for gifts to the crown, petitions and your war band. Your village's coin can be turned into gold and back (${rate} coin = 1 gold).</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${this.btn(`Take 10 gold from the village (${10 * rate} coin)`, { type: 'Purse', action: 'deposit', gold: 10 }, me.village.wealth < 10 * rate ? `The village has only ${Math.floor(me.village.wealth)} coin.` : '')}${this.btn(`Take 50 gold (${50 * rate} coin)`, { type: 'Purse', action: 'deposit', gold: 50 }, me.village.wealth < 50 * rate ? `The village has only ${Math.floor(me.village.wealth)} coin.` : '')}${this.btn(`Send 10 gold home (${10 * rate} coin)`, { type: 'Purse', action: 'withdraw', gold: 10 }, me.gold < 10 ? 'You have less than 10 gold.' : '')}</div></section>`,
+      );
+    }
+    if (me.task) {
+      const t = me.task;
+      const days = Math.max(0, t.due - w.day);
+      const tp = taskProblem(w, me);
+      const deliver = t.kind === 'lair' ? (t.province !== undefined ? `<a data-goto="${t.province}">Show the lair</a>` : '') : this.btn(t.kind === 'gold' ? `Pay ${t.amount} gold` : `Report ${t.amount} soldiers`, { type: 'CrownTask', action: 'deliver' }, tp ?? '');
+      const reward = `favour +${t.reward.favour}, prestige +${t.reward.prestige}${t.reward.gold ? `, ${t.reward.gold} gold` : ''}`;
+      parts.push(
+        `<section><h3>The crown asks</h3><div class="den"><b>${esc(t.text)}</b><div class="rows small">Reward: ${reward}. ${days} days left (about ${Math.ceil(days / 30)} months); if it lapses, favour -4.${tp && t.kind !== 'lair' ? ` <span class="muted">${esc(tp)}</span>` : ''}</div><div style="display:flex;gap:4px;margin-top:4px">${deliver}${this.btn('Refuse (favour -2)', { type: 'CrownTask', action: 'refuse' })}</div></div></section>`,
       );
     }
     if (tier === 0)

@@ -1,5 +1,6 @@
 // Players' commands in the grand campaign. The actor is a player id; their
 // character decides what they may do.
+import { taskCommand } from './tasks';
 import type { GrandCommand, GrandResult, GrandWorld } from '@game/shared';
 import { develop, grantPrivilege, startBuilding, takeDecision } from './actions';
 import { bandCommand } from './band';
@@ -22,6 +23,8 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       return takeDecision(world, c, cmd.decision);
     case 'Petition':
       return petition(world, c, cmd.rank);
+    case 'CrownTask':
+      return taskCommand(world, c, cmd.action);
     case 'Tribute':
       c.tribute = cmd.pay;
       if (c.nation !== null) glog(world, c.nation, 'player', `${c.name} ${cmd.pay ? 'pays tribute to the crown again' : 'withholds tribute from the crown'}.`);

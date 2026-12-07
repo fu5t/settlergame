@@ -91,6 +91,13 @@ When the world moves into a new age (world map), your village log says so, and:
 - Armies on the world map wear the same kit: musketeers from the Age of Powder, riflemen from the Age of Steam.
 - **The village changes too**: thatched roofs give way to red clay tiles in the Age of Powder; from the Age of Steam houses get slate roofs and plank walls turn to brick.
 
+### New: tasks from the crown (world map, You tab)
+While you are not the ruler, the crown now asks things of you, about one month in three when you have no task:
+- **Clear a lair** near your village (your war band, or anyone else, as long as it is gone): favour +8, prestige +8, 15 gold. 300 days to do it.
+- **Pay a war levy** of 20 gold (+15 per rank above elder): favour +7, prestige +3. 150 days.
+- **Show soldiers at the royal muster** (5, +3 per rank): favour +5, prestige +5. 150 days.
+- A rider brings the word to your village log. Let a task lapse and favour falls by 4; refuse it outright and it falls by 2. A steady way to earn the favour and prestige for your next petition.
+
 ### New: peoples on the move (world map)
 - About once every two years (45% a year, at most 3 at a time) a band of 800-2,600 people leaves a province that is **war-torn** (devastation 35+) or **crowded** (wealth 16+). The land they leave loses 1 manpower.
 - They walk one province a month toward a new home, shown as a **covered wagon** with a dotted trail in their people's colour (hover the province for who and where).

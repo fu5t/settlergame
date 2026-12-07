@@ -8,6 +8,7 @@ import { eventsDay, eventsMonth } from './events';
 import { armiesDay, lairsYear, revoltsMonth, warsMonth } from './war';
 import { charactersYear } from './characters';
 import { migrationsMonth, migrationsYear } from './migrations';
+import { tasksMonth } from './tasks';
 import { nationMonth, provincesYear } from './economy';
 import { factionsMonth, playersMonth } from './player';
 import { cfgOf, DAYS_PER_MONTH, DAYS_PER_YEAR, glog } from './world';
@@ -30,6 +31,7 @@ export function grandTick(world: GrandWorld): void {
     revoltsMonth(world);
     eventsMonth(world);
     migrationsMonth(world);
+    tasksMonth(world);
   }
   if (world.day % DAYS_PER_YEAR === 0) {
     charactersYear(world);
