@@ -557,7 +557,7 @@ export class GameHost {
       log.push(e);
     }
     log.reverse();
-    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players, log, market: this.world.market, harvestQuality: this.world.harvestHinted ? this.world.harvestQuality : null, dens: this.world.dens, incidents: this.world.incidents, monsters: this.world.monsters.map((m) => ({ ...m, path: m.path.slice(0, 8) })), fights: this.world.fights };
+    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players, log, market: this.world.market, harvestQuality: this.world.harvestHinted ? this.world.harvestQuality : null, dens: this.world.dens, incidents: this.world.incidents, monsters: this.world.monsters.map((m) => ({ ...m, path: m.path.slice(0, 8) })), fights: this.world.fights, visitors: (this.world.visitors ?? []).map((v) => ({ ...v, path: v.path.slice(0, 8) })) };
   }
 
   toSave(): HostSave {

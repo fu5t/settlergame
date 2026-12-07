@@ -86,7 +86,7 @@ export interface LogEntry {
   denId?: number;
 }
 
-export type VillagerState = 'idle' | 'toWork' | 'working' | 'toStore' | 'toRest' | 'resting';
+export type VillagerState = 'idle' | 'toWork' | 'working' | 'toStore' | 'toFetch' | 'toRest' | 'resting';
 
 export interface Job {
   kind: JobKind;
@@ -121,6 +121,8 @@ export interface Villager {
   /** Progress (0..1) on the unit being made, and whether its ingredients are paid for. */
   progress: number;
   batchPaid: boolean;
+  /** Ingredients picked up at a store and carried to the workshop (given back if the trip is cut short). */
+  fetched?: Record<string, number> | null;
   /** Ticks of work left in the villager's tool (0 = no tool). */
   tool: number;
   /** The job this villager is assigned to (the workforce plan), or null when in the idle pool. */
@@ -310,6 +312,24 @@ export interface Policy {
   workHours: number;
 }
 
+/** Someone from outside who comes to a village on foot (or with a cart) and leaves again. */
+export interface Visitor {
+  id: number;
+  realmId: number;
+  kind: 'merchant' | 'trader';
+  x: number;
+  y: number;
+  path: Tile[];
+  moveTicks: number;
+  /** Where they came in (they leave the same way). */
+  fromX: number;
+  fromY: number;
+  leaving: boolean;
+  /** The event they belong to (merchant), or the tick they leave (trader). */
+  eventUid: number | null;
+  until: number | null;
+}
+
 export interface PendingEvent {
   uid: number;
   /** Event id in the config. */
@@ -410,6 +430,8 @@ export interface WorldState<C = unknown> {
   incidents: Incident[];
   monsters: Monster[];
   fights: Fight[];
+  /** People visiting from outside: a wandering merchant, a market trader. Missing in older saves. */
+  visitors?: Visitor[];
 }
 
 // ---- Commands (what clients ask for; the sim validates and applies them) ----
@@ -644,6 +666,8 @@ export interface Snapshot {
   incidents: Incident[];
   monsters: Monster[];
   fights: Fight[];
+  /** People visiting from outside: a wandering merchant, a market trader. Missing in older saves. */
+  visitors?: Visitor[];
 }
 
 export interface Welcome {

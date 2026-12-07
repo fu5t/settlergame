@@ -256,6 +256,8 @@ export interface DrawOptions {
   villagerTicksPerTile: number;
   squadTicksPerTile: number;
   monsterTicksPerTile: number;
+  /** Visitors' carts: ticks per tile. */
+  visitorTicksPerTile?: number;
   ticksPerDay: number;
   ghost: Ghost | null;
   myRealmId: number;
@@ -501,6 +503,13 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined);
   }
 
+  // Visitors: a merchant with his mule cart, a trader's wagon at the market.
+  for (const vis of snap.visitors ?? []) {
+    const at = along(vis.x, vis.y, vis.path, vis.moveTicks, ticksSinceSnapshot, o.visitorTicksPerTile ?? 14);
+    const next = vis.path[0];
+    drawCart(ctx, at, vis.kind, next ? next.x < vis.x : vis.leaving, now, vis.realmId === myRealmId && !vis.leaving && vis.path.length === 0);
+  }
+
   // Monsters walking in from their den.
   for (const m of snap.monsters ?? []) {
     const at = m.state === 'fighting' ? { x: m.x, y: m.y } : along(m.x, m.y, m.path, m.moveTicks, ticksSinceSnapshot, o.monsterTicksPerTile);
@@ -737,9 +746,13 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
     px(ctx, x + 4, y + 3, 1, 1, '#f4efe0');
   } else if (look.beard) px(ctx, x + 1, y + 3, 4, 2, look.hair);
   // What they carry home, on their back.
+  // A sack (or bundle) big enough to read: dark outline, the goods' colour, a light top.
   if (v.carrying) {
-    px(ctx, x - 3 - wide, y + 3, 3, 4, '#2a1e14');
-    px(ctx, x - 3 - wide, y + 3, 2, 3, RESOURCE_COLORS[v.carrying] ?? '#ffffff');
+    const c = RESOURCE_COLORS[v.carrying] ?? '#ffffff';
+    px(ctx, x - 5 - wide, y + 1, 5, 6, '#2a1e14');
+    px(ctx, x - 4 - wide, y + 2, 3, 4, c);
+    px(ctx, x - 4 - wide, y + 2, 3, 1, '#ffffff88');
+    px(ctx, x - 4 - wide, y, 3, 1, '#2a1e14');
   }
   // A tool for the job, swinging while working.
   if (v.state === 'working' || walking) {
@@ -833,6 +846,53 @@ function selectionRing(ctx: CanvasRenderingContext2D, cx: number, cy: number, r:
   ctx.ellipse(cx, cy, r, r * 0.6, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+}
+
+/** A mule (or ox) pulling a covered cart, with a little coin sign when it is waiting for you. */
+function drawCart(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, kind: 'merchant' | 'trader', faceLeft: boolean, now: number, waiting: boolean): void {
+  const x = Math.round(at.x * TILE);
+  const y = Math.round(at.y * TILE);
+  ctx.save();
+  if (faceLeft) {
+    ctx.translate(x * 2 + 16, 0);
+    ctx.scale(-1, 1);
+  }
+  const bob = Math.floor(now / 250) % 2;
+  const cover = kind === 'merchant' ? '#d8c8a0' : '#c87a4a';
+  const stripe = kind === 'merchant' ? '#8a3a6a' : '#e8d070';
+  // shadow
+  ctx.fillStyle = 'rgba(10,16,6,0.3)';
+  ctx.fillRect(x - 6, y + 13, 26, 3);
+  // cart body + cover
+  px(ctx, x - 7, y + 2, 15, 9, '#1c140e');
+  px(ctx, x - 6, y + 6, 13, 4, '#8a5a32');
+  px(ctx, x - 6, y + 2, 13, 4, cover);
+  px(ctx, x - 6, y + 3, 13, 1, stripe);
+  // wheels
+  px(ctx, x - 5, y + 10, 4, 4, '#1c140e');
+  px(ctx, x - 4, y + 11, 2, 2, '#6a4a2a');
+  px(ctx, x + 3, y + 10, 4, 4, '#1c140e');
+  px(ctx, x + 4, y + 11, 2, 2, '#6a4a2a');
+  // shafts and mule
+  px(ctx, x + 8, y + 8, 3, 1, '#5a3a1a');
+  px(ctx, x + 10, y + 5 + bob, 8, 5, '#1c140e');
+  px(ctx, x + 11, y + 6 + bob, 6, 3, '#7a6a5a');
+  px(ctx, x + 16, y + 3 + bob, 3, 4, '#7a6a5a');
+  px(ctx, x + 16, y + 2 + bob, 1, 2, '#5a4a3a');
+  px(ctx, x + 11, y + 9 + bob, 1, 3, '#3a2a1a');
+  px(ctx, x + 15, y + 9 + bob, 1, 3, '#3a2a1a');
+  // the driver
+  px(ctx, x - 2, y - 3, 4, 5, '#1c140e');
+  px(ctx, x - 1, y - 2, 2, 2, '#e0b090');
+  px(ctx, x - 1, y, 2, 2, stripe);
+  ctx.restore();
+  if (waiting) {
+    // A small gold coin bubble: "I am here to trade".
+    const t = Math.floor(now / 400) % 2;
+    px(ctx, x + 1, y - 12 - t, 9, 8, '#1c140e');
+    px(ctx, x + 2, y - 11 - t, 7, 6, '#f0d060');
+    px(ctx, x + 4, y - 10 - t, 3, 4, '#c8a030');
+  }
 }
 
 function drawHamlet(ctx: CanvasRenderingContext2D, h: Hamlet, flag: string, selected: boolean) {

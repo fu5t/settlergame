@@ -1089,7 +1089,7 @@ function renderActivity(realm: Realm) {
     else if (v.sick) counts.sick++;
     else if (v.striking) counts.striking++;
     else if (v.state === 'working') counts.working++;
-    else if (v.state === 'toStore') counts.carrying++;
+    else if (v.state === 'toStore' || v.state === 'toFetch') counts.carrying++;
     else if (v.state === 'resting' || v.state === 'toRest') counts.resting++;
     else if (v.state === 'toWork') counts.walking++;
     else counts.idle++;
@@ -1881,6 +1881,9 @@ function hamletAt(t: { x: number; y: number }): Hamlet | undefined {
   return myRealm()?.hamlets?.find((h) => Math.abs(h.x - t.x) <= 1 && t.y - h.y >= -1 && t.y - h.y <= 1);
 }
 
+function visitorAt(t: { x: number; y: number }) {
+  return snap?.visitors?.find((v) => v.realmId === welcome?.realmId && !v.leaving && Math.abs(v.x - t.x) <= 1 && Math.abs(v.y - t.y) <= 0);
+}
 function denAt(t: { x: number; y: number }): Den | undefined {
   return snap?.dens.find((d) => d.discoveredBy.includes(welcome!.realmId) && Math.abs(d.x - t.x) <= 1 && Math.abs(d.y - t.y) <= 1);
 }
@@ -1943,7 +1946,10 @@ function showTip(e: MouseEvent) {
   const realm = myRealm();
   const thing = thingAt(hover);
   let html = '';
-  if (thing?.kind === 'building') {
+  const vis = visitorAt(hover);
+  if (vis) {
+    html = vis.kind === 'merchant' ? '<b>A wandering merchant</b><br>He waits at your hut. Click him to see his offer.' : '<b>A trader\'s cart</b><br>In town for the market today: buy and sell in the Economy tab.';
+  } else if (thing?.kind === 'building') {
     const b = snap!.buildings.find((x) => x.id === thing.id)!;
     const owner = snap!.realms.find((r) => r.id === b.realmId);
     const mine = b.realmId === welcome?.realmId;
@@ -2014,6 +2020,13 @@ window.addEventListener('mouseup', (e) => {
     freshBuild.delete(placing);
     if (!e.shiftKey) placing = null;
     buildKey = '';
+    return updateHud();
+  }
+  // The merchant at the hut: clicking him brings his offer back up.
+  const vis = visitorAt(t);
+  if (vis && vis.eventUid !== null) {
+    laterEvents.delete(vis.eventUid);
+    popupKey = '#';
     return updateHud();
   }
   sel = thingAt(t, exactAt(e.clientX, e.clientY));
@@ -2147,6 +2160,7 @@ function frame(now: number) {
       villagerTicksPerTile: config.villager.ticksPerTile,
       squadTicksPerTile: config.squads.ticksPerTile,
       monsterTicksPerTile: config.monsters.monsterTicksPerTile,
+      visitorTicksPerTile: config.visitors?.ticksPerTile,
       ticksPerDay: config.time.ticksPerDay,
       ghost,
       myRealmId: welcome.realmId,

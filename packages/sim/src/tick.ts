@@ -16,6 +16,7 @@ import { growthEndOfDay } from './growth';
 import { pickLeast, removePeople, workforceEndOfDay } from './workforce';
 import { updateStatuses } from './status';
 import { updateVillager } from './villager';
+import { updateVisitors } from './visitors';
 import { housingOf, spawnVillager, villagersOf, type World } from './world';
 
 export function tick(world: World): void {
@@ -34,6 +35,7 @@ export function tick(world: World): void {
   for (const v of world.villagers) if (v.squadId === null) updateVillager(world, v);
   updateSquads(world);
   updateMonsters(world);
+  updateVisitors(world);
   world.tick += 1;
   if (world.tick % cfg.time.ticksPerDay === 0) endOfDay(world);
 }

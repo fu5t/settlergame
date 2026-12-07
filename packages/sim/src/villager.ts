@@ -43,15 +43,39 @@ export function ticksPerTileFor(world: World, v: Villager): number {
 
 function deposit(world: World, v: Villager): void {
   const realm = getRealm(world, v.realmId);
-  if (realm && v.carrying) addStock(world, realm, v.carrying, v.carryAmount);
+  if (realm && v.fetched) {
+    // Ingredients that never reached the workshop go back into store.
+    for (const [r, n] of Object.entries(v.fetched)) addStock(world, realm, r, n);
+    v.fetched = null;
+    v.batchPaid = false;
+  } else if (realm && v.carrying) addStock(world, realm, v.carrying, v.carryAmount);
   v.carrying = null;
   v.carryAmount = 0;
+}
+
+/** The nearest place that stores this kind of resource: a storehouse, granary or the hut. */
+export function nearestStore(world: World, realmId: number, res: string | null, from: { x: number; y: number }): { x: number; y: number } {
+  const realm = getRealm(world, realmId)!;
+  const cls = res ? world.config.resources[res]?.storage : undefined;
+  let best = hutOf(world, realm);
+  let bestD = Math.abs(best.x - from.x) + Math.abs(best.y - from.y);
+  if (!cls || cls === 'none') return best;
+  for (const b of world.buildings) {
+    if (b.realmId !== realmId || !b.built || !(world.config.buildings[b.type]?.storage[cls] ?? 0)) continue;
+    const d = Math.abs(b.x - from.x) + Math.abs(b.y - from.y);
+    if (d < bestD) {
+      best = { x: b.x, y: b.y };
+      bestD = d;
+    }
+  }
+  return best;
 }
 
 function goHome(world: World, v: Villager, state: 'toStore' | 'toRest'): void {
   const realm = getRealm(world, v.realmId)!;
   v.state = state;
-  if (!walkTo(world, v, hutOf(world, realm))) v.path = [];
+  const to = state === 'toStore' ? nearestStore(world, v.realmId, v.carrying, v) : hutOf(world, realm);
+  if (!walkTo(world, v, to)) v.path = [];
 }
 
 export function updateVillager(world: World, v: Villager): void {
@@ -65,7 +89,7 @@ export function updateVillager(world: World, v: Villager): void {
 
   switch (v.state) {
     case 'idle': {
-      if (v.carryAmount > 0) {
+      if (v.carryAmount > 0 || v.fetched) {
         goHome(world, v, 'toStore');
       } else if (v.job) {
         if (walkTo(world, v, v.job)) v.state = 'toWork';
@@ -74,7 +98,18 @@ export function updateVillager(world: World, v: Villager): void {
       return;
     }
     case 'toWork':
-      if (step(world, v)) v.state = 'working';
+      if (step(world, v)) {
+        // Ingredients carried from the store are now at the workshop.
+        if (v.fetched) {
+          v.fetched = null;
+          v.carrying = null;
+          v.carryAmount = 0;
+        }
+        v.state = 'working';
+      }
+      return;
+    case 'toFetch':
+      if (step(world, v)) pickUp(world, v);
       return;
     case 'toStore':
       if (step(world, v)) {
@@ -95,6 +130,48 @@ export function updateVillager(world: World, v: Villager): void {
     case 'working':
       work(world, v);
       return;
+  }
+}
+
+/** At the store: take the ingredients for one batch and carry them back to the workplace. */
+function pickUp(world: World, v: Villager): void {
+  const realm = getRealm(world, v.realmId);
+  const job = v.job;
+  const building = job?.buildingId == null ? undefined : getBuilding(world, job.buildingId);
+  const def = building ? world.config.buildings[building.type] : undefined;
+  if (!realm || !job || !def) {
+    v.state = 'idle';
+    return;
+  }
+  const unit = world.config.villager.carryCapacity;
+  const inputs = def.inputs ?? {};
+  const missing = Object.entries(inputs).filter(([r, n]) => (realm.stock[r] ?? 0) < n * unit - 1e-9);
+  if (missing.length > 0) {
+    building!.blocked = { status: 'noInput', reason: `No ${missing.map(([r]) => world.config.resources[r]!.name.toLowerCase()).join(' or ')} in store.` };
+    if (walkTo(world, v, job)) v.state = 'toWork';
+    else v.state = 'idle';
+    return;
+  }
+  if (Object.keys(inputs).length === 0) {
+    // The job changed on the way: this workplace needs nothing fetched.
+    if (walkTo(world, v, job)) v.state = 'toWork';
+    else v.state = 'idle';
+    return;
+  }
+  const taken: Record<string, number> = {};
+  for (const [r, n] of Object.entries(inputs)) {
+    realm.stock[r] = (realm.stock[r] ?? 0) - n * unit;
+    taken[r] = n * unit;
+  }
+  v.fetched = taken;
+  v.batchPaid = true;
+  // Show the main ingredient on their back.
+  const main = Object.entries(taken).sort((a, b) => b[1] - a[1])[0]!;
+  v.carrying = main[0];
+  v.carryAmount = Object.values(taken).reduce((a, b) => a + b, 0);
+  if (walkTo(world, v, job)) v.state = 'toWork';
+  else {
+    v.state = 'idle';
   }
 }
 
@@ -157,7 +234,13 @@ function work(world: World, v: Villager): void {
       if (building) building.blocked = { status: 'noInput', reason: `No ${missing.map(([r]) => cfg.resources[r]!.name.toLowerCase()).join(' or ')} in store.` };
       return;
     }
-    for (const [r, n] of Object.entries(inputs)) realm.stock[r] = (realm.stock[r] ?? 0) - n * unit;
+    if (Object.keys(inputs).length > 0) {
+      // Fetch the ingredients from the store on foot, then come back and work.
+      const first = Object.keys(inputs)[0]!;
+      v.state = 'toFetch';
+      if (!walkTo(world, v, nearestStore(world, realm.id, first, v))) v.path = [];
+      return;
+    }
     v.batchPaid = true;
   }
   let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId) * flagOutputMultiplier(world, realm, job.kind) * workerMultiplier(world, v) * growthMultiplier(world, realm, job.kind, building, res);

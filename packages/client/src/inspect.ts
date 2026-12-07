@@ -13,6 +13,7 @@ export const DOING: Record<string, string> = {
   toWork: 'walking to work',
   working: 'working',
   toStore: 'carrying goods to the store',
+  toFetch: 'fetching materials from the store',
   toRest: 'going home to rest',
   resting: 'resting at home',
 };

@@ -306,6 +306,8 @@ export interface GameConfig {
   placement: { maxDistanceFromHut: number; nearbyRadius: number };
   /** Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings. */
   roads: { speed: number; throughBuildingCost: number };
+  /** Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer. */
+  visitors: { events: string[]; traderEveryDays: number; traderStayDays: number; ticksPerTile: number };
   policy: {
     levels: string[];
     default: { tax: number; rations: number; workHours: number };
@@ -704,6 +706,14 @@ export const DEFAULT_CONFIG: GameConfig = {
     /** CHANGED 16 -> 22 (0.2): buildings are bigger now (2x2 tiles, hut 3x3). */
     maxDistanceFromHut: 22,
     nearbyRadius: 3,
+  },
+  visitors: {
+    events: ['merchant'],
+    /** With a Market, a trader's cart comes this often (days) and stays this long. */
+    traderEveryDays: 4,
+    traderStayDays: 1,
+    /** Carts are slow. */
+    ticksPerTile: 14,
   },
   roads: {
     /** People walk this many times faster on a road tile. */
