@@ -120,6 +120,10 @@ The village now knows the faith of the land it stands on (from the world map), a
 - **Fixed**: battles reported with "0 men" on one side (the other side had already melted away); they now end quietly.
 - **Fixed**: the same event card could appear twice in "Waiting for your answer".
 
+### Looks: day and night
+- The village now has days and nights: an orange dusk, a dark-blue night in which homes, workshops and the hall glow warm (with a little flicker), and a short dawn. One full day is a minute at 1x speed.
+- Turned off at 8x and 16x, where days would flash by.
+
 ### Looks: a large visual upgrade
 - **Terrain**: grass patches, tufts and flowers, shaded rocks, shallows, sand and foam on the coasts, broadleaf and pine trees with shadows; open sea beyond the map edge. **Seasons** change the land: autumn colours the trees, winter brings snow (trees stay dark green so you can still read the map).
 - **Villagers** are bigger, outlined, and carry the tools of their job and a sack when hauling. **Soldiers** wear armour with shield and spear.

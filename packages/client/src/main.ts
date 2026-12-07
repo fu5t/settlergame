@@ -1806,6 +1806,7 @@ function frame(now: number) {
         return t !== undefined && t !== Terrain.Water;
       },
     });
+    drawDaylight(sinceTicks);
     drawWeather(now);
   }
   requestAnimationFrame(frame);
@@ -1813,6 +1814,45 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 
 /** Weather over the map: snow in winter, rain while a storm flag is set, falling leaves in autumn. Screen space, no state. */
+// Day and night: dusk and dawn tint the land, and at night windows glow. Off at the fastest speeds, where days flash by.
+const LIT = new Set(['hut', 'house', 'tavern', 'school', 'shrine', 'market', 'smithy', 'bakery', 'healer', 'guildhall', 'runeforge', 'moongrove', 'pantry', 'barracks', 'watchtower', 'smelter', 'mill']);
+function drawDaylight(sinceTicks: number): void {
+  if (!snap || !config || snap.speed >= 8) return;
+  const tpd = config.time.ticksPerDay;
+  const f = ((snap.tick + sinceTicks) % tpd) / tpd;
+  // Darkness 0..1: night from 80% of the day, dusk from 70%, dawn until 5%.
+  const dark = f < 0.05 ? 1 - f / 0.05 : f < 0.7 ? 0 : f < 0.8 ? (f - 0.7) / 0.1 : 1;
+  if (dark <= 0) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  // Dusk glows orange on the way down; dawn is cool and short.
+  const dusk = f >= 0.7 && f < 0.85 ? Math.sin(((f - 0.7) / 0.15) * Math.PI) : 0;
+  if (dusk > 0) {
+    ctx.fillStyle = `rgba(255,130,50,${0.14 * dusk})`;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.fillStyle = `rgba(12,18,52,${0.42 * dark})`;
+  ctx.fillRect(0, 0, w, h);
+  if (dark < 0.3) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const r = Math.max(7, 8 * cam.zoom);
+  for (const b of snap.buildings) {
+    if (!b.built || !LIT.has(b.type)) continue;
+    const x = (b.x * TILE + 8 - cam.x) * cam.zoom;
+    const y = (b.y * TILE + 9 - cam.y) * cam.zoom;
+    if (x < -r || y < -r || x > w + r || y > h + r) continue;
+    // A slow flicker per house so the village feels lived in.
+    const flick = 0.85 + 0.15 * Math.sin(performance.now() / 300 + b.id * 1.7);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,200,110,${0.6 * dark * flick})`);
+    g.addColorStop(1, 'rgba(255,170,80,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.restore();
+}
+
 function drawWeather(now: number): void {
   const realm = myRealm();
   const season = seasonOf({ tick: snap!.tick, config: config! } as unknown as World).index;
