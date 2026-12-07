@@ -254,7 +254,7 @@ function showMenu(): void {
   // "localhost" only works on this computer: use its home-network address instead.
   if (link && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && lanAddress) link = link.replace(location.hostname, lanAddress);
   m.innerHTML = `<div class="box"><b>${escapeHtml(gameInfo?.name ?? (standalone ? 'Single-player' : 'Main world'))}</b>${
-    link && !gameInfo?.solo ? `<div>Invite friends: send them this link.</div><input id="invite-link" readonly value="${escapeHtml(link)}" /><button id="copy-link">Copy invite link</button><div class="muted small" style="margin-top:6px">This works for friends on your home network. For friends elsewhere, run PLAY-ONLINE.bat on the host PC and swap the start of the link for the trycloudflare.com address it shows (see How to play, Playing with friends).</div>` : gameInfo?.solo ? '<div class="muted small">A single-player game: it pauses while you are away.</div>' : ''
+    link && !gameInfo?.solo ? `<div>Invite friends: send them this link.</div><input id="invite-link" readonly value="${escapeHtml(link)}" /><button id="copy-link">Copy invite link</button><div class="muted small" style="margin-top:6px">This works for friends on your home network. For friends elsewhere, run PLAY-ONLINE.bat on the host PC, open the trycloudflare.com address it shows in your own browser, and copy the invite link from there: it will work from anywhere (see How to play, Playing with friends).</div>` : gameInfo?.solo ? '<div class="muted small">A single-player game: it pauses while you are away.</div>' : ''
   }<div class="btns"><button id="to-hub">Back to the launcher</button><button id="close-menu" class="on">Back to the game</button></div></div>`;
   m.classList.remove('hidden');
   m.onclick = (e) => {

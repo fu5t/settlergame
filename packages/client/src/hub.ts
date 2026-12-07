@@ -202,7 +202,7 @@ const GUIDE: { id: string; title: string; body: string }[] = [
 <p>Friends on the same home network can open the link directly.</p>
 <p><b>Friends somewhere else</b> need a way in to the host's computer. Two free ways:</p>
 <ul>
-<li><b>A quick tunnel (easiest for the host):</b> install Cloudflare's free <i>cloudflared</i> once (Windows: <code>winget install Cloudflare.cloudflared</code>), then double-click <b>PLAY-ONLINE.bat</b> in the game folder while the game server runs. It prints a web address ending in <i>trycloudflare.com</i>: send your friends that address with the <code>?game=...</code> part of your invite link on the end. The address changes each time you start it.</li>
+<li><b>A quick tunnel (easiest for the host):</b> install Cloudflare's free <i>cloudflared</i> once (Windows: <code>winget install Cloudflare.cloudflared</code>), then double-click <b>PLAY-ONLINE.bat</b> in the game folder while the game server runs. It prints a web address ending in <i>trycloudflare.com</i>. Open that address in your own browser, enter your game, and copy the invite link from the ☰ Menu: it now works from anywhere. The address changes each time you start the tunnel.</li>
 <li><b>Tailscale (a private network for friends):</b> everyone installs Tailscale and joins the host's network. Friends then use the host's Tailscale address (starts with 100.) instead of the home-network one.</li>
 </ul>
 <p>Only the host can change the game speed. Single-player games pause while you are away; shared games keep running while the server is on.</p>`,

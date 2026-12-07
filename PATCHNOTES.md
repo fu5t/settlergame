@@ -64,6 +64,7 @@ Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into 
 - **Villagers** are bigger, outlined, and carry the tools of their job and a sack when hauling. **Soldiers** wear armour with shield and spear.
 - **Every building redrawn** as outlined pixel art: gable roofs lit on one side and shaded on the other, windows, doors, chimneys with smoke, a windmill with sails, a fishing hut on stilts, a mine with a cart of ore, a stone smelter with a glowing mouth, and new sprites for the School, Shrine, Tavern, Monument and Barracks. Flags only on the hall and landmarks (towers, barracks, monuments), so the village is less busy.
 - **Your hall grows**: a thatched hut, a timber village hall, a stone town hall with a bell tower, then a keep with battlements. Upgraded workplaces show gold pips.
+- **Weather** on the village map: snow falls in winter, leaves drift in autumn, rain pours during a storm.
 - **World map**: shallows and surf along the coasts, deeper blue out at sea, a soft dark band inside each realm's border, snow on mountain peaks.
 - Alerts moved to the bottom-left (at most 3), smaller speed buttons, "Map (M)" button.
 
