@@ -245,6 +245,29 @@ export function paintHighlight(world: GrandWorld, ids: Set<number>, color: strin
   return canvas;
 }
 
+/** Darken everything outside these provinces (the kingdom view). */
+export function paintDim(world: GrandWorld, keep: Set<number>): HTMLCanvasElement {
+  const { w, h, prov } = world.map;
+  const canvas = document.createElement('canvas');
+  canvas.width = w * S;
+  canvas.height = h * S;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = 'rgba(8,10,14,0.62)';
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!keep.has(prov[y * w + x]!)) g.fillRect(x * S, y * S, S, S);
+  g.fillStyle = '#f2d27a';
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!keep.has(prov[y * w + x]!)) continue;
+      const out = (xx: number, yy: number) => xx < 0 || yy < 0 || xx >= w || yy >= h || !keep.has(prov[yy * w + xx]!);
+      if (out(x + 1, y)) g.fillRect(x * S + S - 2, y * S, 2, S);
+      if (out(x - 1, y)) g.fillRect(x * S, y * S, 2, S);
+      if (out(x, y + 1)) g.fillRect(x * S, y * S + S - 2, S, 2);
+      if (out(x, y - 1)) g.fillRect(x * S, y * S, S, 2);
+    }
+  }
+  return canvas;
+}
+
 /** Where to write each nation's name: the middle of its land, sized by its area. */
 /** "Kingdom of Redonley" -> "Redonley": the map shows the short name, like a real atlas. */
 export function shortName(name: string): string {

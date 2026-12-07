@@ -85,8 +85,14 @@ const grandView = new GrandView({
   toVillage: () => toggleMap(false),
 });
 /** Switch between the village and the world map (M). */
-function toggleMap(show = !grandView.visible) {
-  if (show) grandView.show();
+/** The map button and M cycle: village, then your kingdom, then the whole world, then back. */
+function toggleMap(show?: boolean) {
+  if (show === undefined) {
+    if (!grandView.visible) return grandView.showScope('kingdom');
+    if (grandView.scope === 'kingdom') return grandView.showScope('world');
+    show = false;
+  }
+  if (show) grandView.showScope('kingdom');
   else {
     grandView.hide();
     window.dispatchEvent(new Event('resize'));
@@ -214,7 +220,7 @@ conn.onMessage((msg: ServerMessage) => {
       setSnapshot(msg.snapshot);
       centerOnHut();
       grandView.setWorld(msg.grand, msg.playerId);
-      $('to-map').onclick = () => toggleMap(true);
+      $('to-map').onclick = () => toggleMap();
       $('menu').onclick = showMenu;
       if (!standalone && !creative.enabled) void creative.init();
       break;

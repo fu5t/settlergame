@@ -39,7 +39,7 @@ import {
   type GrandConfig,
 } from '@game/sim';
 import { drawSprite, LAIR_SPRITE, soldierSprite } from './sprites';
-import { MAP_MODES, nationLabels, paintHighlight, paintMap, provinceAt, RACE_COLORS, S, shortName, type MapCamera, type MapMode } from './map';
+import { MAP_MODES, nationLabels, paintDim, paintHighlight, paintMap, provinceAt, RACE_COLORS, S, shortName, type MapCamera, type MapMode } from './map';
 
 type GTab = 'you' | 'realm' | 'province' | 'learn' | 'army' | 'world';
 
@@ -224,9 +224,37 @@ export class GrandView {
     this.tip.classList.add('hidden');
   }
 
+  /** Kingdom: zoomed onto your realm, everything else dimmed, more detail per province. World: the whole map. */
+  scope: 'kingdom' | 'world' = 'kingdom';
+  private dimImg: { key: string; img: HTMLCanvasElement } | null = null;
+  showScope(scope: 'kingdom' | 'world'): void {
+    this.scope = scope;
+    if (!this.visible) this.show();
+    this.hudKey = '';
+    const world = this.world;
+    if (!world) return;
+    // The canvas may not be sized yet: measure the box it fills.
+    const w = this.canvas.parentElement?.clientWidth || this.canvas.clientWidth || 800;
+    const h = this.canvas.parentElement?.clientHeight || this.canvas.clientHeight || 600;
+    const n = this.myNation();
+    if (scope === 'world' || !n) {
+      this.cam.zoom = 2; // clamped up to "whole map fits" when drawn
+      this.cam.x = 0;
+      this.cam.y = 0;
+      return;
+    }
+    const mine = world.provinces.filter((p) => p.owner === n.id);
+    const xs = mine.map((p) => p.cx);
+    const ys = mine.map((p) => p.cy);
+    const [x0, x1, y0, y1] = [Math.min(...xs) - 6, Math.max(...xs) + 6, Math.min(...ys) - 6, Math.max(...ys) + 6];
+    this.cam.zoom = Math.max(4, Math.min(22, 0.95 * Math.min(w / (x1 - x0), h / (y1 - y0))));
+    this.centerOn((x0 + x1) / 2, (y0 + y1) / 2);
+    this.setTab('realm');
+  }
+
   private centerOn(cx: number, cy: number): void {
-    const w = this.canvas.clientWidth || 800;
-    const h = this.canvas.clientHeight || 600;
+    const w = this.canvas.parentElement?.clientWidth || this.canvas.clientWidth || 800;
+    const h = this.canvas.parentElement?.clientHeight || this.canvas.clientHeight || 600;
     this.cam.x = cx - w / this.cam.zoom / 2;
     this.cam.y = cy - h / this.cam.zoom / 2;
   }
@@ -303,6 +331,12 @@ export class GrandView {
       if (this.highlight?.id !== this.selected) this.highlight = { id: this.selected, img: paintHighlight(world, new Set([this.selected]), '#fff6d0') };
       g.drawImage(this.highlight.img, sx(0), sy(0), world.map.w * z, world.map.h * z);
     }
+    const myN = this.myNation();
+    if (this.scope === 'kingdom' && myN) {
+      const dk = `${myN.id}|${world.provinces.map((p) => (p.owner === myN.id ? 1 : 0)).join('')}`;
+      if (this.dimImg?.key !== dk) this.dimImg = { key: dk, img: paintDim(world, new Set(world.provinces.filter((p) => p.owner === myN.id).map((p) => p.id))) };
+      g.drawImage(this.dimImg.img, sx(0), sy(0), world.map.w * z, world.map.h * z);
+    }
     g.imageSmoothingEnabled = false;
     // Realm names.
     if (this.mode === 'political' && z < 11) {
@@ -312,6 +346,7 @@ export class GrandView {
       const placed: [number, number, number, number][] = [];
       for (const l of this.labels) {
         const n = world.nations[l.nation]!;
+        if (this.scope === 'kingdom' && myN && n.id === myN.id) continue;
         const text = shortName(n.name).toUpperCase();
         // Fit the name to the realm's width (monospace letters are about 0.62 of the size wide).
         const size = Math.round(Math.min(l.size * z * 1.1, (l.span * z * 1.05) / (text.length * 0.62 + 1)));
@@ -333,6 +368,28 @@ export class GrandView {
         g.restore();
       }
     }
+    // Kingdom view: each of your realm's provinces with its lord, wealth and troubles.
+    if (this.scope === 'kingdom' && myN) {
+      g.textAlign = 'center';
+      g.textBaseline = 'top';
+      for (const p of world.provinces) {
+        if (p.owner !== myN.id) continue;
+        const x = sx(p.cx);
+        const y = sy(p.cy) + 6;
+        const lord = p.lord !== null ? world.characters.find((c) => c.id === p.lord) : undefined;
+        const lines = [p.name, `${lord ? `Lord ${lord.name}` : p.id === myN.capital ? 'Capital' : 'Crown land'} · dev ${devOf(p)}`];
+        if (p.unrest >= 5 || p.revolt) lines.push(p.revolt ? 'REVOLT' : `unrest ${Math.round(p.unrest)}`);
+        if (p.controller !== null && p.controller !== p.owner) lines.push('OCCUPIED');
+        lines.forEach((t, i) => {
+          g.font = i === 0 ? 'bold 12px ui-monospace, Menlo, Consolas, monospace' : '10px ui-monospace, Menlo, Consolas, monospace';
+          g.lineWidth = 3;
+          g.strokeStyle = 'rgba(0,0,0,0.7)';
+          g.fillStyle = i === 0 ? '#f3ecd8' : t === 'REVOLT' || t === 'OCCUPIED' || t.startsWith('unrest') ? '#ff9a8a' : '#d8d0b8';
+          g.strokeText(t, x, y + i * 12);
+          g.fillText(t, x, y + i * 12);
+        });
+      }
+    }
     // Province names when close.
     if (z >= 11) {
       g.font = `${Math.min(13, Math.round(z * 0.9))}px ui-monospace, Menlo, Consolas, monospace`;
@@ -340,6 +397,7 @@ export class GrandView {
       g.textBaseline = 'top';
       for (const p of world.provinces) {
         if (p.sea && z < 16) continue;
+        if (this.scope === 'kingdom' && myN && p.owner === myN.id) continue;
         const x = sx(p.cx);
         const y = sy(p.cy) + z * 0.9;
         if (x < -80 || y < -20 || x > this.canvas.width + 80 || y > this.canvas.height + 20) continue;
@@ -642,6 +700,8 @@ export class GrandView {
     document.getElementById('ghud')!.addEventListener('click', (e) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (el?.dataset.act === 'village') this.host.toVillage();
+      else if (el?.dataset.act === 'kingdom') this.showScope('kingdom');
+      else if (el?.dataset.act === 'world') this.showScope('world');
       else if (el?.dataset.act === 'events') this.setTab('you');
       else if (el?.dataset.act === 'wars') this.setTab('world');
       else if (el?.dataset.act === 'home') this.key(new KeyboardEvent('keydown', { key: 'h' }));
@@ -699,7 +759,7 @@ export class GrandView {
     const cal = calendar(w);
     const waiting = this.myEvents().length;
     const wars = n ? w.wars.filter((x) => x.attackers.includes(n.id) || x.defenders.includes(n.id)).length : 0;
-    const key = `${waiting}|${wars}|${cal.text}|${me?.rank}|${Math.floor(me?.gold ?? 0)}|${Math.floor(me?.prestige ?? 0)}|${Math.floor(me?.favour ?? 0)}|${n?.id}`;
+    const key = `${this.scope}|${waiting}|${wars}|${cal.text}|${me?.rank}|${Math.floor(me?.gold ?? 0)}|${Math.floor(me?.prestige ?? 0)}|${Math.floor(me?.favour ?? 0)}|${n?.id}`;
     if (key === this.hudKey) return;
     this.hudKey = key;
     const rank = me ? this.cfg!.ranks[me.rank]?.name ?? me.rank : '-';
@@ -711,7 +771,7 @@ export class GrandView {
       this.nextRankHtml() +
       (n && wars ? `<button data-act="wars" class="danger" title="Your realm is at war: see the World tab">⚔ At war (${wars})</button>` : '') +
       (waiting ? `<button data-act="events" class="danger" title="Events waiting for your choice">! ${waiting} waiting</button>` : '') +
-      `<button data-act="home" title="Show your village on the map (H)">Find me</button><button data-act="village" title="Back to your village (M)">Village ▸</button>`;
+      `<button data-act="home" title="Show your village on the map (H)">Find me</button><span class="scopes"><button data-act="village" title="Your village (M cycles: village, kingdom, world)">Village</button><button data-act="kingdom" class="${this.scope === 'kingdom' ? 'on' : ''}" title="Your realm up close: its provinces, lords, wealth and troubles">Kingdom</button><button data-act="world" class="${this.scope === 'world' ? 'on' : ''}" title="The whole world">World</button></span>`;
   }
 
   /** "Next: Reeve 12/20 prestige, 4/10 favour" so the climb is always in sight. */
