@@ -64,6 +64,18 @@ Night shift part 2 (2026-12-06 22:50-23:20 UTC), all pushed:
 - Trade pacts: diplomacy 'trade'/'untrade'; both earn 12% of the smaller partner's goods income, up to +50% for goods they lack; ledger line "Trade pacts".
 - Ideas next: rebels in the player's favour (a leader who joins a rising could lead it), trade routes on the map, unit upgrade trees per race, Tiny Swords art once the owner OKs the download.
 
+## Morning run (2026-12-07 06:40-10:40 UTC): Feedback Round 2, launcher, QA, docs, visuals, roadmap
+
+Owner asked (06:36-06:39 UTC): launcher/hub; then QA tests, more detailed patch notes, a forward roadmap and a large visual upgrade; keep developing at least 4 hours without pausing, one summary at the end. **Handoff: PATCHNOTES.md 0.8 and 0.9 list every change in detail; ROADMAP-2.md is the forward plan (R1-R7); QA-REPORT-1.md is the QA findings.**
+
+Done and pushed (newest last): FR2 parts 3-5 (Town tab, war band, hamlets) · launcher (hub.ts, server rooms) · QA harness + balance · docs · Visual upgrade 1 (terrain, seasons, villagers, halls) · goals · purse/tribute/war news/festivals/Tavern/Monument · chat + Give · Visual upgrade 2 (client/src/sprites.ts: every building outlined and cached) · living world (annexation, betrayal, 3-year truces, 0-men battle fix, no duplicate cards) · world map shallows/surf/border shading · town works (growth.works; lanes and walls drawn on the map) · goal tab glow + PLAY-ONLINE.bat (Cloudflare quick tunnel) · 13 village events · monster hordes (revolt kind 'horde') · ages (GrandConfig.ages, world.age) · panel polish · caravans (market.ts) · hired swords (band.mercs).
+
+Notes for the next session:
+- After editing packages/shared or packages/sim types, run `npx tsc -b packages/shared && npx tsc -b packages/sim` before type-checking client/server (project references use dist .d.ts).
+- Browser checks: /tmp/pw scripts (lost on reset). Recreate: playwright-core + /usr/bin/google-chrome; inject a save into localStorage 'untitled-standalone-save' and token 'untitled-token-local', open game.html?game=local.
+- Something in the shell rewrites `>nul` to `>/dev/null` in heredocs: write .bat files with Python.
+- Still open: Tiny Swords art (needs owner OK to download), cloudflared install on the owner's PC (owner's choice), succession wars, alliances between player villages, shared war bands, ages changing unit looks.
+
 ## Feedback Round 1 (done, stopped for owner review)
 
 Owner feedback (FEEDBACK-1.md): raids weren't visible, soldiers looked like everyone else, dangers didn't feel real. Layout follows ART_DIRECTION.md v2 (tabs, top bar of at most 7 numbers, red only for danger, squad ring and banner). A1 (the art pipeline) is not started.
