@@ -170,6 +170,8 @@ export interface Realm extends RealmExtensions {
   works?: Record<string, number>;
   /** Caravans out on the road: goods sold in a far market, coin coming back on day `back`. */
   caravans?: Caravan[];
+  /** Figures at the start of the year, for the yearly chronicle in the log. */
+  yearStart?: { year: number; pop: number; births: number; deaths: number; produced: number; coin: number; studies: number; goals: number; hamlets: number };
   /** The faith of the land the village stands on (world map religion id). */
   faith?: string;
   /** The age of the world (from the world map): later ages bring better guns and workshops, and weaker magic. */

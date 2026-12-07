@@ -28,6 +28,9 @@ Big village projects that soak up the stone, wood and coin that piled up late in
 - The log says what the steward started building. Off by default.
 - The steward (and the computer villages) got smarter: when the village is big enough for the next hall but a few goods short, it buys them at the market (if it has 150+ coin), and it sends caravans of 200 wood or stone when more than 320 pile up. QA: the stand-in player now reaches the **Town hall in 6 of 6 test games** within 240 days (was 1 of 6) and the **Keep in 3 of 6** (was 0).
 
+### New: the yearly chronicle
+At the end of every year (120 days) the log looks back: people at the start and end (born, died), goods made, coin, studies finished, goals reached, neighbour villages that joined, and your hall. For example: *"Year 2 in the chronicle of Ashford: people 39 → 62 (23 born, 2 died), 20,598 goods made, coin 406 → 1462, 7 studies finished..."*
+
 ### New: festivals, Tavern and Monument
 - **Hold a festival** (Town tab): 40 coin and 40 food (bread first, then fish, then grain); unrest -15; once every 30 days.
 - **Tavern** (Village hall): unrest -5 while built, upkeep 1 coin a day.

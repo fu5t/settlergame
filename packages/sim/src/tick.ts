@@ -1,5 +1,6 @@
 import { goalsEndOfDay } from './goals';
 // One fixed step of the simulation.
+import { chronicleEndOfDay } from './chronicle';
 import { hamletsEndOfDay } from './hamlets';
 import { averageOf, birthPeople, peopleDef, peoplesEndOfDay } from './peoples';
 import { assignJobs } from './assign';
@@ -81,6 +82,7 @@ function endOfDay(world: World): void {
     goalsEndOfDay(world, realm);
     eventsEndOfDay(world, realm);
     peoplesEndOfDay(world, realm);
+    chronicleEndOfDay(world, realm);
     // Births: while food is plentiful and there is free housing.
     const pop = villagersOf(world, realm.id).length;
     if (storedNourishment(world, realm) > cfg.births.foodPerVillagerRequired * pop && housingOf(world, realm.id) > pop) {
