@@ -1031,6 +1031,37 @@ export class GrandView {
     return `<div class="bar"><i style="width:${t * 100}%;background:${color}"></i></div>`;
   }
 
+  /** For a player who rules: what needs attention now, most urgent first, each with a link. */
+  private rulerTodo(n: Nation): string {
+    const w = this.world!;
+    const cfg = this.cfg!;
+    const items: string[] = [];
+    const go = (id: number, label: string) => `<a data-goto="${id}">${esc(label)}</a>`;
+    const waiting = w.events.filter((e) => e.nation === n.id).length;
+    if (waiting) items.push(`<b>${waiting} event${waiting === 1 ? '' : 's'}</b> wait for your answer (top of the screen).`);
+    if (n.treasury < 0) items.push('<b class="bad">The treasury is in debt.</b> Lower army upkeep or raise taxes (decisions).');
+    for (const p of w.provinces) {
+      if (p.owner !== n.id || !p.revolt) continue;
+      items.push(`<span class="bad">${p.revolt.kind === 'horde' ? 'A monster horde' : 'Rebels'} hold</span> ${go(p.id, p.name)} (${p.revolt.men}): send an army.`);
+    }
+    for (const war of w.wars) {
+      const side = war.attackers[0] === n.id ? 1 : war.defenders[0] === n.id ? -1 : 0;
+      if (!side) continue;
+      const score = Math.round(war.score * side);
+      if (score >= 25) items.push(`You are winning the <b>${esc(war.name)}</b> (score ${score}): offer peace on your terms (World tab).`);
+      else if (score <= -25) items.push(`<span class="bad">You are losing the <b>${esc(war.name)}</b></span> (score ${score}): a white peace may be wise.`);
+    }
+    for (const e of n.estates) {
+      if (e.loyalty < 30) items.push(`The <b>${esc(cfg.estates[e.id]?.name ?? e.id)}</b> are disloyal (loyalty ${Math.round(e.loyalty)}${e.influence > 70 ? `, influence ${Math.round(e.influence)}: dangerous` : ''}): grant a privilege or win them over.`);
+    }
+    if (n.heir === null) items.push('<b>No heir.</b> If you die, the realm falls into a succession crisis.');
+    if (!n.focus) items.push('No knowledge focus chosen: pick one in the Learn tab for faster progress.');
+    if (n.authority >= 80) items.push(`Authority is piling up (${Math.round(n.authority)}): take a decision or reform.`);
+    const atWar = w.wars.some((x) => x.attackers.includes(n.id) || x.defenders.includes(n.id));
+    if (atWar && !w.armies.some((a) => a.nation === n.id)) items.push('<span class="bad">At war with no army in the field.</span> Recruit in the Troops tab.');
+    return `<section><h3>The realm needs you</h3>${items.length ? `<ol class="small" style="margin:0;padding-left:18px">${items.map((i) => `<li style="margin:3px 0">${i}</li>`).join('')}</ol>` : '<div class="muted small">Nothing urgent. A good time to build, develop provinces or plan a war.</div>'}</section>`;
+  }
+
   private realmPane(n: Nation | undefined): string {
     const w = this.world!;
     const cfg = this.cfg!;
@@ -1046,6 +1077,7 @@ export class GrandView {
     parts.push(
       `<section><h3><span class="dot" style="background:${n.color}"></span> ${esc(n.name)}</h3><div class="small">${esc(gov?.name ?? n.government)} of the ${esc(cfg.peoples.kinds[n.race]?.subraces[n.sub]?.name ?? n.race)}, faith: ${esc(cfg.religions[n.religion]?.name ?? n.religion)}</div><div class="muted small">${esc(gov?.desc ?? '')}</div><div class="small">${provs.length} provinces, wealth ${dev}. Capital <a data-goto="${n.capital}">${esc(w.provinces[n.capital]!.name)}</a>.</div></section>`,
     );
+    if (me && n.ruler === me.id) parts.push(this.rulerTodo(n));
     parts.push(`<section><h3>Court</h3>${this.charLine(ruler, gov?.ruler ?? 'Ruler')}${heir ? this.charLine(heir, 'Heir') : '<div class="muted small">No heir: if the ruler dies, the realm faces a crisis.</div>'}${n.council.map((id) => this.charLine(w.characters.find((c) => c.id === id), 'Council')).join('')}</section>`);
     const stat = (label: string, v: string, tip: string) => `<div class="gstat" title="${esc(tip)}"><span class="muted">${label}</span><b>${v}</b></div>`;
     parts.push(

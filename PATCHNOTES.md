@@ -91,6 +91,9 @@ When the world moves into a new age (world map), your village log says so, and:
 - Armies on the world map wear the same kit: musketeers from the Age of Powder, riflemen from the Age of Steam.
 - **The village changes too**: thatched roofs give way to red clay tiles in the Age of Powder; from the Age of Steam houses get slate roofs and plank walls turn to brick.
 
+### New: "The realm needs you" (world map, Realm tab, when you rule)
+Once you sit on the throne, the Realm tab opens with a short to-do list, most urgent first: events waiting for an answer, debt, rebels or a horde in your provinces (with links), wars you are winning (offer terms) or losing (score past 25), disloyal estates, no heir, no knowledge focus, unspent authority, and being at war with no army in the field.
+
 ### New: tasks from the crown (world map, You tab)
 While you are not the ruler, the crown now asks things of you, about one month in three when you have no task:
 - **Clear a lair** near your village (your war band, or anyone else, as long as it is gone): favour +8, prestige +8, 15 gold. 300 days to do it.

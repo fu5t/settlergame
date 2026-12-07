@@ -37,7 +37,7 @@ R1-R7 are done. What would make the game deeper next, in a suggested order:
 
 ### R8 Your own realm, played well
 Once a player becomes ruler (by faction, succession or a rebellion), the realm screen is still the computer's view with buttons. Next:
-- A ruler's to-do panel (wars that need terms, unhappy estates, unspent authority, idle armies) like the village goals.
+- A ruler's to-do panel (wars that need terms, unhappy estates, unspent authority, idle armies) like the village goals. (Done 2026-12-07.)
 - Lords and counts who are other players get a say: council votes on war and taxes.
 - Trade routes between provinces and realms (goods flowing to markets, worth protecting in war).
 
