@@ -95,6 +95,7 @@ export function bandCommand(world: GrandWorld, c: Character, action: 'muster' | 
 /** One day for every war band: march, then fight a lair if standing on one. */
 export function bandsDay(world: GrandWorld): void {
   const cfg = cfgOf(world);
+  const fighting = new Map<number, Character[]>();
   for (const c of world.characters) {
     const band = c.band;
     if (!band || !c.alive) continue;
@@ -118,50 +119,66 @@ export function bandsDay(world: GrandWorld): void {
       band.fighting = false;
       continue;
     }
-    fightLair(world, c, band, p);
+    fighting.set(p.id, [...(fighting.get(p.id) ?? []), c]);
   }
+  // Bands standing at the same lair fight it together: one shared fight, losses and loot split by strength.
+  for (const [pid, group] of fighting) fightLair(world, group, world.provinces[pid]!);
 }
 
-function fightLair(world: GrandWorld, c: Character, band: WarBand, p: Province): void {
+function fightLair(world: GrandWorld, group: Character[], p: Province): void {
   const cfg = cfgOf(world);
   const lair = cfg.lairs[p.lair!.kind]!;
-  if (!band.fighting) glog(world, c.nation, 'lair', `${c.name}'s war band attacks the ${lair.name} in ${p.name}.`, p.id);
-  band.fighting = true;
-  const power = bandPower(world, c, band.men);
+  const bands = group.map((c) => ({ c, band: c.band! }));
+  const fresh = bands.filter((x) => !x.band.fighting);
+  if (fresh.length) {
+    const names = bands.map((x) => x.c.name);
+    const who = names.length === 1 ? `${names[0]}'s war band` : `The war bands of ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}, side by side,`;
+    glog(world, bands[0]!.c.nation, 'lair', `${who} ${names.length === 1 ? 'attacks' : 'attack'} the ${lair.name} in ${p.name}.`, p.id);
+  }
+  const powers = bands.map((x) => bandPower(world, x.c, x.band.men));
+  const power = powers.reduce((a, b) => a + b, 0);
   const foe = p.lair!.threat * 30;
   const share = power / (power + foe);
   // Damage to the lair, and men lost, both a little random each day.
   p.lair!.threat -= share * cfg.band.dailyDamage * (0.6 + grandRandom(world) * 0.8);
-  // Whole men only: the fraction is a chance of losing one more.
-  const expected = (1 - share) * band.men * cfg.band.dailyLoss * (0.5 + grandRandom(world));
-  const lost = Math.min(band.men, Math.floor(expected + grandRandom(world)));
-  band.men -= lost;
-  // Hired swords stand in front: they die first, and none of them are village men.
-  const mercsLost = Math.min(band.mercs ?? 0, lost);
-  if (mercsLost) band.mercs = (band.mercs ?? 0) - mercsLost;
-  band.casualties += lost - mercsLost;
+  for (const { band } of bands) {
+    band.fighting = true;
+    // Whole men only: the fraction is a chance of losing one more.
+    const expected = (1 - share) * band.men * cfg.band.dailyLoss * (0.5 + grandRandom(world));
+    const lost = Math.min(band.men, Math.floor(expected + grandRandom(world)));
+    band.men -= lost;
+    // Hired swords stand in front: they die first, and none of them are village men.
+    const mercsLost = Math.min(band.mercs ?? 0, lost);
+    if (mercsLost) band.mercs = (band.mercs ?? 0) - mercsLost;
+    band.casualties += lost - mercsLost;
+  }
   if (p.lair!.threat <= 0) {
     const loot = Math.round(lair.loot * (0.8 + grandRandom(world) * 0.6));
-    c.gold += loot;
-    c.prestige += 8;
-    c.favour = Math.min(100, c.favour + 4);
-    glog(world, c.nation, 'lair', `${c.name}'s war band cleared the ${lair.name} in ${p.name}: ${loot} gold of loot and great renown.`, p.id);
+    bands.forEach(({ c, band }, i) => {
+      const part = Math.round((loot * powers[i]!) / Math.max(1, power));
+      c.gold += part;
+      c.prestige += 8;
+      c.favour = Math.min(100, c.favour + 4);
+      band.fighting = false;
+      glog(world, c.nation, 'lair', `${c.name}'s war band ${bands.length > 1 ? 'helped clear' : 'cleared'} the ${lair.name} in ${p.name}: ${part} gold of loot${bands.length > 1 ? ' as their share' : ''} and great renown.`, p.id);
+    });
     p.lair = null;
-    band.fighting = false;
     return;
   }
-  if (band.men <= 0) {
-    glog(world, c.nation, 'lair', `${c.name}'s war band was wiped out at the ${lair.name} in ${p.name}.`, p.id);
-    c.prestige = Math.max(0, c.prestige - 5);
-    c.band = null;
-    return;
-  }
-  if (band.men < band.mustered * cfg.band.breakAt) {
-    glog(world, c.nation, 'lair', `${c.name}'s war band breaks at the ${lair.name} in ${p.name} and runs for home.`, p.id);
-    c.prestige = Math.max(0, c.prestige - 2);
-    band.path = bandPath(world, band.at, c.village?.province ?? band.at);
-    band.returning = true;
-    band.fighting = false;
-    if (!band.path.length) c.band = null;
+  for (const { c, band } of bands) {
+    if (band.men <= 0) {
+      glog(world, c.nation, 'lair', `${c.name}'s war band was wiped out at the ${lair.name} in ${p.name}.`, p.id);
+      c.prestige = Math.max(0, c.prestige - 5);
+      c.band = null;
+      continue;
+    }
+    if (band.men < band.mustered * cfg.band.breakAt) {
+      glog(world, c.nation, 'lair', `${c.name}'s war band breaks at the ${lair.name} in ${p.name} and runs for home.`, p.id);
+      c.prestige = Math.max(0, c.prestige - 2);
+      band.path = bandPath(world, band.at, c.village?.province ?? band.at);
+      band.returning = true;
+      band.fighting = false;
+      if (!band.path.length) c.band = null;
+    }
   }
 }

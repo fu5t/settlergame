@@ -143,6 +143,22 @@ describe('war band (lairs cleared by hand)', () => {
     expect(lair.lair).not.toBeNull();
     expect(!me.band || me.band.men < 5).toBe(true);
   });
+
+  it('two players\' bands at one lair fight it together and split the loot', () => {
+    const { w, me, lair } = setup();
+    const you = spawnPlayer(w, 'p2', 'Otherford');
+    for (const c of [me, you]) {
+      c.village!.men = 12;
+      c.band = { at: lair.id, path: [], progress: 0, men: 12, mustered: 12, casualties: 0, returning: false, fighting: false };
+    }
+    lair.lair!.threat = 4;
+    const gold = [me.gold, you.gold];
+    for (let d = 0; d < 200 && lair.lair; d++) grandTick(w);
+    expect(lair.lair).toBeNull();
+    expect(me.gold).toBeGreaterThan(gold[0]!);
+    expect(you.gold).toBeGreaterThan(gold[1]!);
+    expect(w.log.some((e) => e.text.includes('side by side'))).toBe(true);
+  });
 });
 
 import { hamletDefence, orderSquad, runTicks } from '../src/index';

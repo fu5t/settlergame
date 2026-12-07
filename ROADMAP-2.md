@@ -21,7 +21,7 @@ Builds on QA-REPORT-1.md. Each step: code, tests, commit, push, patch notes. Ste
 ## R4 Things to spend on (late game) (done: monuments, festivals, town works, caravans, hired swords)
 - Monuments (prestige), festivals (unrest down), trade caravans to other realms, hired mercenaries, a Keep that unlocks castle walls.
 
-## R5 Playing together (chat, sending goods, internet tunnel and village alliances done; shared war bands open)
+## R5 Playing together (done: chat, sending goods, internet tunnel, village alliances, war bands fighting together)
 - Chat in a game, player-to-player trade and gifts, alliances between player villages, shared war bands.
 - Playing over the internet: an online server or a one-click tunnel from the host's PC.
 
