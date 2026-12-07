@@ -320,3 +320,31 @@ describe('events per people', () => {
     }
   });
 });
+
+describe('alliances between villages', () => {
+  it('offer, accept, riders help, study is faster, break', async () => {
+    const { allyHelp, allyStudy } = await import('../src/alliance');
+    const world = newWorld(7, 2, calm);
+    const [a, b] = world.realms as [typeof world.realms[0], typeof world.realms[0]];
+    const ally = (r: typeof a, to: number, action: 'propose' | 'accept' | 'decline' | 'break') => applyCommand(world, { type: 'Alliance', actor: r.owner, realmId: r.id, to, action });
+    expect(ally(a, b.id, 'accept').ok).toBe(false);
+    expect(ally(a, b.id, 'propose').ok).toBe(true);
+    expect(b.allyOffers).toEqual([a.id]);
+    expect(ally(b, a.id, 'accept').ok).toBe(true);
+    expect(a.allies).toEqual([b.id]);
+    expect(b.allies).toEqual([a.id]);
+    expect(allyStudy(world, a)).toBeCloseTo(1.1);
+    // b's soldiers ride to help a.
+    expect(allyHelp(world, a).total).toBe(0);
+    const soldierRole = Object.keys(world.config.jobs).find((j) => world.config.jobs[j]!.soldier)!;
+    for (const v of villagersOf(world, b.id).slice(0, 4)) v.role = soldierRole as never;
+    const help = allyHelp(world, a);
+    expect(help.total).toBeGreaterThan(0);
+    expect(help.total).toBeLessThanOrEqual(world.config.alliance!.helpCap);
+    expect(help.from).toEqual([b.name]);
+    expect(ally(a, b.id, 'break').ok).toBe(true);
+    expect(a.allies).toEqual([]);
+    expect(b.allies).toEqual([]);
+    expect(allyStudy(world, a)).toBe(1);
+  });
+});

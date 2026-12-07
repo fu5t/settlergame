@@ -2,6 +2,7 @@
 // fights shown over time, and squads sent to clear dens.
 // Every outcome is plain arithmetic on numbers from the config, settled the
 // moment a fight starts: no dice, so the same world always plays out the same way.
+import { allyHelp } from './alliance';
 import type { Building, Den, Fight, Monster, Realm, Tile, Villager } from '@game/shared';
 import { Terrain } from '@game/shared';
 import { addStock, dayNumber, shouldWarn } from './economy';
@@ -281,6 +282,11 @@ export function launchRaid(world: World, den: Den): void {
 function startRaidFight(world: World, realm: Realm, den: Den, raidId: number, at: Tile): void {
   const strength = raidStrength(world, den);
   const d = defenceAt(world, realm, at);
+  const help = allyHelp(world, realm);
+  if (help.from.length) {
+    d.total = Math.round((d.total + help.total) * 10) / 10;
+    log(world, realm.id, 'raid', `Riders from ${help.from.join(' and ')} come to help (defence +${help.total}).`, { x: at.x, y: at.y });
+  }
   flee(world, realm, at);
   const win = d.total >= strength;
   const fight: Fight = {

@@ -34,7 +34,8 @@ Big village projects that soak up the stone, wood and coin that piled up late in
 
 ### New: playing together
 - **Chat**: press Enter, type, Enter to send. Last lines fade after a while; the chat is kept in the save (80 lines).
-- **Send goods** to another player's village (Economy tab → Realms): wood, stone, grain, bread, planks, tools, metal or coin.
+- **Alliances between villages** (Economy tab → Villages in this game): *Offer alliance*, and the other village answers *Accept* or *Decline* (computer villages always accept). Allies **send riders when raiders come** (35% of each ally's soldier strength, at most +12 defence per ally; the log says who came) and **each ally makes your study 10% faster**. Up to 3 allies; either side can *Break alliance* at any time.
+- **Send goods** to another player's village (Economy tab → Villages in this game): wood, stone, grain, bread, planks, tools, metal or coin.
 - **Playing over the internet**: new **PLAY-ONLINE.bat** in the game folder. Install Cloudflare's free *cloudflared* once (`winget install Cloudflare.cloudflared`), start the game with PLAY.bat, then double-click PLAY-ONLINE.bat. It shows an address ending in *trycloudflare.com*: open it in your own browser, enter your game and copy the invite link from the ☰ Menu; friends anywhere can use that link. The address changes each time. The launcher's "Playing with friends" guide explains this and a second way (Tailscale).
 
 ### New: caravans and hired swords

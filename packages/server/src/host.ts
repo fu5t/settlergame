@@ -224,7 +224,10 @@ export class GameHost {
       if (this.world.tick % botEvery === 0) {
         for (const p of this.players) {
           const realm = p.bot ? this.world.realms.find((r) => r.id === p.realmId) : undefined;
-          if (realm) botTurn(this.world, realm);
+          if (!realm) continue;
+          botTurn(this.world, realm);
+          // Computer neighbours take any alliance offered to them.
+          for (const from of [...(realm.allyOffers ?? [])]) applyCommand(this.world, { type: 'Alliance', actor: realm.owner, realmId: realm.id, to: from, action: 'accept' });
         }
       }
       tick(this.world);

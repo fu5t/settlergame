@@ -34,3 +34,4 @@ export { festivalProblem, hallName, hallProblem, upgradeCost, upgradeProblem, st
 export { bandPath, bandPower, bandProblem } from './grand/band';
 export { hamletDefence, hamletPeople, hamletProblem } from './hamlets';
 export { goalProgress, nextGoals } from './goals';
+export { allianceAction, allyHelp, allyStudy, alliesOf as villageAllies } from './alliance';

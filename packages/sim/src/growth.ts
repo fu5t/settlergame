@@ -1,6 +1,7 @@
 // Growing the village: town hall levels, building upgrades, the village's own
 // research (Scholars at a School) and magic (Mystics at a Shrine, spells).
 // All numbers come from config.growth.
+import { allyStudy } from './alliance';
 import type { Building, Realm } from '@game/shared';
 import { log } from './log';
 import { buildingsOf, villagersOf, type World } from './world';
@@ -226,7 +227,7 @@ export function taxMultiplier(world: World, realm: Realm): number {
 /** End of day: study points become progress, mana is capped. */
 export function growthEndOfDay(world: World, realm: Realm): void {
   const g = world.config.growth;
-  const lore = realm.stock.lore ?? 0;
+  const lore = (realm.stock.lore ?? 0) * allyStudy(world, realm);
   realm.stock.lore = 0;
   const cur = realm.research.current;
   if (cur && g.research[cur]) {

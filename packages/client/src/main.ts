@@ -1179,6 +1179,12 @@ $('caravans').addEventListener('click', (e) => {
 const GIFT_GOODS = ['grain', 'bread', 'fish', 'wood', 'stone', 'planks', 'tools', 'metal', 'coin'];
 let playersKey = '';
 $('players').addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-ally]');
+  if (a && welcome) {
+    send({ type: 'Alliance', realmId: welcome.realmId, to: Number(a.dataset.to), action: a.dataset.ally as 'propose' | 'accept' | 'decline' | 'break' });
+    playersKey = '';
+    return;
+  }
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-give]');
   if (!b || !welcome) return;
   const to = Number(b.dataset.give);
@@ -1186,7 +1192,8 @@ $('players').addEventListener('click', (e) => {
   send({ type: 'Give', realmId: welcome.realmId, to, resource: sel?.value ?? 'grain', amount: Number(b.dataset.n) });
 });
 function renderPlayers() {
-  const key = JSON.stringify(snap!.players.map((p) => [p.realmId, p.online])) + snap!.villagers.length;
+  const mine = snap!.realms.find((x) => x.id === welcome?.realmId);
+  const key = JSON.stringify([snap!.players.map((p) => [p.realmId, p.online]), mine?.allies, mine?.allyOffers, snap!.realms.map((r) => r.allyOffers)]) + snap!.villagers.length;
   if (key === playersKey) return;
   playersKey = key;
   $('players').innerHTML = snap!.players
@@ -1194,7 +1201,15 @@ function renderPlayers() {
       const r = snap!.realms.find((x) => x.id === p.realmId);
       const pop = snap!.villagers.filter((v) => v.realmId === p.realmId).length;
       const give = p.realmId !== welcome?.realmId ? `<div class="give"><select data-give-res="${p.realmId}">${GIFT_GOODS.map((g) => `<option value="${g}">${config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${p.realmId}" data-n="10">Send 10</button><button data-give="${p.realmId}" data-n="50">Send 50</button></div>` : '';
-      return `<div><span class="dot" style="background:${colorOf(p.realmId)}"></span>${escapeHtml(r?.name ?? p.name)}${p.realmId === welcome?.realmId ? ' (you)' : ''}<span class="muted">${pop} people, ${p.online ? 'online' : 'offline'}</span>${give}</div>`;
+      let ally = '';
+      if (mine && p.realmId !== mine.id) {
+        const id = p.realmId;
+        if (mine.allies?.includes(id)) ally = `<div class="give"><span class="good">Allied</span> <button data-ally="break" data-to="${id}" title="End the alliance">Break alliance</button></div>`;
+        else if (mine.allyOffers?.includes(id)) ally = `<div class="give"><span class="good">Offers you an alliance</span> <button data-ally="accept" data-to="${id}">Accept</button><button data-ally="decline" data-to="${id}">Decline</button></div>`;
+        else if (r?.allyOffers?.includes(mine.id)) ally = '<div class="give muted small">Alliance offered, waiting for an answer.</div>';
+        else ally = `<div class="give"><button data-ally="propose" data-to="${id}" title="Allies send riders when raiders come, and each ally makes your study 10% faster (up to 3 allies).">Offer alliance</button></div>`;
+      }
+      return `<div><span class="dot" style="background:${colorOf(p.realmId)}"></span>${escapeHtml(r?.name ?? p.name)}${p.realmId === welcome?.realmId ? ' (you)' : ''}${mine?.allies?.includes(p.realmId) ? ' <span class="good">(ally)</span>' : ''}<span class="muted">${pop} people, ${p.online ? 'online' : 'offline'}</span>${ally}${give}</div>`;
     })
     .join('');
 }

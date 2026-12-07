@@ -137,3 +137,19 @@ describe('the realm at war reaches the village', () => {
     expect(realm.flags.realm_at_war).toBeUndefined();
   });
 });
+
+describe('alliances with computer neighbours', () => {
+  it('a computer village accepts an alliance offer', () => {
+    let n = 0;
+    const host = new GameHost({ seed: 4, config: defaultConfig() }, () => `t${n++}`);
+    const r = host.join('Testford');
+    if (!r.ok) throw new Error('join');
+    const bot = host.addBot('Botham');
+    const realm = host.world.realms.find((x) => x.id === r.player.realmId)!;
+    const botRealm = host.world.realms.find((x) => x.id === bot.realmId)!;
+    botRealm.allyOffers = [realm.id];
+    host.advance(60_000);
+    expect(botRealm.allies).toContain(realm.id);
+    expect(realm.allies).toContain(botRealm.id);
+  });
+});

@@ -135,7 +135,7 @@
       #log .m { flex: 1; }
       #log button { padding: 0 5px; font-size: 10px; }
       .bad, #log .bad { color: var(--bad); }
-      #log .good { color: var(--good); }
+      #log .good, .players .good { color: var(--good); }
       #log .warn { color: var(--accent); }
       #alerts { position: absolute; bottom: 10px; left: 10px; display: flex; flex-direction: column-reverse; gap: 6px; width: min(420px, calc(100% - 20px)); z-index: 2; font-size: 12px; }
       .alert { background: rgba(29, 32, 40, 0.95); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 6px 10px; display: flex; gap: 8px; align-items: center; font-size: 12px; }
@@ -389,7 +389,7 @@
             <div class="muted small" style="margin-bottom: 6px">Send a wagon of goods to a far market. It sells for more than at home, but takes days and bandits may rob it on the way back.</div>
             <div id="caravans"></div>
           </section>
-          <section><h3>Realms</h3><div id="players" class="players small"></div></section>
+          <section><h3>Villages in this game</h3><div id="players" class="players small"></div></section>
         </div>
         <div class="pane" id="pane-events">
           <div id="events"></div>

@@ -1,4 +1,5 @@
 // Player commands: validate, then apply. The sim never trusts the caller.
+import { allianceAction } from './alliance';
 import { hamletAction } from './hamlets';
 import { Terrain, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
 import { log } from './log';
@@ -86,6 +87,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
       log(world, realm.id, 'trade', `You sent ${amount} ${res.name.toLowerCase()} to ${to.name}.`);
       log(world, to.id, 'trade', `${realm.name} sent you ${amount} ${res.name.toLowerCase()}.`);
       return { ok: true };
+    }
+    case 'Alliance': {
+      const error = allianceAction(world, realm, command.to, command.action);
+      return error ? fail(error) : { ok: true };
     }
     case 'Hamlet': {
       const error = hamletAction(world, realm, command.hamletId, command.action);

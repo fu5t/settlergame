@@ -170,6 +170,9 @@ export interface Realm extends RealmExtensions {
   works?: Record<string, number>;
   /** Caravans out on the road: goods sold in a far market, coin coming back on day `back`. */
   caravans?: Caravan[];
+  /** Player villages allied with this one, and offers of alliance waiting for an answer (from those villages). */
+  allies?: number[];
+  allyOffers?: number[];
   /** The magic of the land the village stands on (from the world map): strongest school and how strong (0-3). */
   magic: { school: string; power: number };
   /** Small villages around yours (in your part of the land): befriend, trade with, or take them over. */
@@ -488,6 +491,15 @@ export interface HamletCommand {
   action: 'gift' | 'pact' | 'invite' | 'aid';
 }
 
+/** Alliances between player villages: allies send riders when raiders come and share what their scholars learn. */
+export interface AllianceCommand {
+  type: 'Alliance';
+  actor: string;
+  realmId: number;
+  to: number;
+  action: 'propose' | 'accept' | 'decline' | 'break';
+}
+
 export interface GrowthCommand {
   type: 'Growth';
   actor: string;
@@ -506,7 +518,7 @@ export interface ClearDenCommand {
   denId: number;
 }
 
-export type Command = CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
+export type Command = AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -523,6 +535,7 @@ export type ClientCommand =
   | Omit<ClearDenCommand, 'actor'>
   | Omit<GrowthCommand, 'actor'>
   | Omit<HamletCommand, 'actor'>
+  | Omit<AllianceCommand, 'actor'>
   | Omit<GiveCommand, 'actor'>
   | Omit<CaravanCommand, 'actor'>;
 
