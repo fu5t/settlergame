@@ -1,6 +1,6 @@
 // The browser client: draws the world, shows the HUD, and sends the player's commands.
 // The server is the boss: everything here is display plus requests.
-import type { BuildingType, ClientCommand, Den, Hamlet, Headcounts, LogEntry, Realm, ServerMessage, Snapshot, Squad, Welcome } from '@game/shared';
+import type { BuildingType, ClientCommand, Den, GameInfo, Hamlet, Headcounts, LogEntry, Realm, ServerMessage, Snapshot, Squad, Welcome } from '@game/shared';
 import {
   buyPrice,
   costText,
@@ -40,21 +40,31 @@ import {
   hamletDefence,
   hamletProblem,
 } from '@game/sim';
-import { connectLocal, connectWebSocket, resetLocal, type Connection } from './connection';
+import { connectLocal, connectWebSocket, hasLocalSave, resetLocal, type Connection } from './connection';
 import { along, drawWorld, setPeopleLooks, paintTerrain, REALM_COLORS, RESOURCE_COLORS, TILE, type Camera, type Ghost } from './render';
 import { SpeedControl } from './speed';
+import { chooseName, choosePeople, chosenPeople, gameLink, rememberGame, showHub } from './hub';
 import { GrandView } from './grand/view';
 import { applyStep, buildCategories, costText as retrainText, lockedCount, openJobs, peopleTraits, TAB_INFO, tabForLog, TABS, type Tab } from './ui';
 
 declare const __STANDALONE__: boolean;
 const standalone = __STANDALONE__ || new URLSearchParams(location.search).has('local');
+// Which game to play: none means the launcher (hub) is shown.
+const params = new URLSearchParams(location.search);
+const gameId: string | null = params.get('game') ?? (params.has('local') ? 'local' : null);
+const inviteCode = params.get('code') ?? undefined;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
 const ctx = canvas.getContext('2d')!;
 
 const speed = new SpeedControl();
-const conn: Connection = standalone ? connectLocal() : connectWebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+const idle: Connection = { send() {}, onMessage() {}, onStatus() {} };
+const conn: Connection = !gameId ? idle : standalone ? connectLocal() : connectWebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+if (!gameId) {
+  $('join').classList.add('hidden');
+  showHub({ standalone, hasLocalSave: hasLocalSave(), resetLocal });
+}
 const grandView = new GrandView({
   send: (id, cmd) => conn.send({ t: 'gcmd', id, cmd }),
   toVillage: () => toggleMap(false),
@@ -93,7 +103,7 @@ const jobsNow = (realm: Realm): Headcounts => (pendingJobs && performance.now() 
 let seenLogId = -1;
 const freshBuild = new Set<string>();
 
-const tokenKey = standalone ? 'untitled-token-local' : `untitled-token-${location.host}`;
+const tokenKey = standalone ? 'untitled-token-local' : gameId === 'main' || !gameId ? `untitled-token-${location.host}` : `untitled-token-${location.host}-${gameId}`;
 const store = (() => {
   try {
     localStorage.setItem('__t', '1');
@@ -112,7 +122,7 @@ conn.onStatus((s) => {
     const saved = store?.getItem(tokenKey);
     if (saved && !welcome) {
       joinStatus.textContent = 'Returning to your realm...';
-      conn.send({ t: 'join', name: '', token: saved });
+      conn.send({ t: 'join', name: '', token: saved, game: gameId ?? undefined, code: inviteCode });
     }
   } else {
     joinStatus.textContent = 'Lost connection. Retrying...';
@@ -120,8 +130,10 @@ conn.onStatus((s) => {
     welcome = null;
   }
 });
-let joinPeople = defaultConfig().peoples.default;
-let joinSub = '';
+const picked = chosenPeople();
+let joinPeople = picked.people;
+let joinSub = picked.sub;
+$<HTMLInputElement>('join-name').value = picked.name;
 function renderJoinPeoples(): void {
   const kinds = defaultConfig().peoples.kinds;
   const kind = kinds[joinPeople];
@@ -154,7 +166,9 @@ $('join-form').addEventListener('submit', (e) => {
     $('join-error').textContent = 'Pick a name for your village.';
     return;
   }
-  conn.send({ t: 'join', name, people: joinPeople, sub: joinSub });
+  chooseName(name);
+  choosePeople(joinPeople, joinSub);
+  conn.send({ t: 'join', name, people: joinPeople, sub: joinSub, game: gameId ?? undefined, code: inviteCode });
 });
 
 conn.onMessage((msg: ServerMessage) => {
@@ -165,6 +179,8 @@ conn.onMessage((msg: ServerMessage) => {
       setPeopleLooks(Object.fromEntries(Object.entries(config.peoples.kinds).map(([k, p]) => [k, p.look])));
       for (const [r, def] of Object.entries(config.resources)) RESOURCE_COLORS[r] = def.color;
       store?.setItem(tokenKey, msg.token);
+      if (gameId && msg.game) rememberGame({ id: msg.game.id, name: msg.game.name, solo: msg.game.solo, code: msg.game.code, at: Date.now() });
+      gameInfo = msg.game ?? null;
       terrainImage = paintTerrain(msg.width, msg.height, msg.terrain);
       setSnapshot(msg.snapshot);
       $('join').classList.add('hidden');
@@ -176,6 +192,7 @@ conn.onMessage((msg: ServerMessage) => {
       centerOnHut();
       grandView.setWorld(msg.grand, msg.playerId);
       $('to-map').onclick = () => toggleMap(true);
+      $('menu').onclick = showMenu;
       break;
     case 'gstate':
       grandView.setState(msg.state);
@@ -203,6 +220,34 @@ conn.onMessage((msg: ServerMessage) => {
       break;
   }
 });
+
+let gameInfo: GameInfo | null = null;
+let lanAddress = '';
+if (gameId && !standalone)
+  fetch('/api/info')
+    .then((r) => r.json() as Promise<{ lan: string[] }>)
+    .then((i) => (lanAddress = i.lan.find((a) => a.startsWith('192.168.')) ?? i.lan[0] ?? ''))
+    .catch(() => {});
+/** The game menu: back to the launcher, and the invite link for friends. */
+function showMenu(): void {
+  const m = $('modal');
+  let link = gameInfo && !standalone ? gameLink(gameInfo.id, gameInfo.code) : '';
+  // "localhost" only works on this computer: use its home-network address instead.
+  if (link && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && lanAddress) link = link.replace(location.hostname, lanAddress);
+  m.innerHTML = `<div class="box"><b>${escapeHtml(gameInfo?.name ?? (standalone ? 'Single-player' : 'Main world'))}</b>${
+    link && !gameInfo?.solo ? `<div>Invite friends: send them this link.</div><input id="invite-link" readonly value="${escapeHtml(link)}" /><button id="copy-link">Copy invite link</button>` : gameInfo?.solo ? '<div class="muted small">A single-player game: it pauses while you are away.</div>' : ''
+  }<div class="btns"><button id="to-hub">Back to the launcher</button><button id="close-menu" class="on">Back to the game</button></div></div>`;
+  m.classList.remove('hidden');
+  m.onclick = (e) => {
+    const t = e.target as HTMLElement;
+    if (t.id === 'close-menu' || t === m) m.classList.add('hidden');
+    if (t.id === 'to-hub') location.href = location.pathname;
+    if (t.id === 'copy-link') {
+      void navigator.clipboard?.writeText(link).then(() => toast('Invite link copied.', true));
+      $<HTMLInputElement>('invite-link').select();
+    }
+  };
+}
 
 function setSnapshot(s: Snapshot) {
   snap = s;

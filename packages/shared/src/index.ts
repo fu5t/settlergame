@@ -488,7 +488,7 @@ export type ClientCommand =
   | Omit<HamletCommand, 'actor'>;
 
 export type ClientMessage =
-  | { t: 'join'; name: string; token?: string; people?: string; sub?: string }
+  | { t: 'join'; name: string; token?: string; people?: string; sub?: string; game?: string; code?: string }
   | { t: 'cmd'; id: number; cmd: ClientCommand }
   | { t: 'setSpeed'; speed: number; id?: number }
   | { t: 'gcmd'; id: number; cmd: GrandCommand };
@@ -565,6 +565,21 @@ export interface Welcome {
   /** The grand campaign as it is now (map, config, nations...), and the player's character in it. */
   grand: GrandWorld;
   characterId: number | null;
+  /** Which game this is (servers can run several). */
+  game?: GameInfo;
+}
+
+/** A game on the server, as the launcher lists it. */
+export interface GameInfo {
+  id: string;
+  name: string;
+  solo: boolean;
+  private: boolean;
+  /** Invite code (only sent to players of that game). */
+  code?: string;
+  players: number;
+  online: number;
+  day: number;
 }
 
 export type ServerMessage =

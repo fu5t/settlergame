@@ -22,6 +22,15 @@ export interface HostSave {
   hostPlayerId: string | null;
   /** The grand campaign (missing in saves from before it existed). */
   grand?: GrandWorld;
+  /** Lobby details: the game's name, single-player or not, invite code for private games. */
+  meta?: GameMeta;
+}
+
+export interface GameMeta {
+  name: string;
+  solo: boolean;
+  /** Private games need this code to join (empty = open to anyone on the server). */
+  code: string;
 }
 
 export const MAX_SPEED = 16;
@@ -47,6 +56,7 @@ export class GameHost {
   players: Player[];
   speed: number;
   hostPlayerId: string | null;
+  meta: GameMeta = { name: 'Main world', solo: false, code: '' };
   private online = new Set<string>();
   private queue: Queued[] = [];
   private tickDebt = 0;
@@ -60,6 +70,7 @@ export class GameHost {
       this.players = init.save.players;
       this.speed = init.save.speed;
       this.hostPlayerId = init.save.hostPlayerId;
+      if (init.save.meta) this.meta = init.save.meta;
       if (init.save.grand) this.grand = restoreGrand(JSON.stringify(init.save.grand));
       else {
         this.grand = createGrandWorld(this.world.seed, defaultGrandConfig());
@@ -105,6 +116,11 @@ export class GameHost {
         realm.magic = { school: (this.grand.config as GrandConfig).schools[school]?.name ?? 'none', power: Math.max(0, Math.min(3, power)) };
       }
     }
+  }
+
+  /** How many players have a page open right now. */
+  onlineCount(): number {
+    return this.online.size;
   }
 
   submitGrand(playerId: string, cmd: GrandCommand, done: (r: GrandResult) => void): void {
@@ -281,6 +297,6 @@ export class GameHost {
   }
 
   toSave(): HostSave {
-    return { version: 1, world: JSON.parse(serializeWorld(this.world)) as World, players: this.players, speed: this.speed, hostPlayerId: this.hostPlayerId, grand: JSON.parse(serializeGrand(this.grand)) as GrandWorld };
+    return { meta: this.meta, version: 1, world: JSON.parse(serializeWorld(this.world)) as World, players: this.players, speed: this.speed, hostPlayerId: this.hostPlayerId, grand: JSON.parse(serializeGrand(this.grand)) as GrandWorld };
   }
 }

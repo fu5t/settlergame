@@ -229,9 +229,45 @@
       .unit.ok { border-color: #4c6a3c; }
       .ustats { display: flex; gap: 8px; flex-wrap: wrap; color: var(--accent); }
       .hidden { display: none !important; }
+      #hub { position: fixed; inset: 0; z-index: 11; overflow-y: auto; background: radial-gradient(ellipse at top, #2a2418 0%, #14161b 60%); }
+      .hub-wrap { max-width: 1280px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+      .hub-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+      .hub-head h1 { margin: 0; color: var(--accent); font-size: 40px; letter-spacing: 8px; text-shadow: 0 3px 0 #000; }
+      .hub-name { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+      #hub input:not([type]), #hub input[type='text'] { font: inherit; padding: 7px; background: var(--bg); color: var(--text); border: 1px solid var(--line); min-width: 220px; }
+      .hub-cols { display: grid; grid-template-columns: 1fr 1.15fr 1.3fr; gap: 16px; align-items: start; }
+      @media (max-width: 1000px) { .hub-cols { grid-template-columns: 1fr; } }
+      .hub-card { background: rgba(29, 32, 40, 0.92); border: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+      .hub-card h2 { margin: 0; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); }
+      .hub-card h3 { margin: 6px 0 0; }
+      .hub-card .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .hub-card .row input { flex: 1; min-width: 120px !important; }
+      .hub-card .row input[type='checkbox'] { flex: none; min-width: 0 !important; }
+      button.big { font-size: 15px; padding: 10px; }
+      .hub-game { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+      .hub-note { border-left: 3px solid var(--accent); padding: 6px 8px; background: var(--panel-2); font-size: 12px; }
+      #hub .error { color: var(--bad); min-height: 1em; }
+      #hub-kinds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+      #hub-kinds button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; font-size: 11px; }
+      #hub-kinds canvas { width: 48px; height: 72px; image-rendering: pixelated; background: #2a3a2a; border: 1px solid #1a1e16; }
+      #hub-kinds button.on canvas { border-color: #1a1406; }
+      .hub-kind-top { display: flex; gap: 12px; align-items: flex-start; }
+      .hub-kind-top canvas { width: 96px; height: 144px; image-rendering: pixelated; background: linear-gradient(#3a5a3a, #2a3a2a); border: 1px solid var(--line); flex: none; }
+      #hub-subs { display: flex; gap: 4px; flex-wrap: wrap; }
+      #hub-subs button { font-size: 11px; padding: 3px 8px; }
+      .hub-traits { display: flex; gap: 6px; flex-wrap: wrap; color: var(--accent); }
+      .hub-traits span { background: var(--panel-2); padding: 2px 6px; }
+      #guide-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+      #guide-tabs button { font-size: 11px; padding: 4px 8px; }
+      #guide-body { line-height: 1.55; font-size: 12.5px; }
+      #guide-body p { margin: 0 0 8px; }
+      #guide-body ol, #guide-body ul { margin: 0 0 8px; padding-left: 20px; }
+      #invite-link { font: inherit; padding: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+
     </style>
   </head>
   <body>
+    <div id="hub" class="hidden"></div>
     <div id="join">
       <form id="join-form">
         <h1>UNTITLED</h1>
@@ -244,6 +280,7 @@
         <button type="submit" class="on">Play</button>
         <div id="join-error" class="error"></div>
         <div id="join-status" class="muted small">Connecting...</div>
+        <a href="?" class="small" style="color: var(--muted)">← Back to the launcher</a>
       </form>
     </div>
     <div id="app">
@@ -260,6 +297,7 @@
         <button id="more-goods" class="small" title="All goods, storage and prices (Economy tab, E)">All goods ▸</button>
         <span class="stat small" id="warn" style="cursor: pointer"></span>
         <span class="spacer"></span>
+        <button id="menu" title="Menu: back to the launcher, invite friends">☰</button>
         <button id="to-map" title="The world map: the realm your village belongs to, and your climb to power (M)">World map (M)</button>
         <span class="stat" id="speed"><span class="muted">Speed</span> <span id="speed-label">1x</span></span>
       </div>

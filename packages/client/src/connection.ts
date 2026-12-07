@@ -131,6 +131,11 @@ export function connectLocal(): Connection {
 }
 
 /** Forget the standalone world and start over (used by the "New world" button). */
+/** Is there a single-player world saved in this browser? */
+export function hasLocalSave(): boolean {
+  return !!storage()?.getItem(SAVE_KEY);
+}
+
 export function resetLocal(): void {
   resetting = true;
   storage()?.removeItem(SAVE_KEY);

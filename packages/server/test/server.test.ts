@@ -90,4 +90,44 @@ describe('server', () => {
     expect((await c.waitFor('error')).error).toBe('Bad message.');
     await server.close();
   });
+
+  it('the launcher: lists open games, makes private and single-player games, and keeps them apart', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'game-'));
+    const savePath = join(dir, 'world.json');
+    const server = await startServer({ port: 0, savePath, seed: 3, broadcastMs: 50, log: quiet });
+    const api = (path: string, body?: unknown) =>
+      fetch(`http://localhost:${server.port}${path}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}).then((r) => r.json() as Promise<Record<string, unknown>>);
+    const listed = (await api('/api/games')) as unknown as { id: string }[];
+    expect(listed.map((g) => g.id)).toEqual(['main']);
+    const priv = await api('/api/games', { name: 'Friends', private: true });
+    expect(typeof priv.code).toBe('string');
+    const solo = await api('/api/games', { name: 'Mine', solo: true });
+    // Private and single-player games are not listed.
+    expect(((await api('/api/games')) as unknown as unknown[]).length).toBe(1);
+    // A private game needs its code.
+    const a = connect(server.port);
+    await a.opened;
+    a.send({ t: 'join', name: 'Ann', game: priv.id });
+    expect((await a.waitFor('error')).error).toMatch(/invite code/);
+    a.send({ t: 'join', name: 'Ann', game: priv.id, code: priv.code });
+    const wa = (await a.waitFor('welcome')) as Welcome;
+    expect(wa.game?.name).toBe('Friends');
+    expect(server.rooms.get(String(priv.id))!.host.players.length).toBe(1);
+    expect(server.host.players.length).toBe(0);
+    // Single-player: two computer neighbours, and nobody else may join.
+    const b = connect(server.port);
+    await b.opened;
+    b.send({ t: 'join', name: 'Bob', game: solo.id });
+    await b.waitFor('welcome');
+    expect(server.rooms.get(String(solo.id))!.host.players.length).toBe(3);
+    const c = connect(server.port);
+    await c.opened;
+    c.send({ t: 'join', name: 'Cat', game: solo.id });
+    expect((await c.waitFor('error')).error).toMatch(/single-player/);
+    await server.close();
+    // The games come back after a restart.
+    const again = await startServer({ port: 0, savePath, log: quiet });
+    expect([...again.rooms.keys()].sort()).toEqual(['main', String(priv.id), String(solo.id)].sort());
+    await again.close();
+  });
 });
