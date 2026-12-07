@@ -735,7 +735,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     treatedRecovery: 2,
   },
   events: {
-    dailyChance: 0.2,
+    dailyChance: 0.28,
     minGapDays: 4,
     firstDay: 6,
     /** Roadmap default: an undecided event takes its mildest option after 3 game days. */
@@ -942,6 +942,141 @@ export const DEFAULT_CONFIG: GameConfig = {
         options: [
           { label: 'Send a search party', result: 'The search party found her by a stream, and some herbs on the way.', effects: { unrest: -4, resources: { herbs: 4 } } },
           { label: 'Light fires and wait', result: 'She found her own way home at dawn, cold and frightened.', effects: { unrest: 3 }, safe: true },
+        ],
+      },
+      tavern_brawl: {
+        title: 'A brawl at the tavern',
+        text: 'Two families came to blows over a spilled cup. Benches are broken and both sides want justice.',
+        weight: 3,
+        trigger: { minDay: 20, buildings: ['tavern'] },
+        options: [
+          { label: 'Pay for the damage yourself', result: 'You paid for new benches. Both families grumble but shake hands.', cost: { coin: 20 }, effects: { unrest: -4 } },
+          { label: 'Close the tavern for a week', result: 'The tavern is shut for a week. Quiet, and sulky.', effects: { unrest: 5 } },
+          { label: 'Let them sort it out', result: 'They sorted it out, loudly. A shed was damaged in the scuffle.', effects: { damage: 1, unrest: 2 }, safe: true },
+        ],
+      },
+      wandering_bard: {
+        title: 'A wandering bard',
+        text: 'A bard with a battered lute offers to play in the square for a few nights, for coin and a bed.',
+        weight: 2,
+        trigger: { minDay: 15, minPop: 20 },
+        options: [
+          { label: 'Pay for three nights of songs', result: 'Three nights of songs and dancing. People hum at work.', cost: { coin: 15 }, effects: { unrest: -8 } },
+          { label: 'Ask for songs about your village', result: 'The bard will sing of your village on the road. Travellers may come.', cost: { coin: 30 }, effects: { unrest: -4, villagers: 1 } },
+          { label: 'No coin for songs', result: 'The bard moved on, singing about stingy villages.', effects: {}, safe: true },
+        ],
+      },
+      old_map: {
+        title: 'An old map in the school',
+        text: 'A scholar found a map in a donated book. It marks a "cache of the old kings" a day\'s walk away.',
+        weight: 2,
+        trigger: { minDay: 30, buildings: ['school'], once: true },
+        options: [
+          { label: 'Send five people to dig', result: 'They came back with an old chest: coins and a little metal.', effects: { resources: { coin: 45, metal: 6 } } },
+          { label: 'Sell the map to a collector', result: 'A collector paid well for the map.', effects: { resources: { coin: 25 } }, safe: true },
+        ],
+      },
+      shrine_vision: {
+        title: 'A vision at the shrine',
+        text: 'A mystic woke in the night speaking of a river of light under the village. The others want to hold a vigil.',
+        weight: 2,
+        trigger: { minDay: 30, buildings: ['shrine'] },
+        options: [
+          { label: 'Hold the vigil (5 days)', result: 'The vigil drew mana up from the deep: the shrine hums.', effects: { resources: { mana: 30, herbs: 2 } } },
+          { label: 'Call it a bad dream', result: 'The mystics are disappointed, but work goes on.', effects: { unrest: 1 }, safe: true },
+        ],
+      },
+      market_fair: {
+        title: 'A travelling fair',
+        text: 'A fair of stalls and wagons asks to set up by your market for a few days. They will pay for the ground and buy food.',
+        weight: 2,
+        trigger: { minDay: 25, minPop: 25, buildings: ['market'] },
+        options: [
+          { label: 'Welcome them, and sell them bread', result: 'The fair bought bread and paid ground rent. Good days.', effects: { resources: { coin: 50, bread: -20 }, unrest: -3 } },
+          { label: 'Charge only ground rent', result: 'The fair paid its ground rent and moved on.', effects: { resources: { coin: 20 } }, safe: true },
+        ],
+      },
+      wedding: {
+        title: 'A wedding',
+        text: 'Two of your oldest families are joining by marriage. They ask whether the village will hold the feast.',
+        weight: 3,
+        trigger: { minDay: 20, minPop: 22 },
+        options: [
+          { label: 'A feast for everyone', result: 'A grand feast: the whole village danced till dawn.', cost: { grain: 25 }, effects: { unrest: -10 } },
+          { label: 'A gift from the village', result: 'You sent the couple a cart of wood and a pot of coin.', cost: { coin: 10, wood: 10 }, effects: { unrest: -4 } },
+          { label: 'Let the families pay', result: 'A small wedding. The families notice the village gave nothing.', effects: { unrest: 2 }, safe: true },
+        ],
+      },
+      hard_winter_wolves: {
+        title: 'Wolves in the snow',
+        text: 'Hungry wolves circle the fields at night. Tracks lead toward the dens.',
+        weight: 3,
+        trigger: { minDay: 90, seasons: [3] },
+        options: [
+          { label: 'Pay hunters to thin them', result: 'The hunters brought back hides and bones. The dens are quieter.', cost: { coin: 20 }, effects: { resources: { hide: 5, bone: 3 }, threat: -2 } },
+          { label: 'Keep everyone indoors at night', result: 'Indoors at night: slower work, but no one is hurt.', effects: { unrest: 3 }, safe: true },
+          { label: 'Ignore them', result: 'The wolves grow bold, and the dens grow stronger.', effects: { threat: 3 } },
+        ],
+      },
+      mine_collapse: {
+        title: 'A tunnel gives way',
+        text: 'Part of the mine collapsed with a roar. Two miners are hurt and the shaft is blocked.',
+        weight: 2,
+        trigger: { minDay: 25, buildings: ['mine'] },
+        options: [
+          { label: 'Shore it up with good timber', result: 'New beams in the shaft. The miners trust it again.', cost: { planks: 15 }, effects: { sicken: 1, unrest: -2 } },
+          { label: 'Dig them out and carry on', result: 'The miners are out, bruised. The shaft is damaged.', effects: { sicken: 2, damage: 1 }, safe: true },
+        ],
+      },
+      rich_vein: {
+        title: 'A rich vein',
+        text: 'Miners struck a seam of bright ore. Digging it out fast means long hours.',
+        weight: 2,
+        trigger: { minDay: 25, buildings: ['mine'] },
+        options: [
+          { label: 'Double shifts for a week', result: 'Long hours, a pile of ore. The miners are tired and grumbling.', effects: { resources: { ore: 30 }, unrest: 4 } },
+          { label: 'Dig it out at the usual pace', result: 'The vein will keep. Some good ore already.', effects: { resources: { ore: 10 } }, safe: true },
+        ],
+      },
+      masterwork: {
+        title: 'A smith\'s masterwork',
+        text: 'Your smith wants to forge a set of fine tools, the kind that last a lifetime. It would eat a lot of metal.',
+        weight: 2,
+        trigger: { minDay: 30, buildings: ['smithy'] },
+        options: [
+          { label: 'Give her the metal', result: 'Beautiful tools: the village is proud of them.', cost: { metal: 8 }, effects: { resources: { tools: 8 }, unrest: -2 } },
+          { label: 'Ordinary tools will do', result: 'The smith shrugs and goes back to ordinary work.', effects: {}, safe: true },
+        ],
+      },
+      drought: {
+        title: 'A dry summer',
+        text: 'No rain for weeks. The fields are cracking and the stream is low.',
+        weight: 2,
+        trigger: { minDay: 30, seasons: [1], notFlags: ['blight'] },
+        options: [
+          { label: 'Dig ditches from the river', result: 'Hard work with spades, but the fields drink again.', cost: { wood: 20, stone: 10 }, effects: { unrest: 2 } },
+          { label: 'Pray for rain', result: 'The rain came late. The harvest will be thin for a while.', effects: { setFlags: { blight: 12 } }, safe: true },
+        ],
+      },
+      rival_family: {
+        title: 'A rival family',
+        text: 'The richest family in the village says it should have a voice in how things are run. Others are listening.',
+        weight: 2,
+        trigger: { minDay: 60, minPop: 40, once: true },
+        options: [
+          { label: 'Give them a seat at the moot', result: 'They have a seat at the moot and pay their share gladly.', effects: { resources: { coin: 40 }, unrest: -3 } },
+          { label: 'Buy them off', result: 'Coin changed hands. They are quiet, for now.', cost: { coin: 60 }, effects: { unrest: -6 } },
+          { label: 'Refuse them', result: 'You refused. They are sulking, and so are their friends.', effects: { unrest: 8 }, safe: true },
+        ],
+      },
+      twins: {
+        title: 'Twins!',
+        text: 'Twins were born in the village, both healthy and loud. The midwife says it is a lucky sign.',
+        weight: 2,
+        trigger: { minDay: 20, minPop: 15 },
+        options: [
+          { label: 'Give the parents a gift of grain', result: 'The parents are grateful. Two new villagers!', cost: { grain: 10 }, effects: { villagers: 2, unrest: -3 } },
+          { label: 'Congratulations', result: 'Two new villagers!', effects: { villagers: 2 }, safe: true },
         ],
       },
     },

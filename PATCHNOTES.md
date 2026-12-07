@@ -4,6 +4,67 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## 0.9 "Walls and Lanes" (2026-12-07, morning)
+
+Everything built after 0.8 while you were out: the QA report's open items, the roadmap's first steps and a large visual upgrade.
+
+### New: goals (top-left of the village map)
+- 21 goals in order, three shown at a time: Woodcutter → 3 Farms → Fishing hut → House → Watchtower → 5 soldiers → 25 people → clear a den → 150 food stored → Village hall → gift to a neighbour → survive the first winter → finish a study → trade pact → cast a spell → upgrade a workplace → 40 people → a hamlet joins → Town hall → all three hamlets → Keep.
+- Each has a hint and a reward (e.g. Woodcutter: 10 stone; survive winter: 40 coin; Keep: 150 coin). Progress bars for counted goals.
+- **The tab you need glows** (gold pulse) and **clicking a goal opens that tab**. Click the GOALS header to fold the box away.
+- Old saves: goals you already met are ticked off without paying the reward again.
+
+### New: town works (Town tab)
+Big village projects that soak up the stone, wood and coin that piled up late in QA games. Each has levels; costs rise per level.
+- **Paved lanes** (Village hall; 80 stone + 30 wood, then 160 stone + 30 planks, then 260 stone + 60 planks + 60 coin): **+5% to all work per level**. You can see them: dirt lanes, then stone lanes from the hall to your buildings.
+- **Village walls** (Village hall; 150 wood, then 220 stone + 40 planks, then 320 stone + 15 metal + 80 coin): **+6 defence against raids per level**. Drawn on the map: a palisade, then a stone wall, then a wall with towers.
+- **Green and gardens** (Village hall; 60 wood + 40 coin, then 100 stone + 80 coin, then 160 stone + 140 coin + 20 herbs): **-3 unrest per level**.
+- **Store vaults** (Town hall; 150 stone + 40 planks, then 250 stone + 60 planks + 60 coin): **+100 storage per level**.
+- **Statues of the founders** (Village hall; 200 stone + 100 coin, up to 400 stone + 350 coin + 25 metal): **+1 prestige a month on the world map per level**.
+
+### New: festivals, Tavern and Monument
+- **Hold a festival** (Town tab): 40 coin and 40 food (bread first, then fish, then grain); unrest -15; once every 30 days.
+- **Tavern** (Village hall): unrest -5 while built, upkeep 1 coin a day.
+- **Monument** (Town hall): unrest -6 and +2 prestige a month on the world map.
+
+### New: the village and the world are connected
+- **Your purse** (world map → You tab): turn village coin into gold for petitions, gifts to the crown and war bands, and back. 4 coin = 1 gold.
+- **Tribute**: every month the crown takes about 6% of your population in coin (a line in the village log says how much).
+- **War news**: when your realm goes to war or makes peace, the village log tells you.
+
+### New: playing together
+- **Chat**: press Enter, type, Enter to send. Last lines fade after a while; the chat is kept in the save (80 lines).
+- **Send goods** to another player's village (Economy tab → Realms): wood, stone, grain, bread, planks, tools, metal or coin.
+- **Playing over the internet**: new **PLAY-ONLINE.bat** in the game folder. Install Cloudflare's free *cloudflared* once (`winget install Cloudflare.cloudflared`), start the game with PLAY.bat, then double-click PLAY-ONLINE.bat. It shows an address ending in *trycloudflare.com*: friends anywhere open that address plus the `?game=...` part of your invite link. The launcher's "Playing with friends" guide explains this and a second way (Tailscale).
+
+### New: 13 more village events (31 in all)
+Events now come a bit more often (daily chance 0.2 → 0.28). New ones tie into what you have built:
+- A brawl at the **tavern**, a **wandering bard**, an **old map** found at the school (dig for treasure: 45 coin + 6 metal), a **vision at the shrine** (+30 mana), a **travelling fair** at the market (+50 coin for 20 bread), a **wedding** feast, **wolves in the snow** (winter; thin them for hides and bones, or they make dens stronger), a **mine collapse**, a **rich vein** of ore, a smith's **masterwork** (8 metal → 8 tools), a **dry summer**, a **rival family** wanting a voice (40+ people, once), and **twins**.
+- QA: the median longest stretch with nothing new fell from 11 to 9 days.
+
+### Changed: a living world map
+- Realms can now **fall**. If a winner occupies every province of the loser, capital included, with a war score of 60+, the whole realm is annexed. With a score of 70+ and the capital held, the capital can be taken while the realm lives on (it moves its capital).
+- Computer winners take **land more often** than gold (base chance 40% → 60%).
+- **Ambitious rulers turn on weaker allies** they have claims on (a log line says so), and alliances break once opinion drops below 0 (was -10).
+- **Truces last 3 years** (were 5), and computer rulers plan wars a little more often.
+- 30-year test runs: 2-6 realms fall (was 0-1); about 120 wars end per 30 years.
+- **Fixed**: battles reported with "0 men" on one side (the other side had already melted away); they now end quietly.
+- **Fixed**: the same event card could appear twice in "Waiting for your answer".
+
+### Looks: a large visual upgrade
+- **Terrain**: grass patches, tufts and flowers, shaded rocks, shallows, sand and foam on the coasts, broadleaf and pine trees with shadows; open sea beyond the map edge. **Seasons** change the land: autumn colours the trees, winter brings snow (trees stay dark green so you can still read the map).
+- **Villagers** are bigger, outlined, and carry the tools of their job and a sack when hauling. **Soldiers** wear armour with shield and spear.
+- **Every building redrawn** as outlined pixel art: gable roofs lit on one side and shaded on the other, windows, doors, chimneys with smoke, a windmill with sails, a fishing hut on stilts, a mine with a cart of ore, a stone smelter with a glowing mouth, and new sprites for the School, Shrine, Tavern, Monument and Barracks. Flags only on the hall and landmarks (towers, barracks, monuments), so the village is less busy.
+- **Your hall grows**: a thatched hut, a timber village hall, a stone town hall with a bell tower, then a keep with battlements. Upgraded workplaces show gold pips.
+- **World map**: shallows and surf along the coasts, deeper blue out at sea, a soft dark band inside each realm's border, snow on mountain peaks.
+- Alerts moved to the bottom-left (at most 3), smaller speed buttons, "Map (M)" button.
+
+### Under the hood
+- Tests: 213, all passing. New tests for annexation, duplicate event cards and town works.
+- Village saves stay at version 7 (town works are optional data, so old saves load as they are).
+
+---
+
 ## 0.8 "Hub and Hamlets" (2026-12-07)
 
 The owner's Feedback Round 2 and the launcher request.
