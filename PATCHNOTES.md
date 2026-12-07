@@ -4,7 +4,7 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
-## 0.9 "Walls and Lanes" (2026-12-07, morning)
+## 0.1.9 "Walls and Lanes" (2026-12-07, morning)
 
 Everything built after 0.8 while you were out: the QA report's open items, the roadmap's first steps and a large visual upgrade.
 
@@ -164,7 +164,7 @@ Some village events only come once the world has moved on (world map ages):
 
 ---
 
-## 0.8 "Hub and Hamlets" (2026-12-07)
+## 0.1.8 "Hub and Hamlets" (2026-12-07)
 
 The owner's Feedback Round 2 and the launcher request.
 
@@ -219,14 +219,14 @@ The old "Send your soldiers" button is gone.
 
 ---
 
-## 0.7 Night shift 2 (2026-12-06 night)
+## 0.1.7 Night shift 2 (2026-12-06 night)
 Count rank, village levies in the realm's wars, smarter computer realms (personality goals, sensible peace terms), event chains (old map, engines, a pretender, caravans, bandits), own pixel sprites on the world map, rebels (you can lead a rising and found your own realm), trade pacts between realms, soldier upgrade tree and retraining. Crash fix for old saves.
 
-## 0.6 Grand campaign (2026-12-06 evening)
+## 0.1.6 Grand campaign (2026-12-06 evening)
 The world map (M): ~230 provinces, ~34 computer realms of five peoples, estates, knowledge and magic schools, diplomacy, armies and battles with formations and morale, events. You start as a village elder inside a realm and climb the ranks.
 
-## 0.5 Feedback Round 1 (2026-12-06)
+## 0.1.5 Feedback Round 1 (2026-12-06)
 Workforce by headcount in four groups with skill and retraining, side-panel tabs that appear as you unlock things, soldier squads you command, visible dens and raids with warnings.
 
-## 0.4 and earlier
+## 0.1.4 and earlier
 Village simulation, server and saves, browser client, multiplayer on one server, economy chains, seasons, market, unrest, sickness, events and monsters.
