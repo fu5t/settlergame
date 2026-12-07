@@ -4,6 +4,75 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## 0.3 "Steel and Banners" (2026-12-07, evening)
+
+Your soldiers grow, carry real gear, and fight real wars that you lead yourself. There are no war "decisions": every fight is troops you move.
+
+### Troops grow: ranks and experience
+- Every soldier has **experience** and a **rank**: ☆ **Recruit**, ★ **Soldier** (30 xp), ★★ **Veteran** (100 xp), ★★★ **Elite** (250 xp). Each rank makes them stronger: x1.15, x1.35, x1.6.
+- **How they earn it:**
+  - every moment in a fight: 0.1 xp a tick
+  - a fight won: +15
+  - a settled fight: +9
+  - **drilling at their post** when you have a **Barracks**: +2 a day, but only up to Soldier. Veterans are made in battle.
+- **Promotion costs coin**: 5, 15 and 35 per soldier. Press **Promote** on a squad in the Soldiers tab (S) when soldiers are ready.
+- Ranks show on the map as small gold pips at a soldier's feet.
+
+### Gear: weapons, armour, shields
+- Every soldier carries a **weapon**, **armour** and a **shield**, and you can see it on them on the map.
+- **Weapons:**
+  - **Club**: free
+  - **Spear**: +20%, wood and metal
+  - **Axe**: +30%, needs a Smithy
+  - **Sword**: +45%, 3 metal, needs a Smithy
+  - **Bow**: +15%, **strikes from 4 tiles**
+  - **Crossbow**: +35%, from 4 tiles, needs a Smithy
+- **Armour:**
+  - **Padded coat**: 12% fewer wounds, 2 hide
+  - **Mail shirt**: 25% fewer wounds, 3 metal, needs a Smithy
+  - **Plate**: 40% fewer wounds, 6 metal and 10 coin, needs a Barracks
+- **Shields:**
+  - **Wooden shield**: 8% fewer wounds
+  - **Iron-rimmed shield**: 15% fewer wounds, needs a Smithy
+- **Archers really shoot first**: a squad that is mostly bows or crossbows hits monsters and enemy soldiers from 4 tiles away, before they can close in.
+
+### Design your own troops
+- Each squad follows a **troop design**: a name plus the weapon, armour and shield its soldiers should carry.
+- You start with **Spearmen**, **Archers** and **Swordsmen**. You can **make your own**, up to 6 (for example "Shield wall": spear, padded coat, iron-rimmed shield), and edit or delete them.
+- Pick a design for a squad in the Soldiers tab, then press **Equip**. You pay for the gear once; the cost is shown on the button.
+- Old gear goes to the **armoury** and is used first next time. Soldiers who leave the squads hand their gear back.
+- **The forge**: with a Smithy, improve one kind of gear up to 3 times. Each time adds +15% for every soldier carrying it, and costs 4 metal and 15 coin, more each time.
+
+### Village wars, fought by hand
+- In the **Diplomacy tab (D)**, **Declare war** on another village. To declare war on an ally, break the alliance first.
+- From then on, **your squads and theirs fight wherever they meet**. Every moment, each squad strikes the nearest enemy squad in reach. Both sides strike at once. Health bars show over squads that are close to an enemy, and enemy squads get a red marker.
+- **Squads at their post or on guard go for raiders** who come near your village.
+- **March on them**: select a squad and **right-click any building of the enemy village**, or press **March … on …** in the Diplomacy tab. If your soldiers reach their town hall and nobody defends it, they **sack it**:
+  - they take a quarter of the enemy's coin and some of their goods, up to 15 per soldier
+  - they set a building alight
+  - they come home
+  - a village can be sacked again only after 5 days
+- **Soldiers struck down** in a fight between villages die 35% of the time. The rest are wounded and go back to rest.
+- **Peace**: press **Offer peace**. The other side answers in their Diplomacy tab. Computer villages say yes when the war is going badly for them, or after about 12 days.
+
+### Wars of the realm: lead your own war band
+- **The old "Send your men to the war" button is gone.** When your realm is at war, **muster your war band** (world map, You tab). It takes the field as **an army that only you move**:
+  - each of your village's soldiers brings about **60 men** of the district
+  - their **rank and gear** make the band more experienced
+  - if most of them carry bows, it fights as **archers**
+- **Select it and right-click a province**. March into an enemy army to **fight a battle**: it lasts days, until one side breaks. March onto an enemy town to **besiege it**. March away to pull out.
+- **Rewards**:
+  - a battle won: renown and the crown's favour (+6 prestige, +4 favour)
+  - a town taken: +5 prestige, +3 favour
+  - a lost battle costs a little renown
+- Losses come home as wounded soldiers in your village. At peace, the band is a band again (for hunting lairs).
+
+### Computer villages play by the same rules
+- Computer villages **equip their squads** when they can spare the goods, and **promote** soldiers who earned it.
+- They **go to war**: rarely, and only after day 40, against a much weaker village that is not their ally. They raise more soldiers when at war, **march on their enemy** when they are clearly stronger, and **make peace** when losing.
+- On the world map, computer village leaders **muster war bands** when their realm is at war, march on enemy towns, and come home when beaten.
+- In the Diplomacy tab they are now marked "computer", not "online".
+
 ## 0.2 "Faces and Footpaths" (2026-12-07, afternoon)
 
 Feedback round 3. Older notes were renumbered: what was "0.9" is now 0.1.9, and so on. This is the first version called 0.2.

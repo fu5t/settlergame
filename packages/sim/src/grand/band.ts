@@ -3,7 +3,7 @@
 // day, so a player can pull out of a fight that is going badly.
 import type { Army, Character, GrandResult, GrandWorld, Province } from '@game/shared';
 import { cfgOf, glog, grandRandom } from './world';
-import { armyMen, findPath, unitsFor, warsOf } from './war';
+import { armyMen, armyPower, controllerOf, findPath, unitsFor, warsOf } from './war';
 
 const menPer = (world: GrandWorld) => cfgOf(world).band.menPerSoldier ?? 60;
 
@@ -301,4 +301,35 @@ function fightLair(world: GrandWorld, group: Character[], p: Province): void {
       if (!band.path.length) c.band = null;
     }
   }
+}
+
+/**
+ * A computer-run village leader's war band, so computer villages do what players can:
+ * at war they muster, march on the nearest enemy town they can take, and come home when beaten.
+ */
+export function botBandTurn(world: GrandWorld, c: Character): void {
+  if (!c.village || !c.alive || c.nation === null) return;
+  if (!c.band) {
+    if (bandAtWar(world, c) && c.village.men >= 5 && !bandProblem(world, c, 'muster')) bandCommand(world, c, 'muster');
+    return;
+  }
+  const army = bandArmy(world, c);
+  if (!army) {
+    if (!bandAtWar(world, c) && !c.band.returning && !c.band.path.length && !c.band.fighting) bandCommand(world, c, 'home');
+    return;
+  }
+  if (army.battle !== null || army.path.length || army.siege) return;
+  if (c.band.men < c.band.mustered * 0.5 || army.retreating) {
+    if (!bandProblem(world, c, 'home')) bandCommand(world, c, 'home');
+    return;
+  }
+  const enemies = new Set<number>();
+  for (const w of warsOf(world, c.nation)) for (const e of w.attackers.includes(c.nation) ? w.defenders : w.attackers) enemies.add(e);
+  const me = armyPower(world, army);
+  const here = world.provinces[army.at]!;
+  const targets = world.provinces
+    .filter((p) => !p.sea && p.owner !== null && enemies.has(controllerOf(p) ?? -1) && p.fort <= 1)
+    .filter((p) => !world.armies.some((a) => a.at === p.id && enemies.has(a.nation) && armyPower(world, a) > me * 0.8))
+    .sort((a, b) => Math.hypot(a.cx - here.cx, a.cy - here.cy) - Math.hypot(b.cx - here.cx, b.cy - here.cy));
+  for (const p of targets.slice(0, 4)) if (!bandProblem(world, c, 'move', p.id)) return void bandCommand(world, c, 'move', p.id);
 }

@@ -382,3 +382,23 @@ describe('war bands at war (moved by hand, no levy decision)', () => {
     }
   });
 });
+
+describe('computer villages lead war bands too', () => {
+  it('at war a computer village leader musters and marches on an enemy town', async () => {
+    const { botBandTurn, bandArmy } = await import('../src/grand/band');
+    const w = createGrandWorld(21, cfg);
+    const bot = spawnPlayer(w, 'b1', 'Botford');
+    const n = w.nations[bot.nation!]!;
+    bot.village!.men = 12;
+    botBandTurn(w, bot);
+    expect(bot.band ?? null).toBeNull(); // at peace: stays home
+    const target = w.nations.find((x) => x.alive && x.id !== n.id && !warProblem(w, n, x))!;
+    declareWar(w, n, target);
+    botBandTurn(w, bot);
+    expect(bandArmy(w, bot)).toBeDefined();
+    botBandTurn(w, bot);
+    const army = bandArmy(w, bot)!;
+    const enemyLand = w.provinces.some((p) => p.owner === target.id && Math.hypot(p.cx - w.provinces[bot.village!.province]!.cx, p.cy - w.provinces[bot.village!.province]!.cy) < (cfg.band.warRange ?? 140));
+    if (enemyLand) expect(army.path.length).toBeGreaterThan(0);
+  });
+});

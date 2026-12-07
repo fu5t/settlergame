@@ -33,7 +33,7 @@ export { eventText, optionsFor as eventOptions, qualifies as eventQualifies } fr
 export { acceptance, alliesOf, atWar, atWarWith, baseOpinion, DIPLO_ACTIONS, diplomacy } from './grand/diplomacy';
 export { armiesOf, armyMen, armyPower, controllerOf, retrainCost, retrainOptions, findPath as findArmyPath, forceLimit, nationPower, peaceCost, regimentCount, unitsFor, warGoalFor, warProblem, warsOf, warScore } from './grand/war';
 export { festivalProblem, hallName, hallProblem, upgradeCost, upgradeProblem, studyProblem, castProblem, growthMultiplier, workProblem, workLevel, worksEffect } from './growth';
-export { bandPath, bandPower, bandProblem } from './grand/band';
+export { bandPath, bandPower, bandProblem, botBandTurn } from './grand/band';
 export { hamletDefence, hamletPeople, hamletProblem } from './hamlets';
 export { goalProgress, nextGoals } from './goals';
 export { allianceAction, allyHelp, allyStudy, alliesOf as villageAllies } from './alliance';

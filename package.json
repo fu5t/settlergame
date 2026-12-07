@@ -1,7 +1,7 @@
 {
   "name": "settlement-game",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Persistent 2D settlement prototype (slice 1). Working title: Untitled.",
   "type": "module",
   "workspaces": [

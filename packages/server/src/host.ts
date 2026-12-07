@@ -2,7 +2,7 @@
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
 import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { ensureFamily, ticksPerTileFor, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, botWarTurn, soldierEdge, isRanged, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import { ensureFamily, ticksPerTileFor, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, botWarTurn, botBandTurn, soldierEdge, isRanged, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -289,6 +289,14 @@ export class GameHost {
     for (let i = 0; i < 20 && this.grand.day < target; i++) {
       if (i === 0) this.syncVillages();
       grandTick(this.grand);
+      // Computer villages lead their war bands like players do.
+      if (this.grand.day % 5 === 0) {
+        for (const p of this.players) {
+          if (!p.bot) continue;
+          const c = playerChar(this.grand, p.id);
+          if (c) botBandTurn(this.grand, c);
+        }
+      }
       if (this.grand.day % 30 === 0) this.villagesMonth();
     }
   }
