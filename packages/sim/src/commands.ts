@@ -1,7 +1,7 @@
 // Player commands: validate, then apply. The sim never trusts the caller.
 import { allianceAction } from './alliance';
 import { hamletAction } from './hamlets';
-import { Terrain, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
+import { Terrain, type StewardRules, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
 import { log } from './log';
 import { distance, hasTerrainNear, inBounds, isShore, terrainAt, tilesWithin } from './map';
 import { chooseEvent } from './events';
@@ -77,7 +77,16 @@ export function applyCommand(world: World, command: Command): CommandResult {
       else if (command.action === 'cast') error = cast(world, realm, command.id ?? '');
       else if (command.action === 'festival') error = holdFestival(world, realm);
       else if (command.action === 'work') error = buildWork(world, realm, command.id ?? '');
-      else if (command.action === 'steward') {
+      else if (command.action === 'stewardRules') {
+        const r = command.rules ?? {};
+        const out: StewardRules = {};
+        for (const k of ['build', 'jobs', 'trade', 'events', 'soldiers', 'policy', 'growth', 'neighbours'] as const) if (typeof r[k] === 'boolean') out[k] = r[k];
+        if (Array.isArray(r.only)) out.only = r.only.filter((t) => typeof t === 'string' && world.config.buildings[t]?.placeable).slice(0, 60);
+        if (typeof r.keepCoin === 'number' && Number.isFinite(r.keepCoin)) out.keepCoin = Math.max(0, Math.min(100000, Math.round(r.keepCoin)));
+        if (typeof r.maxTax === 'number' && Number.isFinite(r.maxTax)) out.maxTax = Math.max(0, Math.min(4, Math.round(r.maxTax)));
+        realm.stewardRules = out;
+        error = null;
+      } else if (command.action === 'steward') {
         const mode = command.id;
         if (mode !== 'off' && mode !== 'away' && mode !== 'always') error = 'Pick off, away or always.';
         else {

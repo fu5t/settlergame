@@ -1652,7 +1652,7 @@ const resText = (cost: Record<string, number>) =>
 function renderTown(world: World, realm: Realm) {
   const g = config!.growth;
   const day = Math.floor(snap!.tick / config!.time.ticksPerDay);
-  const key = `${realm.steward}|${festivalProblem(world, realm)}|${sel?.kind}${sel?.id}|${JSON.stringify(realm.hamlets)}|${realm.stock.coin! >= config!.hamlets.gift.coin}|${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}|${Object.keys(g.works).map((id) => workProblem(world, realm, id)).join()}`;
+  const key = `${realm.steward}|${JSON.stringify(realm.stewardRules ?? {})}|${festivalProblem(world, realm)}|${sel?.kind}${sel?.id}|${JSON.stringify(realm.hamlets)}|${realm.stock.coin! >= config!.hamlets.gift.coin}|${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}|${Object.keys(g.works).map((id) => workProblem(world, realm, id)).join()}`;
   if (key === townKey) return;
   townKey = key;
   const built = (t: string) => snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === t);
@@ -1671,7 +1671,7 @@ function renderTown(world: World, realm: Realm) {
   }
   const sm = realm.steward ?? 'off';
   const sbtn = (m: string, label: string) => `<button data-steward="${m}"${sm === m ? ' class="on"' : ''}>${label}</button>`;
-  hall += `<div style="margin-top:8px">Steward: ${sbtn('off', 'Off')}${sbtn('away', 'When I am away')}${sbtn('always', 'Always')}<div class="muted small">${sm === 'off' ? 'Nobody runs the village but you.' : sm === 'away' ? 'While you are not in the game, a steward places buildings, sets jobs and rations, trades, answers events and guards with your squads.' : 'A steward places buildings, sets jobs and rations, trades, answers events and guards with your squads, even while you play. Your own orders still work, but the steward may change them back.'}</div></div>`;
+  hall += `<div style="margin-top:8px">Steward: ${sbtn('off', 'Off')}${sbtn('away', 'When I am away')}${sbtn('always', 'Always')}<div class="muted small">${sm === 'off' ? 'Nobody runs the village but you.' : sm === 'away' ? 'While you are not in the game, the steward runs the village within the orders below.' : 'The steward runs the village within the orders below, even while you play. Your own orders still work, but the steward may change them back.'}</div>${sm === 'off' ? '' : stewardRulesHtml(realm)}</div>`;
   const fp = festivalProblem(world, realm);
   const fc = config!.festival;
   hall += `<div style="margin-top:8px"><button data-festival="1"${fp ? ` data-short="1" title="${escapeHtml(fp)}"` : ''}>Hold a festival (${fc.coin} coin, ${fc.food} food)</button> <span class="muted small">${fp ? escapeHtml(fp) : `Unrest falls (${fc.grievance}). Once every ${fc.everyDays} days.`}</span></div>`;
@@ -1730,6 +1730,29 @@ function renderTown(world: World, realm: Realm) {
     `<div class="muted small" style="margin-bottom:4px">Small villages around yours. Win them over with gifts and trade, invite them to join once you are bigger, or take them by force with your soldiers. Villages that are yours send food and coin every day and count toward your standing in the realm (world map, M).</div>` +
     (realm.hamlets ?? []).map((h) => `<div class="den"><div class="top"><b>${escapeHtml(h.name)}</b> <button data-hamlet="${h.id}" data-locate="1">Locate</button></div><div class="rows">${hamletLine(world, realm, h)}</div><div>${hamletButtons(world, realm, h)}</div></div>`).join('');
 }
+const STEWARD_RULES: [string, string, string][] = [
+  ['build', 'Place new buildings', 'Starts building sites from its plan (only the kinds ticked below).'],
+  ['jobs', 'Move people between jobs', 'Sets how many work at each job as the seasons change.'],
+  ['trade', 'Buy and sell', 'Sells surplus at the market, buys food when short, sends caravans.'],
+  ['events', 'Answer events', 'Picks an answer to events for you. Off: events wait for you (or decide themselves at the deadline).'],
+  ['soldiers', 'Command soldiers', 'Guards where raids will strike and clears dens it can beat.'],
+  ['policy', 'Set tax, rations and work hours', 'Up to the highest tax you allow below.'],
+  ['growth', 'Hall, research, upgrades, spells, town works', 'Spends on growing the village, keeping a reserve.'],
+  ['neighbours', 'Deal with neighbour villages', 'Gifts, trade pacts and invitations to join.'],
+];
+function stewardRulesHtml(realm: Realm): string {
+  const r = realm.stewardRules ?? {};
+  const on = (k: string) => (r as Record<string, unknown>)[k] !== false;
+  const rows = STEWARD_RULES.map(([k, name, tip]) => `<div title="${escapeHtml(tip)}"><button data-srule="${k}" class="${on(k) ? 'on' : ''}" style="min-width:42px">${on(k) ? 'Yes' : 'No'}</button> ${name}</div>`).join('');
+  const coin = [0, 50, 100, 200, 500].map((v) => `<button data-srule="keepCoin" data-v="${v}" class="${(r.keepCoin ?? 0) === v ? 'on' : ''}">${v}</button>`).join('');
+  const levels = config!.policy.levels;
+  const tax = levels.map((l, i) => `<button data-srule="maxTax" data-v="${i}" class="${(r.maxTax ?? 4) === i ? 'on' : ''}">${escapeHtml(l)}</button>`).join('');
+  const types = Object.entries(config!.buildings).filter(([, d]) => d.placeable && d.name !== 'Road');
+  const only = (t: string) => !r.only || r.only.includes(t);
+  const build = on('build') ? `<details style="margin-top:4px"><summary class="small">Which buildings it may place</summary>${types.map(([t, d]) => `<button data-srule="only" data-type="${t}" class="${only(t) ? 'on' : ''}" style="margin:1px">${escapeHtml(d.name)}</button>`).join('')}</details>` : '';
+  return `<div class="steward-rules" style="margin-top:6px;padding:6px;border:1px solid #3a3226;border-radius:4px"><b class="small">The steward's orders</b> <span class="muted small">(hover for what each means)</span>${rows}${build}<div class="small" style="margin-top:4px">Always keep at least this much coin: ${coin}</div>${on('policy') ? `<div class="small" style="margin-top:4px">Highest tax it may set: ${tax}</div>` : ''}</div>`;
+}
+
 $('pane-town').addEventListener('click', (e) => {
   if (hamletClick(e)) return;
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
@@ -1739,6 +1762,23 @@ $('pane-town').addEventListener('click', (e) => {
   if (b.dataset.hall) send({ type: 'Growth', realmId, action: 'hall' });
   if (b.dataset.festival) send({ type: 'Growth', realmId, action: 'festival' });
   if (b.dataset.steward) send({ type: 'Growth', realmId, action: 'steward', id: b.dataset.steward });
+  if (b.dataset.srule) {
+    const realm = myRealm();
+    if (realm) {
+      const rules = { ...(realm.stewardRules ?? {}) } as Record<string, unknown>;
+      const k = b.dataset.srule;
+      if (k === 'only') {
+        const t = b.dataset.type!;
+        const all = Object.keys(config!.buildings).filter((x) => config!.buildings[x]!.placeable);
+        const cur = new Set((rules.only as string[] | undefined) ?? all);
+        if (cur.has(t)) cur.delete(t);
+        else cur.add(t);
+        rules.only = cur.size === all.length ? undefined : [...cur];
+      } else if (k === 'keepCoin' || k === 'maxTax') rules[k] = Number(b.dataset.v);
+      else rules[k] = rules[k] === false;
+      send({ type: 'Growth', realmId, action: 'stewardRules', rules: JSON.parse(JSON.stringify(rules)) });
+    }
+  }
   if (b.dataset.work) send({ type: 'Growth', realmId, action: 'work', id: b.dataset.work });
   if (b.dataset.study) send({ type: 'Growth', realmId, action: 'study', id: b.dataset.study });
   if (b.dataset.cast) send({ type: 'Growth', realmId, action: 'cast', id: b.dataset.cast });

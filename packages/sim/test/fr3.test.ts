@@ -50,3 +50,40 @@ describe('0.2: bigger buildings and roads', () => {
     expect(applyCommand(world, { type: 'Demolish', actor: realm.owner, realmId: realm.id, buildingId: realm.hutId }).ok).toBe(false);
   });
 });
+
+describe('0.2: steward orders', () => {
+  it('a steward told not to build places nothing; tax stays under the cap', async () => {
+    const { botTurn, runTicks } = await import('../src/index');
+    const world = newWorld(9);
+    const realm = world.realms[0]!;
+    const n = world.buildings.length;
+    applyCommand(world, { type: 'Growth', actor: realm.owner, realmId: realm.id, action: 'stewardRules', rules: { build: false, maxTax: 1 } });
+    expect(realm.stewardRules).toEqual({ build: false, maxTax: 1 });
+    for (let d = 0; d < 6; d++) {
+      for (let t = 0; t < world.config.time.ticksPerDay; t += world.config.work.reassignEveryTicks) {
+        botTurn(world, realm, 'good', realm.stewardRules);
+        runTicks(world, world.config.work.reassignEveryTicks);
+      }
+    }
+    expect(world.buildings.length).toBe(n);
+    expect(realm.policy.tax).toBeLessThanOrEqual(1);
+  });
+
+  it('only listed buildings are placed', async () => {
+    const { botTurn, runTicks } = await import('../src/index');
+    const world = newWorld(9);
+    const realm = world.realms[0]!;
+    realm.stock.wood = 500;
+    realm.stock.stone = 200;
+    const rules = { only: ['farm'] };
+    for (let d = 0; d < 4; d++) {
+      for (let t = 0; t < world.config.time.ticksPerDay; t += world.config.work.reassignEveryTicks) {
+        botTurn(world, realm, 'good', rules);
+        runTicks(world, world.config.work.reassignEveryTicks);
+      }
+    }
+    const placed = world.buildings.filter((b) => b.realmId === realm.id && b.type !== 'hut');
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.every((b) => b.type === 'farm')).toBe(true);
+  });
+});

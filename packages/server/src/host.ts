@@ -263,7 +263,7 @@ export class GameHost {
           // A steward runs a player's village while they are away (or always, if they asked).
           const mode = realm.steward ?? 'off';
           if (mode === 'off' || (mode === 'away' && this.online.has(p.id))) continue;
-          const placed = botTurn(this.world, realm);
+          const placed = botTurn(this.world, realm, 'good', realm.stewardRules ?? {});
           if (placed) log(this.world, realm.id, 'placed', `Your steward started building a ${this.world.config.buildings[placed]?.name ?? placed}.`);
           continue;
         }

@@ -9,7 +9,7 @@
 //            stable never rebalances (only puts idle people to work), thrashing swaps
 //            between two plans every 5 days, adaptive rebalances once, at the start of winter.
 //            Used to check that switching costs reward steady planning.
-import type { BuildingType, Headcounts, Realm } from '@game/shared';
+import type { BuildingType, Headcounts, Realm, StewardRules } from '@game/shared';
 import { jobCapacity } from './assign';
 import { hallProblem, studyProblem, upgradeProblem, workProblem } from './growth';
 import { hamletProblem } from './hamlets';
@@ -40,6 +40,12 @@ interface Ctx {
   winterReady: boolean;
   /** Looks after safety (guards, healer, well, watchtower)? */
   careful: boolean;
+  /** A steward's standing orders (stand-in players have none: they may do everything). */
+  rules: StewardRules;
+  /** May this kind of thing be done? */
+  may: (k: 'build' | 'jobs' | 'trade' | 'events' | 'soldiers' | 'policy' | 'growth' | 'neighbours') => boolean;
+  /** Coin that may be spent now (above the steward's reserve). */
+  spare: () => number;
 }
 
 type Want = [(c: Ctx) => boolean, BuildingType];
@@ -98,7 +104,7 @@ PLANS.thrashing = PLANS.good;
 PLANS.adaptive = PLANS.good;
 
 /** Place at most one building that the realm needs and can afford, and adjust the workforce. Returns what it placed. */
-export function botTurn(world: World, realm: Realm, profile: BotProfile = 'good'): BuildingType | null {
+export function botTurn(world: World, realm: Realm, profile: BotProfile = 'good', rules: StewardRules = {}): BuildingType | null {
   const all = buildingsOf(world, realm.id);
   const pop = villagersOf(world, realm.id).length;
   const c: Ctx = {
@@ -112,6 +118,9 @@ export function botTurn(world: World, realm: Realm, profile: BotProfile = 'good'
     underway: (t) => all.some((b) => b.type === t && !b.built),
     winterReady: true,
     careful: profile !== 'neglect',
+    rules,
+    may: (k) => rules[k] !== false,
+    spare: () => (realm.stock.coin ?? 0) - (rules.keepCoin ?? 0),
   };
   const economic = profile !== 'naive';
   if (economic) {
@@ -120,17 +129,20 @@ export function botTurn(world: World, realm: Realm, profile: BotProfile = 'good'
     const winterAhead = s.index >= 1 ? 30 * 1.15 : 0;
     // Grow freely in spring; later only if the store covers winter for one more family.
     c.winterReady = s.index === 0 || storedNourishment(world, realm) > (pop + 6) * Math.max(winterAhead, daysToSpring * 1.15) * 0.8;
-    trade(c);
+    if (c.may('trade')) trade(c);
   }
-  if (economic) planWorkforce(c, profile);
+  if (economic && c.may('jobs')) planWorkforce(c, profile);
   if (economic && c.careful) {
-    decideEvents(c);
-    commandSquads(c);
+    if (c.may('events')) decideEvents(c);
+    if (c.may('soldiers')) commandSquads(c);
   }
-  if (economic) setPolicy(c, profile);
+  if (economic && c.may('policy')) setPolicy(c, profile);
   if (economic && c.careful) growTurn(c);
+  if (!c.may('build')) return null;
   for (const [needed, type] of PLANS[profile]) {
     if (!needed(c)) continue;
+    if (rules.only && !rules.only.includes(type)) continue;
+    if ((world.config.buildings[type]?.cost.coin ?? 0) > c.spare()) continue;
     const spot = findBuildSpot(world, realm, type);
     if (!spot) continue; // e.g. no shore nearby for a fishing hut
     if (!canAfford(world, realm, type)) return null; // save up for the most urgent need
@@ -159,8 +171,8 @@ function trade(c: Ctx): void {
     if ((st[r] ?? 0) > 320 && !caravanProblem(c.world, c.realm, r, 200)) applyCommand(c.world, { type: 'Caravan', actor: c.realm.owner, realmId: c.realm.id, resource: r, amount: 200 });
   }
   const need = c.pop * 1.15;
-  if (storedNourishment(c.world, c.realm) < need * 3 && (st.coin ?? 0) > 20) {
-    applyCommand(c.world, { type: 'Trade', actor: c.realm.owner, realmId: c.realm.id, resource: 'grain', amount: Math.min(40, Math.floor((st.coin ?? 0) / 1.5)) });
+  if (storedNourishment(c.world, c.realm) < need * 3 && c.spare() > 20) {
+    applyCommand(c.world, { type: 'Trade', actor: c.realm.owner, realmId: c.realm.id, resource: 'grain', amount: Math.min(40, Math.floor(c.spare() / 1.5)) });
   }
 }
 
@@ -199,9 +211,10 @@ function growTurn(c: Ctx): void {
   if (world.tick % world.config.time.ticksPerDay !== 0) return;
   const act = (cmd: { action: 'hall' | 'upgrade' | 'study' | 'cast'; id?: string; buildingId?: number }) => applyCommand(world, { type: 'Growth', actor: realm.owner, realmId: realm.id, ...cmd }).ok;
   const g = world.config.growth;
+  if (!c.may('growth')) return neighbourTurn(c);
   // Keep a winter's food before spending on the hall. Big enough but a few goods short? Buy them at the market.
   const nextHall = g.hall[realm.hall];
-  if (nextHall && c.pop >= nextHall.minPop && c.built('market') > 0 && (realm.stock.coin ?? 0) > 150) {
+  if (nextHall && c.pop >= nextHall.minPop && c.built('market') > 0 && c.spare() > 150 && c.may('trade')) {
     for (const [r, n] of Object.entries(nextHall.cost)) {
       const short = Math.ceil(n - (realm.stock[r] ?? 0));
       if (r !== 'coin' && short > 0 && short <= 40) applyCommand(world, { type: 'Trade', actor: realm.owner, realmId: realm.id, resource: r, amount: short });
@@ -216,25 +229,31 @@ function growTurn(c: Ctx): void {
   if (sick >= 3) act({ action: 'cast', id: 'mend' });
   if (seasonOf(world).index <= 1) act({ action: 'cast', id: 'bless' });
   // Rich enough: upgrade the busiest workplaces.
-  if ((realm.stock.coin ?? 0) > 150 && c.day % 5 === 0) {
+  if (c.spare() > 150 && c.day % 5 === 0) {
     const b = buildingsOf(world, realm.id).find((x) => (x.type === 'farm' || x.type === 'woodcutter' || x.type === 'fishinghut') && !upgradeProblem(world, realm, x));
     if (b) act({ action: 'upgrade', buildingId: b.id });
   }
   // Surplus piling up: spend it on town works, keeping a reserve.
   if (c.day % 7 === 3 && foodDays(c) > 10) {
-    const keep: Record<string, number> = { stone: 100, wood: 80, coin: 100, planks: 30 };
+    const keep: Record<string, number> = { stone: 100, wood: 80, coin: Math.max(100, c.rules.keepCoin ?? 0), planks: 30 };
     const id = ['walls', 'roads', 'gardens', 'vaults', 'statues'].find((w) => {
       const cost = g.works[w]?.levels[realm.works?.[w] ?? 0];
       return cost && !workProblem(world, realm, w) && Object.entries(cost).every(([r, n]) => (realm.stock[r] ?? 0) - n >= (keep[r] ?? 0));
     });
     if (id) applyCommand(world, { type: 'Growth', actor: realm.owner, realmId: realm.id, action: 'work', id });
   }
-  // Neighbours: gifts while rich, a pact when friendly, and an invitation when they will come.
+  neighbourTurn(c);
+}
+
+/** Neighbours: gifts while rich, a pact when friendly, and an invitation when they will come. */
+function neighbourTurn(c: Ctx): void {
+  const { world, realm } = c;
+  if (!c.may('neighbours')) return;
   for (const h of realm.hamlets ?? []) {
     const hc = (action: 'gift' | 'pact' | 'invite' | 'aid') => !hamletProblem(world, realm, h, action) && applyCommand(world, { type: 'Hamlet', actor: realm.owner, realmId: realm.id, hamletId: h.id, action }).ok;
     if (foodDays(c) < 6 && hc('aid')) continue;
     if (hc('invite') || hc('pact')) continue;
-    if ((realm.stock.coin ?? 0) > 80 && foodDays(c) > 12) hc('gift');
+    if (c.spare() > 80 && foodDays(c) > 12) hc('gift');
   }
 }
 
@@ -345,6 +364,7 @@ function setPolicy(c: Ctx, profile: BotProfile): void {
     const days = storedNourishment(c.world, r) / Math.max(1, c.pop);
     policy = { tax: r.unrest > 45 ? 1 : 2, rations: days > 30 ? 3 : 2, workHours: r.unrest > 55 ? 1 : 2 };
   }
+  if (c.rules.maxTax !== undefined) policy.tax = Math.min(policy.tax, c.rules.maxTax);
   if (policy.tax !== r.policy.tax || policy.rations !== r.policy.rations || policy.workHours !== r.policy.workHours) {
     applyCommand(c.world, { type: 'SetPolicy', actor: r.owner, realmId: r.id, policy });
   }

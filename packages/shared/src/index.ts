@@ -186,6 +186,8 @@ export interface Realm extends RealmExtensions {
   age?: number;
   /** A steward who runs the village (buildings, jobs, trade, events, squads) when its leader is away, or always. Missing = off. */
   steward?: 'off' | 'away' | 'always';
+  /** What the steward may do. Missing keys = allowed. */
+  stewardRules?: StewardRules;
   /** Player villages allied with this one, and offers of alliance waiting for an answer (from those villages). */
   allies?: number[];
   allyOffers?: number[];
@@ -310,6 +312,22 @@ export interface Policy {
   tax: number;
   rations: number;
   workHours: number;
+}
+
+/** The steward's standing orders: each switch lets it do one kind of thing. keepCoin: never spend below this. maxTax: highest tax level it may set (0-4). */
+export interface StewardRules {
+  build?: boolean;
+  jobs?: boolean;
+  trade?: boolean;
+  events?: boolean;
+  soldiers?: boolean;
+  policy?: boolean;
+  growth?: boolean;
+  neighbours?: boolean;
+  /** Which buildings it may place (missing = any). */
+  only?: string[];
+  keepCoin?: number;
+  maxTax?: number;
 }
 
 /** Someone from outside who comes to a village on foot (or with a cart) and leaves again. */
@@ -551,7 +569,9 @@ export interface GrowthCommand {
   actor: string;
   realmId: number;
   /** Upgrade the town hall, upgrade a building, choose what to study, or cast a spell. */
-  action: 'hall' | 'upgrade' | 'study' | 'cast' | 'festival' | 'work' | 'steward';
+  action: 'hall' | 'upgrade' | 'study' | 'cast' | 'festival' | 'work' | 'steward' | 'stewardRules';
+  /** For 'stewardRules': the new rules. */
+  rules?: StewardRules;
   buildingId?: number;
   id?: string;
   denId?: number;
