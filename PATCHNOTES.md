@@ -4,7 +4,7 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
-## 0.3.1 People auto-fill and top-bar breakdowns (2026-12-08)
+## 0.3.2 People auto-fill and top-bar breakdowns (2026-12-08)
 
 ### Auto-fill empty workplaces
 - The People tab's **New villagers join** list has a new choice: **empty workplaces anywhere (auto-fill)**. With it on, newborns and newcomers go to whichever built workplace has the most free slots, in any group. Every morning, idle people are also moved into free workplaces, and anyone left over farms.
@@ -15,6 +15,17 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 - **Resources:** what came in (made by which job, bought, taxes) and what went out (eaten, used by a workshop, firewood, spoilage, upkeep, sold) over the last full day, with the net change. Anything else (events, loot, gifts) shows as "Other". Minimum (0, or debt for coin) is explained.
 - **Unrest:** every cause that makes it worse or calms people, biggest first, with a hint on how to lower it.
 - Saves from before this change simply start with an empty ledger and fill in after the first full day.
+
+---
+
+## 0.3.1 Quick village fixes (2026-12-08)
+
+- **Games start paused.** A new or loaded game waits at 0x until you press play (host only in shared games).
+- **Selecting a person** no longer draws a circle: everything else dims and they sit in a crisp square window with pixel corners, like selecting a building.
+- **Events last longer:** an undecided event now waits 8 days (was 3) before the mild default is taken.
+- **Roads cost 1 wood a tile**, and villagers now strongly prefer roads when picking a route (setting `roads.preference`, default 4).
+- **Idle workers fix:** pressing + on a job when nobody is idle now moves people who have a job but nowhere to work first, instead of refusing.
+- **Wandering trader** now appears close to the market and its stay starts when it arrives, so it actually reaches the stall.
 
 ---
 

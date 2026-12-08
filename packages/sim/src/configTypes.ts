@@ -299,7 +299,7 @@ export interface GameConfig {
   log: { maxEntries: number; perRealmInSnapshot: number; lowFoodDays: number };
   placement: { maxDistanceFromHut: number; nearbyRadius: number };
   /** Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings. */
-  roads: { speed: number; throughBuildingCost: number };
+  roads: { speed: number; preference?: number; throughBuildingCost: number };
   /**
    * What you know of other villages. Your guess of their people and fighters is right to within
    * (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.

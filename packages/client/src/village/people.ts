@@ -162,7 +162,7 @@ function peopleClick(e: Event) {
   const group = b.dataset.g!;
   const job = b.dataset.j;
   const people = S.snap!.villagers.filter((v) => v.realmId === realm.id).length;
-  const result = applyStep(S.config, jobsNow(realm), people, openJobs(S.config, realm.unlocked), job ? { group, job } : { group }, Number(b.dataset.step) as 1 | -1);
+  const result = applyStep(S.config, jobsNow(realm), people, openJobs(S.config, realm.unlocked), job ? { group, job } : { group }, Number(b.dataset.step) as 1 | -1, workforceProblems(world, realm).stuck);
   if ('error' in result) return toast(result.error);
   // An early switch between groups asks first.
   const added = Object.keys(result.jobs).find((j) => (result.jobs[j] ?? 0) > (jobsNow(realm)[j] ?? 0));

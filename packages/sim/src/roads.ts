@@ -20,7 +20,7 @@ function build(world: World): Cache {
   const cost = new Float32Array(size).fill(1);
   const road = new Uint8Array(size);
   const through = world.config.roads?.throughBuildingCost ?? 1;
-  const fast = 1 / (world.config.roads?.speed ?? 1);
+  const fast = roadStepCost(world);
   for (const b of world.buildings) {
     if (b.type === 'road') {
       if (!b.built) continue;
@@ -61,4 +61,10 @@ export function tileCosts(world: World): Float32Array {
 export function onRoad(world: World, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x >= world.width || y >= world.height) return false;
   return cache(world).road[y * world.width + x] === 1;
+}
+
+/** Route cost of one road tile (also the cheapest tile cost, for the pathfinder's guess). */
+export function roadStepCost(world: World): number {
+  const r = world.config.roads;
+  return 1 / Math.max(r?.speed ?? 1, r?.preference ?? 1, 1);
 }

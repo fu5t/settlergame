@@ -28,8 +28,15 @@ function edgeFor(world: World, at: Tile, salt: number): Tile {
 function spawn(world: World, realmId: number, kind: Visitor['kind'], to: Tile, eventUid: number | null, until: number | null): void {
   world.visitors ??= [];
   const from = edgeFor(world, to, realmId + world.visitors.length);
-  const path = findPath(world, from, to) ?? [];
-  world.visitors.push({ id: world.nextId++, realmId, kind, x: from.x, y: from.y, path, moveTicks: 0, fromX: from.x, fromY: from.y, leaving: false, eventUid, until });
+  let path = findPath(world, from, to) ?? [];
+  let start = from;
+  // Carts come into view from a short way off, so they reach the market well within their stay.
+  const MAX_APPROACH = 18;
+  if (kind === 'trader' && path.length > MAX_APPROACH) {
+    start = path[path.length - MAX_APPROACH - 1]!;
+    path = path.slice(path.length - MAX_APPROACH);
+  }
+  world.visitors.push({ id: world.nextId++, realmId, kind, x: start.x, y: start.y, path, moveTicks: 0, fromX: start.x, fromY: start.y, leaving: false, eventUid, until });
 }
 
 /** Where a visitor waits: beside the hut's door, or the market's. */
@@ -54,11 +61,13 @@ export function updateVisitors(world: World): void {
     // A trader's cart calls at the market every few days.
     if (startOfDay && cfg.traderEveryDays > 0 && (day + realm.id) % cfg.traderEveryDays === 0 && !world.visitors.some((v) => v.realmId === realm.id && v.kind === 'trader')) {
       const market = world.buildings.find((b) => b.realmId === realm.id && b.type === 'market' && b.built);
-      if (market) spawn(world, realm.id, 'trader', standAt(world, market), null, world.tick + cfg.traderStayDays * world.config.time.ticksPerDay);
+      if (market) spawn(world, realm.id, 'trader', standAt(world, market), null, null);
     }
   }
   for (const v of world.visitors) {
     const realm = world.realms.find((r) => r.id === v.realmId);
+    // A trader's stay begins when the cart reaches the market stall.
+    if (v.kind === 'trader' && v.until === null && v.eventUid === null && v.path.length === 0 && !v.leaving) v.until = world.tick + cfg.traderStayDays * world.config.time.ticksPerDay;
     const done = !realm || (v.eventUid !== null ? !realm.events.some((e) => e.uid === v.eventUid) : v.until !== null && world.tick >= v.until);
     if (done && !v.leaving) {
       v.leaving = true;

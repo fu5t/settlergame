@@ -67,6 +67,8 @@ export function applyStep(
   open: { group: string; jobs: string[] }[],
   target: { group: string; job?: string },
   delta: 1 | -1,
+  /** People who have this job but nowhere to work: they are the first to be moved when nobody is idle. */
+  stuck: Record<string, number> = {},
 ): { jobs: Headcounts } | { error: string } {
   const next: Headcounts = { ...jobs };
   const g = open.find((x) => x.group === target.group);
@@ -84,8 +86,10 @@ export function applyStep(
     next[job] = count(job) + 1;
     return { jobs: next };
   }
-  if (target.job) {
-    const donor = g.jobs.filter((j) => j !== job && count(j) > 0).sort((a, b) => count(b) - count(a))[0];
+  {
+    // Nobody idle: take someone who has no workplace first (any group), else from the biggest other job in this group.
+    const stuckDonor = Object.keys(stuck).filter((j) => j !== job && (stuck[j] ?? 0) > 0 && count(j) > 0).sort((a, b) => (stuck[b] ?? 0) - (stuck[a] ?? 0))[0];
+    const donor = stuckDonor ?? g.jobs.filter((j) => j !== job && count(j) > 0).sort((a, b) => count(b) - count(a))[0];
     if (donor) {
       next[donor] = count(donor) - 1;
       next[job] = count(job) + 1;
