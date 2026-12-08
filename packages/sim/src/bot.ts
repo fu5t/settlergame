@@ -10,7 +10,8 @@
 //            between two plans every 5 days, adaptive rebalances once, at the start of winter.
 //            Used to check that switching costs reward steady planning.
 import { equipPlan, promoteCost, troopsAction } from './troops';
-import type { BuildingType, Headcounts, Realm, StewardRules } from '@game/shared';
+import type { BuildingType, EventCtx, Headcounts, Realm, StewardRules } from '@game/shared';
+import { fieldPower } from './villagewar';
 import { jobCapacity } from './assign';
 import { hallProblem, studyProblem, upgradeProblem, workProblem } from './growth';
 import { hamletProblem } from './hamlets';
@@ -391,13 +392,19 @@ function setPolicy(c: Ctx, profile: BotProfile): void {
 
 /** How much the stand-in player likes an option (a rough rule of thumb, not part of the game). */
 const FLAG_VALUE: Record<string, number> = { blight: -30, plague_near: -12, quarantine: -4, stone_blessing: 25, schism: -10, shrine: 12, new_faith: 3, deserter: -5 };
-function optionScore(c: Ctx, eff: EventEffects, cost: Record<string, number>): number {
+function optionScore(c: Ctx, eff: EventEffects, cost: Record<string, number>, ctx?: EventCtx): number {
   const price = (r: string) => (r === 'coin' ? 1 : c.world.config.resources[r]?.basePrice ?? 1);
   let s = -(eff.unrest ?? 0) * 1.5;
   for (const [r, n] of Object.entries(eff.resources ?? {})) s += n * price(r);
   for (const [r, n] of Object.entries(cost)) s -= n * price(r) * ((c.realm.stock.coin ?? 0) < 40 && r === 'coin' ? 2 : 1);
   s -= Object.values(eff.loseShare ?? {}).reduce((a, b) => a + b, 0) * 200;
   s -= (eff.steal ?? 0) * 150;
+  // Cards about another village: loot is good, and giving in is wise only when they are much stronger.
+  if (eff.takeN) s += (ctx?.n ?? 0) * price(eff.takeN);
+  s += (eff.regard ?? 0) * 0.3;
+  const other = ctx?.realm === undefined ? undefined : c.world.realms.find((r) => r.id === ctx.realm);
+  if (eff.yields && other) s += fieldPower(c.world, other) >= fieldPower(c.world, c.realm) * c.world.config.schemes.tribute.powerRatio ? 500 : -50;
+  if (eff.war && other) s += fieldPower(c.world, c.realm) > fieldPower(c.world, other) * 1.5 ? 20 : -100;
   s += (eff.villagers ?? 0) * 15;
   s -= (eff.sicken ?? 0) * 10;
   s += Math.min(eff.cure ?? 0, villagersOf(c.world, c.realm.id).filter((v) => v.sick > 0).length) * 8;
@@ -415,7 +422,7 @@ function decideEvents(c: Ctx): void {
     let bestScore = -Infinity;
     def.options.forEach((o, i) => {
       if (missingForOption(c.world, c.realm, def, i).length) return;
-      const score = optionScore(c, o.effects, o.cost ?? {});
+      const score = optionScore(c, o.effects, o.cost ?? {}, e.ctx);
       if (score > bestScore) {
         bestScore = score;
         best = i;

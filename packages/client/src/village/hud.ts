@@ -197,6 +197,19 @@ export function effectsText(e: EventOption['effects']): string {
   if (e.cure) out.push('cures the sick');
   if (e.damage) out.push('a building will need repair');
   if (e.steal || e.loseShare) out.push('some stores lost');
+  if (e.takeN) out.push(`the ${S.config!.resources[e.takeN]?.name.toLowerCase() ?? e.takeN} is yours`);
+  if (e.regard) out.push(e.regard > 0 ? 'they will like you more' : 'they will resent you');
+  if (e.myRegard && e.myRegard < -15) out.push('you will not forget it');
+  if (e.giveThem) out.push('they get it');
+  if (e.theirVillagers) out.push(e.theirVillagers > 0 ? `they lose ${e.theirVillagers} people` : `${-e.theirVillagers} go back to them`);
+  if (e.theirUnrest || e.theirLoseShare) out.push('hurts them');
+  if (e.theirEvent) out.push('they will answer');
+  if (e.followUp) out.push('the story goes on');
+  if (e.war) out.push('war');
+  if (e.envoyDays) out.push(`you learn about them for ${e.envoyDays} days`);
+  if (e.scheme) out.push('starts a scheme of your own');
+  const car: Record<string, string> = { sell: 'coin comes home', trade: 'coin and goods come home', wait: 'a new offer in a few days, the road gets riskier', turnBack: 'the goods come home', press: 'twice the bandit risk', guards: 'no bandits will attack', detour: 'later, but half the bandit risk' };
+  if (e.caravan) out.push(car[e.caravan] ?? '');
   const text = out.join(', ');
   return text ? `${text[0]!.toUpperCase()}${text.slice(1)}.` : '';
 }

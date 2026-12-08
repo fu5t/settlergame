@@ -5,6 +5,7 @@
 // to attack an enemy village march to its town hall; if they get there and no enemy soldiers stand
 // near, they sack it: they carry off coin and goods, set a building on fire, and head home.
 // Peace is offered and accepted, like an alliance. Computer villages decide for themselves.
+import { botGrudgeTurn } from './schemes';
 import type { Realm, Squad, VillageWar } from '@game/shared';
 import { dayNumber } from './economy';
 import { log } from './log';
@@ -302,6 +303,8 @@ export function botWarTurn(world: World, realm: Realm): void {
       log(world, enemy.id, 'raid', `Soldiers of ${realm.name} are marching on your village!`, hutOf(world, realm));
     }
   }
+  // A deep grudge (stolen grain, burnt fields, insults) can start a war on its own.
+  botGrudgeTurn(world, realm);
   // Start a war: only well after the start, only on a much weaker village that is not an ally, and rarely.
   if (day < wc.botDeclareFromDay || (realm.wars ?? []).length || random(world) >= wc.botDeclareChance) return;
   const weak = world.realms.filter((r) => r.id !== realm.id && !(realm.allies ?? []).includes(r.id) && fieldPower(world, r) * wc.botDeclareRatio < mine && mine > 20);

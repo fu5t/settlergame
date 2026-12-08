@@ -280,11 +280,25 @@ describe('caravans', () => {
     expect(realm.caravans).toHaveLength(1);
     caravansEndOfDay(world, realm);
     expect(realm.caravans).toHaveLength(1); // not back yet
-    world.tick += world.config.caravan.days * world.config.time.ticksPerDay;
-    caravansEndOfDay(world, realm);
+    realm.events = [];
+    // On the road out; at the far market a card asks what to do (selling is the safe choice).
+    const day = world.config.time.ticksPerDay;
+    for (let i = 0; i < 30 && realm.caravans![0]!.stage !== 'market'; i++) {
+      world.tick += day;
+      caravansEndOfDay(world, realm);
+    }
+    const card = realm.events.find((e) => e.event === 'car_market')!;
+    expect(card).toBeTruthy();
+    const offer = realm.caravans![0]!.offer!;
+    expect(offer).toBeGreaterThan(value * 0.8);
+    realm.caravans![0]!.risk = 0; // guarded: no bandits in this test
+    expect(applyCommand(world, { type: 'ChooseEvent', actor: realm.owner, realmId: realm.id, uid: card.uid, option: 0 }).ok).toBe(true);
+    for (let i = 0; i < 30 && realm.caravans!.length; i++) {
+      world.tick += day;
+      caravansEndOfDay(world, realm);
+    }
     expect(realm.caravans).toHaveLength(0);
-    const got = realm.stock.coin! - coin;
-    expect(got === value || got === Math.round(value * (1 - world.config.caravan.lossShare))).toBe(true);
+    expect(realm.stock.coin! - coin).toBe(offer);
   });
 });
 
@@ -408,6 +422,7 @@ describe('caravans through allies', () => {
     expect(c.via).toBe(b.id);
     expect(c.coin).toBe(Math.round(caravanValue(world, 'wood', 100) * 1.1));
     const bCoin = b.stock.coin ?? 0;
+    c.stage = 'home'; // sold at the far market (the card is tested in schemes.test.ts)
     world.tick += (world.config.caravan.days + 1) * world.config.time.ticksPerDay;
     caravansEndOfDay(world, a);
     expect(b.stock.coin).toBeGreaterThan(bCoin);

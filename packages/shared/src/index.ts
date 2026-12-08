@@ -228,6 +228,10 @@ export interface Realm extends RealmExtensions {
   /** Player villages allied with this one, and offers of alliance waiting for an answer (from those villages). */
   allies?: number[];
   allyOffers?: number[];
+  /** What each other village thinks of this one (their realm id -> -100..100). Schemes, feasts and tribute move it; computer villages act on it. */
+  regard?: Record<number, number>;
+  /** Day this village last schemed against each other village (realm id -> day): one scheme each a few days. */
+  schemeDay?: Record<number, number>;
   /** The magic of the land the village stands on (from the world map): strongest school and how strong (0-3). */
   magic: { school: string; power: number };
   /** Small villages around yours (in your part of the land): befriend, trade with, or take them over. */
@@ -265,7 +269,7 @@ export interface Realm extends RealmExtensions {
   /** Events waiting for a decision. */
   events: PendingEvent[];
   /** Follow-up events booked for a later day. */
-  scheduled: { event: string; day: number }[];
+  scheduled: { event: string; day: number; ctx?: EventCtx }[];
   /** Day the last event card appeared. */
   lastEventDay: number;
   /** Day the realm was founded (raids grow with the village's age). */
@@ -426,6 +430,15 @@ export interface PendingEvent {
   /** Tick it appeared, and the tick it decides itself with the safe default. */
   tick: number;
   deadline: number;
+  /** Who or what the event is about (another village, a caravan) and a number its text and effects use. */
+  ctx?: EventCtx;
+}
+
+/** What an event card is about: another village (realm id), one of your caravans (its id), and a number (loot, an offer). */
+export interface EventCtx {
+  realm?: number;
+  caravan?: number;
+  n?: number;
 }
 
 /** A monster lair near a realm. */
@@ -601,6 +614,36 @@ export interface Caravan {
   coin: number;
   /** An allied village whose roads it travels (safer, and the ally takes a small toll). */
   via?: number;
+  /** Caravan id (for its event cards). Missing on caravans from older saves (those just come home). */
+  id?: number;
+  /** Day it set out, and the day it reaches the far market. */
+  start?: number;
+  arrive?: number;
+  /** going: on the road out; market: at the far market, waiting for your word; home: on the way back. */
+  stage?: 'going' | 'market' | 'home';
+  /** What the far market offers for the goods today (coin). */
+  offer?: number;
+  /** Danger on the road: 1 = normal bandit chance, 2 = twice it, 0 = guarded. */
+  risk?: number;
+  /** Goods it bought at the far market to bring home, or the unsold goods it brings back. */
+  wares?: { resource: string; amount: number };
+  /** The good the far market sells cheaply (it may buy some on the way back). */
+  cheap?: string;
+  /** Times it waited for a better price. */
+  waited?: number;
+  /** Day the current leg (out or back) began, and whether a road card came up on it. */
+  leg?: number;
+  roadCard?: boolean;
+}
+
+/** Schemes and courtesies toward another village: steal food, spread rumours, lure their people, demand tribute, hold a feast. Each starts a chain of event cards. */
+export type SchemeKind = 'steal' | 'rumours' | 'lure' | 'tribute' | 'feast';
+export interface SchemeCommand {
+  type: 'Scheme';
+  actor: string;
+  realmId: number;
+  to: number;
+  kind: SchemeKind;
 }
 
 /** Send a caravan of goods to a far market (needs a Market). */
@@ -673,7 +716,7 @@ export interface TroopsCommand {
   gear?: string;
 }
 
-export type Command = TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
+export type Command = SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -693,6 +736,7 @@ export type ClientCommand =
   | Omit<AllianceCommand, 'actor'>
   | Omit<GiveCommand, 'actor'>
   | Omit<CaravanCommand, 'actor'>
+  | Omit<SchemeCommand, 'actor'>
   | Omit<DemolishCommand, 'actor'>
   | Omit<TroopsCommand, 'actor'>;
 

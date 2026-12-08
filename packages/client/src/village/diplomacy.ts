@@ -6,11 +6,17 @@ import { myRealm, send } from '../main';
 import { colorOf, escapeHtml, toast, updateHud } from './hud';
 import { locate } from './tabs';
 import { $ } from './core';
+import { schemeButtons, schemeClick } from './schemes';
 
 const GIFT_GOODS = ['grain', 'bread', 'fish', 'wood', 'stone', 'planks', 'tools', 'metal', 'coin'];
 /** Buttons in the Diplomacy tab and on another village's card: alliances, envoys, gifts, fly-to. */
 export function diploClick(e: Event): boolean {
   if (hamletClick(e)) return true;
+  if (schemeClick(e)) {
+    diploKey = '';
+    S.inspectKey = '';
+    return true;
+  }
   const t = e.target as HTMLElement;
   const m = t.closest<HTMLButtonElement>('button[data-march]');
   if (m && S.welcome && S.sel?.kind === 'squad') {
@@ -98,6 +104,7 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   if (!war && !ally) acts += ` <button class="danger" data-ally="war" data-to="${other.id}" title="Declare war: from then on your squads and theirs fight wherever they meet, and you can march on their town hall to sack it.">Declare war</button>`;
   const k = S.config!.intel;
   acts += envoy ? ` <span class="muted small">Your envoy is there until day ${(realm.envoys?.[other.id] ?? 0) + 1}.</span>` : ` <button data-ally="envoy" data-to="${other.id}" title="Your envoy stays ${k.envoyDays} days: you see their numbers much more clearly.">Send an envoy (${Object.entries(k.envoyCost).map(([r, n]) => `${n} ${r}`).join(', ')})</button>`;
+  acts += schemeButtons(world, realm, other);
   if (full) acts += `<div style="margin-top:3px"><select data-give-res="${other.id}">${GIFT_GOODS.map((g) => `<option value="${g}">${S.config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${other.id}" data-n="10">Send 10</button><button data-give="${other.id}" data-n="50">Send 50</button></div>`;
   const on = S.sel?.kind === 'building' && S.sel.id === hut.id;
   void world;
@@ -126,7 +133,7 @@ function compass(dx: number, dy: number): string {
 }
 export function renderDiplo(world: World, realm: Realm) {
   const others = S.snap!.realms.filter((r) => r.id !== realm.id);
-  const key = JSON.stringify([others.map((r) => [r.id, r.allyOffers, r.wars, S.snap!.villagers.filter((v) => v.realmId === r.id).length]), realm.wars, realm.allies, realm.allyOffers, realm.envoys, realm.hamlets, today(), S.sel, S.snap!.players.map((p) => p.online), Math.floor((realm.stock.coin ?? 0) / 5)]);
+  const key = JSON.stringify([others.map((r) => [r.id, r.allyOffers, r.wars, S.snap!.villagers.filter((v) => v.realmId === r.id).length]), realm.wars, realm.allies, realm.allyOffers, realm.envoys, realm.hamlets, realm.regard, realm.schemeDay, today(), S.sel, S.snap!.players.map((p) => p.online), Math.floor((realm.stock.coin ?? 0) / 5)]);
   if (key === diploKey) return;
   diploKey = key;
   const me = myHutAt();

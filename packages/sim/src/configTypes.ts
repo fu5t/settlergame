@@ -92,8 +92,35 @@ export interface EventEffects {
   /** Flags to set, with how many days they last (0 = for good). */
   setFlags?: Record<string, number>;
   clearFlags?: string[];
-  /** Another event that will follow after some days (a chain). */
-  followUp?: { event: string; inDays: number };
+  /** Another event that will follow after some days (a chain). With `or`, the other event comes instead with that chance. It keeps the card's village or caravan. */
+  followUp?: { event: string; inDays: number; or?: { event: string; chance: number } };
+  /** For cards about another village: an event card that the OTHER village gets (about you), after some days. */
+  theirEvent?: { event: string; inDays: number };
+  /** For cards about another village: change what they think of you. */
+  regard?: number;
+  /** For cards about another village: take ctx.n of this good from them (capped by what they have). */
+  takeN?: string;
+  /** For cards about another village: they lose ctx.n of this good, and you do not get it. */
+  theirLossN?: string;
+  /** For cards about another village: goods they get from you (paid by the option's cost), and people they lose (or gain, if negative). */
+  giveThem?: Record<string, number>;
+  theirVillagers?: number;
+  /** For cards about another village: lingering unrest added to them. */
+  theirUnrest?: number;
+  /** For cards about another village: declare war on them. */
+  war?: boolean;
+  /** For cards about another village: your envoy may stay there this many days for free. */
+  envoyDays?: number;
+  /** For cards about another village: what you think of them (computer villages act on it). */
+  myRegard?: number;
+  /** For cards about another village: they lose this share of each resource (keys like loseShare). */
+  theirLoseShare?: Record<string, number>;
+  /** For cards about another village: start a scheme against them (pays its cost as usual). */
+  scheme?: 'steal' | 'rumours' | 'lure' | 'tribute' | 'feast';
+  /** For caravan cards: what the caravan does. */
+  caravan?: 'sell' | 'wait' | 'trade' | 'turnBack' | 'press' | 'guards' | 'detour';
+  /** For computer villages deciding: giving in to a stronger village (they pick it when the other side is clearly stronger). */
+  yields?: boolean;
   /** People who join (+) or leave (-). */
   villagers?: number;
   /** People who fall sick, and sick people cured. */
@@ -448,7 +475,35 @@ export interface GameConfig {
    * deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).
    */
   villageWar?: { sackCooldownDays: number; lootPerSoldier: number; coinShare: number; goodsShare: number; chaseRadius: number; botDeclareFromDay: number; botDeclareChance: number; botDeclareRatio: number; botAttackRatio: number; botPeaceDays: number; warUnrest: number; deathShare: number };
-  caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[] };
+  /**
+   * Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin
+   * times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk.
+   * Selling and buying: buySpend share of the coin buys the market's cheap good at its base price times buyPriceMult.
+   * roadEventChance: chance a road card (bandits seen ahead) comes up on each leg; a detour round them adds detourDays.
+   */
+  caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[]; offerLow: number; offerHigh: number; waitDays: number; waitRisk: number; buySpend: number; buyPriceMult: number; roadEventChance: number; detourDays: number };
+  /**
+   * Schemes and courtesies toward another village (Diplomacy tab). everyDays: days between two schemes against the same village. travelDays: days before
+   * the first news comes back. steal: base success chance, minus perGuard for each guard on duty there and minus nightWatch while they keep a night watch (plus withEnvoy if your envoy is there),
+   * never below minChance or above maxChance; takes foodShare of their food, at most maxFood. rumours: costs coin, adds unrest to them. lure: costs coin,
+   * success rises with their regard of you, brings people. tribute: needs more field power than them; computer villages pay when yours is powerRatio times theirs.
+   * feast: costs grain and coin, raises regard. caughtRegard: regard lost when a scheme is found out. regardDrift: regard fades toward 0 by this much a day.
+   * grudgeWar: a computer village whose regard of you falls below this may declare war on you (grudgeWarChance a day).
+   */
+  schemes: {
+    everyDays: number;
+    travelDays: number;
+    steal: { thieves: number; chance: number; perGuard: number; withEnvoy: number; minChance: number; maxChance: number; foodShare: number; maxFood: number };
+    rumours: { coin: number; chance: number; unrest: number };
+    lure: { coin: number; chance: number; perRegard: number; people: number };
+    tribute: { powerRatio: number };
+    feast: { grain: number; coin: number; regard: number };
+    nightWatch: number;
+    caughtRegard: number;
+    regardDrift: number;
+    grudgeWar: number;
+    grudgeWarChance: number;
+  };
   /** Goals that guide a new player, in order; a few are shown at a time. */
   goals: GoalDef[];
   /** Neighbour villages around each player's village. */

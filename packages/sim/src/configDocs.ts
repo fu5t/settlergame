@@ -26,22 +26,36 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "buildings.*.upkeep": "Coin per game day.",
  "buildings.*.workers": "Max workers; 0 = no workers.",
  "buildings.farm": "CHANGED output 2 -> 3 grain (M6): with seasons a farm yields almost nothing for a quarter of the year.",
+ "caravan": "Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk. Selling and buying: buySpend share of the coin buys the market's cheap good at its base price times buyPriceMult. roadEventChance: chance a road card (bandits seen ahead) comes up on each leg; a detour round them adds detourDays.",
  "coin.debtPenaltyPerCoin": "Work slows by this share per coin of debt, up to the maximum.",
  "events.dailyChance": "Daily chance of a new event card when none is waiting and the gap has passed.",
  "events.decideDays": "Roadmap default: an undecided event takes its mildest option after 3 game days.",
  "events.flagEffects": "What story flags do while set.",
  "events.list.*.incident": "Shown on the map where it happens.",
  "events.list.*.options.*.cost": "Must be paid to pick this option.",
+ "events.list.*.options.*.effects.caravan": "For caravan cards: what the caravan does.",
  "events.list.*.options.*.effects.damage": "Random buildings damaged (never the hut).",
- "events.list.*.options.*.effects.followUp": "Another event that will follow after some days (a chain).",
+ "events.list.*.options.*.effects.envoyDays": "For cards about another village: your envoy may stay there this many days for free.",
+ "events.list.*.options.*.effects.followUp": "Another event that will follow after some days (a chain). With `or`, the other event comes instead with that chance. It keeps the card's village or caravan.",
+ "events.list.*.options.*.effects.giveThem": "For cards about another village: goods they get from you (paid by the option's cost), and people they lose (or gain, if negative).",
  "events.list.*.options.*.effects.joinPeople": "A band of another people joins (count may be a range filled at random).",
  "events.list.*.options.*.effects.loseShare": "Lose this share of each resource. Keys '*food' and '*goods' mean every resource of that storage class.",
+ "events.list.*.options.*.effects.myRegard": "For cards about another village: what you think of them (computer villages act on it).",
+ "events.list.*.options.*.effects.regard": "For cards about another village: change what they think of you.",
+ "events.list.*.options.*.effects.scheme": "For cards about another village: start a scheme against them (pays its cost as usual).",
  "events.list.*.options.*.effects.setFlags": "Flags to set, with how many days they last (0 = for good).",
  "events.list.*.options.*.effects.sicken": "People who fall sick, and sick people cured.",
  "events.list.*.options.*.effects.steal": "Share of food and goods stolen, made smaller by guards.",
+ "events.list.*.options.*.effects.takeN": "For cards about another village: take ctx.n of this good from them (capped by what they have).",
+ "events.list.*.options.*.effects.theirEvent": "For cards about another village: an event card that the OTHER village gets (about you), after some days.",
+ "events.list.*.options.*.effects.theirLoseShare": "For cards about another village: they lose this share of each resource (keys like loseShare).",
+ "events.list.*.options.*.effects.theirLossN": "For cards about another village: they lose ctx.n of this good, and you do not get it.",
+ "events.list.*.options.*.effects.theirUnrest": "For cards about another village: lingering unrest added to them.",
  "events.list.*.options.*.effects.threat": "Added to the threat of the realm's monster dens.",
  "events.list.*.options.*.effects.unrest": "Added to lingering unrest (negative calms people).",
  "events.list.*.options.*.effects.villagers": "People who join (+) or leave (-).",
+ "events.list.*.options.*.effects.war": "For cards about another village: declare war on them.",
+ "events.list.*.options.*.effects.yields": "For computer villages deciding: giving in to a stronger village (they pick it when the other side is clearly stronger).",
  "events.list.*.options.*.result": "Log line when chosen.",
  "events.list.*.options.*.safe": "The safe default: chosen automatically when nobody decides in time. Exactly one per event, always free.",
  "events.list.*.trigger.buildings": "Built buildings needed (all of them).",
@@ -154,6 +168,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "roads": "Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings.",
  "roads.speed": "People walk this many times faster on a road tile.",
  "roads.throughBuildingCost": "Walking across a building counts as this many tiles, so people go round it (or use its door).",
+ "schemes": "Schemes and courtesies toward another village (Diplomacy tab). everyDays: days between two schemes against the same village. travelDays: days before the first news comes back. steal: base success chance, minus perGuard for each guard on duty there and minus nightWatch while they keep a night watch (plus withEnvoy if your envoy is there), never below minChance or above maxChance; takes foodShare of their food, at most maxFood. rumours: costs coin, adds unrest to them. lure: costs coin, success rises with their regard of you, brings people. tribute: needs more field power than them; computer villages pay when yours is powerRatio times theirs. feast: costs grain and coin, raises regard. caughtRegard: regard lost when a scheme is found out. regardDrift: regard fades toward 0 by this much a day. grudgeWar: a computer village whose regard of you falls below this may declare war on you (grudgeWarChance a day).",
  "seasons.curves": "Yield multipliers per season, in season order.",
  "seasons.eatMultiplier": "Food eaten multiplier per season.",
  "seasons.fuelPerVillager": "Firewood burned per villager per day, per season.",
@@ -340,7 +355,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "wonders.*.power": "Extra affinity (on top of terrain) for that school, and other effects for the owner."
 };
 /** Paths whose children are entries of a list (any key), so their help is under "path.*". */
-export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.kinds","monsters.kinds.*.drops","monsters.threatLevels","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","unrest.labels","workforce.groups","workforce.start"];
+export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.kinds","monsters.kinds.*.drops","monsters.threatLevels","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","unrest.labels","workforce.groups","workforce.start"];
 export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
@@ -394,7 +409,8 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "basePrice": [
   "market and caravans",
-  "steward and computer players"
+  "steward and computer players",
+  "village events"
  ],
  "battle": [
   "battle",
@@ -444,6 +460,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "capitalScore": [
   "world map: war"
+ ],
+ "caravan": [
+  "market and caravans",
+  "village events"
  ],
  "chainOnly": [
   "village events",
@@ -579,6 +599,11 @@ export const USED_IN: Record<string, string[]> = {
   "food, storage and coin",
   "unrest and policies"
  ],
+ "envoyDays": [
+  "intel",
+  "neighbour villages",
+  "village events"
+ ],
  "estate": [
   "world map: actions",
   "world map: ai",
@@ -631,6 +656,7 @@ export const USED_IN: Record<string, string[]> = {
   "alliances",
   "goals",
   "player orders",
+  "schemes",
   "town hall, research and magic",
   "unrest and policies",
   "village events",
@@ -675,6 +701,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "giftFavour": [
   "world map: player orders"
+ ],
+ "giveThem": [
+  "village events"
  ],
  "goals": [
   "goals",
@@ -920,6 +949,9 @@ export const USED_IN: Record<string, string[]> = {
  "moraleRecover": [
   "world map: war"
  ],
+ "myRegard": [
+  "village events"
+ ],
  "nearTerrain": [
   "village events"
  ],
@@ -965,6 +997,7 @@ export const USED_IN: Record<string, string[]> = {
   "daily cycle",
   "new villages",
   "peoples",
+  "schemes",
   "unlocks",
   "village events",
   "world map: migrations"
@@ -1063,6 +1096,11 @@ export const USED_IN: Record<string, string[]> = {
   "steward and computer players",
   "unrest and policies"
  ],
+ "regard": [
+  "schemes",
+  "steward and computer players",
+  "village events"
+ ],
  "regimentUpkeep": [
   "world map: food, storage and coin"
  ],
@@ -1106,6 +1144,13 @@ export const USED_IN: Record<string, string[]> = {
  "safe": [
   "village events",
   "world map: village events"
+ ],
+ "scheme": [
+  "village events"
+ ],
+ "schemes": [
+  "schemes",
+  "steward and computer players"
  ],
  "school": [
   "town hall, research and magic",
@@ -1211,6 +1256,7 @@ export const USED_IN: Record<string, string[]> = {
   "market and caravans"
  ],
  "start": [
+  "market and caravans",
   "new villages",
   "world map: names"
  ],
@@ -1218,6 +1264,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "steal": [
+  "schemes",
   "steward and computer players",
   "village events"
  ],
@@ -1234,6 +1281,7 @@ export const USED_IN: Record<string, string[]> = {
   "neighbour villages",
   "new villages",
   "player orders",
+  "schemes",
   "sickness",
   "steward and computer players",
   "town hall, research and magic",
@@ -1269,6 +1317,10 @@ export const USED_IN: Record<string, string[]> = {
  "switchKeep": [
   "jobs and skill"
  ],
+ "takeN": [
+  "steward and computer players",
+  "village events"
+ ],
  "tasks": [
   "world map: tasks"
  ],
@@ -1301,6 +1353,18 @@ export const USED_IN: Record<string, string[]> = {
   "world map: nations",
   "world map: village events",
   "world map: war"
+ ],
+ "theirEvent": [
+  "village events"
+ ],
+ "theirLoseShare": [
+  "village events"
+ ],
+ "theirLossN": [
+  "village events"
+ ],
+ "theirUnrest": [
+  "village events"
  ],
  "thinkEvery": [
   "world map: daily cycle"
@@ -1379,6 +1443,7 @@ export const USED_IN: Record<string, string[]> = {
   "soldiers"
  ],
  "tribute": [
+  "steward and computer players",
   "world map: player",
   "world map: player orders"
  ],
@@ -1461,6 +1526,8 @@ export const USED_IN: Record<string, string[]> = {
   "visitors"
  ],
  "war": [
+  "steward and computer players",
+  "village events",
   "world map: ai",
   "world map: diplomacy",
   "world map: food, storage and coin",
@@ -1528,6 +1595,9 @@ export const USED_IN: Record<string, string[]> = {
  "works": [
   "steward and computer players",
   "town hall, research and magic"
+ ],
+ "yields": [
+  "steward and computer players"
  ],
  "yoursFoodPerPop": [
   "neighbour villages"

@@ -9,6 +9,7 @@
 import { migrantEvents, PEOPLES } from './content/peoples';
 import { AGE_EVENTS, FAITH_EVENTS, PEOPLE_EVENTS } from './content/peopleEvents';
 import { VILLAGE_EVENTS } from './content/villageEvents';
+import { CARAVAN_EVENTS, SCHEME_EVENTS } from './content/schemeEvents';
 export type { PeopleDef, PeoplesConfig, PeopleTraits, SubraceDef } from './content/peoples';
 
 export type { TerrainName, NearbyRule, SeasonCurve, StorageClass, ResourceDef, JobDef, BuildingDef, EventEffects, EventOption, EventDef, DenKind, ResearchDef, SpellDef, GoalDef, GrowthConfig, WorkDef, GameConfig } from './configTypes';
@@ -338,6 +339,8 @@ export const DEFAULT_CONFIG: GameConfig = {
       ...FAITH_EVENTS,
       ...AGE_EVENTS,
       ...VILLAGE_EVENTS,
+      ...SCHEME_EVENTS,
+      ...CARAVAN_EVENTS,
     },
   },
   monsters: {
@@ -432,7 +435,21 @@ export const DEFAULT_CONFIG: GameConfig = {
   festival: { coin: 40, food: 40, grievance: -15, everyDays: 30 },
   ages: { soldier: [0, 0, 0.15, 0.15, 0.3, 0.3], workshop: [0, 0.05, 0.05, 0.1, 0.15, 0.2], mana: [0, 0, 0, -0.05, -0.1, -0.15], workshopJobs: ['milling', 'baking', 'sawing', 'smelting', 'smithing'] },
   alliance: { helpShare: 0.35, helpCap: 12, studyBonus: 0.1, maxAllies: 3 },
-  caravan: { minAmount: 40, maxAmount: 400, days: 12, priceMult: 1.4, lossChance: 0.12, lossShare: 0.5, maxOut: 2, places: ['the river towns', 'the southern ports', 'the hill holds', 'the great autumn fair', 'the capital', 'the salt road markets'] },
+  caravan: { minAmount: 40, maxAmount: 400, days: 12, priceMult: 1.4, lossChance: 0.12, lossShare: 0.5, maxOut: 2, places: ['the river towns', 'the southern ports', 'the hill holds', 'the great autumn fair', 'the capital', 'the salt road markets'], offerLow: 0.85, offerHigh: 1.2, waitDays: 2, waitRisk: 0.25, buySpend: 0.5, buyPriceMult: 0.7, roadEventChance: 0.5, detourDays: 2 },
+  schemes: {
+    everyDays: 5,
+    travelDays: 2,
+    steal: { thieves: 2, chance: 0.65, perGuard: 0.07, withEnvoy: 0.15, minChance: 0.15, maxChance: 0.85, foodShare: 0.2, maxFood: 80 },
+    rumours: { coin: 15, chance: 0.6, unrest: 10 },
+    lure: { coin: 25, chance: 0.55, perRegard: 0.004, people: 2 },
+    tribute: { powerRatio: 1.5 },
+    feast: { grain: 30, coin: 10, regard: 10 },
+    nightWatch: 0.3,
+    caughtRegard: 25,
+    regardDrift: 0.3,
+    grudgeWar: -60,
+    grudgeWarChance: 0.05,
+  },
   goals: [
     { id: 'wood', text: 'Build a Woodcutter camp', hint: 'Build tab (B), Materials. Place it next to forest.', check: { kind: 'build', type: 'woodcutter', count: 1 }, reward: { stone: 10 } },
     { id: 'farms', text: 'Build 3 Farms', hint: 'Build tab, Food. Farms give most in autumn: start early.', check: { kind: 'build', type: 'farm', count: 3 }, reward: { grain: 20 } },

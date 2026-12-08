@@ -223,13 +223,15 @@ describe('events', () => {
     expect(random.length).toBeGreaterThanOrEqual(12);
     for (const [id, e] of Object.entries(list)) {
       expect(e.options.length, id).toBeGreaterThanOrEqual(2);
-      expect(e.options.length, id).toBeLessThanOrEqual(3);
+      // Chain cards (schemes, caravans) may have a fourth choice.
+      expect(e.options.length, id).toBeLessThanOrEqual(e.trigger.chainOnly ? 4 : 3);
       const safe = e.options.filter((o) => o.safe);
       expect(safe, id).toHaveLength(1);
       expect(safe[0]!.cost ?? {}, id).toEqual({});
       // Never catastrophic: nobody dies, at most one building damaged, no big losses.
       const fx = safe[0]!.effects;
-      expect(fx.villagers ?? 0, id).toBeGreaterThanOrEqual(-1);
+      // (A chain card may cost the two thieves you sent yourself.)
+      expect(fx.villagers ?? 0, id).toBeGreaterThanOrEqual(e.trigger.chainOnly ? -2 : -1);
       expect(fx.damage ?? 0, id).toBeLessThanOrEqual(1);
       expect(fx.steal ?? 0, id).toBeLessThanOrEqual(0.15);
       for (const share of Object.values(fx.loseShare ?? {})) expect(share).toBeLessThanOrEqual(0.1);

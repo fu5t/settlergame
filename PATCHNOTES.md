@@ -4,6 +4,38 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Schemes between villages, and caravans that send news (2026-12-08)
+
+Neighbours are no longer just "ally or enemy": you can now scheme against them (or court them), and every scheme starts a little story that both villages play out with event cards. Caravans stop being "send and forget": riders bring news, and you decide at the far market.
+
+### New in the Diplomacy tab: schemes and courtesies
+Every other village's card now shows **how they feel about you** (warm, friendly, neutral, wary, hostile, from +100 to -100) and five new buttons. Hover a button to see the chance it works and what it costs. You can do one scheme against the same village every **5 days**. Allies cannot be schemed against (break the alliance first).
+- **Hold a feast for them** (30 grain, 10 coin): they like you +10 at once. Two days later the guests arrive and you choose: **toast to friendship** (+10 more), **arrange a marriage** (20 coin: +25, and one of theirs comes to live with you), or **loosen their tongues with wine** (you know them as well as with an envoy for 10 days, but they notice: -5).
+- **Steal food** (free, needs a few people to spare): two of your people go by night. Base chance 65%, minus 7% for each guard on duty there, minus 30% while they keep a night watch, plus 15% if your envoy is there (always between 15% and 85%). They take 20% of the other village's grain (at most 80).
+  - It works: a card brings the grain home. **Share it out**, **share it and go back for more** (in 4 days, but half the time the thieves are caught), or **hand it out to the poor** (calms your people, you keep none). Either way the robbed village gets a card: footprints lead to you.
+  - The robbed village chooses: **keep a night watch** for 20 days (thieves much less likely to get in), **steal it back** from you, or **demand it back** (you then get a card: deny it, pay 20 coin, or laugh at them).
+  - It fails: your thieves don't come back. **Wait for news** or **send 20 coin** to buy them free. If you wait, the other village decides: **ask a ransom** (you get a card: pay 25 coin, or lose the two thieves), **hang them** (you lose two people and grieve), or **send them home with a warning**.
+- **Spread rumours** (15 coin, 60%): their people grow restless. They get a card: let it blow over (+10 unrest), feed everyone (30 grain), or hunt down the stranger. If your man is caught instead, they know it was you: they can throw him out, demand an apology (you choose: pay 20 coin, or deny it), or spread rumours about you in return.
+- **Lure their people** (25 coin, 55%, better when they like you): a family of 2 comes to your village's edge. **Welcome them** (they leave the other village, which gets a card: let them go, raise pay for those who stay, or demand them back) or send them home.
+- **Demand tribute** (needs more fighting soldiers than they have): they get a card: **pay** 30 coin and 40 grain, or **refuse**. If they refuse, you choose: **let it go**, **burn their fields** (they lose a quarter of their food and hate you), or **declare war**. Computer villages pay only when you are at least 1.5 times stronger.
+- Whatever the other village decides about you shows up in your log ("News from ...").
+- **Grudges matter:** what villages think of you fades back toward 0 by 0.3 a day. A computer village that hates you (-60 or worse) may declare war on you by itself.
+- The Story tab shows "News about (village)" for stories still on their way, without spoiling how they end.
+
+### Caravans: riders bring news, and you decide at the far market
+- A caravan now takes **6 days out** and **6 days back** (12 days in all, as before).
+- **On the road**, once each way, a rider may come back (50% chance): **bandits seen ahead**. **Press on** (twice the usual bandit risk), **hire guards** (12 coin: no bandit will attack), or **take the long way round** (2 days later, half the risk).
+- **At the far market** a card pops up: the traders there offer between 85% and 120% of the expected price. You choose:
+  - **Sell everything** for the offer (the safe choice, taken by itself if you don't answer).
+  - **Sell, and buy their cheap good**: each far market has one good that is cheap there. Half the coin buys it at 70% of its usual price, and the caravan brings both home.
+  - **Wait a few days for a better price**: a new offer 2 days later, but the road gets a little more dangerous each time you wait.
+  - **Bring the goods home unsold**.
+- The rider also tells you when the caravan is **two days from home**.
+- **The Market and Caravans sections** (Economy tab) now show every caravan with a **progress bar** for the whole trip, where it is (on the way, at the market waiting for you, coming home), what it carries, and how safe its road is (guarded, quiet, usual, dangerous).
+- If your stores are full when a caravan brings goods home, some are left by the road (the log says so).
+
+---
+
 ## 0.3 "Steel and Banners" (2026-12-07, evening)
 
 Your soldiers grow, carry real gear, and fight real wars that you lead yourself. There are no war "decisions": every fight is troops you move.

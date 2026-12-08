@@ -2,7 +2,10 @@
 // Rolled with the world's seeded random numbers. Undecided cards take their safe
 // default after a few game days (counted in ticks, so a paused game waits too).
 import { birthPeople, joinBand, nearTerrain } from './peoples';
-import type { Building, Realm } from '@game/shared';
+import type { Building, EventCtx, Realm } from '@game/shared';
+import { caravanChoice, caravanOf } from './market';
+import { addRegard, bookEvent, schemeAction } from './schemes';
+import { warAction } from './villagewar';
 import { isFlammable, type EventDef, type EventEffects } from './config';
 import { addStock, dayNumber, seasonOf } from './economy';
 import { log } from './log';
@@ -63,14 +66,41 @@ export function eventWeight(world: World, realm: Realm, def: EventDef): number {
 }
 
 /** Put an event card in front of the realm. */
-export function openEvent(world: World, realm: Realm, id: string): void {
+export function openEvent(world: World, realm: Realm, id: string, ctx?: EventCtx): void {
   const def = eventDef(world, id);
   if (!def) return;
   const cfg = world.config;
-  realm.events.push({ uid: world.nextId++, event: id, tick: world.tick, deadline: world.tick + cfg.events.decideDays * cfg.time.ticksPerDay });
-  realm.lastEventDay = dayNumber(world);
+  realm.events.push({ uid: world.nextId++, event: id, tick: world.tick, deadline: world.tick + cfg.events.decideDays * cfg.time.ticksPerDay, ...(ctx ? { ctx } : {}) });
+  if (!def.trigger.chainOnly) realm.lastEventDay = dayNumber(world);
   if (def.trigger.once) realm.flags[`seen_${id}`] = 0;
-  log(world, realm.id, 'event', `${def.title}: a decision is needed. If nobody decides within ${cfg.events.decideDays} days: "${def.options[safeOption(def)]!.label}".`);
+  log(world, realm.id, 'event', `${eventText(world, realm, def.title, ctx)}: a decision is needed. If nobody decides within ${cfg.events.decideDays} days: "${eventText(world, realm, def.options[safeOption(def)]!.label, ctx)}".`);
+}
+
+/** Fill in an event text: {realm} the other village, {n} a number, and for caravans {goods}, {place}, {offer}, {cheap}, {buy}. */
+export function eventText(world: World, realm: Realm, text: string, ctx?: EventCtx): string {
+  if (!ctx || !text.includes('{')) return text;
+  const other = ctx.realm === undefined ? undefined : world.realms.find((r) => r.id === ctx.realm);
+  const c = ctx.caravan === undefined ? undefined : caravanOf(realm, ctx.caravan);
+  const res = (r: string) => world.config.resources[r]?.name.toLowerCase() ?? r;
+  const cheap = c?.cheap ?? '';
+  const buy = c ? caravanBuyAmount(world, c.offer ?? c.coin, cheap) : 0;
+  return text
+    .replace(/\{realm\}/g, other?.name ?? 'a neighbour')
+    .replace(/\{n\}/g, String(ctx.n ?? 0))
+    .replace(/\{goods\}/g, c ? `${c.amount} ${res(c.resource)}` : 'goods')
+    .replace(/\{place\}/g, c?.to ?? 'a far market')
+    .replace(/\{offer\}/g, String(c?.offer ?? c?.coin ?? 0))
+    .replace(/\{cheap\}/g, cheap ? res(cheap) : 'nothing')
+    .replace(/\{buy\}/g, String(buy))
+    .replace(/^([a-z])/, (m) => m.toUpperCase());
+}
+
+/** How much of the far market's cheap good the caravan's spare coin buys. */
+export function caravanBuyAmount(world: World, coin: number, resource: string): number {
+  const base = world.config.resources[resource]?.basePrice ?? 0;
+  if (base <= 0) return 0;
+  const cc = world.config.caravan;
+  return Math.floor((coin * cc.buySpend) / (base * cc.buyPriceMult));
 }
 
 /** Daily: flags run out, follow-ups arrive, and sometimes a new event. */
@@ -80,7 +110,7 @@ export function eventsEndOfDay(world: World, realm: Realm): void {
   for (const [f, until] of Object.entries(realm.flags)) if (until !== 0 && day + 1 >= until) delete realm.flags[f];
   const due = realm.scheduled.filter((s) => s.day <= day + 1);
   realm.scheduled = realm.scheduled.filter((s) => s.day > day + 1);
-  for (const s of due) if (canTrigger(world, realm, s.event, true)) openEvent(world, realm, s.event);
+  for (const s of due) if (canTrigger(world, realm, s.event, true)) openEvent(world, realm, s.event, s.ctx);
   if (realm.events.length > 0 || day + 1 < cfg.firstDay || day - realm.lastEventDay < cfg.minGapDays) return;
   if (random(world) >= cfg.dailyChance) return;
   const options = Object.keys(cfg.list)
@@ -126,9 +156,13 @@ export function chooseEvent(world: World, realm: Realm, uid: number, option: num
   if (missing.length) return `Not enough for that: need ${missing.join(', ')} more.`;
   for (const [r, n] of Object.entries(opt.cost ?? {})) realm.stock[r] = (realm.stock[r] ?? 0) - n;
   realm.events = realm.events.filter((e) => e.uid !== uid);
-  const where = applyEffects(world, realm, def, opt.effects);
+  const where = applyEffects(world, realm, def, opt.effects, pending.ctx);
   const note = auto ? ' (Nobody decided in time, so the safe choice was taken.)' : '';
-  log(world, realm.id, 'event', `${def.title}: ${opt.result}${note}`, where ?? undefined);
+  const t = (x: string) => eventText(world, realm, x, pending.ctx);
+  log(world, realm.id, 'event', `${t(def.title)}: ${t(opt.result)}${note}`, where ?? undefined);
+  // The other village hears what was decided about it.
+  const other = pending.ctx?.realm === undefined ? undefined : world.realms.find((r) => r.id === pending.ctx!.realm);
+  if (other && other.id !== realm.id) log(world, other.id, 'people', `News from ${realm.name} (${t(def.title).toLowerCase()}): they chose "${t(opt.label)}".`);
   return null;
 }
 
@@ -152,7 +186,7 @@ function pickDamageTarget(world: World, realm: Realm, def: EventDef): Building |
 }
 
 /** Apply an option's effects. Returns where it happened on the map, if anywhere. */
-export function applyEffects(world: World, realm: Realm, def: EventDef, eff: EventEffects): { x: number; y: number } | null {
+export function applyEffects(world: World, realm: Realm, def: EventDef, eff: EventEffects, ctx?: EventCtx): { x: number; y: number } | null {
   const day = dayNumber(world);
   let where: { x: number; y: number } | null = null;
   for (const [r, n] of Object.entries(eff.resources ?? {})) {
@@ -174,7 +208,12 @@ export function applyEffects(world: World, realm: Realm, def: EventDef, eff: Eve
   if (eff.unrest) realm.grievance += eff.unrest;
   for (const [f, days] of Object.entries(eff.setFlags ?? {})) realm.flags[f] = days === 0 ? 0 : day + days;
   for (const f of eff.clearFlags ?? []) delete realm.flags[f];
-  if (eff.followUp) realm.scheduled.push({ event: eff.followUp.event, day: day + eff.followUp.inDays });
+  if (eff.followUp) {
+    const f = eff.followUp;
+    const event = f.or && random(world) < f.or.chance ? f.or.event : f.event;
+    realm.scheduled.push({ event, day: day + f.inDays, ...(ctx ? { ctx } : {}) });
+  }
+  applyOtherEffects(world, realm, eff, ctx);
   if (eff.villagers && eff.villagers > 0) for (let i = 0; i < eff.villagers; i++) {
       const kin = birthPeople(world, realm);
       spawnVillager(world, realm, true, kin.people, kin.sub);
@@ -205,4 +244,44 @@ export function applyEffects(world: World, realm: Realm, def: EventDef, eff: Eve
     for (const den of world.dens) if (den.realmId === realm.id) den.threat = Math.max(0, Math.min(world.config.monsters.maxThreat, den.threat + eff.threat));
   }
   return where;
+}
+
+/** The parts of an effect that touch another village or a caravan. */
+function applyOtherEffects(world: World, realm: Realm, eff: EventEffects, ctx?: EventCtx): void {
+  if (eff.caravan && ctx?.caravan !== undefined) caravanChoice(world, realm, ctx.caravan, eff.caravan);
+  const other = ctx?.realm === undefined ? undefined : world.realms.find((r) => r.id === ctx.realm && r.id !== realm.id);
+  if (!other) return;
+  const n = Math.max(0, Math.floor(ctx?.n ?? 0));
+  if (eff.regard) addRegard(realm, other.id, eff.regard);
+  if (eff.myRegard) addRegard(other, realm.id, eff.myRegard);
+  if (eff.takeN) {
+    const got = Math.min(n, Math.floor(other.stock[eff.takeN] ?? 0));
+    other.stock[eff.takeN] = (other.stock[eff.takeN] ?? 0) - got;
+    addStock(world, realm, eff.takeN, got);
+  }
+  if (eff.theirLossN) other.stock[eff.theirLossN] = Math.max(0, (other.stock[eff.theirLossN] ?? 0) - n);
+  for (const [r, k] of Object.entries(eff.giveThem ?? {})) other.stock[r] = (other.stock[r] ?? 0) + k;
+  for (const [key, share] of Object.entries(eff.theirLoseShare ?? {})) {
+    const keys = key.startsWith('*') ? Object.keys(other.stock).filter((r) => world.config.resources[r]?.storage === key.slice(1)) : [key];
+    for (const r of keys) other.stock[r] = (other.stock[r] ?? 0) * (1 - share);
+  }
+  if (eff.theirUnrest) other.grievance += eff.theirUnrest;
+  if (eff.theirVillagers && eff.theirVillagers > 0) removePeople(world, other, pickLeast(world, other, eff.theirVillagers));
+  if (eff.theirVillagers && eff.theirVillagers < 0) for (let i = 0; i < -eff.theirVillagers; i++) {
+    const kin = birthPeople(world, other);
+    spawnVillager(world, other, true, kin.people, kin.sub);
+  }
+  if (eff.envoyDays) {
+    realm.envoys ??= {};
+    realm.envoys[other.id] = Math.max(realm.envoys[other.id] ?? -1, dayNumber(world) + eff.envoyDays);
+  }
+  if (eff.theirEvent) bookEvent(world, other, eff.theirEvent.event, eff.theirEvent.inDays, { realm: realm.id, ...(ctx?.n !== undefined ? { n: ctx.n } : {}) });
+  if (eff.scheme) {
+    const err = schemeAction(world, realm, other.id, eff.scheme);
+    if (err) log(world, realm.id, 'people', `Could not do it: ${err}`);
+  }
+  if (eff.war) {
+    const err = warAction(world, realm, other.id, 'war');
+    if (err) log(world, realm.id, 'squad', `No war: ${err}`);
+  }
 }
