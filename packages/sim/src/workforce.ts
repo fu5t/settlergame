@@ -8,6 +8,7 @@ import type { Headcounts, Realm, Villager } from '@game/shared';
 import type { GameConfig } from './config';
 import { dayNumber } from './economy';
 import { log } from './log';
+import { recordDeaths } from './funeral';
 import { unlockedJobs } from './unlocks';
 import { villagersOf, type World } from './world';
 
@@ -316,7 +317,8 @@ export function pickLeast(world: World, realm: Realm, n: number): Villager[] {
 }
 
 /** Remove villagers who died or left; their jobs' headcounts drop by one each. Returns a description. */
-export function removePeople(world: World, realm: Realm, gone: Villager[]): string {
+export function removePeople(world: World, realm: Realm, gone: Villager[], deathCause?: string): string {
+  if (deathCause) recordDeaths(world, realm, gone, deathCause);
   const ids = new Set(gone.map((v) => v.id));
   world.villagers = world.villagers.filter((v) => !ids.has(v.id));
   const where: string[] = [];

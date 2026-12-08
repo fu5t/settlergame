@@ -139,6 +139,7 @@ export function addRealm(world: World, player: NewRealm): Realm {
     birthProgress: 0,
     births: 0,
     deaths: 0,
+    dead: [],
     dayStartStock: fullStock(config, config.start.stock),
     lastDayChange: null,
     tradedToday: {},
@@ -488,6 +489,7 @@ export function migrateWorld(world: World): World {
       }
     }
   }
+  world.config.funeral ??= defaultConfig().funeral;
   // Older villages: goals they have already reached count as done, without rewards.
   for (const r of world.realms) r.goals ??= world.config.goals.filter((g) => { const [now, need] = goalProgress(world, r, g); return now >= need; }).map((g) => g.id);
   if (world.version !== SAVE_VERSION) {

@@ -447,6 +447,12 @@ export interface GameConfig {
    * march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war.
    * deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).
    */
+  /**
+   * The dead and the Funeral house. keepRecords: how many names the list of the dead keeps. freeUnburied: unburied dead the village tolerates before
+   * disease rises. sicknessPerUnburied: extra sickness chance (as a share of normal) for each unburied dead beyond that. maxSicknessFactor: the most it
+   * can multiply the chance of falling sick. buryPerDay: dead a Funeral house buries each day.
+   */
+  funeral: { keepRecords: number; freeUnburied: number; sicknessPerUnburied: number; maxSicknessFactor: number; buryPerDay: number };
   villageWar?: { sackCooldownDays: number; lootPerSoldier: number; coinShare: number; goodsShare: number; chaseRadius: number; botDeclareFromDay: number; botDeclareChance: number; botDeclareRatio: number; botAttackRatio: number; botPeaceDays: number; warUnrest: number; deathShare: number };
   caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[] };
   /** Goals that guide a new player, in order; a few are shown at a time. */

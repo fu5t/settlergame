@@ -4,6 +4,15 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Funeral house and the dead (2026-12-08)
+
+- **Every death is written down.** Dying of sickness, hunger, a raid or a battle all add a name to your list of the dead (Town tab, "The departed"): name, how many days they lived, the day and the cause.
+- **New building: Funeral house** (Build tab, Civic; 15 wood, 10 stone). It buries up to 4 dead a day for free and calms the village a little (unrest -1).
+- **Unburied dead spread disease.** Without a Funeral house, each unburied dead beyond the first makes falling sick 15% more likely, up to 2.5 times. The sickness warning names "unburied dead" as a cause, and the Town tab tells you how much worse it is.
+- Numbers: `funeral` in `packages/sim/src/config.ts`. Old saves load fine (the list starts empty).
+
+---
+
 ## 0.3 "Steel and Banners" (2026-12-07, evening)
 
 Your soldiers grow, carry real gear, and fight real wars that you lead yourself. There are no war "decisions": every fight is troops you move.

@@ -316,6 +316,19 @@ function draw(g: G, type: string, color: string, hall: number) {
       p(g, 0, 14, 2, 2, '#a8583a');
       p(g, 0, 12, 2, 2, '#5aa04a');
       break;
+    case 'funeralhouse':
+      p(g, 1, 8, 14, 7, STONE[0]);
+      p(g, 10, 8, 5, 7, STONE[1]);
+      p(g, 0, 6, 16, 2, '#4a4a58');
+      p(g, 2, 4, 12, 2, '#5a5a6a');
+      p(g, 5, 2, 6, 2, '#6a6a7a');
+      p(g, 7, 10, 3, 5, '#2a2018');
+      // Cross over the door, small headstones outside.
+      p(g, 7, 0, 2, 3, '#e8e0d0');
+      p(g, 6, 1, 4, 1, '#e8e0d0');
+      p(g, 0, 12, 2, 3, '#9a9aa4');
+      p(g, 13, 12, 2, 3, '#9a9aa4');
+      break;
     case 'well':
       p(g, 3, 9, 10, 6, STONE[0]);
       p(g, 10, 9, 3, 6, STONE[1]);

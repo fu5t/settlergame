@@ -158,6 +158,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     granary: b({ name: 'Granary', group: 'Food', requires: ['sawmill'], desc: '+300 storage for each kind of food, and food spoils half as fast.', cost: { wood: 15, planks: 15, stone: 10 }, buildDays: 3, storage: { food: 300 }, upkeep: 0.5 }),
     market: b({ name: 'Market', group: 'Civic', requires: ['sawmill'], desc: 'Buy and sell with travelling traders. Prices move with supply and demand.', cost: { wood: 20, planks: 15, stone: 10 }, buildDays: 3, upkeep: 1 }),
     healer: b({ name: 'Healer', group: 'Civic', requires: ['sawmill'], desc: 'With one Healing worker it treats up to 6 sick at a time: far fewer die, they recover faster, wounded soldiers heal faster.', cost: { wood: 15, planks: 5 }, buildDays: 2, workers: 1, job: 'healing', treats: 6 }),
+    funeralhouse: b({ name: 'Funeral house', group: 'Civic', desc: 'Buries your dead and keeps their names (Town tab). Without one, unburied dead make disease more likely. Unrest -1.', cost: { wood: 15, stone: 10 }, buildDays: 2, unrest: -1 }),
     well: b({ name: 'Well', group: 'Civic', desc: 'Clean water: fires much less likely, a little less sickness.', cost: { stone: 10, wood: 5 }, buildDays: 1, fireRisk: 0.35, sicknessRisk: 0.85, size: 1 }),
     school: b({ name: 'School', group: 'Civic', hall: 2, desc: 'Scholars study here: your village researches its own improvements (Town tab).', cost: { wood: 30, planks: 10, stone: 20 }, buildDays: 3, workers: 2, job: 'scholar', output: { resource: 'lore', perDay: 1, season: null } }),
     guildhall: b({ name: 'Guildhall', group: 'Civic', hall: 2, people: ['humans'], desc: 'Human special: the crafts meet and plan. Unrest -3 and +2 prestige a month on the world map.', cost: { wood: 40, stone: 40, coin: 40 }, buildDays: 3, unrest: -3, prestige: 2 }),
@@ -480,6 +481,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     conquestUnrest: 6,
     conquestOpinion: 30,
   },
+  funeral: { keepRecords: 150, freeUnburied: 1, sicknessPerUnburied: 0.15, maxSicknessFactor: 2.5, buryPerDay: 4 },
   villageWar: { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35 },
   troops: {
     gear: {

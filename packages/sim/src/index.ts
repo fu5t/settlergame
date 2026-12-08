@@ -12,6 +12,7 @@ export { seasonMultiplier, seasonOf, dayNumber, storageCap, storedNourishment, d
 export { buyPrice, sellPrice, hasMarket, tradeable, caravanProblem, caravanValue } from './market';
 export { unrestCauses, topCauses, unrestMultiplier, workHoursMultiplier, rationMultiplier, taxPerVillager, activeFlags } from './unrest';
 export { sicknessRisk, treatCapacity } from './sickness';
+export { unburiedCount, unburiedSicknessFactor, hasFuneralHouse } from './funeral';
 export { canTrigger, openEvent, chooseEvent, safeOption, missingForOption, eventDef, applyEffects, resolveOverdue } from './events';
 export { createDens, raid, launchRaid, dealWithDen, defenceOf, defenceAt, raidStrength, denStrength, denName, denLabel, monstersName, threatLevel, soldiersNeeded, raidTarget, guardsOnDuty, damageBuilding, discoverDens, discoverDen, directionFrom, updateMonsters } from './monsters';
 export { isSoldier, squadMembers, squadPower, soldierPower, isFit, postOf, syncSquads, orderSquad, freeSquad, updateSquads } from './squads';

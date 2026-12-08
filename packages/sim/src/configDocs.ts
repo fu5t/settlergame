@@ -58,6 +58,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "events.list.*.weightMods": "Weight multipliers: per flammable (wood-built) building, and when a building type is built.",
  "festival": "Holding a festival (Town tab): cost, calm, and how often.",
  "food.eatPerVillagerPerDay": "Nourishment each villager needs per game day (1 grain = 1).",
+ "funeral": "The dead and the Funeral house. keepRecords: how many names the list of the dead keeps. freeUnburied: unburied dead the village tolerates before disease rises. sicknessPerUnburied: extra sickness chance (as a share of normal) for each unburied dead beyond that. maxSicknessFactor: the most it can multiply the chance of falling sick. buryPerDay: dead a Funeral house buries each day.",
  "goals": "Goals that guide a new player, in order; a few are shown at a time.",
  "growth.hall": "Town hall levels: [0] is the starting hut.",
  "growth.manaByPower": "Mana from a Shrine is multiplied by the land's magic (power 0..3).",
@@ -189,7 +190,6 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "unrest.start": "Roadmap default: start at 20.",
  "unrest.strikeAt": "Strikes from this unrest (ending 5 below it): share of workers who strike at the threshold and at 100.",
  "unrest.variety": "By kinds of food eaten yesterday (0, 1, 2, 3, 4+).",
- "villageWar": "Wars between villages. sackCooldownDays: a village can be sacked again only after this many days. lootPerSoldier: goods each fit attacker carries off; coinShare / goodsShare: share of the victim's coin and of each good taken. chaseRadius: squads at their post or on guard go for enemies this close. Computer villages: may declare war from day botDeclareFromDay, with botDeclareChance a day, on a village with botDeclareRatio times less power; march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war. deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).",
  "visitors": "Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer.",
  "visitors.ticksPerTile": "Carts are slow.",
  "visitors.traderEveryDays": "With a Market, a trader's cart comes this often (days) and stays this long.",
@@ -666,6 +666,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "fuelPerVillager": [
   "food, storage and coin"
+ ],
+ "funeral": [
+  "funeral",
+  "new villages"
  ],
  "gather": [
   "job assignment",
@@ -1330,6 +1334,7 @@ export const USED_IN: Record<string, string[]> = {
  "ticksPerDay": [
   "daily cycle",
   "food, storage and coin",
+  "funeral",
   "intel",
   "market and caravans",
   "monsters and raids",
@@ -1353,6 +1358,7 @@ export const USED_IN: Record<string, string[]> = {
  "time": [
   "daily cycle",
   "food, storage and coin",
+  "funeral",
   "intel",
   "market and caravans",
   "monsters and raids",
@@ -1452,9 +1458,6 @@ export const USED_IN: Record<string, string[]> = {
   "steward and computer players",
   "troops",
   "village events",
-  "villagewar"
- ],
- "villageWar": [
   "villagewar"
  ],
  "visitors": [

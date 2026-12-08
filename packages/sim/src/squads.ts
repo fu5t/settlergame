@@ -249,7 +249,7 @@ export function woundSoldiers(world: World, realm: Realm, members: Villager[], t
   // A whole fight settled at once: the survivors learn from it.
   if (!exact) gainXp(world, fit.filter((v) => v.hp > 0), world.config.troops.xpForWin * 0.6);
   if (dead.length) {
-    removePeople(world, realm, dead);
+    removePeople(world, realm, dead, 'fell in battle');
     realm.deaths += dead.length;
     realm.grievance += world.config.unrest.perDeath * dead.length;
   }

@@ -351,7 +351,7 @@ function endRaidFight(world: World, realm: Realm, fight: Fight): void {
     const people = villagersOf(world, realm.id);
     const nDeaths = Math.min(cfg.maxDeaths, Math.floor(people.length * cfg.maxDeathShare), Math.floor((margin / cfg.deathPerPoints) * warnFactor));
     const victims = people.sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id).slice(0, Math.max(0, nDeaths));
-    const who = removePeople(world, realm, victims);
+    const who = removePeople(world, realm, victims, 'a monster raid');
     realm.deaths += victims.length;
     realm.grievance += world.config.unrest.perDeath * victims.length + 3;
     const got = den && r.defence > 0 ? dropsText(world, realm, den, r.defence / 2) : { text: '', short: '' };

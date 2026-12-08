@@ -11,6 +11,7 @@ import { caravansEndOfDay, marketEndOfDay } from './market';
 import { discoverDens, monstersEndOfDay, updateMonsters } from './monsters';
 import { squadsEndOfDay, syncSquads, updateSquads } from './squads';
 import { sicknessEndOfDay } from './sickness';
+import { funeralEndOfDay } from './funeral';
 import { unrestEndOfDay } from './unrest';
 import { growthEndOfDay } from './growth';
 import { pickLeast, removePeople, workforceEndOfDay } from './workforce';
@@ -71,7 +72,7 @@ function endOfDay(world: World): void {
     if (realm.daysWithoutFood > cfg.food.starvationGraceDays) {
       // The least proficient go first (idle people, then the weakest group).
       const dying = pickLeast(world, realm, cfg.food.starvationDeathsPerDay);
-      const from = removePeople(world, realm, dying);
+      const from = removePeople(world, realm, dying, 'starvation');
       realm.deaths += dying.length;
       realm.grievance += cfg.unrest.perDeath * dying.length;
       log(world, realm.id, 'death', `${dying.length === 1 ? 'A villager' : `${dying.length} villagers`} starved to death (${from}).`);
@@ -80,6 +81,7 @@ function endOfDay(world: World): void {
     }
     // Sickness, unrest (with strikes and desertion), then events.
     sicknessEndOfDay(world, realm, cold);
+    funeralEndOfDay(world, realm);
     workforceEndOfDay(world, realm);
     squadsEndOfDay(world, realm);
     troopsEndOfDay(world, realm);

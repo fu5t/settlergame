@@ -1,5 +1,5 @@
 // Town tab: town hall, research, magic, steward rules.
-import { castProblem, festivalProblem, hallName, hallProblem, studyProblem, workLevel, workProblem, type World } from '@game/sim';
+import { unburiedSicknessFactor, castProblem, festivalProblem, hallName, hallProblem, studyProblem, workLevel, workProblem, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { S } from './state';
 import { escapeHtml, toast } from './hud';
@@ -17,6 +17,7 @@ export function renderTown(world: World, realm: Realm) {
   const g = S.config!.growth;
   const day = Math.floor(S.snap!.tick / S.config!.time.ticksPerDay);
   const key = `${realm.steward}|${JSON.stringify(realm.stewardRules ?? {})}|${festivalProblem(world, realm)}|${S.sel?.kind}${S.sel?.id}|${JSON.stringify(realm.hamlets)}|${realm.stock.coin! >= S.config!.hamlets.gift.coin}|${realm.hall}|${JSON.stringify(realm.research)}|${JSON.stringify(realm.spells)}|${Math.floor(realm.stock.mana ?? 0)}|${hallProblem(world, realm)}|${day}|${Object.keys(g.research).map((id) => studyProblem(world, realm, id)).join()}|${Object.keys(g.works).map((id) => workProblem(world, realm, id)).join()}`;
+  renderDead(world, realm);
   if (key === S.townKey) return;
   S.townKey = key;
   const built = (t: string) => S.snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === t);
@@ -151,3 +152,24 @@ $('selbar').addEventListener('click', (e) => {
   send({ type: 'Growth', realmId: S.welcome.realmId, action: 'upgrade', buildingId: Number(b.dataset.upgrade) });
   S.selKey = '';
 });
+
+// ---- The departed: names of the dead, and whether they are buried ----
+let deadKey = '';
+function renderDead(world: World, realm: Realm) {
+  const dead = realm.dead ?? [];
+  const day = Math.floor(S.snap!.tick / S.config!.time.ticksPerDay);
+  const house = S.snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === 'funeralhouse');
+  const open = dead.filter((d) => !d.buried).length;
+  const key = `${dead.length}|${open}|${house}|${day}`;
+  if (key === deadKey) return;
+  deadKey = key;
+  const f = S.config!.funeral;
+  const factor = unburiedSicknessFactor(world, realm);
+  let h = `<div>${dead.length} ${dead.length === 1 ? 'person has' : 'people have'} died here so far. ${open} unburied.</div>`;
+  if (!house) h += `<div class="${open > f.freeUnburied ? 'warn' : 'muted'} small" style="margin:4px 0">No Funeral house. ${open > f.freeUnburied ? `Unburied dead make sickness ${Math.round((factor - 1) * 100)}% more likely. ` : ''}Build one in the Build tab (Civic) to bury them.</div>`;
+  else h += `<div class="muted small" style="margin:4px 0">The Funeral house buries up to ${f.buryPerDay} a day.</div>`;
+  if (dead.length) {
+    h += '<div style="max-height:180px;overflow:auto">' + [...dead].reverse().slice(0, 60).map((d) => `<div class="small"><b>${escapeHtml(d.name)}</b> <span class="muted">${d.age !== undefined ? `lived ${d.age} days, ` : ''}day ${d.day}, ${escapeHtml(d.cause)}</span> ${d.buried ? '<span class="good">buried</span>' : '<span class="warn">unburied</span>'}</div>`).join('') + '</div>';
+  }
+  $('dead').innerHTML = h;
+}

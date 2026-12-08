@@ -97,6 +97,17 @@ export interface Job {
   y: number;
 }
 
+/** One entry in the list of the dead. */
+export interface DeadRecord {
+  name: string;
+  /** Game day of death, and why. */
+  day: number;
+  cause: string;
+  buried: boolean;
+  /** Age in days when they died, if known. */
+  age?: number;
+}
+
 export interface Villager {
   id: number;
   realmId: number;
@@ -243,6 +254,8 @@ export interface Realm extends RealmExtensions {
   /** Running totals, handy for stats and the "while you were away" summary later. */
   births: number;
   deaths: number;
+  /** Everyone who has died here, newest last. Unburied dead raise the chance of disease until a Funeral house buries them. */
+  dead?: DeadRecord[];
   /** Stock at the start of the current game day, and the change over the last full day. */
   dayStartStock: Stock;
   lastDayChange: Stock | null;

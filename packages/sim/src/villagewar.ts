@@ -182,7 +182,7 @@ export function updateClashes(world: World): void {
     const fallen = standing.filter((v) => v.hp > 0 && v.hp < fitHp && world.villagers.includes(v));
     const dying = fallen.filter(() => random(world) < wc.deathShare);
     if (dying.length) {
-      removePeople(world, h.realm, dying);
+      removePeople(world, h.realm, dying, 'fell in battle');
       h.realm.deaths += dying.length;
       h.realm.grievance += world.config.unrest.perDeath * dying.length;
       died += dying.length;
