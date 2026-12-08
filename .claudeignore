@@ -1,0 +1,7 @@
+saves/
+PLAY-NOW*.html
+**/dist/
+**/dist-harness/
+**/dist-standalone/
+**/*.tsbuildinfo
+package-lock.json
