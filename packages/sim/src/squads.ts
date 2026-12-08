@@ -1,7 +1,7 @@
 // Soldiers: villagers assigned to Security, grouped in squads that the player
 import { assaultHamlet } from './hamlets';
 import { battleAt, battleById, findFoe, startBattle } from './battle';
-import { FORMATIONS, formationOf, isRouting, tactics } from './tactics';
+import { FORMATIONS, formationOf, groundMove, isRouting, tactics } from './tactics';
 import { peopleMight } from './peoples';
 // orders directly (move, attack a den, guard a spot, scout, return to post).
 // Squads walk across the map; fights play out over a short stretch of game time
@@ -11,7 +11,7 @@ import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { distance, isWalkable } from './map';
 import { denLabel, denName, denStrength, directionFrom, discoverDen, dropsText } from './monsters';
-import { findPath } from './path';
+import { routeFor } from './roads';
 import { randomInt } from './rng';
 import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
 import { efficiency, proficiency, removePeople } from './workforce';
@@ -152,7 +152,7 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
     what = order.kind === 'move' ? 'move' : order.kind === 'guard' ? 'guard the area' : 'scout';
   }
   if (!isWalkable(world, target.x, target.y)) return 'Soldiers cannot go there (water).';
-  const path = findPath(world, squad, target);
+  const path = routeFor(world, squad, target);
   if (path === null) return 'Soldiers cannot reach that place.';
   squad.order = { kind: order.kind, x: target.x, y: target.y, by, tick: world.tick, ...(denId !== undefined ? { denId } : {}), ...(hamletId !== undefined ? { hamletId } : {}), ...(targetRealm !== undefined ? { targetRealm } : {}), ...(battleId !== undefined ? { battleId } : {}), ...(foeId !== undefined ? { foeId } : {}), ...(face !== undefined ? { face } : {}) };
   if (order.kind === 'engage') path.pop();
@@ -235,7 +235,7 @@ function arrive(world: World, realm: Realm, squad: Squad): void {
 function sendToPost(world: World, realm: Realm, squad: Squad): void {
   const post = postOf(world, realm);
   squad.order = { kind: 'post', x: post.x, y: post.y, by: '', tick: world.tick };
-  squad.path = findPath(world, squad, post) ?? [];
+  squad.path = routeFor(world, squad, post) ?? [];
   squad.moveTicks = 0;
   squad.state = squad.path.length ? 'marching' : 'holding';
 }
@@ -243,7 +243,7 @@ function sendToPost(world: World, realm: Realm, squad: Squad): void {
 /** Send a squad somewhere without changing its standing order (intercepting a raid). */
 export function redirect(world: World, squad: Squad, to: Tile): void {
   if (squad.state === 'fighting') return;
-  const path = findPath(world, squad, to);
+  const path = routeFor(world, squad, to);
   if (!path) return;
   squad.path = path;
   squad.moveTicks = 0;
@@ -342,7 +342,7 @@ export function updateSquads(world: World): void {
       // In a fight: stand and fight, unless ordered to move away or back to the post.
       if (isEngaged(world, squad) && squad.order.kind !== 'move' && !(squad.order.kind === 'post' && squad.order.by)) continue;
       squad.moveTicks += 1;
-      const slow = isRouting(world, squad) ? 1 : formationOf(world, squad).speed;
+      const slow = (isRouting(world, squad) ? 1 : formationOf(world, squad).speed) * (squad.path[0] ? groundMove(world, squad.path[0]) : 1);
       if (squad.moveTicks < world.config.squads.ticksPerTile * slow) continue;
       const next = squad.path.shift();
       squad.moveTicks = 0;

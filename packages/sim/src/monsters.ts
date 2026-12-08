@@ -8,7 +8,7 @@ import { Terrain } from '@game/shared';
 import { addStock, dayNumber, shouldWarn } from './economy';
 import { log } from './log';
 import { distance, isShore, terrainAt, tilesWithin } from './map';
-import { findPath } from './path';
+import { routeFor } from './roads';
 import { randomInt } from './rng';
 import { freeSquad, isFit, isSoldier, orderSquad, postOf, redirect, soldierPower, squadMembers, squadPower, woundSoldiers } from './squads';
 import { buildingName } from './status';
@@ -168,7 +168,7 @@ function flee(world: World, realm: Realm, at: Tile): void {
     v.progress = 0;
     v.batchPaid = false;
     v.moveTicks = 0;
-    v.path = findPath(world, v, home) ?? [];
+    v.path = routeFor(world, v, home) ?? [];
     v.state = 'toStore';
   }
 }
@@ -264,7 +264,7 @@ export function launchRaid(world: World, den: Den): void {
   world.incidents = world.incidents.filter((i) => !(i.kind === 'warning' && i.denId === den.id));
   const raidId = world.nextId++;
   const count = Math.max(1, Math.min(8, Math.round(strength / cfg.monsters.strengthPerMonster)));
-  const path = findPath(world, den, target.at) ?? [];
+  const path = routeFor(world, den, target.at) ?? [];
   for (let i = 0; i < count; i++) {
     const m: Monster = { id: world.nextId++, kind: den.kind, denId: den.id, realmId: realm.id, x: den.x, y: den.y, path: path.map((t) => ({ ...t })), moveTicks: -i * 2, state: 'marching', raidId };
     world.monsters.push(m);
@@ -361,7 +361,7 @@ function endRaidFight(world: World, realm: Realm, fight: Fight): void {
     // Survivors go home to the den.
     for (const m of raiders) {
       m.state = 'returning';
-      m.path = den ? (findPath(world, m, den) ?? []) : [];
+      m.path = den ? (routeFor(world, m, den) ?? []) : [];
       m.moveTicks = 0;
     }
   }

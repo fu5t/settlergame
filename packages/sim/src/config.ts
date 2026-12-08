@@ -273,6 +273,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     preference: 4,
     /** Walking across a building counts as this many tiles, so people go round it (or use its door). */
     throughBuildingCost: 3,
+    /** Buildings are solid: nobody walks through their walls, only in and out by the door. Off = walls only cost throughBuildingCost tiles to cross. */
+    solidBuildings: true,
+    /** Villagers at home still cut across yards and through buildings (counted as throughBuildingCost tiles) and ignore woods and rocks when picking a route, so the village economy is unchanged. Off = villagers also walk only round walls (work is slower in a packed village; computer villages then leave lanes). */
+    villagersCutThrough: true,
   },
   policy: {
     levels: ['Very low', 'Low', 'Normal', 'High', 'Very high'],
@@ -594,6 +598,11 @@ export const DEFAULT_CONFIG: GameConfig = {
         shieldwall: { name: 'Shield wall', help: 'Tight wall of shields: takes half damage from the front and from arrows, hits softer, walks at half speed, cannot charge, and holds the way you face it (weak from the side and back).', attack: 0.75, taken: 1.1, front: 0.5, ranged: 0.6, speed: 2, charge: 0, turns: false },
         loose: { name: 'Loose', help: 'Spread out: arrows mostly miss, but melee hurts more.', attack: 0.9, taken: 1.2, front: 1.2, ranged: 0.45, speed: 1, charge: 0.6, turns: true },
         wedge: { name: 'Wedge', help: 'Pointed charge: the hardest charge and harder blows, but exposed.', attack: 1.15, taken: 1.2, front: 1.1, ranged: 1.1, speed: 1, charge: 1.7, turns: true },
+      },
+      /** Woods slow soldiers and hide them from arrows but break up charges; rocky ground is slow and gives the side standing on it the upper hand. */
+      terrain: {
+        forest: { name: 'Woods', move: 1.5, taken: 1, rangedTaken: 0.6, charge: 0.4 },
+        rock: { name: 'Rocky ground', move: 1.3, taken: 0.85, rangedTaken: 0.85, charge: 0.7 },
       },
     },
   },

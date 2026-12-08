@@ -48,6 +48,6 @@ export { ticksPerTileFor } from './villager';
 export { footprint, footprintAt, covers, buildingOn } from './world';
 export { onRoad } from './roads';
 export { intelAccuracy, estimate } from './intel';
-export { FORMATIONS, formationOf, sideOf, angleTo, moraleOf, isRouting } from './tactics';
+export { FORMATIONS, formationOf, sideOf, angleTo, moraleOf, isRouting, groundOf } from './tactics';
 export { startHunt, findFoe, battleById } from './battle';
 export { sightGrid, seesTile, realmIntel, buildingVisibility, type SightInput } from './fog';

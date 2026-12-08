@@ -9,10 +9,10 @@ import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { isWalkable } from './map';
 import { denLabel, denStrength, dropsText } from './monsters';
-import { findPath } from './path';
+import { routeFor } from './roads';
 import { random, randomInt } from './rng';
 import { freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
-import { angleTo, formationOf, isRouting, moraleLoss, moraleOf, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
+import { angleTo, formationOf, groundCharge, groundTaken, isRouting, moraleLoss, moraleOf, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { hutOf, type World } from './world';
 import { gainXp, isRangedSquad, squadReach } from './troops';
 
@@ -97,7 +97,7 @@ export function startHunt(world: World, realm: Realm, kind: string, count: numbe
     const t = { x: Math.round(hut.x + Math.cos(a) * d), y: Math.round(hut.y + Math.sin(a) * d) };
     if (!isWalkable(world, t.x, t.y)) continue;
     if (world.buildings.some((b) => Math.abs(b.x - t.x) <= 2 && Math.abs(b.y - t.y) <= 2)) continue;
-    if (!findPath(world, hut, t)) continue;
+    if (!routeFor(world, hut, t)) continue;
     spot = t;
   }
   if (!spot) return null;
@@ -143,7 +143,7 @@ function approach(world: World, f: Foe, i: number, target: Squad, pack: boolean)
 
 function stepFoe(world: World, f: Foe, goal: { x: number; y: number }, ticksPerTile: number, stopShort: boolean): void {
   if (f.path.length === 0 || world.tick % 12 === 0) {
-    const path = findPath(world, f, goal);
+    const path = routeFor(world, f, goal);
     f.path = path ? path.slice(0, Math.max(0, path.length - (stopShort ? 1 : 0))) : [];
     f.moveTicks = 0;
   }
@@ -219,7 +219,7 @@ export function updateBattles(world: World): void {
           s.state = 'holding';
         }
       } else if (s.path.length === 0 || world.tick % 8 === 0) {
-        const path = findPath(world, s, { x: foe.x, y: foe.y });
+        const path = routeFor(world, s, { x: foe.x, y: foe.y });
         if (path) {
           s.path = path.slice(0, Math.max(0, path.length - 1));
           s.state = s.path.length ? 'marching' : 'holding';
@@ -235,7 +235,7 @@ export function updateBattles(world: World): void {
         if (b.foes.some((f) => !f.fleeing && dist(f, s) <= reach)) continue;
         const foe = b.foes.filter((f) => !f.fleeing).sort((p, q) => dist(p, s) - dist(q, s) || p.id - q.id)[0];
         if (!foe || dist(foe, s) > cfg.aggro + 6) continue;
-        const path = findPath(world, s, { x: foe.x, y: foe.y });
+        const path = routeFor(world, s, { x: foe.x, y: foe.y });
         if (path && path.length > 1) {
           s.path = path.slice(0, path.length - 1);
           s.moveTicks = 0;
@@ -305,11 +305,11 @@ export function updateBattles(world: World): void {
       if (form.turns && s.state !== 'marching') s.facing = turnToward(world, s.facing, angleTo(s, foe));
       const side = sideOf(foe, foe.facing, s);
       const down = (foe.stunUntil ?? -1) > world.tick || foe.fleeing ? 1.25 : 1;
-      let dmg = squadPower(world, s) * hitRate * form.attack * sideMult(world, side) * down;
+      let dmg = squadPower(world, s) * hitRate * form.attack * sideMult(world, side) * down * groundTaken(world, foe, ranged);
       let tag: BattleHit['tag'] = side !== 'front' ? side : ranged ? 'shot' : undefined;
       // Ran into them: a charge lands many blows at once and knocks the monster down.
       if (!ranged && (s.run ?? 0) >= t.chargeTiles && form.charge > 0) {
-        dmg += squadPower(world, s) * hitRate * t.chargeTicks * form.charge * sideMult(world, side);
+        dmg += squadPower(world, s) * hitRate * t.chargeTicks * form.charge * groundCharge(world, s, foe) * sideMult(world, side);
         foe.stunUntil = world.tick + t.stunTicks;
         tag = 'charge';
         log(world, realm.id, 'squad', `${s.name} charges into the ${world.config.monsters.kinds[foe.kind]?.monsters.toLowerCase() ?? foe.kind}${side !== 'front' ? ` from the ${side === 'rear' ? 'back' : 'side'}` : ''}!`, s);
@@ -399,7 +399,7 @@ function giveUp(world: World, realm: Realm, b: Battle, den: ReturnType<typeof wo
 function goHome(world: World, realm: Realm, s: Squad): void {
   const post = postOf(world, realm);
   s.order = { kind: 'post', x: post.x, y: post.y, by: '', tick: world.tick };
-  s.path = findPath(world, s, post) ?? [];
+  s.path = routeFor(world, s, post) ?? [];
   s.moveTicks = 0;
   s.state = s.path.length ? 'marching' : 'holding';
 }

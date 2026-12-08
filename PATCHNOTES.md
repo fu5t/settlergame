@@ -4,6 +4,27 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Solid buildings, and woods and rocks that matter in a fight (2026-12-09)
+
+Buildings are now solid and the ground under your soldiers changes how they march and fight. Before, soldiers, wolves and raiders walked straight through houses, and a fight in the woods was the same as a fight on open grass.
+
+### Solid buildings
+- Soldiers, monsters, raiders and visitors no longer walk through walls. They go round buildings and only step onto a building's **door** (the middle of the bottom row for the hut, the bottom-left tile for 2x2 buildings). Houses and workshops are now real obstacles in a fight: they make lanes and chokepoints.
+- Your own villagers going about their work still cut across yards as before, so the village economy is unchanged. Setting: `roads.villagersCutThrough` (on). Turn it off and villagers walk round walls too, but work in a packed village gets slower; computer villages then leave a lane round every building.
+- If you send a squad to a spot inside a building, it goes to the nearest open tile next to it.
+- **You can't wall in a door.** A new building is refused ("That would wall in a door: leave a way through") if its door would open onto nothing or if it would cut off a patch of ground from the rest of the village.
+- Setting: `roads.solidBuildings` (on). Turn it off to go back to walls costing 3 tiles to cross (`roads.throughBuildingCost`).
+
+### Woods and rocky ground
+Where a squad stands now matters. Select a squad standing on woods or rocks and the bar at the bottom shows what the ground does, for example "On woods: arrows taken -40%, charges -60%, marching x1.5".
+- **Woods:** marching takes 1.5x as long. Arrows do 40% less to anyone in the trees. Charges into or out of woods hit only 40% as hard. Use the trees to shelter archers and break up a wedge charge.
+- **Rocky ground:** marching takes 1.3x as long. Anyone standing on it takes 15% less from blows and arrows. Charges hit 70% as hard. Hold the rocks and make the enemy come to you.
+- This works the same against monsters: wolves in a forest are harder to shoot, and charging them in the trees does less.
+- Soldiers, monsters and visitors prefer to go round woods and rocks when there is a clear way. Roads don't speed up soldiers.
+- Settings: `squads.tactics.terrain.forest` and `.rock` (`move`, `taken`, `rangedTaken`, `charge`).
+
+---
+
 ## 0.3.2 People auto-fill and top-bar breakdowns (2026-12-08)
 
 ### Auto-fill empty workplaces
@@ -15,6 +36,8 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 - **Resources:** what came in (made by which job, bought, taxes) and what went out (eaten, used by a workshop, firewood, spoilage, upkeep, sold) over the last full day, with the net change. Anything else (events, loot, gifts) shows as "Other". Minimum (0, or debt for coin) is explained.
 - **Unrest:** every cause that makes it worse or calms people, biggest first, with a hint on how to lower it.
 - Saves from before this change simply start with an empty ledger and fill in after the first full day.
+
+---
 
 ## Schemes between villages, and caravans that send news (2026-12-08)
 
