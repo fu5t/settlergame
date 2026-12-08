@@ -198,6 +198,7 @@ export function effectsText(e: EventOption['effects']): string {
   if (e.cure) out.push('cures the sick');
   if (e.damage) out.push('a building will need repair');
   if (e.steal || e.loseShare) out.push('some stores lost');
+  if (e.hunt) out.push(`your nearest free squad hunts ${e.hunt.count} ${S.config!.monsters.kinds[e.hunt.kind]?.monsters.toLowerCase() ?? e.hunt.kind} near the fields (you steer the fight)`);
   const text = out.join(', ');
   return text ? `${text[0]!.toUpperCase()}${text.slice(1)}.` : '';
 }

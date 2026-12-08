@@ -16,6 +16,7 @@ import { newLogLines, tabControls } from './village/tabs';
 import { policyControls } from './village/people';
 import { centerOnHut, keys } from './village/input';
 import { focusOf } from './village/selection';
+import { facingDragView } from './village/tactics';
 import { drawDaylight, drawWeather } from './village/sky';
 import { fogCanvas, sees, shows, updateFog } from './village/fog';
 import { drawEdges } from './village/edges';
@@ -221,7 +222,7 @@ export function send(cmd: ClientCommand) {
 // ---- Facade so the client can preview placement with the sim's own rules ----
 export function worldView(): World | null {
   if (!S.welcome || !S.snap || !S.config) return null;
-  return { config: S.config, terrain: S.welcome.terrain, width: S.welcome.width, height: S.welcome.height, buildings: S.snap.buildings, realms: S.snap.realms, tick: S.snap.tick, market: S.snap.market, harvestQuality: S.snap.harvestQuality ?? 1, villagers: S.snap.villagers, dens: S.snap.dens, incidents: S.snap.incidents, monsters: S.snap.monsters, fights: S.snap.fights } as unknown as World;
+  return { config: S.config, terrain: S.welcome.terrain, width: S.welcome.width, height: S.welcome.height, buildings: S.snap.buildings, realms: S.snap.realms, tick: S.snap.tick, market: S.snap.market, harvestQuality: S.snap.harvestQuality ?? 1, villagers: S.snap.villagers, dens: S.snap.dens, incidents: S.snap.incidents, monsters: S.snap.monsters, fights: S.snap.fights, battles: S.snap.battles ?? [] } as unknown as World;
 }
 // ---- Main loop ----
 let lastFrame = performance.now();
@@ -264,6 +265,8 @@ function frame(now: number) {
       ghost,
       myRealmId: S.welcome.realmId,
       selectedSquad: S.sel?.kind === 'squad' ? S.sel.id : null,
+      selectedGroup: S.sel?.kind === 'squad' ? S.group : [],
+      facingDrag: facingDragView(),
       selectedDen: S.sel?.kind === 'den' ? S.sel.id : null,
       selectedHamlet: S.sel?.kind === 'hamlet' ? S.sel.id : null,
       selectedBuilding: S.sel?.kind === 'building' ? S.sel.id : null,

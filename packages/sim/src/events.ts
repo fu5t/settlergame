@@ -11,7 +11,9 @@ import { random } from './rng';
 import { sicken } from './sickness';
 import { activeFlags } from './unrest';
 import { pickLeast, removePeople } from './workforce';
-import { buildingsOf, spawnVillager, villagersOf, type World } from './world';
+import { buildingsOf, hutOf, spawnVillager, villagersOf, type World } from './world';
+import { startHunt } from './battle';
+import { freeSquad } from './squads';
 
 export function eventDef(world: World, id: string): EventDef | undefined {
   return world.config.events.list[id];
@@ -106,9 +108,11 @@ function resName(world: World, r: string): string {
 /** What is missing to pay for an option, or an empty list. */
 export function missingForOption(world: World, realm: Realm, def: EventDef, option: number): string[] {
   const cost = def.options[option]?.cost ?? {};
-  return Object.entries(cost)
+  const missing = Object.entries(cost)
     .filter(([r, n]) => (realm.stock[r] ?? 0) < n)
-    .map(([r, n]) => `${Math.ceil(n - (realm.stock[r] ?? 0))} ${resName(world, r)}`);
+    .map(([r, n]) => `${Math.ceil(n - (realm.stock[r] ?? 0))} more ${resName(world, r)}`);
+  if (def.options[option]?.effects.hunt && !freeSquad(world, realm, hutOf(world, realm))) missing.push('a free squad with fit soldiers');
+  return missing;
 }
 
 /** Decide an event. First answer wins. Returns an error or null. */
@@ -123,7 +127,7 @@ export function chooseEvent(world: World, realm: Realm, uid: number, option: num
   const opt = def.options[option];
   if (!Number.isInteger(option) || !opt) return 'No such choice.';
   const missing = missingForOption(world, realm, def, option);
-  if (missing.length) return `Not enough for that: need ${missing.join(', ')} more.`;
+  if (missing.length) return `Not enough for that: need ${missing.join(', ')}.`;
   for (const [r, n] of Object.entries(opt.cost ?? {})) realm.stock[r] = (realm.stock[r] ?? 0) - n;
   realm.events = realm.events.filter((e) => e.uid !== uid);
   const where = applyEffects(world, realm, def, opt.effects);
@@ -201,6 +205,10 @@ export function applyEffects(world: World, realm: Realm, def: EventDef, eff: Eve
     where = { x: b.x, y: b.y };
   }
   if (def.incident && where) world.incidents.push({ kind: def.incident, realmId: realm.id, x: where.x, y: where.y, tick: world.tick });
+  if (eff.hunt) {
+    const b = startHunt(world, realm, eff.hunt.kind, eff.hunt.count, eff.hunt.power);
+    if (b) where = { x: b.x, y: b.y };
+  }
   if (eff.threat) {
     for (const den of world.dens) if (den.realmId === realm.id) den.threat = Math.max(0, Math.min(world.config.monsters.maxThreat, den.threat + eff.threat));
   }

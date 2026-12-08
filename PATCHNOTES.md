@@ -4,6 +4,51 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Tactical fights: positioning, flanks, charges and formations (2026-12-08)
+
+Fights used to feel like tab-targeting: send a squad, watch the numbers. Now **where you put your squads and which way they face decides the fight**, like a small real-time battle you steer.
+
+### Facing, flanks and the back
+- Every squad and every monster **faces a way**. A small pale arrow on the ground shows your squad's facing; a red notch shows a monster's.
+- Blows from the **side do x1.5**, from **behind x2**. Monsters face the squad they are fighting, so **pin a monster with one squad and hit it from the side or back with another**.
+- The same holds against you: if a pack gets behind your squad you take double. Red **BEHIND!** call-outs warn you; yellow **FLANK** and orange **BEHIND!** show your own good hits.
+- Squads turn toward the enemy they fight at about a quarter turn a second, so a squad busy with one enemy is open to a second one.
+
+### Charges
+- A squad that **runs at least 3 tiles** into the enemy **charges**: 60 ticks' worth of blows land at once, and the monster is **knocked down** for 25 ticks (stars over its head) and cannot strike back. **CHARGE!** shows on the map.
+- So: pull a squad back a few tiles, then send it in again.
+
+### Formations (F1 to F4, or the buttons on the fight bar and the bottom bar)
+- **F1 Line**: the plain battle line. Turns to face enemies by itself.
+- **F2 Shield wall**: **half damage from the front** and from arrows, but hits softer (x0.75), walks at half speed, cannot charge, and **holds the way you face it** (weak from the side and back).
+- **F3 Loose**: spread out: arrows mostly miss (x0.45), but melee hurts more (x1.2).
+- **F4 Wedge**: the hardest charge (x1.7) and harder blows (x1.15), but more exposed.
+- Soldiers on the map stand in their squad's formation, facing the squad's way, and lunge when they strike. Archers' arrows fly in an arc.
+
+### Fighting spirit (morale)
+- Each squad has **spirit** (the yellow bar under its health bar). It drops when the squad is hurt (more when hit from the side or back) and when soldiers fall.
+- At 20% the squad **breaks and runs home** (BROKEN on the map). It takes no orders for 240 ticks, then rallies at half spirit. Spirit comes back slowly away from the fighting.
+- Monsters lose heart too: when hurt and when their pack mates fall. A broken monster runs (it shows faded) and is gone after a while; that still counts as clearing them.
+
+### New controls
+- **Right-click a monster**: the squad goes for **that one** (and follows it).
+- **Right-drag**: drag from where the squad should stand toward where it should face. You see rings where it will stand and an arrow.
+- **Shift-click** squads (on the map or on the fight bar) to command **several at once**. Moving several squads puts them **side by side in a line**, across the way they face.
+- Double-click a squad on the fight bar to look at it.
+- Squads sent to **attack** go for the nearest enemy by themselves; squads you **move** hold where you put them.
+
+### Hunting the wolves
+- The **Wolves in the snow** event has a new choice: **Track them with your soldiers**. A pack of 3 dire wolves turns up 9 to 15 tiles from your hall and your nearest free squad goes after it. You steer the fight.
+- Packs fight differently: the wolves **circle round to your squad's side and back**. Two squads back to back, or a quick kill on one wolf, work better than one squad alone.
+- Win: hides and bone, calmer people, and every den's threat drops by 1. Leave them alone for a day and they slip away, and the dens grow bolder.
+- The choice is greyed out if you have no free squad with fit soldiers.
+
+### Attacking other villages
+- With a squad selected, **right-click another village's building**. If you are at peace, a message asks you to right-click again: the **second right-click declares war and marches** on them. Allies cannot be attacked this way (break the alliance in Diplomacy first).
+- Fights between villages use the same rules: facing, flanks, formations, charges and spirit.
+
+---
+
 ## Fog of war and the lands next door (2026-12-08)
 
 You no longer see everything. What you see depends on where your people are and how well you know your neighbours.

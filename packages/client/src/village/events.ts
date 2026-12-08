@@ -22,7 +22,7 @@ function eventCard(world: World, realm: Realm, pending: Realm['events'][number],
       .map((o, i) => {
         const missing = missingForOption(world, realm, def, i);
         const c = cost(o.cost);
-        const note = [c ? `Costs ${c}.` : 'Free.', effectsText(o.effects), o.safe ? 'Safe choice: taken by itself if nobody decides.' : '', missing.length ? `Need ${missing.join(', ')} more.` : ''].filter(Boolean).join(' ');
+        const note = [c ? `Costs ${c}.` : 'Free.', effectsText(o.effects), o.safe ? 'Safe choice: taken by itself if nobody decides.' : '', missing.length ? `Need ${missing.join(', ')}.` : ''].filter(Boolean).join(' ');
         return `<button data-opt="${i}" class="${o.safe ? 'safe' : ''}"${missing.length ? ' disabled' : ''}>${escapeHtml(o.label)}<span class="c">${escapeHtml(note)}</span></button>`;
       })
       .join('') +

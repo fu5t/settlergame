@@ -546,6 +546,39 @@ export const DEFAULT_CONFIG: GameConfig = {
     winHpLoss: 0.2,
     loseHpLoss: 0.4,
     battle: { foePower: 4, maxFoes: 8, reach: 1.5, aggro: 6, foeTicksPerTile: 4, evenFightTicks: 360, woundShare: 0.55, giveUpTicks: 600 },
+    /** Positioning in live fights: where you stand and which way you face matter. */
+    tactics: {
+      /** Blows from the side do 1.5x, from behind 2x: pin the enemy with one squad, hit it from the side with another. */
+      flank: 1.5,
+      rear: 2,
+      /** A squad that runs at least 3 tiles into the enemy charges: 60 ticks' worth of blows at once and the enemy is knocked down. */
+      chargeTiles: 3,
+      chargeTicks: 60,
+      stunTicks: 25,
+      /** Radians per tick a squad turns toward a new enemy (about a quarter turn per second). */
+      turnRate: 0.15,
+      /** Fighting spirit: lost when hurt (more from the side and back) and when soldiers fall; a squad at 0.2 breaks and runs home for 240 ticks. */
+      moraleHit: 1.6,
+      moraleDeath: 0.15,
+      routAt: 0.2,
+      routTicks: 240,
+      rallyPerTick: 0.002,
+      /** Monsters lose heart too: when hurt and when their pack mates fall; at 0.15 they run and are gone after 60 ticks. */
+      foeMoraleHit: 0.9,
+      foeMoraleDeath: 0.12,
+      foeBreakAt: 0.15,
+      fleeTicks: 60,
+      /** Archers caught in melee take 1.3x damage: keep a line in front of them. */
+      meleeOnArchers: 1.3,
+      /** How long a blow stays on screen (ticks). */
+      hitShowTicks: 30,
+      formations: {
+        line: { name: 'Line', help: 'Plain battle line. Turns to face enemies by itself. Good all round.', attack: 1, taken: 1, front: 1, ranged: 1, speed: 1, charge: 1, turns: true },
+        shieldwall: { name: 'Shield wall', help: 'Tight wall of shields: takes half damage from the front and from arrows, hits softer, walks at half speed, cannot charge, and holds the way you face it (weak from the side and back).', attack: 0.75, taken: 1.1, front: 0.5, ranged: 0.6, speed: 2, charge: 0, turns: false },
+        loose: { name: 'Loose', help: 'Spread out: arrows mostly miss, but melee hurts more.', attack: 0.9, taken: 1.2, front: 1.2, ranged: 0.45, speed: 1, charge: 0.6, turns: true },
+        wedge: { name: 'Wedge', help: 'Pointed charge: the hardest charge and harder blows, but exposed.', attack: 1.15, taken: 1.2, front: 1.1, ranged: 1.1, speed: 1, charge: 1.7, turns: true },
+      },
+    },
   },
 };
 

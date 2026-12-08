@@ -1,6 +1,6 @@
 // Camera, mouse and keyboard input, hover tooltips, roads by drag, speed keys.
 import { along, TILE } from '../render';
-import { type Den, type Hamlet, type Squad } from '@game/shared';
+import { type Den, type Hamlet, type Squad, type SquadOrderCommand } from '@game/shared';
 import { covers, denLabel, denName, monstersName, placementProblem, threatLevel } from '@game/sim';
 import { TAB_INFO, TABS } from '../ui';
 import { S } from './state';
@@ -11,6 +11,7 @@ import { STATUS_LABEL } from './selection';
 import { ORDER_TEXT } from './security';
 import { laterEvents } from './events';
 import { openTab } from './tabs';
+import { engageFoe, foeUnder, formationKey, moveSquads, orderedSquads, toggleGroup } from './tactics';
 import { shows } from './fog';
 import { EDGE_DIRS, edgeAt } from './edges';
 import { closeArmoury, isArmouryOpen, openArmoury } from './armoury';
@@ -116,6 +117,11 @@ function addRoadTile(t: { x: number; y: number }): void {
   }
 }
 canvas.addEventListener('mousedown', (e) => {
+  // Right button with squads selected: click to order, drag to place them in a line facing the way you drag.
+  if (e.button === 2 && !S.placing && !S.orderMode && orderedSquads().length) {
+    S.rdrag = { start: tileAt(e.clientX, e.clientY), cur: exactAt(e.clientX, e.clientY), moved: false };
+    return;
+  }
   if (e.button !== 0) return;
   if (S.placing === 'road') {
     S.roadDrag = { tiles: [] };
@@ -134,6 +140,10 @@ window.addEventListener('mousemove', (e) => {
       cam.x = drag.camX - dx / cam.zoom;
       cam.y = drag.camY - dy / cam.zoom;
     }
+  }
+  if (S.rdrag) {
+    S.rdrag.cur = exactAt(e.clientX, e.clientY);
+    if (Math.hypot(S.rdrag.cur.x - (S.rdrag.start.x + 0.5), S.rdrag.cur.y - (S.rdrag.start.y + 0.5)) > 1) S.rdrag.moved = true;
   }
   if (e.target === canvas) S.hover = tileAt(e.clientX, e.clientY);
   if (S.roadDrag && S.hover) addRoadTile(S.hover);
@@ -180,6 +190,14 @@ function showTip(e: MouseEvent) {
 }
 window.addEventListener('mouseup', (e) => {
   canvas.style.cursor = S.placing || S.orderMode ? 'crosshair' : 'grab';
+  if (e.button === 2 && S.rdrag) {
+    const d = S.rdrag;
+    S.rdrag = null;
+    if (d.moved) moveSquads(d.start, Math.atan2(d.cur.y - (d.start.y + 0.5), d.cur.x - (d.start.x + 0.5)));
+    else rightClickOrder(d.start, d.cur);
+    S.securityKey = '';
+    return updateHud();
+  }
   if (S.roadDrag) {
     const tiles = S.roadDrag.tiles;
     S.roadDrag = null;
@@ -232,9 +250,17 @@ window.addEventListener('mouseup', (e) => {
     S.popupKey = '#';
     return updateHud();
   }
+  const picked = thingAt(t, exactAt(e.clientX, e.clientY));
+  // Shift-click squads to command several at once.
+  if (e.shiftKey && picked?.kind === 'squad') {
+    toggleGroup(picked.id);
+    S.securityKey = '';
+    return updateHud();
+  }
+  S.group = [];
   // Past the edge of the map: the neighbouring land.
   const edge = edgeAt(t);
-  S.sel = edge ? { kind: 'edge', id: EDGE_DIRS.indexOf(edge) } : thingAt(t, exactAt(e.clientX, e.clientY));
+  S.sel = edge ? { kind: 'edge', id: EDGE_DIRS.indexOf(edge) } : picked;
   // Your Watchtower or Barracks opens the armoury (gear, loadouts, ranks).
   const selB = S.sel?.kind === 'building' ? S.snap?.buildings.find((x) => x.id === S.sel!.id) : undefined;
   if (selB && selB.built && selB.realmId === S.welcome.realmId && (selB.type === 'watchtower' || selB.type === 'barracks')) openArmoury();
@@ -255,18 +281,45 @@ canvas.addEventListener('contextmenu', (e) => {
     S.buildKey = '';
     return updateHud();
   }
-  // With a squad selected: right-click a den to attack it, anywhere else to move there.
-  if (S.sel?.kind === 'squad' && S.welcome) {
-    const t = tileAt(e.clientX, e.clientY);
-    const den = denAt(t);
-    const h = hamletAt(t);
-    // An enemy village's building (at war): march on it.
-    const me = S.snap?.realms.find((r) => r.id === S.welcome!.realmId);
-    const eb = S.snap?.buildings.find((x) => x.type !== 'road' && x.realmId !== S.welcome!.realmId && covers(x, t.x, t.y) && me?.wars?.some((w) => w.with === x.realmId));
-    send({ type: 'SquadOrder', realmId: S.welcome.realmId, squadId: S.sel.id, order: eb ? { kind: 'attack', targetRealm: eb.realmId } : den ? { kind: 'attack', denId: den.id } : h && h.status !== 'yours' ? { kind: 'attack', hamletId: h.id } : { kind: 'move', x: t.x, y: t.y } });
-    S.securityKey = '';
-  }
+  // Squad orders are given when the right button comes up (so a right-drag can set the facing).
 });
+/** Right-clicking another village: the first click asks, a second within a few seconds declares war and marches. */
+let warAsk: { realmId: number; until: number } | null = null;
+/** Right-click with squads selected: a monster in a fight (go for that one), a den, a neighbour village, or a place to move to. */
+function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: number }): void {
+  if (!S.welcome) return;
+  const ids = orderedSquads();
+  if (!ids.length) return;
+  const foe = foeUnder(exact);
+  if (foe !== null) return engageFoe(foe);
+  const order = (o: SquadOrderCommand['order']) => {
+    for (const id of ids) send({ type: 'SquadOrder', realmId: S.welcome!.realmId, squadId: id, order: o });
+  };
+  const den = denAt(t);
+  if (den) return order({ kind: 'attack', denId: den.id });
+  const h = hamletAt(t);
+  if (h && h.status !== 'yours') return order({ kind: 'attack', hamletId: h.id });
+  // Another village's building: march on it (at war), or declare war first (asks once).
+  const me = S.snap?.realms.find((r) => r.id === S.welcome!.realmId);
+  const eb = S.snap?.buildings.find((x) => x.type !== 'road' && x.realmId !== S.welcome!.realmId && covers(x, t.x, t.y));
+  if (eb) {
+    const them = S.snap?.realms.find((r) => r.id === eb.realmId);
+    if (me?.wars?.some((w) => w.with === eb.realmId)) return order({ kind: 'attack', targetRealm: eb.realmId });
+    if (me?.allies?.includes(eb.realmId)) {
+      toast(`${them?.name ?? 'They'} are your allies. Break the alliance in the Diplomacy tab (D) before you attack them.`);
+      return;
+    }
+    if (warAsk && warAsk.realmId === eb.realmId && performance.now() < warAsk.until) {
+      warAsk = null;
+      send({ type: 'Alliance', realmId: S.welcome.realmId, to: eb.realmId, action: 'war' });
+      return order({ kind: 'attack', targetRealm: eb.realmId });
+    }
+    warAsk = { realmId: eb.realmId, until: performance.now() + 4000 };
+    toast(`You are at peace with ${them?.name ?? 'that village'}. Right-click it again to declare war and march on it.`);
+    return;
+  }
+  moveSquads(t);
+}
 canvas.addEventListener(
   'wheel',
   (e) => {
@@ -297,6 +350,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || !S.welcome) return;
   const k = e.key.toLowerCase();
   if (k === 'm' && !e.ctrlKey && !e.metaKey) return toggleMap();
+  if (!grandView.visible && formationKey(e)) return;
   if (grandView.visible) {
     if (e.key === ' ') {
       e.preventDefault();
