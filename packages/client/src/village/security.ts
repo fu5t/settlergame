@@ -2,14 +2,14 @@
 import { denName, denStrength, designOf, directionFrom, monstersName, raidStrength, rankOf, soldiersNeeded, threatLevel, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { S } from './state';
-import { sq_stock, squadTroops, troopsPanel } from './troops';
+import { openArmoury } from './armoury';
 import { escapeHtml, updateHud } from './hud';
 import { $, jobsNow } from './core';
 import { send } from '../main';
 import { locate } from './tabs';
 
 // ---- Security tab ----
-export const ORDER_TEXT: Record<string, string> = { post: 'at its post', move: 'moving', attack: 'attacking', guard: 'guarding an area', scout: 'scouting' };
+export const ORDER_TEXT: Record<string, string> = { post: 'at its post', move: 'moving', attack: 'attacking', guard: 'guarding an area', scout: 'scouting', engage: 'going for one enemy' };
 export function squadPlace(world: World, realm: Realm, sq: { x: number; y: number }): string {
   const hut = S.snap!.buildings.find((b) => b.id === realm.hutId);
   if (!hut) return '';
@@ -21,7 +21,7 @@ export function renderSecurity(world: World, realm: Realm) {
   const day = Math.floor(S.snap!.tick / c.time.ticksPerDay);
   const soldiers = S.snap!.villagers.filter((v) => v.realmId === realm.id && v.role === 'guard');
   const dens = S.snap!.dens.filter((d) => d.discoveredBy.includes(realm.id));
-  const key = `${JSON.stringify(realm.squads.map((s) => [s.id, s.x, s.y, s.state, s.order.kind, s.order.x, s.order.y]))}|${soldiers.map((v) => `${v.hp}${v.eff}${v.squadId}${v.xp}${v.rank}${JSON.stringify(v.kit)}`).join('')}|${JSON.stringify([realm.troopDesigns, realm.armoury, realm.forge, sq_stock(realm), S.editingDesign])}|${dens.map((d) => `${d.id}${d.threat.toFixed(1)}${d.quietUntil}${d.raidAt?.x}`).join(',')}|${S.sel?.kind}${S.sel?.id}|${day}|${S.orderMode}`;
+  const key = `${JSON.stringify(realm.squads.map((s) => [s.id, s.x, s.y, s.state, s.order.kind, s.order.x, s.order.y]))}|${soldiers.map((v) => `${v.hp}${v.eff}${v.squadId}${v.xp}${v.rank}${JSON.stringify(v.kit)}`).join('')}|${JSON.stringify([realm.troopDesigns, realm.armoury])}|${dens.map((d) => `${d.id}${d.threat.toFixed(1)}${d.quietUntil}${d.raidAt?.x}`).join(',')}|${S.sel?.kind}${S.sel?.id}|${day}|${S.orderMode}`;
   if (key === S.securityKey) return;
   S.securityKey = key;
   const open = realm.unlocked.includes('job:guard');
@@ -50,13 +50,15 @@ export function renderSecurity(world: World, realm: Realm) {
           : '';
         const design = designOf(world, realm, sq);
         const ranks = c.troops.ranks.map((r, i) => [r.name, members.filter((v) => rankOf(v as never) === i).length] as const).filter(([, n]) => n > 0).map(([n, k]) => `${k} ${n.toLowerCase()}${k === 1 ? '' : 's'}`).join(', ');
-        const troopInfo = `<div class="muted small">${design ? `<b>${escapeHtml(design.name)}</b>` : 'No design'} · ${ranks || 'recruits'}</div>${isSel ? squadTroops(world, realm, sq, members) : ''}`;
+        const troopInfo = `<div class="muted small">${design ? `<b>${escapeHtml(design.name)}</b>` : 'No design'} · ${ranks || 'recruits'}</div>${isSel ? `<div style="margin:4px 0"><button data-armoury title="Pick weapons and armour, equip and promote this squad.">⚔ Gear and ranks…</button></div>` : ''}`;
         return `<div class="squad${isSel ? ' sel' : ''}" data-squad="${sq.id}"><div class="top"><b>${sq.name}</b><span>${members.length} soldiers</span></div>${troopInfo}<div class="bar" title="Health ${Math.round(hp * 100)}%"><i style="width:${Math.round(hp * 100)}%;background:${hp < 0.5 ? 'var(--bad)' : 'var(--good)'}"></i></div><div>${state}, ${squadPlace(world, realm, sq)}</div><div class="muted small">${cond}${sq.order.by ? ` · last order by ${escapeHtml(sq.order.by)}` : ''}</div>${orders}</div>`;
       })
       .join('');
   }
   $('squads').innerHTML = html;
-  $('troops').innerHTML = open ? troopsPanel(world, realm) : '<div class="muted small">Soldiers open with a Watchtower.</div>';
+  $('troops').innerHTML = open
+    ? '<button data-armoury title="Opens the armoury: kit your soldiers out, equip squads, forge better gear, promote.">⚔ Open the armoury</button><div class="muted small" style="margin-top:4px">Or click your Watchtower or Barracks on the map.</div>'
+    : '<div class="muted small">Soldiers open with a Watchtower.</div>';
   const nGuard = jobsNow(realm).guard ?? 0;
   const idleNow = S.snap!.villagers.filter((v) => v.realmId === realm.id && v.role === null).length;
   $('raise').innerHTML = open
@@ -92,6 +94,7 @@ export function renderSecurity(world: World, realm: Realm) {
 $('squads').addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   if (t.closest('select')) return;
+  if (t.closest('button[data-armoury]')) return openArmoury();
   const tb = t.closest<HTMLButtonElement>('button[data-equip], button[data-promote]');
   if (tb) {
     if (tb.dataset.equip) send({ type: 'Troops', realmId: S.welcome!.realmId, action: 'equip', squadId: Number(tb.dataset.equip) });
@@ -128,4 +131,7 @@ $('dens').addEventListener('click', (e) => {
   else S.sel = S.sel?.kind === 'den' && S.sel.id === den.id ? null : { kind: 'den', id: den.id };
   S.securityKey = '';
   updateHud();
+});
+$('troops').addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('button[data-armoury]')) openArmoury();
 });

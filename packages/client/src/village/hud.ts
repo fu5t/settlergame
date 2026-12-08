@@ -10,6 +10,7 @@ import { grandView, myRealm, send, worldView } from '../main';
 import { renderActivity, renderLeader, renderPeople, renderPolicy, workforceProblems } from './people';
 import { renderBuild } from './build';
 import { renderSecurity } from './security';
+import { armouryTick, isArmouryOpen } from './armoury';
 import { renderTown } from './town';
 import { renderCaravans, renderGoods } from './economy';
 import { renderDiplo } from './diplomacy';
@@ -198,6 +199,20 @@ export function effectsText(e: EventOption['effects']): string {
   if (e.cure) out.push('cures the sick');
   if (e.damage) out.push('a building will need repair');
   if (e.steal || e.loseShare) out.push('some stores lost');
+  if (e.takeN) out.push(`the ${S.config!.resources[e.takeN]?.name.toLowerCase() ?? e.takeN} is yours`);
+  if (e.regard) out.push(e.regard > 0 ? 'they will like you more' : 'they will resent you');
+  if (e.myRegard && e.myRegard < -15) out.push('you will not forget it');
+  if (e.giveThem) out.push('they get it');
+  if (e.theirVillagers) out.push(e.theirVillagers > 0 ? `they lose ${e.theirVillagers === 1 ? 'one person' : `${e.theirVillagers} people`}` : `${-e.theirVillagers} go back to them`);
+  if (e.theirUnrest || e.theirLoseShare) out.push('hurts them');
+  if (e.theirEvent) out.push('they will answer');
+  if (e.followUp) out.push('the story goes on');
+  if (e.war) out.push('war');
+  if (e.envoyDays) out.push(`you learn about them for ${e.envoyDays} days`);
+  if (e.scheme) out.push('starts a scheme of your own');
+  const car: Record<string, string> = { sell: 'coin comes home', trade: 'coin and goods come home', wait: 'a new offer in a few days, the road gets riskier', turnBack: 'the goods come home', press: 'twice the bandit risk', guards: 'no bandits will attack', detour: 'later, but half the bandit risk' };
+  if (e.caravan) out.push(car[e.caravan] ?? '');
+  if (e.hunt) out.push(`your nearest free squad hunts ${e.hunt.count} ${S.config!.monsters.kinds[e.hunt.kind]?.monsters.toLowerCase() ?? e.hunt.kind} near the fields (you steer the fight)`);
   const text = out.join(', ');
   return text ? `${text[0]!.toUpperCase()}${text.slice(1)}.` : '';
 }
@@ -264,6 +279,7 @@ export function updateHud() {
     renderActivity(realm);
   }
   if (S.tab === 'security') renderSecurity(world, realm);
+  if (isArmouryOpen()) armouryTick(world, realm);
   if (S.tab === 'town' || S.tab === 'research') renderTown(world, realm);
   if (S.tab === 'economy') {
     renderGoods(world, realm);

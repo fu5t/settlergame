@@ -8,6 +8,9 @@ allows use in this game. List each one here before it goes in.
 | World map sprites (castle, beasts, crystal, soldier, swords, house) | packages/client/src/grand/sprites.ts | Drawn for this game as text grids | Our own |
 | Map painting (terrain relief, borders, stripes) | packages/client/src/grand/map.ts | Generated in code | Our own |
 | Village view tiles and people | packages/client/src (canvas drawing) | Generated in code | Our own |
+| HUD pixel icons (resources, tabs) and panel frames | packages/client/src/pixelui/icons.ts, pixel.css | Drawn for this game as text grids | Our own |
+| Pixelify Sans font | packages/client/src/pixelui/fonts | The Pixelify Sans Project Authors, via Fontsource | SIL Open Font License 1.1 (OFL-PixelifySans.txt) |
+| Jacquard 12 font | packages/client/src/pixelui/fonts | The Soft Type Project Authors, via Fontsource | SIL Open Font License 1.1 (OFL-Jacquard12.txt) |
 
 Not yet added (needs the owner's go-ahead to download): the Tiny Swords pack
 (Pixel Frog, free licence) named in ART_DIRECTION.md. When added, record its

@@ -9,6 +9,7 @@
 import { migrantEvents, PEOPLES } from './content/peoples';
 import { AGE_EVENTS, FAITH_EVENTS, PEOPLE_EVENTS } from './content/peopleEvents';
 import { VILLAGE_EVENTS } from './content/villageEvents';
+import { CARAVAN_EVENTS, SCHEME_EVENTS } from './content/schemeEvents';
 export type { PeopleDef, PeoplesConfig, PeopleTraits, SubraceDef } from './content/peoples';
 
 export type { TerrainName, NearbyRule, SeasonCurve, StorageClass, ResourceDef, JobDef, BuildingDef, EventEffects, EventOption, EventDef, DenKind, ResearchDef, SpellDef, GoalDef, GrowthConfig, WorkDef, GameConfig } from './configTypes';
@@ -249,6 +250,22 @@ export const DEFAULT_CONFIG: GameConfig = {
     envoyDays: 20,
     envoyOpinion: 3,
   },
+  fog: {
+    building: 5,
+    hut: 10,
+    /** Watchtowers see far: build one toward a neighbour to watch them. */
+    watchtower: 14,
+    person: 3,
+    squad: 6,
+    scout: 9,
+    hamletPact: 4,
+    hamletYours: 6,
+    envoy: 9,
+    shareAllies: 1,
+    knowBuildingsAt: 0.5,
+    knowSitesAt: 0.85,
+    shade: 0.55,
+  },
   roads: {
     /** People walk this many times faster on a road tile. */
     speed: 2,
@@ -340,6 +357,8 @@ export const DEFAULT_CONFIG: GameConfig = {
       ...FAITH_EVENTS,
       ...AGE_EVENTS,
       ...VILLAGE_EVENTS,
+      ...SCHEME_EVENTS,
+      ...CARAVAN_EVENTS,
     },
   },
   monsters: {
@@ -434,7 +453,21 @@ export const DEFAULT_CONFIG: GameConfig = {
   festival: { coin: 40, food: 40, grievance: -15, everyDays: 30 },
   ages: { soldier: [0, 0, 0.15, 0.15, 0.3, 0.3], workshop: [0, 0.05, 0.05, 0.1, 0.15, 0.2], mana: [0, 0, 0, -0.05, -0.1, -0.15], workshopJobs: ['milling', 'baking', 'sawing', 'smelting', 'smithing'] },
   alliance: { helpShare: 0.35, helpCap: 12, studyBonus: 0.1, maxAllies: 3 },
-  caravan: { minAmount: 40, maxAmount: 400, days: 12, priceMult: 1.4, lossChance: 0.12, lossShare: 0.5, maxOut: 2, places: ['the river towns', 'the southern ports', 'the hill holds', 'the great autumn fair', 'the capital', 'the salt road markets'] },
+  caravan: { minAmount: 40, maxAmount: 400, days: 12, priceMult: 1.4, lossChance: 0.12, lossShare: 0.5, maxOut: 2, places: ['the river towns', 'the southern ports', 'the hill holds', 'the great autumn fair', 'the capital', 'the salt road markets'], offerLow: 0.85, offerHigh: 1.2, waitDays: 2, waitRisk: 0.25, buySpend: 0.5, buyPriceMult: 0.7, roadEventChance: 0.5, detourDays: 2 },
+  schemes: {
+    everyDays: 5,
+    travelDays: 2,
+    steal: { thieves: 2, chance: 0.65, perGuard: 0.07, withEnvoy: 0.15, minChance: 0.15, maxChance: 0.85, foodShare: 0.2, maxFood: 80 },
+    rumours: { coin: 15, chance: 0.6, unrest: 10 },
+    lure: { coin: 25, chance: 0.55, perRegard: 0.004, people: 2 },
+    tribute: { powerRatio: 1.5 },
+    feast: { grain: 30, coin: 10, regard: 10 },
+    nightWatch: 0.3,
+    caughtRegard: 25,
+    regardDrift: 0.3,
+    grudgeWar: -60,
+    grudgeWarChance: 0.05,
+  },
   goals: [
     { id: 'wood', text: 'Build a Woodcutter camp', hint: 'Build tab (B), Materials. Place it next to forest.', check: { kind: 'build', type: 'woodcutter', count: 1 }, reward: { stone: 10 } },
     { id: 'farms', text: 'Build 3 Farms', hint: 'Build tab, Food. Farms give most in autumn: start early.', check: { kind: 'build', type: 'farm', count: 3 }, reward: { grain: 20 } },
@@ -530,6 +563,39 @@ export const DEFAULT_CONFIG: GameConfig = {
     winHpLoss: 0.2,
     loseHpLoss: 0.4,
     battle: { foePower: 4, maxFoes: 8, reach: 1.5, aggro: 6, foeTicksPerTile: 4, evenFightTicks: 360, woundShare: 0.55, giveUpTicks: 600 },
+    /** Positioning in live fights: where you stand and which way you face matter. */
+    tactics: {
+      /** Blows from the side do 1.5x, from behind 2x: pin the enemy with one squad, hit it from the side with another. */
+      flank: 1.5,
+      rear: 2,
+      /** A squad that runs at least 3 tiles into the enemy charges: 60 ticks' worth of blows at once and the enemy is knocked down. */
+      chargeTiles: 3,
+      chargeTicks: 60,
+      stunTicks: 25,
+      /** Radians per tick a squad turns toward a new enemy (about a quarter turn per second). */
+      turnRate: 0.15,
+      /** Fighting spirit: lost when hurt (more from the side and back) and when soldiers fall; a squad at 0.2 breaks and runs home for 240 ticks. */
+      moraleHit: 1.6,
+      moraleDeath: 0.15,
+      routAt: 0.2,
+      routTicks: 240,
+      rallyPerTick: 0.002,
+      /** Monsters lose heart too: when hurt and when their pack mates fall; at 0.15 they run and are gone after 60 ticks. */
+      foeMoraleHit: 0.9,
+      foeMoraleDeath: 0.12,
+      foeBreakAt: 0.15,
+      fleeTicks: 60,
+      /** Archers caught in melee take 1.3x damage: keep a line in front of them. */
+      meleeOnArchers: 1.3,
+      /** How long a blow stays on screen (ticks). */
+      hitShowTicks: 30,
+      formations: {
+        line: { name: 'Line', help: 'Plain battle line. Turns to face enemies by itself. Good all round.', attack: 1, taken: 1, front: 1, ranged: 1, speed: 1, charge: 1, turns: true },
+        shieldwall: { name: 'Shield wall', help: 'Tight wall of shields: takes half damage from the front and from arrows, hits softer, walks at half speed, cannot charge, and holds the way you face it (weak from the side and back).', attack: 0.75, taken: 1.1, front: 0.5, ranged: 0.6, speed: 2, charge: 0, turns: false },
+        loose: { name: 'Loose', help: 'Spread out: arrows mostly miss, but melee hurts more.', attack: 0.9, taken: 1.2, front: 1.2, ranged: 0.45, speed: 1, charge: 0.6, turns: true },
+        wedge: { name: 'Wedge', help: 'Pointed charge: the hardest charge and harder blows, but exposed.', attack: 1.15, taken: 1.2, front: 1.1, ranged: 1.1, speed: 1, charge: 1.7, turns: true },
+      },
+    },
   },
 };
 

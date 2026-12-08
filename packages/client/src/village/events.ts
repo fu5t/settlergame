@@ -1,5 +1,5 @@
 // Events: the pop-up in the middle of the screen, the Events tab, and the story.
-import { goalProgress, missingForOption, nextGoals, type World } from '@game/sim';
+import { goalProgress, missingForOption, nextGoals, villageEventText, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { play } from '../sound';
 import { S } from './state';
@@ -12,18 +12,19 @@ import { send } from '../main';
 function eventCard(world: World, realm: Realm, pending: Realm['events'][number], popup = false): string {
   const def = S.config!.events.list[pending.event];
   if (!def) return '';
+  const tx = (s: string) => villageEventText(world, realm, s, pending.ctx);
   const cost = (c: Record<string, number> | undefined) =>
     Object.entries(c ?? {})
       .map(([r, n]) => `${n} ${S.config!.resources[r]?.name.toLowerCase() ?? r}`)
       .join(', ');
   return (
-    `<div class="card" data-uid="${pending.uid}"><h4>${escapeHtml(def.title)}</h4><p>${escapeHtml(def.text)}</p><div class="opts">` +
+    `<div class="card" data-uid="${pending.uid}"><h4>${escapeHtml(tx(def.title))}</h4><p>${escapeHtml(tx(def.text))}</p><div class="opts">` +
     def.options
       .map((o, i) => {
         const missing = missingForOption(world, realm, def, i);
         const c = cost(o.cost);
-        const note = [c ? `Costs ${c}.` : 'Free.', effectsText(o.effects), o.safe ? 'Safe choice: taken by itself if nobody decides.' : '', missing.length ? `Need ${missing.join(', ')} more.` : ''].filter(Boolean).join(' ');
-        return `<button data-opt="${i}" class="${o.safe ? 'safe' : ''}"${missing.length ? ' disabled' : ''}>${escapeHtml(o.label)}<span class="c">${escapeHtml(note)}</span></button>`;
+        const note = [c ? `Costs ${c}.` : 'Free.', effectsText(o.effects), o.safe ? 'Safe choice: taken by itself if nobody decides.' : '', missing.length ? `Need ${missing.join(', ')}.` : ''].filter(Boolean).join(' ');
+        return `<button data-opt="${i}" class="${o.safe ? 'safe' : ''}"${missing.length ? ' disabled' : ''}>${escapeHtml(tx(o.label))}<span class="c">${escapeHtml(note)}</span></button>`;
       })
       .join('') +
     `</div><div class="left muted" id="${popup ? 'pleft' : 'left'}-${pending.uid}"></div>${popup ? `<div class="later"><button data-later="${pending.uid}">Decide later</button><span class="muted small">It waits in the Story tab (V).${realm.events.length > 1 ? ` ${realm.events.length - 1} more waiting.` : ''}</span></div>` : ''}</div>`
@@ -88,7 +89,8 @@ let storyKey = '';
 function renderStory(world: World, realm: Realm): void {
   const el = $('story');
   const day = Math.floor(S.snap!.tick / S.config!.time.ticksPerDay);
-  const coming = realm.scheduled.map((x) => ({ title: S.config!.events.list[x.event]?.title ?? x.event, days: Math.max(0, x.day - day) }));
+  // News about another village stays a surprise: only who it is about shows.
+  const coming = realm.scheduled.map((x) => ({ title: x.ctx?.realm !== undefined ? villageEventText(world, realm, 'News about {realm}', x.ctx) : (S.config!.events.list[x.event]?.title ?? x.event), days: Math.max(0, x.day - day) }));
   const past = S.snap!.log.filter((e) => e.realmId === realm.id && e.type === 'event').slice(-8).reverse();
   const goals = S.config!.goals;
   const key = `${coming.map((c) => c.title + c.days).join()}|${past.map((e) => e.id).join()}|${realm.goals.length}|${nextGoals(world, realm, 1)[0]?.id ?? ''}`;

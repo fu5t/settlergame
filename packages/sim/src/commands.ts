@@ -6,8 +6,9 @@ import { log } from './log';
 import { distance, hasTerrainNear, inBounds, isShore, terrainAt, tilesWithin } from './map';
 import { chooseEvent } from './events';
 import { sendCaravan, trade } from './market';
+import { schemeAction } from './schemes';
 import { dealWithDen } from './monsters';
-import { orderSquad } from './squads';
+import { orderSquad, setFormation } from './squads';
 import { troopsAction } from './troops';
 import { validPolicy } from './unrest';
 import { isUnlocked } from './unlocks';
@@ -50,6 +51,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'SquadOrder': {
       const error = orderSquad(world, realm, command.squadId, command.order, playerName(world, command.actor));
+      return error ? fail(error) : { ok: true };
+    }
+    case 'SquadFormation': {
+      const error = setFormation(world, realm, command.squadId, command.formation);
       return error ? fail(error) : { ok: true };
     }
     case 'Trade': {
@@ -119,6 +124,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'Alliance': {
       const error = allianceAction(world, realm, command.to, command.action);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'Scheme': {
+      const error = schemeAction(world, realm, command.to, command.kind);
       return error ? fail(error) : { ok: true };
     }
     case 'Hamlet': {

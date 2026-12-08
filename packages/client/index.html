@@ -353,6 +353,8 @@
 .dcard .acts button{font-size:11px}
 .dcard .bar{height:4px;background:#2a261e;border-radius:2px;margin-top:3px}
 .dcard .bar div{height:4px;background:#7ab8d8;border-radius:2px}
+.caravan .bar{height:4px;background:#2a261e;border-radius:2px;margin-top:2px}
+.caravan .bar div{height:4px;background:#e8c252;border-radius:2px}
 
 #battlebar{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(40,12,10,.92);border:2px solid #c0403a;border-radius:6px;padding:6px 12px;color:#f4e4d0;font-size:13px;z-index:25;max-width:560px;text-align:center}
 #battlebar.hidden{display:none}
@@ -360,6 +362,11 @@
 #battlebar .sq.on{border-color:#f0c850}
 #battlebar .hb{display:inline-block;width:40px;height:5px;background:#2a1a14;vertical-align:middle;margin-left:4px}
 #battlebar .hb i{display:block;height:5px;background:#7cc46a}
+#battlebar .hb.mb{height:3px;width:30px}
+#battlebar .hb.mb i{height:3px;background:#e8d870}
+#battlebar .sq.run{border-color:#e8402a;color:#f8a090}
+#battlebar button,#selbar button[data-formation]{font-size:11px;padding:1px 5px;margin:2px 1px}
+#battlebar button.on,#selbar button[data-formation].on{outline:2px solid #f0c850}
 </style>
   </head>
   <body>
@@ -448,7 +455,7 @@
           <div id="hint-security"></div>
           <section><h3>Raise soldiers</h3><div id="raise"></div></section>
           <section><h3>Squads</h3><div id="squads" class="small"></div></section>
-          <section><h3>Troops and gear</h3><div id="troops" class="small"></div></section>
+          <section><h3>Gear and ranks</h3><div id="troops" class="small"></div></section>
           <section><h3>Monster dens</h3><div id="dens"></div></section>
         </div>
         <div class="pane" id="pane-economy">
@@ -457,6 +464,7 @@
             <h3>Market</h3>
             <div class="muted small" style="margin-bottom: 6px">Sell or buy 10 at a time. Prices move with trade; each good has a daily limit.</div>
             <div id="market"></div>
+            <div id="market-caravans"></div>
           </section>
           <section id="caravan-section" class="hidden">
             <h3>Caravans</h3>

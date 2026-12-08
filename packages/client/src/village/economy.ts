@@ -29,6 +29,30 @@ export function renderGoods(world: World, realm: Realm) {
   }
 }
 // ---- Caravans (Economy tab) ----
+const resName = (r: string) => escapeHtml(S.config!.resources[r]?.name.toLowerCase() ?? r);
+/** One line per caravan: where it is, a progress bar for the whole trip, what it carries and how safe the road is. */
+export function caravanRows(realm: Realm, day: number): string {
+  const cc = S.config!.caravan;
+  return (realm.caravans ?? [])
+    .map((c) => {
+      const start = c.start ?? c.back - cc.days;
+      const total = Math.max(1, c.back - start);
+      const pct = Math.max(2, Math.min(100, Math.round(((day - start) / total) * 100)));
+      const stage = c.stage ?? 'home';
+      const goods = `${c.amount} ${resName(c.resource)}`;
+      let where: string;
+      if (stage === 'going') where = `On the road to ${escapeHtml(c.to)} with ${goods}: reaches the market in ${Math.max(0, (c.arrive ?? day) - day)} day${(c.arrive ?? day) - day === 1 ? '' : 's'}${c.waited ? ' (waiting for a better price)' : ''}.`;
+      else if (stage === 'market') where = `<b>At ${escapeHtml(c.to)}</b> with ${goods}: they offer ${c.offer ?? c.coin} coin. Your answer is waiting in the Events tab.`;
+      else {
+        const load = [c.coin > 0 ? `${c.coin} coin` : '', c.wares ? `${c.wares.amount} ${resName(c.wares.resource)}` : ''].filter(Boolean).join(' and ') || 'nothing';
+        where = `Coming home from ${escapeHtml(c.to)} with ${load}: ${Math.max(0, c.back - day)} day${c.back - day === 1 ? '' : 's'} left.`;
+      }
+      const risk = c.risk ?? 1;
+      const road = risk === 0 ? '<span class="good">guarded</span>' : risk < 1 ? 'quiet road' : risk > 1.2 ? '<span class="bad">dangerous road</span>' : 'usual road';
+      return `<div class="small caravan" style="margin:3px 0">${where} <span class="muted">(${road})</span><div class="bar" title="Day ${Math.max(0, day - start)} of about ${total}"><div style="width:${pct}%"></div></div></div>`;
+    })
+    .join('');
+}
 let caravanKey = '';
 let caravanRes = 'wood';
 export function renderCaravans(world: World, realm: Realm) {
@@ -43,7 +67,9 @@ export function renderCaravans(world: World, realm: Realm) {
   const key = `${caravanRes}|${have}|${day}|${JSON.stringify(realm.caravans ?? [])}|${Math.round(sellPrice(world, caravanRes) * 10)}`;
   if (key === caravanKey) return;
   caravanKey = key;
-  const out = (realm.caravans ?? []).map((c) => `<div class="small">${c.amount} ${escapeHtml(S.config!.resources[c.resource]?.name.toLowerCase() ?? c.resource)} to ${escapeHtml(c.to)}: back in ${Math.max(0, c.back - day)} days with about ${c.coin} coin.</div>`).join('');
+  const out = caravanRows(realm, day);
+  const mc = document.getElementById('market-caravans');
+  if (mc) mc.innerHTML = out ? `<div class="muted small" style="margin:4px 0 2px">Caravans on the road</div>${out}` : '';
   const buttons = amounts
     .map((n) => {
       const p = caravanProblem(world, realm, caravanRes, n);
@@ -52,7 +78,7 @@ export function renderCaravans(world: World, realm: Realm) {
     .join(' ');
   $('caravans').innerHTML =
     `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select id="caravan-res">${ids.map((r) => `<option value="${r}"${r === caravanRes ? ' selected' : ''}>${escapeHtml(S.config!.resources[r]?.name ?? r)} (${Math.floor(realm.stock[r] ?? 0)})</option>`).join('')}</select>${buttons || `<span class="muted small">You need at least ${cc.minAmount} of it.</span>`}</div>` +
-    `<div class="muted small" style="margin:4px 0">Pays about ${Math.round(cc.priceMult * 100 - 100)}% more than selling here, comes back in ${cc.days} days. ${Math.round(cc.lossChance * 100)}% chance bandits take half. At most ${cc.maxOut} on the road.${realm.allies?.length ? ` Your allies' roads: +${Math.min(2, realm.allies.length) * 10}% coin and half the bandits (the ally takes a 5% toll).` : ' Allied villages make caravans pay more and travel safer.'}</div>` +
+    `<div class="muted small" style="margin:4px 0">Pays about ${Math.round(cc.priceMult * 100 - 100)}% more than selling here, comes back in about ${cc.days} days. Riders bring news: at the far market you choose to sell, sell and buy their cheap goods, wait for a better price, or bring the goods home. ${Math.round(cc.lossChance * 100)}% chance bandits take half. At most ${cc.maxOut} on the road.${realm.allies?.length ? ` Your allies' roads: +${Math.min(2, realm.allies.length) * 10}% coin and half the bandits (the ally takes a 5% toll).` : ' Allied villages make caravans pay more and travel safer.'}</div>` +
     (out || '<div class="muted small">No caravans on the road.</div>');
 }
 $('caravans').addEventListener('change', (e) => {

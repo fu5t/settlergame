@@ -218,18 +218,19 @@ describe('events', () => {
   const cfg = defaultConfig();
   const list = cfg.events.list;
 
-  it('has at least 12 starter events, each with 2-3 options and exactly one free safe default', () => {
+  it('has at least 12 starter events, each with 2-4 options and exactly one free safe default', () => {
     const random = Object.entries(list).filter(([, e]) => !e.trigger.chainOnly);
     expect(random.length).toBeGreaterThanOrEqual(12);
     for (const [id, e] of Object.entries(list)) {
       expect(e.options.length, id).toBeGreaterThanOrEqual(2);
-      expect(e.options.length, id).toBeLessThanOrEqual(3);
+      expect(e.options.length, id).toBeLessThanOrEqual(4);
       const safe = e.options.filter((o) => o.safe);
       expect(safe, id).toHaveLength(1);
       expect(safe[0]!.cost ?? {}, id).toEqual({});
       // Never catastrophic: nobody dies, at most one building damaged, no big losses.
       const fx = safe[0]!.effects;
-      expect(fx.villagers ?? 0, id).toBeGreaterThanOrEqual(-1);
+      // (A chain card may cost the two thieves you sent yourself.)
+      expect(fx.villagers ?? 0, id).toBeGreaterThanOrEqual(e.trigger.chainOnly ? -2 : -1);
       expect(fx.damage ?? 0, id).toBeLessThanOrEqual(1);
       expect(fx.steal ?? 0, id).toBeLessThanOrEqual(0.15);
       for (const share of Object.values(fx.loseShare ?? {})) expect(share).toBeLessThanOrEqual(0.1);
@@ -457,7 +458,7 @@ describe('monsters', () => {
     expect(r.squads).toHaveLength(1);
     expect(applyCommand(w, { type: 'ClearDen', actor: r.owner, realmId: r.id, denId: den.id }).ok).toBe(true);
     runTicks(w, DAY);
-    expect(w.log.some((e) => /falls back|went back in/.test(e.message))).toBe(true);
+    expect(w.log.some((e) => /falls back|went back in|lost heart/.test(e.message))).toBe(true);
     expect(villagersOf(w, r.id).some((v) => v.role === 'guard' && v.hp < 1)).toBe(true);
     expect(den.quietUntil).toBe(0);
     for (const v of villagersOf(w, r.id)) v.hp = 1;

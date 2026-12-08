@@ -1,6 +1,7 @@
 // Drawing the world on a canvas with placeholder pixel art.
 import { Terrain, type Building, type Den, type Hamlet, type Fight, type Monster, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
 import { drawBuildingArt, setBuildingEra } from './sprites';
+import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
 
 export const TILE = 16;
 
@@ -262,6 +263,10 @@ export interface DrawOptions {
   ghost: Ghost | null;
   myRealmId: number;
   selectedSquad: number | null;
+  /** More squads picked with shift-click (they take orders together). */
+  selectedGroup?: number[];
+  /** Right-drag in progress: where the squads will stand and which way they will face. */
+  facingDrag?: { from: { x: number; y: number }; to: { x: number; y: number }; spots: { x: number; y: number }[] } | null;
   selectedDen: number | null;
   selectedHamlet: number | null;
   selectedBuilding: number | null;
@@ -273,6 +278,12 @@ export interface DrawOptions {
   flash: { x: number; y: number; until: number } | null;
   /** Land you can stand on (walls are not drawn over water). */
   walkable?: (tx: number, ty: number) => boolean;
+  /** Fog of war: is this map spot in your sight now? Missing = you see everything (creative mode, old callers). */
+  sees?: (x: number, y: number) => boolean;
+  /** How another village's building shows: seen exactly, known (faded, under the fog), or hidden. */
+  shows?: (b: Building) => 'seen' | 'known' | 'hidden';
+  /** The fog itself: one pixel per tile, dark where you cannot see (drawn stretched, so its edges are soft). */
+  fog?: HTMLCanvasElement | null;
 }
 
 /** Where something walking along a path is between tiles right now. */
@@ -301,6 +312,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   const ticksPerTile = o.villagerTicksPerTile;
   const now = snap.tick + ticksSinceSnapshot;
   const { width, height } = ctx.canvas;
+  const sees = o.sees ?? (() => true);
+  const shows = o.shows ?? (() => 'seen' as const);
   ctx.imageSmoothingEnabled = false;
   // Beyond the edge of the map: open sea.
   ctx.fillStyle = '#1c4670';
@@ -333,7 +346,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       const hx = hut.x * TILE + 6;
       const hy = hut.y * TILE + 12;
       for (const b of snap.buildings) {
-        if (b.realmId !== r.id || !b.built || b === hut || Math.hypot(b.x - hut.x, b.y - hut.y) > 14) continue;
+        if (b.realmId !== r.id || !b.built || b === hut || Math.hypot(b.x - hut.x, b.y - hut.y) > 14 || shows(b) === 'hidden') continue;
         const bx = b.x * TILE + 6;
         const by = b.y * TILE + 12;
         // Across, then down: an L-shaped lane, 4 pixels wide with a darker kerb.
@@ -381,12 +394,12 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Draw from the top of the map down so taller sprites overlap correctly.
   // Roads first, flat on the ground, joined to their neighbours.
   const roadAt = new Set<number>();
-  for (const b of snap.buildings) if (b.type === 'road') roadAt.add(b.y * 10000 + b.x);
-  for (const b of snap.buildings) {
-    if (b.type !== 'road') continue;
+  const roads = snap.buildings.filter((b) => b.type === 'road' && shows(b) !== 'hidden');
+  for (const b of roads) roadAt.add(b.y * 10000 + b.x);
+  for (const b of roads) {
     drawRoad(ctx, b.x, b.y, b.built, (dx, dy) => roadAt.has((b.y + dy) * 10000 + b.x + dx));
   }
-  const ordered = snap.buildings.filter((b) => b.type !== 'road').sort((p, q) => p.y - q.y || p.x - q.x);
+  const ordered = snap.buildings.filter((b) => b.type !== 'road' && shows(b) !== 'hidden').sort((p, q) => p.y - q.y || p.x - q.x);
   for (const b of ordered) {
     const f = footprint(b);
     const s = f.s;
@@ -402,6 +415,11 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       drawBuildingSprite(ctx, b, 0, 0, color, halls.get(b.realmId));
       ctx.restore();
     };
+    if (shows(b) === 'known' && b.realmId !== myRealmId) {
+      // Known by report only: a faded outline of it, no detail of how it is doing.
+      art(b.built ? 0.75 : 0.35);
+      continue;
+    }
     if (b.built) {
       // A soft shadow to the lower right gives buildings some depth.
       ctx.fillStyle = 'rgba(10,16,6,0.28)';
@@ -444,6 +462,15 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Neighbour villages around yours: a few small houses with a flag (grey free, gold trading, your colour once yours).
   const mine = snap.realms.find((r) => r.id === myRealmId);
   for (const h of mine?.hamlets ?? []) drawHamlet(ctx, h, h.status === 'yours' ? o.colorOf(myRealmId) : h.status === 'pact' ? '#e8c252' : '#9a9a9a', h.id === o.selectedHamlet);
+
+  // Fog of war: land you cannot see now is darker. Buildings you only know of sit under it;
+  // people, squads and carts out there are not drawn at all (only raiders coming for you).
+  if (o.fog) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(o.fog, 0, 0, o.fog.width * TILE, o.fog.height * TILE);
+    ctx.restore();
+  }
 
   // Raids, fires and storms of the last day: pulsing rings. Raid warnings: a red "!" marker.
   const pulse = (performance.now() / 600) % 1;
@@ -491,8 +518,29 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       const at = sq.state === 'marching' ? along(sq.x, sq.y, sq.path, sq.moveTicks, ticksSinceSnapshot, o.squadTicksPerTile) : { x: sq.x, y: sq.y };
       squadAt.set(sq.id, at);
       const mine = realm.id === myRealmId;
-      if (mine && sq.id === o.selectedSquad) drawOrder(ctx, sq, at);
-      drawSquadBase(ctx, sq, at, colorOf(realm.id), mine && sq.id === o.selectedSquad);
+      if (!mine && !sees(at.x, at.y)) continue;
+      const picked = mine && (sq.id === o.selectedSquad || (o.selectedGroup ?? []).includes(sq.id));
+      if (picked) drawOrder(ctx, sq, at);
+      drawSquadBase(ctx, sq, at, colorOf(realm.id), picked);
+    }
+  }
+  // Live fights: where each monster is now, and where each soldier stands in its squad's formation (lunging as it strikes).
+  const nowTick = snap.tick + ticksSinceSnapshot;
+  const foeAt = new Map<number, { x: number; y: number }>();
+  for (const b of snap.battles ?? []) for (const f of b.foes) foeAt.set(f.id, along(f.x, f.y, f.path, f.moveTicks, ticksSinceSnapshot, 4));
+  const slotOf = new Map<number, { x: number; y: number }>();
+  {
+    const bySquad = new Map<number, VillagerView[]>();
+    for (const v of snap.villagers) if (v.squadId !== null && v.hp >= 0.3) (bySquad.get(v.squadId) ?? bySquad.set(v.squadId, []).get(v.squadId)!).push(v);
+    for (const realm of snap.realms) {
+      for (const sq of realm.squads ?? []) {
+        const members = (bySquad.get(sq.id) ?? []).sort((a, b) => a.id - b.id);
+        const lunge = lungeOf(snap.battles, sq, foeAt, nowTick);
+        members.forEach((v, i) => {
+          const p = formationSlot(sq.formation, sq.facing, i, members.length);
+          slotOf.set(v.id, { x: p.x + lunge.x, y: p.y + lunge.y });
+        });
+      }
     }
   }
 
@@ -502,6 +550,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   if (snap.realms.some((r) => r.wars?.length)) {
     const all = snap.realms.flatMap((r) => (r.squads ?? []).map((sq) => ({ r, sq, at: squadAt.get(sq.id) ?? sq })));
     for (const a of all) {
+      if (a.r.id !== myRealmId && !sees(a.at.x, a.at.y)) continue;
       if (foes.has(a.r.id)) {
         px(ctx, Math.round(a.at.x * TILE + 6), Math.round(a.at.y * TILE - 12), 4, 4, DANGER);
         px(ctx, Math.round(a.at.x * TILE + 7), Math.round(a.at.y * TILE - 11), 2, 2, '#fff');
@@ -517,13 +566,15 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Villagers, smoothly walking along their next few tiles. Soldiers stand with their squad.
   const sorted = [...snap.villagers].sort((a, b) => a.y - b.y);
   for (const v of sorted) {
+    if (v.realmId !== myRealmId && !sees(v.x, v.y)) continue;
     const sq = v.squadId !== null ? squadAt.get(v.squadId) : undefined;
-    drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined);
+    drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined, slotOf.get(v.id));
   }
 
   // Visitors: a merchant with his mule cart, a trader's wagon at the market.
   for (const vis of snap.visitors ?? []) {
     const at = along(vis.x, vis.y, vis.path, vis.moveTicks, ticksSinceSnapshot, o.visitorTicksPerTile ?? 14);
+    if (!sees(at.x, at.y)) continue;
     const next = vis.path[0];
     drawCart(ctx, at, vis.kind, next ? next.x < vis.x : vis.leaving, now, vis.realmId === myRealmId && !vis.leaving && vis.path.length === 0);
   }
@@ -531,8 +582,21 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Live den fights: each defender with a health bar; your squads in reach get a health bar too.
   for (const b of snap.battles ?? []) {
     for (const f of b.foes) {
-      const at = along(f.x, f.y, f.path, f.moveTicks, ticksSinceSnapshot, 4);
+      const at0 = foeAt.get(f.id)!;
+      // Lunge at the squad it just struck.
+      const hit = [...(b.hits ?? [])].reverse().find((h) => h.by === 'foe' && h.from === f.id && nowTick - h.tick <= 4 && nowTick >= h.tick);
+      const k = hit ? 0.15 * (1 - (nowTick - hit.tick) / 4) : 0;
+      const at = { x: at0.x + Math.cos(f.facing ?? 0) * k, y: at0.y + Math.sin(f.facing ?? 0) * k };
+      const left = Math.cos(f.facing ?? 0) < -0.1;
+      ctx.save();
+      if (f.fleeing) ctx.globalAlpha = 0.6;
+      if (left) {
+        // Face left: mirror the sprite around its tile's middle.
+        ctx.translate((at.x * TILE + 8) * 2, 0);
+        ctx.scale(-1, 1);
+      }
       drawMonster(ctx, { id: f.id, kind: f.kind, denId: b.denId, realmId: b.realmId, x: f.x, y: f.y, path: f.path, moveTicks: f.moveTicks, state: f.target !== null ? 'fighting' : 'marching', raidId: b.id }, at, now);
+      ctx.restore();
       healthBar(ctx, at.x * TILE + 2, at.y * TILE - 2, 12, f.hp / f.maxHp, DANGER);
     }
     if (b.realmId !== myRealmId) continue;
@@ -546,9 +610,13 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     }
   }
 
+  drawBattleFx(ctx, snap, squadAt, foeAt, nowTick, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]));
+  if (o.facingDrag) drawFacingDrag(ctx, o.facingDrag.from, o.facingDrag.to, o.facingDrag.spots);
+
   // Monsters walking in from their den.
   for (const m of snap.monsters ?? []) {
     const at = m.state === 'fighting' ? { x: m.x, y: m.y } : along(m.x, m.y, m.path, m.moveTicks, ticksSinceSnapshot, o.monsterTicksPerTile);
+    if (m.realmId !== myRealmId && !sees(at.x, at.y)) continue;
     drawMonster(ctx, m, at, now);
   }
   // One red danger sign over each raiding band.
@@ -561,7 +629,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   // Fights: crossed swords and two health bars that run down over the fight.
-  for (const f of snap.fights ?? []) drawFight(ctx, f, now, colorOf(f.realmId));
+  for (const f of snap.fights ?? []) if (f.realmId === myRealmId || sees(f.x, f.y)) drawFight(ctx, f, now, colorOf(f.realmId));
 
   // Loot floating up, order markers flashing.
   for (const inc of snap.incidents) {
@@ -645,7 +713,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   ctx.restore();
 
   // Realm names above huts (drawn unscaled so text stays crisp).
-  ctx.font = '11px ui-monospace, Menlo, Consolas, monospace';
+  ctx.font = "11px 'Pixelify Sans', ui-monospace, Menlo, Consolas, monospace";
   ctx.textAlign = 'center';
   for (const realm of snap.realms) {
     const hut = snap.buildings.find((b) => b.id === realm.hutId);
@@ -710,8 +778,8 @@ export function lookOf(v: { people: string; looks: number }): { skin: string; ha
   };
 }
 
-function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, squadAt?: { x: number; y: number }) {
-  if (v.role === 'guard') return drawSoldier(ctx, v, color, squadAt);
+function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, squadAt?: { x: number; y: number }, slot?: { x: number; y: number }) {
+  if (v.role === 'guard') return drawSoldier(ctx, v, color, squadAt, squadAt ? slot : undefined);
   // Where along the path are we now?
   let fx = v.x;
   let fy = v.y;
@@ -1037,11 +1105,11 @@ function drawOrder(ctx: CanvasRenderingContext2D, sq: Squad, at: { x: number; y:
   }
 }
 
-function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, squadAt?: { x: number; y: number }) {
+function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, squadAt?: { x: number; y: number }, place?: { x: number; y: number }) {
   const base = squadAt ?? { x: v.x, y: v.y };
-  // Five places around the squad's tile, so a squad reads as a group.
+  // Each soldier has a place in the squad's formation (a line across the way it faces, a tight wall, a wedge...).
   const slot = v.id % 5;
-  const offs = [
+  const offs = place ? [place.x - 5, place.y - 2] : [
     [0, 0],
     [-4, 2],
     [4, 2],

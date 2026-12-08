@@ -268,6 +268,7 @@ export const VILLAGE_EVENTS: Record<string, EventDef> = {
     options: [
       { label: 'Pay hunters to thin them', result: 'The hunters brought back hides and bones. The dens are quieter.', cost: { coin: 20 }, effects: { resources: { hide: 5, bone: 3 }, threat: -2 } },
       { label: 'Keep everyone indoors at night', result: 'Indoors at night: slower work, but no one is hurt.', effects: { unrest: 3 }, safe: true },
+      { label: 'Track them with your soldiers', result: 'Your soldiers follow the tracks into the snow. Find the pack and fight it: it will try to get round your sides.', effects: { hunt: { kind: 'wolves', count: 3, power: 3.5 } } },
       { label: 'Ignore them', result: 'The wolves grow bold, and the dens grow stronger.', effects: { threat: 3 } },
     ],
   },

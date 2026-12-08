@@ -378,6 +378,31 @@ export interface GrandConfig {
   };
   /** How fast the world map's calendar runs against the village: grand days per village day. */
   time: { daysPerVillageDay: number };
+  /**
+   * What you know of other provinces (0..1). Your own realm's land is known exactly. Elsewhere knowledge
+   * starts at base next to your land and falls per province further away; alliances, trade, marriages,
+   * military access and good opinion raise it, rivalry and war lower it. Below the show* levels a part
+   * of the province panel is hidden; numbers are shown as a range that narrows as knowledge grows.
+   */
+  intel: {
+    base: number;
+    lossPerHop: number;
+    min: number;
+    ally: number;
+    trade: number;
+    marriage: number;
+    access: number;
+    /** Knowledge per point of their opinion of your realm (200 opinion = +0.2). */
+    perOpinion: number;
+    rival: number;
+    war: number;
+    /** Knowledge needed to see: who holds it, its buildings, what it is building now, armies in it, exact wealth. */
+    showLord: number;
+    showBuildings: number;
+    showProject: number;
+    showArmies: number;
+    exactAt: number;
+  };
 }
 
 export const TERRAIN_ORDER: GTerrain[] = ['ocean', 'lake', 'plains', 'farmland', 'forest', 'hills', 'mountains', 'marsh', 'desert', 'steppe', 'tundra'];
@@ -657,6 +682,7 @@ export const DEFAULT_GRAND: GrandConfig = {
   diplomacy: { tradeOpinion: 20, tradeShare: 0.12, tradeNewGood: 0.5, maxTrade: 4, drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
   ai: { thinkEvery: 10 },
   time: { daysPerVillageDay: 10 },
+  intel: { base: 0.8, lossPerHop: 0.12, min: 0.15, ally: 0.3, trade: 0.1, marriage: 0.1, access: 0.05, perOpinion: 0.001, rival: -0.1, war: -0.15, showLord: 0.3, showBuildings: 0.45, showProject: 0.7, showArmies: 0.35, exactAt: 0.9 },
 };
 
 export function defaultGrandConfig(): GrandConfig {

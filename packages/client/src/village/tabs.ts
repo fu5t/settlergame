@@ -4,6 +4,7 @@ import { type LogEntry, type Realm } from '@game/shared';
 import { cueFor, play } from '../sound';
 import { TILE } from '../render';
 import { S } from './state';
+import { pxIcon } from '../pixelui/icons';
 import { $, cam, canvas, freshBuild, lit, store } from './core';
 import { myRealm } from '../main';
 import { escapeHtml, toast, updateHud } from './hud';
@@ -11,7 +12,7 @@ import { escapeHtml, toast, updateHud } from './hud';
 // ---- Tabs ----
 export function tabControls() {
   const el = $('tabs');
-  el.innerHTML = TABS.map((t) => `<button data-tab="${t}" title="${TAB_INFO[t].help}"><span class="ic">${TAB_INFO[t].icon}</span>${TAB_INFO[t].label}<span class="badge" id="badge-${t}"></span></button>`).join('');
+  el.innerHTML = TABS.map((t) => `<button data-tab="${t}" title="${TAB_INFO[t].help}"><span class="ic">${pxIcon(t)}</span>${TAB_INFO[t].label}<span class="badge" id="badge-${t}"></span></button>`).join('');
   el.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-tab]');
     if (b) openTab(b.dataset.tab as Tab);

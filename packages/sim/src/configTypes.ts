@@ -92,8 +92,35 @@ export interface EventEffects {
   /** Flags to set, with how many days they last (0 = for good). */
   setFlags?: Record<string, number>;
   clearFlags?: string[];
-  /** Another event that will follow after some days (a chain). */
-  followUp?: { event: string; inDays: number };
+  /** Another event that will follow after some days (a chain). With `or`, the other event comes instead with that chance. It keeps the card's village or caravan. */
+  followUp?: { event: string; inDays: number; or?: { event: string; chance: number } };
+  /** For cards about another village: an event card that the OTHER village gets (about you), after some days. */
+  theirEvent?: { event: string; inDays: number };
+  /** For cards about another village: change what they think of you. */
+  regard?: number;
+  /** For cards about another village: take ctx.n of this good from them (capped by what they have). */
+  takeN?: string;
+  /** For cards about another village: they lose ctx.n of this good, and you do not get it. */
+  theirLossN?: string;
+  /** For cards about another village: goods they get from you (paid by the option's cost), and people they lose (or gain, if negative). */
+  giveThem?: Record<string, number>;
+  theirVillagers?: number;
+  /** For cards about another village: lingering unrest added to them. */
+  theirUnrest?: number;
+  /** For cards about another village: declare war on them. */
+  war?: boolean;
+  /** For cards about another village: your envoy may stay there this many days for free. */
+  envoyDays?: number;
+  /** For cards about another village: what you think of them (computer villages act on it). */
+  myRegard?: number;
+  /** For cards about another village: they lose this share of each resource (keys like loseShare). */
+  theirLoseShare?: Record<string, number>;
+  /** For cards about another village: start a scheme against them (pays its cost as usual). */
+  scheme?: 'steal' | 'rumours' | 'lure' | 'tribute' | 'feast';
+  /** For caravan cards: what the caravan does. */
+  caravan?: 'sell' | 'wait' | 'trade' | 'turnBack' | 'press' | 'guards' | 'detour';
+  /** For computer villages deciding: giving in to a stronger village (they pick it when the other side is clearly stronger). */
+  yields?: boolean;
   /** People who join (+) or leave (-). */
   villagers?: number;
   /** People who fall sick, and sick people cured. */
@@ -107,6 +134,8 @@ export interface EventEffects {
   steal?: number;
   /** A band of another people joins (count may be a range filled at random). */
   joinPeople?: { people: string; sub?: string; count: number };
+  /** A pack of animals turns up near the village and your nearest free squad goes after it (needs a squad with fit soldiers). */
+  hunt?: { kind: string; count: number; power: number };
 }
 
 export interface EventOption {
@@ -305,6 +334,34 @@ export interface GameConfig {
    * (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.
    */
   intel: { base: number; lossPerTile: number; min: number; envoy: number; pact: number; ally: number; perOpinion: number; envoyCost: { coin: number }; envoyDays: number; envoyOpinion: number };
+  /**
+   * Fog of war on the village map. You see clearly only near your own buildings, people and squads
+   * (and your allies', and where your envoys are). Elsewhere the land shows but things on it are hidden;
+   * other villages' buildings show only if you know enough about that village (its intel accuracy).
+   */
+  fog: {
+    /** Sight radius in tiles around each of your finished buildings, your town hall, your watchtowers, your people and your squads. */
+    building: number;
+    hut: number;
+    watchtower: number;
+    person: number;
+    squad: number;
+    /** Sight around a squad that is out scouting. */
+    scout: number;
+    /** Sight around a neighbour village that trades with you (pact) or is yours. */
+    hamletPact: number;
+    hamletYours: number;
+    /** Sight around a village where your envoy lives. */
+    envoy: number;
+    /** 1 = allies share what they see with you. */
+    shareAllies: number;
+    /** Intel accuracy needed to know another village's finished buildings when you cannot see them. */
+    knowBuildingsAt: number;
+    /** Intel accuracy needed to know what they are building right now (construction sites) when you cannot see them. */
+    knowSitesAt: number;
+    /** How dark unseen land is drawn, 0 (clear) to 1 (black). */
+    shade: number;
+  };
   /** Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer. */
   visitors: { events: string[]; traderEveryDays: number; traderStayDays: number; ticksPerTile: number };
   policy: {
@@ -448,7 +505,35 @@ export interface GameConfig {
    * deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).
    */
   villageWar?: { sackCooldownDays: number; lootPerSoldier: number; coinShare: number; goodsShare: number; chaseRadius: number; botDeclareFromDay: number; botDeclareChance: number; botDeclareRatio: number; botAttackRatio: number; botPeaceDays: number; warUnrest: number; deathShare: number };
-  caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[] };
+  /**
+   * Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin
+   * times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk.
+   * Selling and buying: buySpend share of the coin buys the market's cheap good at its base price times buyPriceMult.
+   * roadEventChance: chance a road card (bandits seen ahead) comes up on each leg; a detour round them adds detourDays.
+   */
+  caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[]; offerLow: number; offerHigh: number; waitDays: number; waitRisk: number; buySpend: number; buyPriceMult: number; roadEventChance: number; detourDays: number };
+  /**
+   * Schemes and courtesies toward another village (Diplomacy tab). everyDays: days between two schemes against the same village. travelDays: days before
+   * the first news comes back. steal: base success chance, minus perGuard for each guard on duty there and minus nightWatch while they keep a night watch (plus withEnvoy if your envoy is there),
+   * never below minChance or above maxChance; takes foodShare of their food, at most maxFood. rumours: costs coin, adds unrest to them. lure: costs coin,
+   * success rises with their regard of you, brings people. tribute: needs more field power than them; computer villages pay when yours is powerRatio times theirs.
+   * feast: costs grain and coin, raises regard. caughtRegard: regard lost when a scheme is found out. regardDrift: regard fades toward 0 by this much a day.
+   * grudgeWar: a computer village whose regard of you falls below this may declare war on you (grudgeWarChance a day).
+   */
+  schemes: {
+    everyDays: number;
+    travelDays: number;
+    steal: { thieves: number; chance: number; perGuard: number; withEnvoy: number; minChance: number; maxChance: number; foodShare: number; maxFood: number };
+    rumours: { coin: number; chance: number; unrest: number };
+    lure: { coin: number; chance: number; perRegard: number; people: number };
+    tribute: { powerRatio: number };
+    feast: { grain: number; coin: number; regard: number };
+    nightWatch: number;
+    caughtRegard: number;
+    regardDrift: number;
+    grudgeWar: number;
+    grudgeWarChance: number;
+  };
   /** Goals that guide a new player, in order; a few are shown at a time. */
   goals: GoalDef[];
   /** Neighbour villages around each player's village. */
@@ -526,5 +611,61 @@ export interface GameConfig {
      * woundShare: health a squad loses over an even fight (share of its soldiers' total). giveUpTicks: monsters go back in when nobody has come near for this long.
      */
     battle: { foePower: number; maxFoes: number; reach: number; aggro: number; foeTicksPerTile: number; evenFightTicks: number; woundShare: number; giveUpTicks: number };
+    tactics: TacticsConfig;
   };
+}
+
+/** How a formation changes a squad. All are multipliers (1 = no change). */
+export interface FormationDef {
+  name: string;
+  help: string;
+  /** Damage the squad deals. */
+  attack: number;
+  /** Damage it takes from the sides and back. */
+  taken: number;
+  /** Damage it takes from the front (a shield wall is strong here). */
+  front: number;
+  /** Damage it takes from arrows and shots. */
+  ranged: number;
+  /** Ticks per tile while walking (2 = half speed). */
+  speed: number;
+  /** Strength of its charge (0 = cannot charge). */
+  charge: number;
+  /** Turns to face new enemies by itself (a shield wall holds the way you set it). */
+  turns: boolean;
+}
+
+/** Positioning in live fights: facing, flanks, charges, formations and fighting spirit. */
+export interface TacticsConfig {
+  /** Damage multiplier for blows from the side and from behind. */
+  flank: number;
+  rear: number;
+  /** Tiles a squad must run before hitting the enemy for its run to count as a charge. */
+  chargeTiles: number;
+  /** A charge lands this many ticks' worth of blows at once (times the formation's charge). */
+  chargeTicks: number;
+  /** A charged enemy is knocked down and cannot strike back for this long. */
+  stunTicks: number;
+  /** How fast a squad turns to face a new enemy (radians per tick). */
+  turnRate: number;
+  /** Fighting spirit lost per share of the squad's health lost (blows from the side/back count flank/rear times more). */
+  moraleHit: number;
+  /** Fighting spirit lost when one of the squad falls. */
+  moraleDeath: number;
+  /** At this spirit the squad breaks and runs home; it rallies after routTicks. */
+  routAt: number;
+  routTicks: number;
+  /** Spirit regained per tick when no enemy is near. */
+  rallyPerTick: number;
+  /** Monsters: spirit lost per share of their health lost, and when one of their own falls; they run at foeBreakAt. */
+  foeMoraleHit: number;
+  foeMoraleDeath: number;
+  foeBreakAt: number;
+  /** A monster that runs is gone from the fight after this many ticks. */
+  fleeTicks: number;
+  /** Melee blows on archers hurt this much more (they have no business in a brawl). */
+  meleeOnArchers: number;
+  /** Ticks a blow stays on screen. */
+  hitShowTicks: number;
+  formations: Record<'line' | 'shieldwall' | 'loose' | 'wedge', FormationDef>;
 }
