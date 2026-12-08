@@ -280,12 +280,13 @@ describe('events', () => {
     expect(again).toEqual({ ok: false, error: 'That event has already been decided.' });
   });
 
-  it('takes the safe default after 3 game days, and says so', () => {
+  it('takes the safe default after the deadline, and says so', () => {
     const w = newWorld(3, 1, calm);
+    const days = w.config.events.decideDays;
     const r = realmOf(w);
     openEvent(w, r, 'festival');
     const unrestBefore = r.grievance;
-    runTicks(w, DAY * 3 - 120);
+    runTicks(w, DAY * days - 120);
     expect(r.events).toHaveLength(1);
     runTicks(w, 180);
     expect(r.events).toHaveLength(0);

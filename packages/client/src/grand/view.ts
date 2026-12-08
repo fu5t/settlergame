@@ -6,9 +6,14 @@ import { drawSprite, LAIR_SPRITE } from './sprites';
 import { nationLabels, paintDim, paintHighlight, paintMap, RACE_COLORS, S, shortName, type MapCamera, type MapMode } from './map';
 import { type GTab, TABS, esc } from './common';
 import { drawArmies } from './draw';
+import { pxIcon } from '../pixelui/icons';
+
+/** Pixel icon for each world-map tab. */
+const GTAB_ICONS: Partial<Record<GTab, string>> = { you: 'people', realm: 'crown', province: 'place', learn: 'learn', army: 'army', world: 'world' };
 import { wire } from './input';
 import { nextRankHtml, myEvents, learnPane, youPane } from './paneYou';
 import { troopsPane, realmPane, provincePane, worldPane } from './paneRealm';
+import { fogImage } from './knowledge';
 
 
 export interface GrandViewHost {
@@ -281,6 +286,13 @@ export class GrandView {
       g.drawImage(this.highlight.img, sx(0), sy(0), world.map.w * z, world.map.h * z);
     }
     const myN = this.myNation();
+    // Fog of war: lands you know little of are darker.
+    const fog = this.scope === 'kingdom' && myN ? null : fogImage(world, this.me());
+    if (fog) {
+      g.imageSmoothingEnabled = true;
+      g.drawImage(fog, sx(0), sy(0), world.map.w * z, world.map.h * z);
+      g.imageSmoothingEnabled = z < S;
+    }
     if (this.scope === 'kingdom' && myN) {
       const dk = `${myN.id}|${world.provinces.map((p) => (p.owner === myN.id ? 1 : 0)).join('')}`;
       if (this.dimImg?.key !== dk) this.dimImg = { key: dk, img: paintDim(world, new Set(world.provinces.filter((p) => p.owner === myN.id).map((p) => p.id))) };
@@ -308,7 +320,7 @@ export class GrandView {
         g.save();
         g.translate(sx(l.x), sy(l.y));
         g.rotate(l.angle);
-        g.font = `bold ${size}px ui-monospace, Menlo, Consolas, monospace`;
+        g.font = `bold ${size}px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace`;
         g.lineWidth = Math.max(2, size / 6);
         g.strokeStyle = 'rgba(20,16,12,0.7)';
         g.fillStyle = 'rgba(245,238,220,0.9)';
@@ -330,7 +342,7 @@ export class GrandView {
         if (p.unrest >= 5 || p.revolt) lines.push(p.revolt ? 'REVOLT' : `unrest ${Math.round(p.unrest)}`);
         if (p.controller !== null && p.controller !== p.owner) lines.push('OCCUPIED');
         lines.forEach((t, i) => {
-          g.font = i === 0 ? 'bold 12px ui-monospace, Menlo, Consolas, monospace' : '10px ui-monospace, Menlo, Consolas, monospace';
+          g.font = i === 0 ? 'bold 12px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace' : '10px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace';
           g.lineWidth = 3;
           g.strokeStyle = 'rgba(0,0,0,0.7)';
           g.fillStyle = i === 0 ? '#f3ecd8' : t === 'REVOLT' || t === 'OCCUPIED' || t.startsWith('unrest') ? '#ff9a8a' : '#d8d0b8';
@@ -341,7 +353,7 @@ export class GrandView {
     }
     // Province names when close.
     if (z >= 11) {
-      g.font = `${Math.min(13, Math.round(z * 0.9))}px ui-monospace, Menlo, Consolas, monospace`;
+      g.font = `${Math.min(13, Math.round(z * 0.9))}px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace`;
       g.textAlign = 'center';
       g.textBaseline = 'top';
       for (const p of world.provinces) {
@@ -403,7 +415,7 @@ export class GrandView {
       // Your village: a little house (beside the castle if you share the province with the capital).
       const isCap = world.nations.some((o) => o.alive && o.capital === p.id);
       drawSprite(g, 'house', x + (isCap ? 8 * sc : 0), y + (isCap ? 3 * sc : 0), sc);
-      g.font = `bold 12px ui-monospace, Menlo, Consolas, monospace`;
+      g.font = `bold 12px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace`;
       g.textAlign = 'center';
       g.textBaseline = 'bottom';
       g.lineWidth = 3;
@@ -432,7 +444,7 @@ export class GrandView {
   renderTabs(): void {
     const box = document.getElementById('gtabs')!;
     const waiting = this.world ? myEvents(this).length : 0;
-    box.innerHTML = TABS.map((t) => `<button data-tab="${t.id}" class="${t.id === this.tab ? 'on' : ''}${t.id === 'you' && waiting ? ' lit' : ''}" title="${t.name} (${t.key})"><span class="ic">${t.icon}</span>${t.name}<span class="badge">${t.id === 'you' && waiting ? waiting : ''}</span></button>`).join('');
+    box.innerHTML = TABS.map((t) => `<button data-tab="${t.id}" class="${t.id === this.tab ? 'on' : ''}${t.id === 'you' && waiting ? ' lit' : ''}" title="${t.name} (${t.key})"><span class="ic">${pxIcon(GTAB_ICONS[t.id] ?? t.id)}</span>${t.name}<span class="badge">${t.id === 'you' && waiting ? waiting : ''}</span></button>`).join('');
   }
 
   hudKey = '';

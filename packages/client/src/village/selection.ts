@@ -15,6 +15,8 @@ import { locate } from './tabs';
 import type { Formation } from '@game/shared';
 import { send } from '../main';
 import { centerOn } from './input';
+import { EDGE_DIRS, edgeCard, edgeLine, openEdgeOnMap } from './edges';
+import { shows } from './fog';
 
 // ---- Selection bar ----
 export const STATUS_LABEL: Record<string, string> = { damaged: 'Damaged: needs repair', working: 'Working', idle: 'Idle', noInput: 'Blocked: missing input', outputFull: 'Blocked: storage full', waiting: 'Waiting for builders', construction: 'Under construction', ok: 'OK' };
@@ -51,6 +53,7 @@ export function renderSelection(world: World, realm: Realm) {
     const h = realm.hamlets.find((x) => x.id === S.sel!.id);
     if (h) html = `<b>${escapeHtml(h.name)}</b> ${hamletLine(world, realm, h)} ${hamletButtons(world, realm, h)}`;
   }
+  else if (S.sel?.kind === 'edge') html = edgeLine(EDGE_DIRS[S.sel.id]!);
   else if (S.sel?.kind === 'villager') {
     const v = S.snap!.villagers.find((x) => x.id === S.sel!.id);
     if (v) html = `<b>${escapeHtml(v.name ?? 'Villager')}</b> <span class="muted">Click another person or building, or Esc to close.</span>`;
@@ -79,9 +82,11 @@ function renderInspector(world: World, realm: Realm): void {
   let html = '';
   if (S.sel?.kind === 'building') {
     const b = S.snap!.buildings.find((x) => x.id === S.sel!.id);
-    const otherRealm = b && b.type === 'hut' && b.realmId !== realm.id ? S.snap!.realms.find((r) => r.id === b.realmId) : undefined;
-    if (otherRealm) {
-      html = `<div class="ins-title"><b>${escapeHtml(otherRealm.name)}</b>: their town hall</div>${realmCard(world, realm, otherRealm, true)}`;
+    const otherRealm = b && b.realmId !== realm.id ? S.snap!.realms.find((r) => r.id === b.realmId) : undefined;
+    if (b && otherRealm) {
+      // Another village: what you know of it (seen or by report), never its ledgers.
+      const what = b.type === 'hut' ? 'their town hall' : `their ${escapeHtml((S.config!.buildings[b.type]?.name ?? b.type).toLowerCase())}${b.built ? '' : ' (being built)'}${shows(b) === 'known' ? ', out of sight' : ''}`;
+      html = `<div class="ins-title"><b>${escapeHtml(otherRealm.name)}</b>: ${what}</div>${realmCard(world, realm, otherRealm, true)}`;
     } else if (b && b.type === 'hut' && b.realmId === realm.id) {
       const people = S.snap!.villagers.filter((v) => v.realmId === realm.id);
       const housing = S.snap!.buildings.filter((x) => x.realmId === realm.id && x.built).reduce((n, x) => n + (S.config!.buildings[x.type]?.housing ?? 0), 0);
@@ -96,6 +101,8 @@ function renderInspector(world: World, realm: Realm): void {
       if (b.realmId === realm.id && b.type !== 'hut') up += ` <button data-demolish="${b.id}" title="${b.type === 'road' ? 'Remove this road tile.' : 'Pull it down for good. Nothing is paid back.'}">${b.type === 'road' ? 'Remove road' : 'Pull down'}</button>`;
       html = buildingCard(world, S.snap!, S.config!, realm, b, up);
     }
+  } else if (S.sel?.kind === 'edge') {
+    html = edgeCard(EDGE_DIRS[S.sel.id]!);
   } else if (S.sel?.kind === 'villager') {
     const v = S.snap!.villagers.find((x) => x.id === S.sel!.id);
     const pop = S.snap!.villagers.filter((x) => x.realmId === realm.id).length;
@@ -117,6 +124,8 @@ $('inspect').addEventListener('click', (e) => {
     diploClick(e);
     return;
   }
+  const em = t.closest<HTMLButtonElement>('button[data-edge-map]');
+  if (em) return openEdgeOnMap(Number(em.dataset.edgeMap));
   if (t.closest('[data-ins-close]')) {
     S.sel = null;
     return updateHud();

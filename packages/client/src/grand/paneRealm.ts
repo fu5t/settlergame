@@ -5,6 +5,7 @@ import { RACE_COLORS } from './map';
 import type { GrandView } from './view';
 import { esc, num, signed } from './common';
 import { btn, charLine, decisionCard, bar, rulerTodo } from './paneYou';
+import { guess, knowBar, knowOf } from './knowledge';
 
 export function troopsPane(gv: GrandView): string {
   const cfg = gv.cfg!;
@@ -237,7 +238,11 @@ export function provincePane(gv: GrandView): string {
   const p = w.provinces[gv.selected]!;
   if (p.sea) return `<section><h3>${esc(p.name)}</h3><div class="muted small">Open sea.</div></section>`;
   const owner = p.owner === null ? undefined : w.nations[p.owner];
-  const lord = w.characters.find((c) => c.id === p.lord);
+  // Fog of war: what you know of this land. Your own realm is known exactly.
+  const know = knowOf(w, gv.me(), p.id);
+  const k = cfg.intel;
+  const fogged = know < 1;
+  const lord = fogged && know < k.showLord ? undefined : w.characters.find((c) => c.id === p.lord);
   const people = cfg.peoples.kinds[p.race];
   const parts: string[] = [];
   const magic = Object.entries(p.magic)
@@ -245,24 +250,25 @@ export function provincePane(gv: GrandView): string {
     .map(([s, v]) => `<span class="chip" style="border-color:${cfg.schools[s]?.color}">${esc(cfg.schools[s]?.name ?? s)} ${'●'.repeat(v)}</span>`)
     .join(' ');
   let control = '';
-  if (owner) {
+  if (owner && (!fogged || know >= k.showLord)) {
     const hops = hopsFromCapital(w, owner).get(p.id);
     control = `Crown control ${Math.round(controlOf(w, nationMods(w, owner), hops) * 100)}% <span class="muted">(${hops ?? '?'} provinces from the capital: orders arrive late and taxes thin out)</span>`;
   }
   parts.push(
     `<section><h3>${esc(p.name)}</h3><div class="small">${esc(cfg.terrains[p.terrain]?.name ?? p.terrain)}${p.coastal ? ', on the coast' : ''}</div><div class="small">${
       owner ? `<span class="dot" style="background:${owner.color}"></span> <a data-goto="${owner.capital}">${esc(owner.name)}</a>${owner.capital === p.id ? ' (capital)' : ''}` : '<span class="muted">Wild land: no realm rules here.</span>'
-    }</div>${owner ? `<div class="small">${lord ? `Held by Lord ${esc(lord.name)} ${esc(lord.dynasty)}${lord.player ? ' (player)' : ''}` : 'Crown land (no lord)'}</div><div class="small">${control}</div>` : ''}</section>`,
+    }</div>${fogged ? knowBar(know) : ''}${owner ? `<div class="small">${fogged && know < k.showLord ? '<span class="muted">Who holds it: not known</span>' : lord ? `Held by Lord ${esc(lord.name)} ${esc(lord.dynasty)}${lord.player ? ' (player)' : ''}` : 'Crown land (no lord)'}</div><div class="small">${control}</div>` : ''}</section>`,
   );
   parts.push(
-    `<section><h3>Land and people</h3><div class="small"><span class="dot" style="background:${RACE_COLORS[p.race] ?? '#888'}"></span> ${esc(people?.subraces[p.sub]?.name ?? p.race)} <span class="muted">(${esc(people?.name ?? p.race)})</span></div><div class="small">Faith: ${esc(cfg.religions[p.religion]?.name ?? p.religion)}</div><div class="small">Produces ${esc(cfg.goods[p.good]?.name ?? p.good)}</div><div class="small">Wealth ${devOf(p)}: tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man}</div>${
-      p.unrest > 0 ? `<div class="small ${p.unrest > 5 ? 'bad' : ''}">Unrest ${num(p.unrest)}</div>` : ''
+    `<section><h3>Land and people</h3><div class="small"><span class="dot" style="background:${RACE_COLORS[p.race] ?? '#888'}"></span> ${esc(people?.subraces[p.sub]?.name ?? p.race)} <span class="muted">(${esc(people?.name ?? p.race)})</span></div><div class="small">Faith: ${esc(cfg.religions[p.religion]?.name ?? p.religion)}</div><div class="small">Produces ${esc(cfg.goods[p.good]?.name ?? p.good)}</div><div class="small">${fogged && know < k.exactAt ? `Wealth about ${guess(devOf(p), know, p.id * 7 + 1, w.day, k.exactAt)}` : `Wealth ${devOf(p)}: tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man}`}</div>${
+      fogged && know < 0.5 ? '' : p.unrest > 0 ? `<div class="small ${p.unrest > 5 ? 'bad' : ''}">Unrest ${num(p.unrest)}</div>` : ''
     }${p.devastation > 0 ? `<div class="small bad">Devastation ${Math.round(p.devastation)}</div>` : ''}${magic ? `<div class="small">Magic: ${magic}</div>` : ''}${
       p.site ? `<div class="gcard"><b style="color:#c9a0ff">${esc(cfg.wonders[p.site]?.name ?? p.site)}</b><div class="muted small">${esc(cfg.wonders[p.site]?.desc ?? '')}</div></div>` : ''
-    }${p.revolt?.kind === 'horde' ? `<div class="den"><b class="bad">Horde: ${p.revolt.men} ${esc(cfg.lairs[p.revolt.lair ?? '']?.monsters ?? 'monsters')}</b><div class="rows">Out of a lair that grew too strong. It burns the land (devastation) and stirs up monsters nearby. After a few months it moves to a neighbouring province or scatters. Armies that beat it take loot and prestige.</div></div>` : p.revolt ? `<div class="den"><b class="bad">Rising: ${p.revolt.men} rebels</b><div class="rows">${p.revolt.kind === 'separatists' ? 'Its people want to rule themselves. Left alone for a year and a half, they break free.' : 'Peasants angry at taxes and lords. Left alone for a year and a half, they force the crown to give way.'} No taxes or soldiers come from here while they hold it. Send an army to put them down.</div></div>` : ''}${p.lair ? `<div class="den"><b class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}</b> <span class="small">threat ${p.lair.threat}</span><div class="rows">${esc(cfg.lairs[p.lair.kind]?.monsters ?? '')} live here.</div></div>` : ''}</section>`,
+    }${p.revolt?.kind === 'horde' ? `<div class="den"><b class="bad">Horde: ${p.revolt.men} ${esc(cfg.lairs[p.revolt.lair ?? '']?.monsters ?? 'monsters')}</b><div class="rows">Out of a lair that grew too strong. It burns the land (devastation) and stirs up monsters nearby. After a few months it moves to a neighbouring province or scatters. Armies that beat it take loot and prestige.</div></div>` : p.revolt ? `<div class="den"><b class="bad">Rising: ${p.revolt.men} rebels</b><div class="rows">${p.revolt.kind === 'separatists' ? 'Its people want to rule themselves. Left alone for a year and a half, they break free.' : 'Peasants angry at taxes and lords. Left alone for a year and a half, they force the crown to give way.'} No taxes or soldiers come from here while they hold it. Send an army to put them down.</div></div>` : ''}${p.lair ? `<div class="den"><b class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}</b> <span class="small">threat ${fogged ? guess(p.lair.threat, know, p.id * 7 + 3, w.day, k.exactAt) : p.lair.threat}</span><div class="rows">${esc(cfg.lairs[p.lair.kind]?.monsters ?? '')} live here.</div></div>` : ''}</section>`,
   );
   const built = p.buildings.map((b) => `<span class="chip" title="${esc(cfg.buildings[b]?.desc ?? '')}">${esc(cfg.buildings[b]?.name ?? b)}</span>`).join(' ');
-  parts.push(`<section><h3>Buildings</h3>${built || '<span class="muted small">None.</span>'}${p.building ? `<div class="small">Building ${esc(cfg.buildings[p.building.type]?.name ?? p.building.type)}: ${Math.max(0, p.building.done - w.day)} days left</div>` : ''}</section>`);
+  const project = !p.building ? '' : fogged && know < k.showProject ? '<div class="small muted">Something is being built there: you cannot tell what.</div>' : `<div class="small">Building ${esc(cfg.buildings[p.building.type]?.name ?? p.building.type)}: ${Math.max(0, p.building.done - w.day)} days left</div>`;
+  parts.push(`<section><h3>Buildings</h3>${fogged && know < k.showBuildings ? '<span class="muted small">Not known: you know too little of this land.</span>' : built || '<span class="muted small">None.</span>'}${project}</section>`);
   // Actions for whoever holds it.
   const me = gv.me();
   if (me && owner && (owner.ruler === me.id || p.lord === me.id)) {
@@ -288,7 +294,9 @@ export function provincePane(gv: GrandView): string {
     parts.push(`<section><h3>Settle</h3><div class="muted small">No monsters live here any more. Your people could make it part of the realm.</div>${btn(gv, `Settle (${gv.cfg!.army.settleCost} gold)`, { type: 'Settle', province: p.id })}</section>`);
   }
   const here = w.armies.filter((a) => a.at === p.id);
-  if (here.length) parts.push(`<section><h3>Armies here</h3>${here.map((a) => armyCard(gv, a)).join('')}</section>`);
+  const myId = gv.myNation()?.id;
+  if (fogged && know < k.showArmies) parts.push('<section><h3>Armies here</h3><span class="muted small">Not known: your scouts and friends do not reach this far.</span></section>');
+  else if (here.length) parts.push(`<section><h3>Armies here</h3>${here.map((a) => (!fogged || know >= k.exactAt || a.nation === myId ? armyCard(gv, a) : `<div class="gcard"><b>${esc(a.name)}</b> <span class="muted small">${esc(w.nations[a.nation]?.name ?? '?')}</span><div class="small">About ${guess(armyMen(a), know, a.id * 11, w.day, k.exactAt)} men</div></div>`)).join('')}</section>`);
   const battle = w.battles.find((b) => b.province === p.id);
   if (battle) parts.push(`<section><h3 class="bad">Battle of ${esc(p.name)}</h3><div class="small">Day ${battle.round}. Losses so far ${battle.lost[0]} and ${battle.lost[1]}.</div><div class="muted small">${battle.story.map(esc).join('<br>')}</div></section>`);
   if (owner) parts.push(relationsSection(gv, owner));

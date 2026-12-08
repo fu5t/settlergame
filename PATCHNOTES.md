@@ -4,6 +4,120 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Tactical fights: positioning, flanks, charges and formations (2026-12-08)
+
+Fights used to feel like tab-targeting: send a squad, watch the numbers. Now **where you put your squads and which way they face decides the fight**, like a small real-time battle you steer.
+
+### Facing, flanks and the back
+- Every squad and every monster **faces a way**. A small pale arrow on the ground shows your squad's facing; a red notch shows a monster's.
+- Blows from the **side do x1.5**, from **behind x2**. Monsters face the squad they are fighting, so **pin a monster with one squad and hit it from the side or back with another**.
+- The same holds against you: if a pack gets behind your squad you take double. Red **BEHIND!** call-outs warn you; yellow **FLANK** and orange **BEHIND!** show your own good hits.
+- Squads turn toward the enemy they fight at about a quarter turn a second, so a squad busy with one enemy is open to a second one.
+
+### Charges
+- A squad that **runs at least 3 tiles** into the enemy **charges**: 60 ticks' worth of blows land at once, and the monster is **knocked down** for 25 ticks (stars over its head) and cannot strike back. **CHARGE!** shows on the map.
+- So: pull a squad back a few tiles, then send it in again.
+
+### Formations (F1 to F4, or the buttons on the fight bar and the bottom bar)
+- **F1 Line**: the plain battle line. Turns to face enemies by itself.
+- **F2 Shield wall**: **half damage from the front** and from arrows, but hits softer (x0.75), walks at half speed, cannot charge, and **holds the way you face it** (weak from the side and back).
+- **F3 Loose**: spread out: arrows mostly miss (x0.45), but melee hurts more (x1.2).
+- **F4 Wedge**: the hardest charge (x1.7) and harder blows (x1.15), but more exposed.
+- Soldiers on the map stand in their squad's formation, facing the squad's way, and lunge when they strike. Archers' arrows fly in an arc.
+
+### Fighting spirit (morale)
+- Each squad has **spirit** (the yellow bar under its health bar). It drops when the squad is hurt (more when hit from the side or back) and when soldiers fall.
+- At 20% the squad **breaks and runs home** (BROKEN on the map). It takes no orders for 240 ticks, then rallies at half spirit. Spirit comes back slowly away from the fighting.
+- Monsters lose heart too: when hurt and when their pack mates fall. A broken monster runs (it shows faded) and is gone after a while; that still counts as clearing them.
+
+### New controls
+- **Right-click a monster**: the squad goes for **that one** (and follows it).
+- **Right-drag**: drag from where the squad should stand toward where it should face. You see rings where it will stand and an arrow.
+- **Shift-click** squads (on the map or on the fight bar) to command **several at once**. Moving several squads puts them **side by side in a line**, across the way they face.
+- Double-click a squad on the fight bar to look at it.
+- Squads sent to **attack** go for the nearest enemy by themselves; squads you **move** hold where you put them.
+
+### Hunting the wolves
+- The **Wolves in the snow** event has a new choice: **Track them with your soldiers**. A pack of 3 dire wolves turns up 9 to 15 tiles from your hall and your nearest free squad goes after it. You steer the fight.
+- Packs fight differently: the wolves **circle round to your squad's side and back**. Two squads back to back, or a quick kill on one wolf, work better than one squad alone.
+- Win: hides and bone, calmer people, and every den's threat drops by 1. Leave them alone for a day and they slip away, and the dens grow bolder.
+- The choice is greyed out if you have no free squad with fit soldiers.
+
+### Attacking other villages
+- With a squad selected, **right-click another village's building**. If you are at peace, a message asks you to right-click again: the **second right-click declares war and marches** on them. Allies cannot be attacked this way (break the alliance in Diplomacy first).
+- Fights between villages use the same rules: facing, flanks, formations, charges and spirit.
+
+---
+
+## Fog of war and the lands next door (2026-12-08)
+
+You no longer see everything. What you see depends on where your people are and how well you know your neighbours.
+
+### Fog of war on the village map
+- Land you cannot see right now is **darker**. You see clearly:
+  - around your **town hall** (10 tiles), your other **buildings** (5), your **people** (3) and your **squads** (6, or 9 when scouting)
+  - around **watchtowers**: 14 tiles. Build one facing a neighbour to watch them.
+  - around neighbour villages that **trade with you** or are **yours**, and around a village where your **envoy** lives
+  - everything your **allies** see
+- Out in the fog, **other villages' people, squads and carts are not shown**. Monsters raiding **you** still are, so danger stays visible.
+- **Other villages' buildings** in the fog:
+  - their **town hall** is always shown (everyone knows where their neighbours live)
+  - their finished buildings show **faded** only if you know them well enough (50% or more)
+  - **what they are building now** is hidden unless you know them very well (85%: an envoy or an alliance) or can see it
+- Hidden buildings cannot be clicked. Clicking any building of another village now opens **what you know of that village**: people and soldiers as a range, the buildings you know of, and what they are building now (if you can tell).
+
+### The lands past the edges of your map
+- Past each edge of the village map you now see **the neighbouring land of the world map** in that direction, in its colours, with a **signpost**: its name and how its realm stands with you (your realm, ally, at war, neutral, wild land...).
+- **Click past an edge** to look at that land: terrain, who rules it, its people, wealth, buildings, what is being built, armies, lairs and rebels. **You see only as much as you know**: numbers are a range and some lines say "not known".
+- **Show on the world map** opens the map on that land.
+
+### Fog of war on the world map
+- Every province has a **"What you know"** level. Your own realm is known exactly. Next door starts at 80% and each province further away is 12% less. Alliances (+30%), trade, marriage, military access and good opinion raise it; rivalry and war lower it.
+- Lands you know little of are **darker** on the map (World view).
+- The province panel and the hover tip hide what you do not know: who holds it (under 30%), its buildings (under 45%), what is being built (under 70%), armies there (under 35%; their sprites are hidden too). Wealth, army sizes and lair threat are shown as ranges until you know 90%.
+
+---
+
+## New look: pixel-art screens (2026-12-08)
+
+The whole interface has been redrawn in a chunky pixel-art style, to match the pixel world instead of looking like a flat web page.
+
+- **Pixel fonts.** All text uses a pixel font (Pixelify Sans). Event titles use a pixel blackletter font (Jacquard 12).
+- **Framed panels.** The side panel, goals, the inspector, the launcher cards and the join screen sit in dark wood panels with a brass pixel frame and corner studs. Tooltips, alerts and map boxes get a thinner frame; danger messages get a red one.
+- **Event popups are parchment pages** with dark ink and a framed header, so a decision stands out from the rest of the screen.
+- **Top bar:** every resource now has its own little pixel icon (people, bread, log, stone, coin, flame for unrest, sun for the date) in a sunken slot. The words were dropped to make room; hover any number to see what it is.
+- **Side tabs** (village and world map) are square icon slots with hand-drawn pixel icons. The open tab has a gold frame.
+- **Buttons** are bevelled wooden blocks that press down when clicked; the chosen one is gold. Sliders, scroll bars, progress bars and text boxes are pixel-styled too.
+- World map names and army counts use the pixel font as well.
+
+---
+
+## Armoury screen (2026-12-08)
+
+Kitting out soldiers now happens on its own screen instead of in the side bar.
+
+- **Click your Watchtower or Barracks** on the map to open the **Armoury**. The Soldiers tab (S) also has an "Open the armoury" button, and a "Gear and ranks" button on a selected squad. Esc or ✕ closes it.
+- **The soldier in the middle** wears the loadout you are looking at: helmet, armour, the weapon in his hand and the shield on his arm all change as you pick gear. His tabard is your village's colour.
+- **Three gear slots** (Weapon, Armour, Shield) on the left. Click one to list every item for that slot.
+- **No more drop-downs**: every item is a row with its own pixel icon, a red attack bar and a blue defence bar, what it costs, how many spares sit in the armoury, and its forge level. Each row says how it compares with what is equipped now (for example "Sword +25% atk"). Locked items are greyed out with the reason (e.g. needs a Smithy). Click a row to put it in the loadout.
+- **Loadouts** (the old "designs") are tabs along the top: Spearmen, Archers, Swordsmen, + New, Rename, Delete. A summary under the soldier shows the loadout's total attack, defence, whether it fights up close or from a distance, and what one soldier's kit costs.
+- **Squads** sit at the bottom: give a squad the loadout you are looking at, press **Equip** to hand out the gear (spares from the armoury first), and **Promote** soldiers who are ready. Each soldier shows rank stars, the gear they actually carry as icons, and an experience bar.
+- **Forge**: the Improve button now sits on each item's row.
+- The art is drawn by the game itself (original pixel art, no image files).
+
+---
+
+## 0.3.1 Quick village fixes (2026-12-08)
+
+- **Games start paused.** A new or loaded game waits at 0x until you press play (host only in shared games).
+- **Selecting a person** no longer draws a circle: everything else dims and they sit in a crisp square window with pixel corners, like selecting a building.
+- **Events last longer:** an undecided event now waits 8 days (was 3) before the mild default is taken.
+- **Roads cost 1 wood a tile**, and villagers now strongly prefer roads when picking a route (setting `roads.preference`, default 4).
+- **Idle workers fix:** pressing + on a job when nobody is idle now moves people who have a job but nowhere to work first, instead of refusing.
+- **Wandering trader** now appears close to the market and its stay starts when it arrives, so it actually reaches the stall.
+
+---
+
 ## 0.3 "Steel and Banners" (2026-12-07, evening)
 
 Your soldiers grow, carry real gear, and fight real wars that you lead yourself. There are no war "decisions": every fight is troops you move.

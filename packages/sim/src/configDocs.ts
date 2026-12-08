@@ -28,7 +28,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "buildings.farm": "CHANGED output 2 -> 3 grain (M6): with seasons a farm yields almost nothing for a quarter of the year.",
  "coin.debtPenaltyPerCoin": "Work slows by this share per coin of debt, up to the maximum.",
  "events.dailyChance": "Daily chance of a new event card when none is waiting and the gap has passed.",
- "events.decideDays": "Roadmap default: an undecided event takes its mildest option after 3 game days.",
+ "events.decideDays": "Roadmap default: an undecided event takes its mildest option after 3 game days. CHANGED: 8 days, owner found 3 too short.",
  "events.flagEffects": "What story flags do while set.",
  "events.list.*.incident": "Shown on the map where it happens.",
  "events.list.*.options.*.cost": "Must be paid to pick this option.",
@@ -58,6 +58,16 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "events.list.*.weight": "Relative chance among the events that can happen today.",
  "events.list.*.weightMods": "Weight multipliers: per flammable (wood-built) building, and when a building type is built.",
  "festival": "Holding a festival (Town tab): cost, calm, and how often.",
+ "fog": "Fog of war on the village map. You see clearly only near your own buildings, people and squads (and your allies', and where your envoys are). Elsewhere the land shows but things on it are hidden; other villages' buildings show only if you know enough about that village (its intel accuracy).",
+ "fog.building": "Sight radius in tiles around each of your finished buildings, your town hall, your watchtowers, your people and your squads.",
+ "fog.envoy": "Sight around a village where your envoy lives.",
+ "fog.hamletPact": "Sight around a neighbour village that trades with you (pact) or is yours.",
+ "fog.knowBuildingsAt": "Intel accuracy needed to know another village's finished buildings when you cannot see them.",
+ "fog.knowSitesAt": "Intel accuracy needed to know what they are building right now (construction sites) when you cannot see them.",
+ "fog.scout": "Sight around a squad that is out scouting.",
+ "fog.shade": "How dark unseen land is drawn, 0 (clear) to 1 (black).",
+ "fog.shareAllies": "1 = allies share what they see with you.",
+ "fog.watchtower": "Watchtowers see far: build one toward a neighbour to watch them.",
  "food.eatPerVillagerPerDay": "Nourishment each villager needs per game day (1 grain = 1).",
  "goals": "Goals that guide a new player, in order; a few are shown at a time.",
  "growth.hall": "Town hall levels: [0] is the starting hut.",
@@ -153,6 +163,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "resources.*.spoilPerDay": "Share of the stock lost each day.",
  "resources.*.storage": "Which storage limit applies ('none' = unlimited, e.g. coin).",
  "roads": "Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings.",
+ "roads.preference": "How strongly walkers go out of their way to use a road: a road tile counts as 1 / this many tiles when picking a route (never less attractive than speed alone).",
  "roads.speed": "People walk this many times faster on a road tile.",
  "roads.throughBuildingCost": "Walking across a building counts as this many tiles, so people go round it (or use its door).",
  "seasons.curves": "Yield multipliers per season, in season order.",
@@ -273,6 +284,9 @@ export const WORLD_DOCS: Record<string, string> = {
  "governments.*.ruler": "Title of the ruler.",
  "governments.*.title": "Name pattern: {name} is replaced.",
  "homelands": "How races spread over the map: share of land and favoured terrain (weights).",
+ "intel": "What you know of other provinces (0..1). Your own realm's land is known exactly. Elsewhere knowledge starts at base next to your land and falls per province further away; alliances, trade, marriages, military access and good opinion raise it, rivalry and war lower it. Below the show* levels a part of the province panel is hidden; numbers are shown as a range that narrows as knowledge grows.",
+ "intel.perOpinion": "Knowledge per point of their opinion of your realm (200 opinion = +0.2).",
+ "intel.showLord": "Knowledge needed to see: who holds it, its buildings, what it is building now, armies in it, exact wealth.",
  "knowledge.affinityWeight": "Magic schools also need affinity: points times (0.25 + affinity/10) summed over provinces, capped.",
  "knowledge.base": "Points needed for level 1; each later level costs this much more (times growth).",
  "knowledge.fields": "Levels per field.",
@@ -373,6 +387,7 @@ export const USED_IN: Record<string, string[]> = {
  "alliance": [
   "alliances",
   "world map: diplomacy",
+  "world map: intel",
   "world map: war"
  ],
  "allyOpinion": [
@@ -402,7 +417,8 @@ export const USED_IN: Record<string, string[]> = {
   "food, storage and coin",
   "intel",
   "unrest and policies",
-  "world map: food, storage and coin"
+  "world map: food, storage and coin",
+  "world map: intel"
  ],
  "baseChance": [
   "sickness"
@@ -430,9 +446,19 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids",
   "new villages"
  ],
+ "building": [
+  "fog",
+  "player orders",
+  "world map: actions",
+  "world map: ai",
+  "world map: player orders",
+  "world map: village events",
+  "world map: war"
+ ],
  "buildings": [
   "battle",
   "building status",
+  "fog",
   "food, storage and coin",
   "job assignment",
   "monsters and raids",
@@ -603,6 +629,10 @@ export const USED_IN: Record<string, string[]> = {
   "food, storage and coin",
   "unrest and policies"
  ],
+ "envoy": [
+  "fog",
+  "intel"
+ ],
  "estate": [
   "world map: actions",
   "world map: ai",
@@ -673,6 +703,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "foeMoraleHit": [
   "battle"
+ ],
+ "fog": [
+  "fog"
  ],
  "followUp": [
   "village events",
@@ -762,7 +795,11 @@ export const USED_IN: Record<string, string[]> = {
   "town hall, research and magic",
   "unlocks"
  ],
+ "hamletPact": [
+  "fog"
+ ],
  "hamlets": [
+  "fog",
   "goals",
   "neighbour villages",
   "new villages",
@@ -784,6 +821,7 @@ export const USED_IN: Record<string, string[]> = {
   "soldiers"
  ],
  "height": [
+  "fog",
   "map making",
   "new villages",
   "roads",
@@ -803,6 +841,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "hunt": [
+  "new villages",
   "village events"
  ],
  "improveAuthority": [
@@ -815,8 +854,10 @@ export const USED_IN: Record<string, string[]> = {
   "work output"
  ],
  "intel": [
+  "fog",
   "intel",
-  "neighbour villages"
+  "neighbour villages",
+  "world map: intel"
  ],
  "inviteOpinion": [
   "neighbour villages"
@@ -840,6 +881,12 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "joinRevolt": [
   "world map: village events"
+ ],
+ "knowBuildingsAt": [
+  "fog"
+ ],
+ "knowSitesAt": [
+  "fog"
  ],
  "lair": [
   "world map: band",
@@ -1027,7 +1074,8 @@ export const USED_IN: Record<string, string[]> = {
   "villagewar"
  ],
  "perOpinion": [
-  "intel"
+  "intel",
+  "world map: intel"
  ],
  "perTenDev": [
   "world map: food, storage and coin"
@@ -1061,6 +1109,9 @@ export const USED_IN: Record<string, string[]> = {
   "village events",
   "world map: mapgen",
   "world map: player"
+ ],
+ "preference": [
+  "roads"
  ],
  "prestige": [
   "world map: actions",
@@ -1168,6 +1219,9 @@ export const USED_IN: Record<string, string[]> = {
   "town hall, research and magic",
   "world map: mapgen"
  ],
+ "scout": [
+  "fog"
+ ],
  "scoutRadius": [
   "soldiers"
  ],
@@ -1189,6 +1243,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "settleCost": [
   "world map: war"
+ ],
+ "shareAllies": [
+  "fog"
  ],
  "shift": [
   "battle",
@@ -1240,6 +1297,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "size": [
   "battle",
+  "fog",
   "food, storage and coin",
   "new villages",
   "player orders",
@@ -1515,6 +1573,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "villagers": [
   "daily cycle",
+  "fog",
   "jobs and skill",
   "monsters and raids",
   "new villages",
@@ -1535,6 +1594,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: ai",
   "world map: diplomacy",
   "world map: food, storage and coin",
+  "world map: intel",
   "world map: player orders",
   "world map: war"
  ],
@@ -1543,6 +1603,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "warnedLossFactor": [
   "monsters and raids"
+ ],
+ "watchtower": [
+  "fog"
  ],
  "wearinessPerMonth": [
   "world map: food, storage and coin"
@@ -1563,6 +1626,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "width": [
+  "fog",
   "map making",
   "new villages",
   "roads",

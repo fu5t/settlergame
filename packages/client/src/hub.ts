@@ -196,7 +196,7 @@ const GUIDE: { id: string; title: string; body: string }[] = [
     id: 'soldiers',
     title: 'Soldiers and monsters',
     body: `<p>Monsters live in dens around your village and raid it. You get a warning about three days before a raid.</p>
-<p>Build a <b>Watchtower</b> to open the <b>Soldiers</b> tab (S). Raise soldiers there: every 5 form a squad. Click a squad on the map to select it, then <b>right-click</b> to move it, right-click a den to attack it, or right-click a neighbour village to take it by force.</p>
+<p>Build a <b>Watchtower</b> to open the <b>Soldiers</b> tab (S). Raise soldiers there: every 5 form a squad. Click a squad on the map to select it, then <b>right-click</b> to move it, right-click a den to attack it, or right-click a neighbour village to take it by force. Click your <b>Watchtower</b> (or Barracks) to open the <b>Armoury</b>: pick weapons, armour and shields for each loadout, then equip and promote your squads.</p>
 <p>Out in the wider world there are bigger monster lairs. On the world map (M), open the You tab and <b>Muster war band</b>: your soldiers march out as a band. Select it and right-click a province to march; stop on a lair to fight it. Fights last several days and you can march away if it goes badly. A beaten band runs home.</p>`,
   },
   {

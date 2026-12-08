@@ -14,7 +14,7 @@ export const S = {
   /** Building type being placed (Build tab), or null. */
   placing: null as (BuildingType | null),
   /** What is selected on the map. */
-  sel: null as ({ kind: 'building' | 'squad' | 'den' | 'hamlet' | 'villager'; id: number } | null),
+  sel: null as ({ kind: 'building' | 'squad' | 'den' | 'hamlet' | 'villager' | 'edge'; id: number } | null),
   /** More squads picked with shift-click: they take orders together with the selected one. */
   group: [] as number[],
   /** A right-drag in progress (move there and face the way you drag). */
