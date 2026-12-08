@@ -59,7 +59,7 @@ export function loadOrCreate(opts: ServerOptions, log: (m: string) => void): Gam
   }
   const seed = opts.seed ?? Math.floor(Math.random() * 1_000_000);
   log(`Created a new world with seed ${seed}.`);
-  return new GameHost({ seed, config: defaultConfig(), speed: opts.speed ?? 1 }, randomUUID);
+  return new GameHost({ seed, config: defaultConfig(), speed: opts.speed ?? 0 }, randomUUID);
 }
 
 /** Write the save atomically (temp file, then rename) so a crash never leaves half a file. */
@@ -214,7 +214,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   const newGame = (name: string, solo: boolean, isPrivate: boolean, creative = false): Room => {
     const id = randomUUID().slice(0, 8);
-    const host = new GameHost({ seed: Math.floor(Math.random() * 1_000_000), config: defaultConfig(), speed: 1 }, randomUUID);
+    const host = new GameHost({ seed: Math.floor(Math.random() * 1_000_000), config: defaultConfig(), speed: 0 }, randomUUID);
     host.meta = { name: name.trim().slice(0, 32) || (creative ? 'Creative world' : solo ? 'Single-player' : 'New game'), solo, code: isPrivate ? randomUUID().slice(0, 6).toUpperCase() : '', ...(creative ? { creative: true } : {}) };
     const room: Room = { id, host, savePath: join(gamesDir, `${id}.json`), grandSentDay: -1 };
     rooms.set(id, room);

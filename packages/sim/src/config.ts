@@ -141,7 +141,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   buildings: {
     hut: b({ name: 'Hut', group: 'Civic', desc: 'Your first home and the village store.', cost: {}, buildDays: 0, housing: 20, placeable: false, size: 3 }),
-    road: b({ name: 'Road', group: 'Civic', desc: 'People walk twice as fast on it. Click and drag to lay a line of road.', cost: {}, buildDays: 0.1, size: 1, fireRisk: 0, sicknessRisk: 1 }),
+    road: b({ name: 'Road', group: 'Civic', desc: 'People walk twice as fast on it and prefer it. Costs 1 wood a tile. Click and drag to lay a line of road.', cost: { wood: 1 }, buildDays: 0.1, size: 1, fireRisk: 0, sicknessRisk: 1 }),
     house: b({ name: 'House', group: 'Civic', desc: '+6 housing, so the village can grow.', cost: { wood: 20, stone: 5 }, buildDays: 3, housing: 6 }),
     /** CHANGED output 2 -> 3 grain (M6): with seasons a farm yields almost nothing for a quarter of the year. */
     farm: b({ name: 'Farm', group: 'Food', desc: 'Grain. Strong in autumn, almost nothing in winter.', cost: { wood: 15 }, buildDays: 2, workers: 3, job: 'food', output: { resource: 'grain', perDay: 3, season: 'farm' } }),
@@ -268,6 +268,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   roads: {
     /** People walk this many times faster on a road tile. */
     speed: 2,
+    /** How strongly walkers go out of their way to use a road: a road tile counts as 1 / this many tiles when picking a route (never less attractive than speed alone). */
+    preference: 4,
     /** Walking across a building counts as this many tiles, so people go round it (or use its door). */
     throughBuildingCost: 3,
   },
@@ -336,8 +338,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     dailyChance: 0.28,
     minGapDays: 4,
     firstDay: 6,
-    /** Roadmap default: an undecided event takes its mildest option after 3 game days. */
-    decideDays: 3,
+    /** Roadmap default: an undecided event takes its mildest option after 3 game days. CHANGED: 8 days, owner found 3 too short. */
+    decideDays: 8,
     flagEffects: {
       quarantine: { sickness: 0.5, unrest: 4 },
       plague_near: { sickness: 1.8 },
