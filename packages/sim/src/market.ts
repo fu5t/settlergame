@@ -4,7 +4,7 @@ import { alliesOf } from './alliance';
 import type { Caravan, MarketState, Realm } from '@game/shared';
 import { caravanBuyAmount, openEvent } from './events';
 import { resourceIds, type EventEffects, type GameConfig } from './config';
-import { addStock, storageCap } from './economy';
+import { addStock, noteFlow, storageCap } from './economy';
 import { log } from './log';
 import { random } from './rng';
 import { buildingsOf, type World } from './world';
@@ -59,6 +59,8 @@ export function trade(world: World, realm: Realm, resource: string, amount: numb
     if ((realm.stock.coin ?? 0) < cost) return `Not enough coin: ${qty} ${name.toLowerCase()} costs ${cost.toFixed(1)}.`;
     realm.stock.coin = (realm.stock.coin ?? 0) - cost;
     addStock(world, realm, resource, qty);
+    noteFlow(realm, resource, 'Bought at market', qty);
+    noteFlow(realm, 'coin', `Spent buying ${name.toLowerCase()}`, -cost);
     realm.tradedToday[resource] = (realm.tradedToday[resource] ?? 0) + qty;
     world.market.prices[resource] = clampPrice(world, resource, world.market.prices[resource]! * (1 + cfg.market.priceImpactPerUnit * qty));
     log(world, realm.id, 'trade', `Bought ${qty} ${name.toLowerCase()} for ${cost.toFixed(1)} coin.`);
@@ -68,6 +70,8 @@ export function trade(world: World, realm: Realm, resource: string, amount: numb
     const gain = qty * sellPrice(world, resource);
     realm.stock[resource] = (realm.stock[resource] ?? 0) - qty;
     realm.stock.coin = (realm.stock.coin ?? 0) + gain;
+    noteFlow(realm, resource, 'Sold at market', -qty);
+    noteFlow(realm, 'coin', `Sold ${name.toLowerCase()}`, gain);
     realm.tradedToday[resource] = (realm.tradedToday[resource] ?? 0) - qty;
     world.market.prices[resource] = clampPrice(world, resource, world.market.prices[resource]! * (1 - cfg.market.priceImpactPerUnit * qty));
     log(world, realm.id, 'trade', `Sold ${qty} ${name.toLowerCase()} for ${gain.toFixed(1)} coin.`);

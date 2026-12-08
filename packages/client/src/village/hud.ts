@@ -15,6 +15,7 @@ import { renderTown } from './town';
 import { renderCaravans, renderGoods } from './economy';
 import { renderDiplo } from './diplomacy';
 import { renderEventPopup, renderEvents } from './events';
+import { refreshStatInfo } from './statinfo';
 import { renderBattleBar, renderSelection } from './selection';
 
 // ---- Chat (bottom right of the map) ----
@@ -240,7 +241,8 @@ export function updateHud() {
   $('fooddays').textContent = days >= 100 ? '99+' : days.toFixed(1);
   $('foodstat').title = `All food in store would last about ${days.toFixed(1)} days (${Math.round(stored)} meals for ${people.length} people, ${need.toFixed(0)} a day this season). Food eaten yesterday: ${realm.foodVariety} kinds. Details in the Economy tab.`;
   for (const r of ['wood', 'stone'] as const) {
-    $(r).textContent = String(Math.floor(realm.stock[r] ?? 0));
+    const cap = storageCap(world, realm.id, r);
+    $(r).textContent = `${Math.floor(realm.stock[r] ?? 0)}${cap === Infinity ? '' : `/${Math.round(cap)}`}`;
     setDelta($(`${r}-delta`), realm.lastDayChange?.[r]);
     $(`${r}stat`).title = `${S.config.resources[r]!.name}: ${Math.floor(realm.stock[r] ?? 0)} of ${Math.round(storageCap(world, realm.id, r))} storage. The small number is the change over the last full day.${r === 'wood' ? ' Also burned as firewood in cold seasons.' : ''}`;
   }
@@ -265,6 +267,7 @@ export function updateHud() {
     $('rank').title = `Your rank in the realm (click to open the world map).${ri.next ? ` Next: ${ri.next}.` : ''}\n\n${ri.ladder}`;
   }
 
+  refreshStatInfo();
   updateSpeedButtons();
   renderTabs(realm);
   // Only the open tab is drawn (the others are hidden anyway).
