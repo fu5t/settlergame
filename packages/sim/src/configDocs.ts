@@ -247,6 +247,9 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "unrest.strikeAt": "Strikes from this unrest (ending 5 below it): share of workers who strike at the threshold and at 100.",
  "unrest.variety": "By kinds of food eaten yesterday (0, 1, 2, 3, 4+).",
  "villageWar": "Wars between villages. sackCooldownDays: a village can be sacked again only after this many days. lootPerSoldier: goods each fit attacker carries off; coinShare / goodsShare: share of the victim's coin and of each good taken. chaseRadius: squads at their post or on guard go for enemies this close. Computer villages: may declare war from day botDeclareFromDay, with botDeclareChance a day, on a village with botDeclareRatio times less power; march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war. deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).",
+ "villageWar.holdRadius": "A squad standing still blocks a 3-tile band: enemies passing must fight it first (hold bridges, gaps between buildings and forest edges).",
+ "villageWar.raidTicks": "Right-click an enemy building (not the hall) with a squad selected to raid it: 90 ticks next to it with no enemy squad within 4 tiles, then they carry off 20% of what it holds and set it alight.",
+ "villageWar.scorePerKill": "War score from -100 to 100 (shown in Diplomacy; peace deals will use it).",
  "visitors": "Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer.",
  "visitors.ticksPerTile": "Carts are slow.",
  "visitors.traderEveryDays": "With a Market, a trader's cart comes this often (days) and stays this long.",
@@ -892,6 +895,9 @@ export const USED_IN: Record<string, string[]> = {
  "hitShowTicks": [
   "battle"
  ],
+ "holdRadius": [
+  "villagewar"
+ ],
  "homelands": [
   "world map: mapgen"
  ],
@@ -1120,6 +1126,7 @@ export const USED_IN: Record<string, string[]> = {
  "output": [
   "town hall, research and magic",
   "unrest and policies",
+  "villagewar",
   "work output"
  ],
  "pactOpinion": [
@@ -1231,6 +1238,9 @@ export const USED_IN: Record<string, string[]> = {
  "raidEvery": [
   "monsters and raids"
  ],
+ "raidTicks": [
+  "villagewar"
+ ],
  "rallyPerTick": [
   "soldiers"
  ],
@@ -1308,6 +1318,9 @@ export const USED_IN: Record<string, string[]> = {
  "school": [
   "town hall, research and magic",
   "world map: mapgen"
+ ],
+ "scorePerKill": [
+  "villagewar"
  ],
  "scout": [
   "fog"
@@ -1470,6 +1483,7 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids",
   "town hall, research and magic",
   "village events",
+  "villagewar",
   "work output"
  ],
  "strengthPerMonster": [

@@ -4,6 +4,31 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Village wars: raids, holding ground and a war score (2026-12-09)
+
+A war between villages used to mean one thing: march on their town hall and sack it. Now you can hurt them where it counts, block their way, and see who is winning.
+
+### Raid single buildings
+- At war, select a squad and **right-click any building of theirs** (not the town hall) to raid it. Right-clicking the town hall still marches on it to sack the village.
+- The raiders walk to the building. If they stand next to it for 90 ticks with no enemy squad within 4 tiles, they carry off **20%** of what it holds (up to 15 per soldier) and set it alight.
+  - A **granary** or a food workplace: food. A **storehouse**: materials and tools. The **market**: coin. A workshop: what it makes.
+- The burnt building has to be rebuilt, the same as after a monster raid.
+- If the building is already gone when they arrive, they come home.
+- Computer villages at war now send a squad to raid one of your buildings from time to time (20% a day, if they are not much weaker than you).
+
+### Hold your ground
+- A squad **standing still** blocks the way. An enemy squad that walks within **3 tiles** of it turns to fight it before it can go on. Use it on bridges, in gaps between buildings and at the edge of the woods (where Phase 1's ground bonuses help too).
+- When the fight is over, the attackers carry on with their orders (to the town hall, the building they were raiding, or where you sent them).
+
+### War score
+- The Diplomacy tab now shows a **war score** from -100 to +100 for every war: +3 for each enemy soldier killed (and -3 for each of yours lost), ±30 for each sack and ±10 for each raid.
+- It also counts raids each way. Peace deals will use the war score soon.
+
+### Settings
+`villageWar.raidTicks`, `raidRange`, `raidGuard`, `raidShare`, `holdRadius`, `scorePerKill`, `scorePerSack`, `scorePerRaid`, `botRaidChance`, `botRaidRatio`.
+
+---
+
 ## Spies, and a fix for the Study buttons (2026-12-09)
 
 ### Fix: the Study and spell buttons work again

@@ -1,5 +1,5 @@
 // Diplomacy tab and neighbour villages (hamlets): gifts, pacts, takeovers.
-import { estimate, hallName, hamletProblem, intelAccuracy, networkBonus, type World } from '@game/sim';
+import { estimate, hallName, hamletProblem, intelAccuracy, networkBonus, villageWarScore, type World } from '@game/sim';
 import { type Hamlet, type Realm } from '@game/shared';
 import { S } from './state';
 import { myRealm, send } from '../main';
@@ -93,8 +93,10 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   const war = realm.wars?.find((w) => w.with === other.id);
   if (war) {
     const theirs = other.wars?.find((w) => w.with === realm.id);
-    acts += `<div class="warline"><span class="bad"><b>At war</b></span> <span class="small">since day ${war.since + 1} · killed ${war.kills}, lost ${war.losses} · sacked them ${war.sacked}x, sacked by them ${war.wasSacked}x</span></div>`;
-    acts += `<div class="muted small">Select a squad and right-click their town hall to march on it. Squads at their post or on guard fight raiders who come near.</div>`;
+    acts += `<div class="warline"><span class="bad"><b>At war</b></span> <span class="small">since day ${war.since + 1} · killed ${war.kills}, lost ${war.losses} · sacked them ${war.sacked}x, sacked by them ${war.wasSacked}x · raided ${war.raided ?? 0}, raided by them ${war.wasRaided ?? 0}</span></div>`;
+    const score = villageWarScore(world, realm, other.id);
+    acts += `<div class="small">War score: <b class="${score >= 0 ? 'good' : 'bad'}">${score > 0 ? '+' : ''}${score}</b> <span class="muted">(kills, sacks and raids; -100 to 100)</span></div>`;
+    acts += `<div class="muted small">Select a squad and right-click their town hall to march on it, or any other building of theirs to raid it. A squad standing still makes passing enemies fight it first. Squads at their post or on guard fight raiders who come near.</div>`;
     if (S.sel?.kind === 'squad') acts += `<button data-march="${other.id}" title="March the selected squad to their town hall. If nobody defends it, your soldiers sack it.">March ${escapeHtml(realm.squads.find((q) => q.id === S.sel!.id)?.name ?? 'squad')} on ${escapeHtml(other.name)}</button> `;
     if (war.peaceOffer) acts += `<span class="good small">They offer peace</span> <button data-ally="acceptPeace" data-to="${other.id}">Accept peace</button>`;
     else if (theirs?.peaceOffer) acts += '<span class="muted small">Peace offered, waiting for an answer.</span>';

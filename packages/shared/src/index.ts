@@ -170,6 +170,9 @@ export interface VillageWar {
   sacked: number;
   wasSacked: number;
   lastSack: number;
+  /** Buildings of theirs you raided, and of yours they raided. */
+  raided?: number;
+  wasRaided?: number;
   peaceOffer?: boolean;
 }
 
@@ -302,6 +305,8 @@ export interface SquadOrder {
   denId?: number;
   /** Enemy village being attacked. */
   targetRealm?: number;
+  /** One building of that enemy village to raid (instead of the town hall). */
+  buildingId?: number;
   /** A live fight being joined (packs of animals, defenders of a village). */
   battleId?: number;
   /** One enemy in a live fight to go for ('engage'). */
@@ -337,6 +342,10 @@ export interface Squad {
   routUntil?: number;
   /** Tiles walked since it last fought: a squad that runs into the enemy charges. */
   run?: number;
+  /** Ticks spent raiding a building unopposed. */
+  raidTicks?: number;
+  /** Turned aside by an enemy squad holding its ground: fight it, then carry on with the order. */
+  diverted?: boolean;
 }
 
 /** A monster walking in from its den to raid, or back. */
@@ -631,7 +640,7 @@ export interface SquadOrderCommand {
   actor: string;
   realmId: number;
   squadId: number;
-  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; battleId?: number; foeId?: number; face?: number };
+  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number };
 }
 
 /** Change how a squad stands (line, shield wall, loose, wedge). */

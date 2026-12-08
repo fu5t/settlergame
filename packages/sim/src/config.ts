@@ -522,7 +522,14 @@ export const DEFAULT_CONFIG: GameConfig = {
     conquestUnrest: 6,
     conquestOpinion: 30,
   },
-  villageWar: { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35 },
+  villageWar: { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35,
+    /** Right-click an enemy building (not the hall) with a squad selected to raid it: 90 ticks next to it with no enemy squad within 4 tiles, then they carry off 20% of what it holds and set it alight. */
+    raidTicks: 90, raidRange: 2.5, raidGuard: 4, raidShare: 0.2,
+    /** A squad standing still blocks a 3-tile band: enemies passing must fight it first (hold bridges, gaps between buildings and forest edges). */
+    holdRadius: 3,
+    /** War score from -100 to 100 (shown in Diplomacy; peace deals will use it). */
+    scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10,
+    botRaidChance: 0.2, botRaidRatio: 0.9 },
   troops: {
     gear: {
       club: { name: 'Club', slot: 'weapon', attack: 0, defence: 0, cost: {}, desc: 'A stout stick. Free, and every soldier has one.' },

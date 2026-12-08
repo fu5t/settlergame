@@ -504,7 +504,7 @@ export interface GameConfig {
    * march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war.
    * deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).
    */
-  villageWar?: { sackCooldownDays: number; lootPerSoldier: number; coinShare: number; goodsShare: number; chaseRadius: number; botDeclareFromDay: number; botDeclareChance: number; botDeclareRatio: number; botAttackRatio: number; botPeaceDays: number; warUnrest: number; deathShare: number };
+  villageWar?: { sackCooldownDays: number; lootPerSoldier: number; coinShare: number; goodsShare: number; chaseRadius: number; botDeclareFromDay: number; botDeclareChance: number; botDeclareRatio: number; botAttackRatio: number; botPeaceDays: number; warUnrest: number; deathShare: number } & Partial<VillageWarMore>;
   /**
    * Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin
    * times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk.
@@ -701,4 +701,23 @@ export interface IntelNetworkConfig {
   spyPerSquad: number;
   spyGain: number;
   caughtRegard: number;
+}
+
+/** Raids on single buildings, holding ground, and the war score. */
+export interface VillageWarMore {
+  /** Soldiers must stand this many ticks next to an enemy building, with no enemy squad within raidGuard tiles, to raid it. */
+  raidTicks: number;
+  raidRange: number;
+  raidGuard: number;
+  /** Share of each good the raided building holds (food for a granary or farm, materials for a storehouse, coin for a market) that is carried off, up to lootPerSoldier each. */
+  raidShare: number;
+  /** An enemy squad that walks within this many tiles of a squad of yours standing its ground is drawn into a fight before it can go on. */
+  holdRadius: number;
+  /** War score (-100..100): points per enemy soldier killed (minus your own lost), per sack and per raid (minus theirs). */
+  scorePerKill: number;
+  scorePerSack: number;
+  scorePerRaid: number;
+  /** Computer villages: chance each day to send one squad to raid a building when not much weaker. */
+  botRaidChance: number;
+  botRaidRatio: number;
 }
