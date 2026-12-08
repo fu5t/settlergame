@@ -178,8 +178,10 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "resources.*.storage": "Which storage limit applies ('none' = unlimited, e.g. coin).",
  "roads": "Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings.",
  "roads.preference": "How strongly walkers go out of their way to use a road: a road tile counts as 1 / this many tiles when picking a route (never less attractive than speed alone).",
+ "roads.solidBuildings": "Buildings are solid: nobody walks through their walls, only in and out by the door. Off = walls only cost throughBuildingCost tiles to cross.",
  "roads.speed": "People walk this many times faster on a road tile.",
  "roads.throughBuildingCost": "Walking across a building counts as this many tiles, so people go round it (or use its door).",
+ "roads.villagersCutThrough": "Villagers at home still cut across yards and through buildings (counted as throughBuildingCost tiles) and ignore woods and rocks when picking a route, so the village economy is unchanged. Off = villagers also walk only round walls (work is slower in a packed village; computer villages then leave lanes).",
  "schemes": "Schemes and courtesies toward another village (Diplomacy tab). everyDays: days between two schemes against the same village. travelDays: days before the first news comes back. steal: base success chance, minus perGuard for each guard on duty there and minus nightWatch while they keep a night watch (plus withEnvoy if your envoy is there), never below minChance or above maxChance; takes foodShare of their food, at most maxFood. rumours: costs coin, adds unrest to them. lure: costs coin, success rises with their regard of you, brings people. tribute: needs more field power than them; computer villages pay when yours is powerRatio times theirs. feast: costs grain and coin, raises regard. caughtRegard: regard lost when a scheme is found out. regardDrift: regard fades toward 0 by this much a day. grudgeWar: a computer village whose regard of you falls below this may declare war on you (grudgeWarChance a day).",
  "seasons.curves": "Yield multipliers per season, in season order.",
  "seasons.eatMultiplier": "Food eaten multiplier per season.",
@@ -212,6 +214,15 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "squads.tactics.rallyPerTick": "Spirit regained per tick when no enemy is near.",
  "squads.tactics.routAt": "At this spirit the squad breaks and runs home; it rallies after routTicks.",
  "squads.tactics.stunTicks": "A charged enemy is knocked down and cannot strike back for this long.",
+ "squads.tactics.terrain": "Woods slow soldiers and hide them from arrows but break up charges; rocky ground is slow and gives the side standing on it the upper hand.",
+ "squads.tactics.terrain.forest.charge": "Charges by a squad that starts its run here or ends it on it hit this much (0 = no charge).",
+ "squads.tactics.terrain.forest.move": "Walking a tile of it takes this many times longer (also how much walkers avoid it).",
+ "squads.tactics.terrain.forest.rangedTaken": "Arrow damage taken by a squad standing on it.",
+ "squads.tactics.terrain.forest.taken": "Melee damage taken by a squad standing on it (1 = normal).",
+ "squads.tactics.terrain.rock.charge": "Charges by a squad that starts its run here or ends it on it hit this much (0 = no charge).",
+ "squads.tactics.terrain.rock.move": "Walking a tile of it takes this many times longer (also how much walkers avoid it).",
+ "squads.tactics.terrain.rock.rangedTaken": "Arrow damage taken by a squad standing on it.",
+ "squads.tactics.terrain.rock.taken": "Melee damage taken by a squad standing on it (1 = normal).",
  "squads.tactics.turnRate": "Radians per tick a squad turns toward a new enemy (about a quarter turn per second).",
  "squads.winHpLoss": "Health lost per soldier in a fight won (times how close it was) and lost (times how outmatched, up to 2x). Full health is 1.",
  "start.stock": "CHANGED food 40 -> 80 (M1; now grain): with 40 the first farms came too late. Coin 50 (roadmap default). Tools: one each, so they wear out around day 30.",
@@ -513,6 +524,11 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "char": [
   "world map: village events"
+ ],
+ "charge": [
+  "battle",
+  "tactics",
+  "villagewar"
  ],
  "chargeTicks": [
   "battle",
@@ -1046,6 +1062,13 @@ export const USED_IN: Record<string, string[]> = {
  "moraleRecover": [
   "world map: war"
  ],
+ "move": [
+  "roads",
+  "tactics",
+  "world map: band",
+  "world map: nations",
+  "world map: war"
+ ],
  "myRegard": [
   "village events"
  ],
@@ -1194,6 +1217,9 @@ export const USED_IN: Record<string, string[]> = {
  "rallyPerTick": [
   "soldiers"
  ],
+ "rangedTaken": [
+  "tactics"
+ ],
  "rations": [
   "food, storage and coin",
   "player orders",
@@ -1229,6 +1255,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "roads": [
+  "player orders",
   "roads",
   "work output"
  ],
@@ -1361,6 +1388,10 @@ export const USED_IN: Record<string, string[]> = {
   "soldiers",
   "unlocks"
  ],
+ "solidBuildings": [
+  "player orders",
+  "roads"
+ ],
  "speed": [
   "roads",
   "soldiers",
@@ -1438,6 +1469,11 @@ export const USED_IN: Record<string, string[]> = {
   "jobs and skill"
  ],
  "tactics": [
+  "roads",
+  "tactics"
+ ],
+ "taken": [
+  "neighbour villages",
   "tactics"
  ],
  "takeN": [
@@ -1470,6 +1506,8 @@ export const USED_IN: Record<string, string[]> = {
   "map making",
   "monsters and raids",
   "new villages",
+  "roads",
+  "tactics",
   "world map: actions",
   "world map: band",
   "world map: mapgen",
@@ -1649,6 +1687,10 @@ export const USED_IN: Record<string, string[]> = {
   "village events",
   "villagewar"
  ],
+ "villagersCutThrough": [
+  "player orders",
+  "roads"
+ ],
  "villageWar": [
   "villagewar"
  ],
@@ -1696,6 +1738,7 @@ export const USED_IN: Record<string, string[]> = {
   "fog",
   "map making",
   "new villages",
+  "player orders",
   "roads",
   "visitors",
   "walking"

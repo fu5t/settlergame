@@ -1,5 +1,5 @@
 // Selection bar, inspector card (building, person, town hall ledger), and the live den-fight bar.
-import { denLabel, threatLevel, upgradeCost, upgradeProblem, type World } from '@game/sim';
+import { denLabel, groundOf, threatLevel, upgradeCost, upgradeProblem, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { footprint } from '../render';
 import { buildingCard, ledgerCard, personCard } from '../inspect';
@@ -44,7 +44,9 @@ export function renderSelection(world: World, realm: Realm) {
     const more = S.group.filter((id) => id !== sq?.id && realm.squads.some((s) => s.id === id)).length;
     const form = sq ? S.config!.squads.tactics.formations[sq.formation ?? 'line'] : undefined;
     const routing = sq && (sq.routUntil ?? -1) > S.snap!.tick;
-    if (sq) html = `<b>${sq.name}</b>${more ? ` <b>+${more} more</b>` : ''} ${S.snap!.villagers.filter((v) => v.squadId === sq.id).length} soldiers, ${routing ? '<span class="bad">running away!</span>' : sq.state === 'fighting' ? '<span class="bad">fighting</span>' : ORDER_TEXT[sq.order.kind]}, ${squadPlace(world, realm, sq)}. ${form?.name ?? 'Line'}, spirit ${Math.round((sq.morale ?? 1) * 100)}%. ${formationButtons(sq.formation ?? 'line')} <span class="muted">Right-click to move or attack; right-drag to move and face that way; shift-click more squads.</span>`;
+    const ground = sq ? groundOf(world, sq) : null;
+    const groundText = ground ? ` <span class="good" title="Ground under this squad">${escapeHtml(groundNote(ground))}</span>` : '';
+    if (sq) html = `<b>${sq.name}</b>${more ? ` <b>+${more} more</b>` : ''} ${S.snap!.villagers.filter((v) => v.squadId === sq.id).length} soldiers, ${routing ? '<span class="bad">running away!</span>' : sq.state === 'fighting' ? '<span class="bad">fighting</span>' : ORDER_TEXT[sq.order.kind]}, ${squadPlace(world, realm, sq)}. ${form?.name ?? 'Line'}, spirit ${Math.round((sq.morale ?? 1) * 100)}%.${groundText} ${formationButtons(sq.formation ?? 'line')} <span class="muted">Right-click to move or attack; right-drag to move and face that way; shift-click more squads.</span>`;
   } else if (S.sel?.kind === 'den') {
     const d = S.snap!.dens.find((x) => x.id === S.sel!.id);
     if (d) html = `<b>${escapeHtml(denLabel(world, d))}</b> threat ${threatLevel(world, d)}. <span class="muted">Details in the Soldiers tab. Select a squad, then right-click the den to attack.</span>`;
@@ -237,3 +239,14 @@ $('battlebar').addEventListener('dblclick', (e) => {
   const sq = t && S.snap?.realms.find((r) => r.id === S.welcome?.realmId)?.squads.find((s) => s.id === Number(t.dataset.bsq));
   if (sq) locate(sq.x, sq.y);
 });
+
+/** "In woods: arrows -40%, charges -60%, walking x1.5" from the ground's numbers. */
+export function groundNote(g: { name: string; move: number; taken: number; rangedTaken: number; charge: number }): string {
+  const pct = (m: number) => `${m < 1 ? '-' : '+'}${Math.round(Math.abs(1 - m) * 100)}%`;
+  const parts: string[] = [];
+  if (g.rangedTaken !== 1) parts.push(`arrows taken ${pct(g.rangedTaken)}`);
+  if (g.taken !== 1) parts.push(`blows taken ${pct(g.taken)}`);
+  if (g.charge !== 1) parts.push(`charges ${pct(g.charge)}`);
+  if (g.move !== 1) parts.push(`marching x${g.move}`);
+  return `On ${g.name.toLowerCase()}: ${parts.join(', ')}.`;
+}

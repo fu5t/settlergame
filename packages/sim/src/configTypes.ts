@@ -328,7 +328,7 @@ export interface GameConfig {
   log: { maxEntries: number; perRealmInSnapshot: number; lowFoodDays: number };
   placement: { maxDistanceFromHut: number; nearbyRadius: number };
   /** Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings. */
-  roads: { speed: number; preference?: number; throughBuildingCost: number };
+  roads: { speed: number; preference?: number; throughBuildingCost: number; solidBuildings?: boolean; villagersCutThrough?: boolean };
   /**
    * What you know of other villages. Your guess of their people and fighters is right to within
    * (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.
@@ -668,4 +668,19 @@ export interface TacticsConfig {
   /** Ticks a blow stays on screen. */
   hitShowTicks: number;
   formations: Record<'line' | 'shieldwall' | 'loose' | 'wedge', FormationDef>;
+  /** Ground effects on squads standing in woods and on rocky ground. */
+  terrain: { forest: TerrainDef; rock: TerrainDef };
+}
+
+/** What a kind of ground does to squads (and how walkers route over it). */
+export interface TerrainDef {
+  name: string;
+  /** Walking a tile of it takes this many times longer (also how much walkers avoid it). */
+  move: number;
+  /** Melee damage taken by a squad standing on it (1 = normal). */
+  taken: number;
+  /** Arrow damage taken by a squad standing on it. */
+  rangedTaken: number;
+  /** Charges by a squad that starts its run here or ends it on it hit this much (0 = no charge). */
+  charge: number;
 }

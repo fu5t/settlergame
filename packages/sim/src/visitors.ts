@@ -1,7 +1,7 @@
 // Visitors you can see: a wandering merchant waits at the hut while you decide, a trader's cart calls at the market.
 import type { Tile, Visitor } from '@game/shared';
 import { isWalkable } from './map';
-import { findPath } from './path';
+import { routeFor } from './roads';
 import { hutOf, type World } from './world';
 
 /** The walkable map-edge tile in the direction away from the middle of the map (so carts come in from outside). */
@@ -20,7 +20,7 @@ function edgeFor(world: World, at: Tile, salt: number): Tile {
       x -= d.x;
       y -= d.y;
     }
-    if (isWalkable(world, x, y) && findPath(world, { x, y }, at)) return { x, y };
+    if (isWalkable(world, x, y) && routeFor(world, { x, y }, at)) return { x, y };
   }
   return at;
 }
@@ -28,7 +28,7 @@ function edgeFor(world: World, at: Tile, salt: number): Tile {
 function spawn(world: World, realmId: number, kind: Visitor['kind'], to: Tile, eventUid: number | null, until: number | null): void {
   world.visitors ??= [];
   const from = edgeFor(world, to, realmId + world.visitors.length);
-  let path = findPath(world, from, to) ?? [];
+  let path = routeFor(world, from, to) ?? [];
   let start = from;
   // Carts come into view from a short way off, so they reach the market well within their stay.
   const MAX_APPROACH = 18;
@@ -71,7 +71,7 @@ export function updateVisitors(world: World): void {
     const done = !realm || (v.eventUid !== null ? !realm.events.some((e) => e.uid === v.eventUid) : v.until !== null && world.tick >= v.until);
     if (done && !v.leaving) {
       v.leaving = true;
-      v.path = findPath(world, v, { x: v.fromX, y: v.fromY }) ?? [];
+      v.path = routeFor(world, v, { x: v.fromX, y: v.fromY }) ?? [];
       v.moveTicks = 0;
     }
     if (v.path.length) {
