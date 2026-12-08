@@ -80,6 +80,12 @@ export interface BuildingDef {
   prestige?: number;
   /** Only villages founded by these peoples can build it (their own special building). */
   people?: string[];
+  /** A study (growth.research id) the School must finish before it can be built. */
+  research?: string;
+  /** Highest upgrade level for this building (default growth.upgrade.maxLevel). */
+  maxLevel?: number;
+  /** Extra goods made alongside each unit of output (e.g. hides from cattle), straight into the store. */
+  byproduct?: Record<string, number>;
 }
 
 /** What choosing an event option does. Negative resources are losses (never below zero, except coin). */
@@ -206,6 +212,15 @@ export interface ResearchDef {
   hall: number;
   requires: string[];
   effects: { jobOutput?: Record<string, number>; tax?: number; mana?: number; storage?: number };
+  /** How the study is discovered (then it shows in the School). Any one condition is enough. Missing = known from the start. */
+  discover?: DiscoveryCond[];
+}
+
+/** A milestone that discovers a study: own a finished building of this type, at least this level (default 1), at least this many (default 1). */
+export interface DiscoveryCond {
+  building: string;
+  level?: number;
+  count?: number;
 }
 
 export interface SpellDef {
@@ -253,8 +268,18 @@ export interface GoalDef {
 export interface GrowthConfig {
   /** Town hall levels: [0] is the starting hut. */
   hall: { name: string; desc: string; cost: Record<string, number>; minPop: number; storage: number; /** Prestige a month on the world map. */ prestige?: number }[];
-  /** Building upgrades: cost multiplier per level (of the building's own cost) and extra output per level. */
-  upgrade: { maxLevel: number; costMult: number[]; outputPerLevel: number };
+  /** Building upgrades, indexed by the level being left (index 1 = upgrading from level 1 to 2). */
+  upgrade: {
+    maxLevel: number;
+    /** Share of the building's own cost paid again to upgrade (1.5 = half as much again as building a new one). */
+    costMult: number[];
+    /** Extra investment on top of that, per upgrade (coin, stone, planks...). */
+    extraCost: Record<string, number>[];
+    /** Extra output per worker for each level above 1 (0.4 = +40% at level 2, +80% at level 3). */
+    outputPerLevel: number;
+    /** Coin upkeep a day at each level (index 0 = level 1), on top of the building's own upkeep. */
+    maintenance: number[];
+  };
   research: Record<string, ResearchDef>;
   /** Mana from a Shrine is multiplied by the land's magic (power 0..3). */
   manaByPower: number[];

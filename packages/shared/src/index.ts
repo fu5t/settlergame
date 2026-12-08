@@ -206,7 +206,8 @@ export interface Realm extends RealmExtensions {
   /** Town hall level (1 = the first hut): higher levels unlock buildings, upgrades and more storage. */
   hall: number;
   /** The village's own learning: finished studies, the one in progress and its points. */
-  research: { done: string[]; current: string | null; progress: number };
+  /** Village studies: discovered (shown in the School) by growing the economy, then done once the School finishes them. */
+  research: { done: string[]; current: string | null; progress: number; discovered: string[] };
   /** Spells in effect: spell id -> day it ends. */
   spells: Record<string, number>;
   /** Town works finished: work id -> level (roads, walls, gardens...). */

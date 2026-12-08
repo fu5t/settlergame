@@ -1,5 +1,5 @@
 // Selection bar, inspector card (building, person, town hall ledger), and the live den-fight bar.
-import { denLabel, threatLevel, upgradeCost, upgradeProblem, type World } from '@game/sim';
+import { denLabel, levelMaintenance, levelOutput, maxLevelOf, threatLevel, upgradeCost, upgradeProblem, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { footprint } from '../render';
 import { buildingCard, ledgerCard, personCard } from '../inspect';
@@ -31,12 +31,7 @@ export function renderSelection(world: World, realm: Realm) {
       html = `<b>${escapeHtml(S.config!.buildings[b.type]?.name ?? b.type)}</b>${b.realmId === realm.id ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`} <span>${b.damaged ? STATUS_LABEL.damaged : (STATUS_LABEL[b.status] ?? b.status)}</span>${b.realmId === realm.id && b.statusReason ? ` <span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
       const bdef = S.config!.buildings[b.type];
       if (b.realmId === realm.id && b.built && bdef?.output && bdef.workers) {
-        const lvl = b.level ?? 1;
-        if (lvl > 1) html += ` <span class="muted">level ${lvl} (+${Math.round((lvl - 1) * S.config!.growth.upgrade.outputPerLevel * 100)}% work)</span>`;
-        if (lvl < S.config!.growth.upgrade.maxLevel) {
-          const p = upgradeProblem(world, realm, b);
-          html += ` <button data-upgrade="${b.id}"${p ? ` data-short="1" title="${escapeHtml(p)}"` : ''}>Upgrade to level ${lvl + 1} (${resText(upgradeCost(world, b))})</button>${p ? ` <span class="muted small">${escapeHtml(p)}</span>` : ''}`;
-        }
+        html += ` ${levelText(world, b)} ${upgradeButton(world, realm, b)}`;
       }
     }
   } else if (S.sel?.kind === 'squad') {
@@ -94,10 +89,7 @@ function renderInspector(world: World, realm: Realm): void {
     } else if (b) {
       let up = '';
       const bdef = S.config!.buildings[b.type];
-      if (b.realmId === realm.id && b.built && bdef?.output && bdef.workers && (b.level ?? 1) < S.config!.growth.upgrade.maxLevel) {
-        const p = upgradeProblem(world, realm, b);
-        up = `<button data-upgrade="${b.id}"${p ? ` data-short="1" title="${escapeHtml(p)}"` : ''}>Upgrade to level ${(b.level ?? 1) + 1} (${resText(upgradeCost(world, b))})</button>${p ? ` <span class="muted small">${escapeHtml(p)}</span>` : ''}`;
-      }
+      if (b.realmId === realm.id && b.built && bdef?.output && bdef.workers) up = upgradeButton(world, realm, b);
       if (b.realmId === realm.id && b.type !== 'hut') up += ` <button data-demolish="${b.id}" title="${b.type === 'road' ? 'Remove this road tile.' : 'Pull it down for good. Nothing is paid back.'}">${b.type === 'road' ? 'Remove road' : 'Pull down'}</button>`;
       html = buildingCard(world, S.snap!, S.config!, realm, b, up);
     }
@@ -237,3 +229,22 @@ $('battlebar').addEventListener('dblclick', (e) => {
   const sq = t && S.snap?.realms.find((r) => r.id === S.welcome?.realmId)?.squads.find((s) => s.id === Number(t.dataset.bsq));
   if (sq) locate(sq.x, sq.y);
 });
+
+type B = World['buildings'][number];
+const pctUp = (world: World, lvl: number) => Math.round((levelOutput(world, lvl) - 1) * 100);
+
+/** "Level 2/3: +40% per worker, 0.5 coin a day". */
+function levelText(world: World, b: B): string {
+  const lvl = b.level ?? 1;
+  const up = lvl > 1 ? `: +${pctUp(world, lvl)}% per worker, ${levelMaintenance(world, lvl)} coin a day` : '';
+  return `<span class="muted">level ${lvl}/${maxLevelOf(world, b.type)}${up}</span>`;
+}
+
+/** Upgrade button with its cost, what the next level gives and what it costs every day (empty at the top level). */
+function upgradeButton(world: World, realm: World['realms'][number], b: B): string {
+  const lvl = b.level ?? 1;
+  if (lvl >= maxLevelOf(world, b.type)) return '';
+  const p = upgradeProblem(world, realm, b);
+  const gain = `+${pctUp(world, lvl + 1)}% per worker, upkeep ${levelMaintenance(world, lvl + 1)} coin a day`;
+  return `<button data-upgrade="${b.id}"${p ? ` data-short="1"` : ''} title="${escapeHtml(p ?? `Level ${lvl + 1}: ${gain}. A new level-1 building is cheaper but needs more workers and land.`)}">Upgrade to level ${lvl + 1} (${resText(upgradeCost(world, b))})</button> <span class="muted small">${escapeHtml(p ?? gain)}</span>`;
+}

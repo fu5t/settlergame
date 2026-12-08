@@ -4,6 +4,31 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## 0.3.3 Building upgrades and discovered research (2026-12-08)
+
+### Build more, or upgrade?
+- Every workplace shows its **level** (for example level 1/3). Upgrading costs more than a new building: half as much again as its own cost plus **10 coin and 10 stone** (level 2), then 2.5 times its cost plus **30 coin, 15 planks and 20 stone** (level 3).
+- Each level gives **+40% per worker** (level 2 +40%, level 3 +80%) with the same number of workers, so you get more from fewer people and less land.
+- Upgraded buildings cost **coin every day**: **0.5 a day at level 2, 1.5 a day at level 3**, on top of any normal upkeep. It shows in the building card and in the coin breakdown under building upkeep.
+- A second level-1 building stays cheaper and free to run, but needs more workers and space. The upgrade button says what the next level gives and what it costs per day.
+- Level 2 still needs a Village hall, level 3 a Town hall. Saves: buildings you had already upgraded now pay their daily upkeep.
+
+### Research is discovered by playing
+- A study only appears in the School once you **discover** it. You discover studies by growing your village: build or upgrade the right buildings. Discovered studies stay known even if that building burns down or is pulled down.
+- Discovering a study does not grant it. You still **study it at the School** (you need a School to research at all). When it is done, the log says what it unlocks and the new buildings appear in the Build tab.
+- The Town tab lists only discovered studies, with what each one unlocks, and says how many are still undiscovered.
+- The old studies are discovered by owning the matching building: Crop rotation (Farm), Better nets (Fishing hut), Felling saws (Woodcutter camp), Ledgers (Market or School), Masonry (Quarry), Herb lore (Healer), Lesser mysteries (Shrine or Moon grove), Cellars (Storehouse or Granary), Bellows (Smelter), Brick ovens (Bakery), Village academy (School at level 2), Greater mysteries (Shrine at level 2). Saves: anything you had learned or were studying stays known.
+
+### Livestock and hunting
+- **Animal husbandry**: discovered by a level-2 Farm. Unlocks the **Chicken farm** (2 herders, 2 meat per worker a day from 0.4 grain each, up to level 2).
+- **Cattle herding**: discovered by a level-2 Chicken farm. Unlocks the **Cow farm** (3 herders, 2 meat per worker a day from 0.6 grain each, plus 0.3 hide per meat, up to level 2).
+- **Horse husbandry**: discovered by a level-2 Cow farm. Unlocks the **Horse farm** (2 herders, 0.3 horses per worker a day from 3 grain each, upkeep 0.5 coin; horses sell for about 25 coin).
+- **Hunter's craft**: discovered by a level-3 Farm **or** a level-2 Woodcutter camp. Unlocks the **Hunter's lodge** near forest (2 hunters, 1.5 meat per worker a day, best in autumn, plus hides and bone).
+- New goods: **Meat** (food, 1.5 nourishment, spoils fast) and **Horses** (trade good). New jobs in the Resources group: **Herding** and **Hunting**.
+
+### Try it
+Build a School and a Farm, upgrade the Farm to level 2 (needs a Village hall), then open the Town tab: Animal husbandry is now there to study.
+
 ## 0.3.2 People auto-fill and top-bar breakdowns (2026-12-08)
 
 ### Auto-fill empty workplaces

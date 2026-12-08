@@ -257,6 +257,13 @@ function work(world: World, v: Villager): void {
     v.carryAmount = unit;
     realm.produced += unit;
     noteFlow(realm, res, `Made by ${cfg.jobs[job.kind]?.name ?? job.kind}`, unit);
+    // Byproducts (hides from cattle, bone from hunting) go straight into the store, up to its limit.
+    for (const [r, per] of Object.entries(def?.byproduct ?? {})) {
+      const add = Math.max(0, Math.min(per * unit, storageCap(world, realm.id, r) - (realm.stock[r] ?? 0)));
+      if (add <= 0) continue;
+      realm.stock[r] = (realm.stock[r] ?? 0) + add;
+      noteFlow(realm, r, `Made by ${cfg.jobs[job.kind]?.name ?? job.kind}`, add);
+    }
     goHome(world, v, 'toStore');
   }
 }
