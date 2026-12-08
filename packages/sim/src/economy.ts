@@ -42,6 +42,14 @@ export function storageCap(world: World, realmId: number, resource: string): num
   return cap;
 }
 
+/** Note today's gain (positive) or loss (negative) of a resource and why, for the top-bar breakdown. */
+export function noteFlow(realm: Realm, resource: string, cause: string, amount: number): void {
+  if (!amount) return;
+  realm.flow ??= {};
+  const m = (realm.flow[resource] ??= {});
+  m[cause] = (m[cause] ?? 0) + amount;
+}
+
 /** Add to a stockpile, never above its storage limit. Returns how much fitted. */
 export function addStock(world: World, realm: Realm, resource: string, amount: number): number {
   const cap = storageCap(world, realm.id, resource);
@@ -82,6 +90,7 @@ export function eat(world: World, realm: Realm, need: number): { shortfall: numb
       const n = world.config.resources[f]!.nourishment;
       const take = Math.min(share, (realm.stock[f] ?? 0) * n);
       realm.stock[f] = (realm.stock[f] ?? 0) - take / n;
+      noteFlow(realm, f, 'Eaten by villagers', -take / n);
       if (realm.stock[f]! < 1e-9) realm.stock[f] = 0;
       remaining -= take;
       if (take > 0) eaten.add(f);
@@ -96,7 +105,10 @@ export function spoil(world: World, realm: Realm): void {
   const mult = hasGranary ? world.config.storage.granarySpoilageMultiplier : 1;
   for (const r of resourceIds(world.config)) {
     const rate = world.config.resources[r]!.spoilPerDay * mult;
-    if (rate > 0 && realm.stock[r]) realm.stock[r] = realm.stock[r]! * (1 - rate);
+    if (rate > 0 && realm.stock[r]) {
+      noteFlow(realm, r, 'Spoilage', -realm.stock[r]! * rate);
+      realm.stock[r] = realm.stock[r]! * (1 - rate);
+    }
   }
 }
 
@@ -106,6 +118,7 @@ export function burnFuel(world: World, realm: Realm, people: number): number {
   const have = realm.stock.wood ?? 0;
   const used = Math.min(need, have);
   realm.stock.wood = have - used;
+  noteFlow(realm, 'wood', 'Firewood burned', -used);
   return need - used;
 }
 
@@ -158,10 +171,16 @@ export function economyEndOfDay(world: World, realm: Realm): boolean {
   const people = villagersOf(world, realm.id);
   // Tax (the tax slider): every villager pays a little coin each day.
   const rate = cfg.policy.tax.coinPerVillager[realm.policy.tax] ?? 0;
-  if (rate > 0) realm.stock.coin = (realm.stock.coin ?? 0) + rate * people.length;
+  if (rate > 0) {
+    realm.stock.coin = (realm.stock.coin ?? 0) + rate * people.length;
+    noteFlow(realm, 'coin', 'Taxes', rate * people.length);
+  }
   // Coin upkeep (can go negative: debt slows work, no hard stop).
   const upkeep = dailyUpkeep(world, realm.id);
-  if (upkeep > 0) realm.stock.coin = (realm.stock.coin ?? 0) - upkeep;
+  if (upkeep > 0) {
+    realm.stock.coin = (realm.stock.coin ?? 0) - upkeep;
+    noteFlow(realm, 'coin', 'Building upkeep', -upkeep);
+  }
   if ((realm.stock.coin ?? 0) < 0 && shouldWarn(world, realm, 'debt', 3)) {
     const pct = Math.round((1 - debtMultiplier(world, realm)) * 100);
     log(world, realm.id, 'coin', `The treasury is in debt (${Math.round(realm.stock.coin!)} coin). Upkeep is ${upkeep} a day. Work is ${pct}% slower until it is paid off: sell goods at a Market.`);

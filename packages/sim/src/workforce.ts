@@ -9,7 +9,10 @@ import type { GameConfig } from './config';
 import { dayNumber } from './economy';
 import { log } from './log';
 import { unlockedJobs } from './unlocks';
-import { villagersOf, type World } from './world';
+import { buildingsOf, villagersOf, type World } from './world';
+
+/** The "new villagers join" choice that fills empty workplaces anywhere in the economy instead of one group. */
+export const AUTO_FILL = 'fill';
 
 export const groupIds = (c: GameConfig): string[] => Object.keys(c.workforce.groups);
 
@@ -221,12 +224,13 @@ export function setWorkforce(world: World, realm: Realm, jobs: Headcounts, autoA
   const c = world.config;
   const problem = validateJobs(world, realm, jobs);
   if (problem) return problem;
-  if (autoAssign !== undefined && autoAssign !== null && !c.workforce.groups[autoAssign]) return 'Unknown group.';
+  if (autoAssign !== undefined && autoAssign !== null && !c.workforce.groups[autoAssign] && autoAssign !== AUTO_FILL) return 'Unknown group.';
   const clean: Headcounts = {};
   for (const [j, n] of Object.entries(jobs)) if (n > 0) clean[j] = n;
   const before = { ...realm.workforce.jobs };
   realm.workforce.jobs = clean;
   if (autoAssign !== undefined) realm.workforce.autoAssign = autoAssign;
+  if (realm.workforce.autoAssign === AUTO_FILL) fillEmptyJobs(world, realm);
   const moves = reconcile(world, realm);
   // Lock every group whose people changed.
   const day = dayNumber(world);
@@ -277,10 +281,51 @@ export function sharesToHeadcounts(shares: Record<string, number>, total: number
   return out;
 }
 
+/** Free workplace slots per open job: built workplaces minus the people already planned for that job. */
+export function freeWorkplaces(world: World, realm: Realm): Record<string, number> {
+  const open = new Set(unlockedJobs(world, realm));
+  const cap: Record<string, number> = {};
+  for (const b of buildingsOf(world, realm.id)) {
+    const def = world.config.buildings[b.type];
+    if (b.built && def?.job && def.workers) cap[def.job] = (cap[def.job] ?? 0) + def.workers;
+  }
+  const out: Record<string, number> = {};
+  for (const [j, n] of Object.entries(cap)) {
+    const jd = world.config.jobs[j];
+    if (!open.has(j) || !jd || jd.soldier || j === 'build') continue;
+    const free = n - (realm.workforce.jobs[j] ?? 0);
+    if (free > 0) out[j] = free;
+  }
+  return out;
+}
+
+/** Auto-fill: put idle people into empty workplaces (most free slots first); anyone left over farms. */
+export function fillEmptyJobs(world: World, realm: Realm): void {
+  const planned = Object.values(realm.workforce.jobs).reduce((s, n) => s + n, 0);
+  let spare = villagersOf(world, realm.id).length - planned;
+  if (spare <= 0) return;
+  const free = freeWorkplaces(world, realm);
+  for (const [j, n] of Object.entries(free).sort((a, b) => b[1] - a[1])) {
+    const take = Math.min(n, spare);
+    realm.workforce.jobs[j] = (realm.workforce.jobs[j] ?? 0) + take;
+    spare -= take;
+  }
+  if (spare > 0 && new Set(unlockedJobs(world, realm)).has('food')) realm.workforce.jobs.food = (realm.workforce.jobs.food ?? 0) + spare;
+}
+
 /** A newcomer (birth or arrival): idle pool, or the auto-assign group's job with the most room. */
 export function welcomeNewcomer(world: World, realm: Realm, v: Villager): void {
   v.role = null;
   const g = realm.workforce.autoAssign;
+  if (g === AUTO_FILL) {
+    // Count the newcomer as idle, fill, then give them whichever job gained a person they don't yet fill.
+    const before = { ...realm.workforce.jobs };
+    fillEmptyJobs(world, realm);
+    const counts = currentCounts(world, realm);
+    const job = Object.keys(realm.workforce.jobs).find((j) => (realm.workforce.jobs[j] ?? 0) > (counts[j] ?? 0) && (realm.workforce.jobs[j] ?? 0) > (before[j] ?? 0));
+    if (job) v.role = job;
+    return;
+  }
   const def = g ? world.config.workforce.groups[g] : undefined;
   if (!def) return;
   const counts = currentCounts(world, realm);
@@ -336,6 +381,7 @@ export function workforceEndOfDay(world: World, realm: Realm): void {
     const g = groupOfJob(world.config, v.role);
     if (g) v.skill[g] = Math.min(100, (v.skill[g] ?? 0) + w.proficiencyPerDay);
   }
+  if (realm.workforce.autoAssign === AUTO_FILL) fillEmptyJobs(world, realm);
   reconcile(world, realm);
 }
 
