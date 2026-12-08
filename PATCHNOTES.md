@@ -36,6 +36,46 @@ Every other village's card now shows **how they feel about you** (warm, friendly
 
 ---
 
+## New look: pixel-art screens (2026-12-08)
+
+The whole interface has been redrawn in a chunky pixel-art style, to match the pixel world instead of looking like a flat web page.
+
+- **Pixel fonts.** All text uses a pixel font (Pixelify Sans). Event titles use a pixel blackletter font (Jacquard 12).
+- **Framed panels.** The side panel, goals, the inspector, the launcher cards and the join screen sit in dark wood panels with a brass pixel frame and corner studs. Tooltips, alerts and map boxes get a thinner frame; danger messages get a red one.
+- **Event popups are parchment pages** with dark ink and a framed header, so a decision stands out from the rest of the screen.
+- **Top bar:** every resource now has its own little pixel icon (people, bread, log, stone, coin, flame for unrest, sun for the date) in a sunken slot. The words were dropped to make room; hover any number to see what it is.
+- **Side tabs** (village and world map) are square icon slots with hand-drawn pixel icons. The open tab has a gold frame.
+- **Buttons** are bevelled wooden blocks that press down when clicked; the chosen one is gold. Sliders, scroll bars, progress bars and text boxes are pixel-styled too.
+- World map names and army counts use the pixel font as well.
+
+---
+
+## Armoury screen (2026-12-08)
+
+Kitting out soldiers now happens on its own screen instead of in the side bar.
+
+- **Click your Watchtower or Barracks** on the map to open the **Armoury**. The Soldiers tab (S) also has an "Open the armoury" button, and a "Gear and ranks" button on a selected squad. Esc or ✕ closes it.
+- **The soldier in the middle** wears the loadout you are looking at: helmet, armour, the weapon in his hand and the shield on his arm all change as you pick gear. His tabard is your village's colour.
+- **Three gear slots** (Weapon, Armour, Shield) on the left. Click one to list every item for that slot.
+- **No more drop-downs**: every item is a row with its own pixel icon, a red attack bar and a blue defence bar, what it costs, how many spares sit in the armoury, and its forge level. Each row says how it compares with what is equipped now (for example "Sword +25% atk"). Locked items are greyed out with the reason (e.g. needs a Smithy). Click a row to put it in the loadout.
+- **Loadouts** (the old "designs") are tabs along the top: Spearmen, Archers, Swordsmen, + New, Rename, Delete. A summary under the soldier shows the loadout's total attack, defence, whether it fights up close or from a distance, and what one soldier's kit costs.
+- **Squads** sit at the bottom: give a squad the loadout you are looking at, press **Equip** to hand out the gear (spares from the armoury first), and **Promote** soldiers who are ready. Each soldier shows rank stars, the gear they actually carry as icons, and an experience bar.
+- **Forge**: the Improve button now sits on each item's row.
+- The art is drawn by the game itself (original pixel art, no image files).
+
+---
+
+## 0.3.1 Quick village fixes (2026-12-08)
+
+- **Games start paused.** A new or loaded game waits at 0x until you press play (host only in shared games).
+- **Selecting a person** no longer draws a circle: everything else dims and they sit in a crisp square window with pixel corners, like selecting a building.
+- **Events last longer:** an undecided event now waits 8 days (was 3) before the mild default is taken.
+- **Roads cost 1 wood a tile**, and villagers now strongly prefer roads when picking a route (setting `roads.preference`, default 4).
+- **Idle workers fix:** pressing + on a job when nobody is idle now moves people who have a job but nowhere to work first, instead of refusing.
+- **Wandering trader** now appears close to the market and its stay starts when it arrives, so it actually reaches the stall.
+
+---
+
 ## 0.3 "Steel and Banners" (2026-12-07, evening)
 
 Your soldiers grow, carry real gear, and fight real wars that you lead yourself. There are no war "decisions": every fight is troops you move.

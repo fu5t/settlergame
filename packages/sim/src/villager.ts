@@ -7,12 +7,12 @@ import { workerMultiplier } from './workforce';
 import { growthMultiplier } from './growth';
 import { log } from './log';
 import { findPath } from './path';
-import { onRoad, tileCosts } from './roads';
+import { onRoad, roadStepCost, tileCosts } from './roads';
 import { buildingName } from './status';
 import { getBuilding, getRealm, hutOf, type World } from './world';
 
 function walkTo(world: World, v: Villager, to: { x: number; y: number }): boolean {
-  const path = findPath(world, v, to, tileCosts(world), 1 / (world.config.roads?.speed ?? 1));
+  const path = findPath(world, v, to, tileCosts(world), roadStepCost(world));
   if (path === null) return false;
   v.path = path;
   v.moveTicks = 0;

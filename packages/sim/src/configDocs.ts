@@ -29,7 +29,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "caravan": "Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk. Selling and buying: buySpend share of the coin buys the market's cheap good at its base price times buyPriceMult. roadEventChance: chance a road card (bandits seen ahead) comes up on each leg; a detour round them adds detourDays.",
  "coin.debtPenaltyPerCoin": "Work slows by this share per coin of debt, up to the maximum.",
  "events.dailyChance": "Daily chance of a new event card when none is waiting and the gap has passed.",
- "events.decideDays": "Roadmap default: an undecided event takes its mildest option after 3 game days.",
+ "events.decideDays": "Roadmap default: an undecided event takes its mildest option after 3 game days. CHANGED: 8 days, owner found 3 too short.",
  "events.flagEffects": "What story flags do while set.",
  "events.list.*.incident": "Shown on the map where it happens.",
  "events.list.*.options.*.cost": "Must be paid to pick this option.",
@@ -166,6 +166,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "resources.*.spoilPerDay": "Share of the stock lost each day.",
  "resources.*.storage": "Which storage limit applies ('none' = unlimited, e.g. coin).",
  "roads": "Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings.",
+ "roads.preference": "How strongly walkers go out of their way to use a road: a road tile counts as 1 / this many tiles when picking a route (never less attractive than speed alone).",
  "roads.speed": "People walk this many times faster on a road tile.",
  "roads.throughBuildingCost": "Walking across a building counts as this many tiles, so people go round it (or use its door).",
  "schemes": "Schemes and courtesies toward another village (Diplomacy tab). everyDays: days between two schemes against the same village. travelDays: days before the first news comes back. steal: base success chance, minus perGuard for each guard on duty there and minus nightWatch while they keep a night watch (plus withEnvoy if your envoy is there), never below minChance or above maxChance; takes foodShare of their food, at most maxFood. rumours: costs coin, adds unrest to them. lure: costs coin, success rises with their regard of you, brings people. tribute: needs more field power than them; computer villages pay when yours is powerRatio times theirs. feast: costs grain and coin, raises regard. caughtRegard: regard lost when a scheme is found out. regardDrift: regard fades toward 0 by this much a day. grudgeWar: a computer village whose regard of you falls below this may declare war on you (grudgeWarChance a day).",
@@ -1043,6 +1044,9 @@ export const USED_IN: Record<string, string[]> = {
   "troops",
   "world map: mapgen",
   "world map: player"
+ ],
+ "preference": [
+  "roads"
  ],
  "prestige": [
   "world map: actions",

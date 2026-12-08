@@ -85,7 +85,7 @@ export class GameHost {
     if ('save' in init) {
       this.world = restoreWorld(JSON.stringify(init.save.world));
       this.players = init.save.players;
-      this.speed = init.save.speed;
+      this.speed = 0; // a loaded game always starts paused
       this.hostPlayerId = init.save.hostPlayerId;
       if (init.save.meta) this.meta = init.save.meta;
       this.chat = init.save.chat ?? [];
@@ -98,7 +98,7 @@ export class GameHost {
       this.grand = createGrandWorld(init.seed, defaultGrandConfig());
       this.world = createWorld(init.seed, init.config);
       this.players = [];
-      this.speed = init.speed ?? 1;
+      this.speed = init.speed ?? 0; // new games start paused
       this.hostPlayerId = null;
     }
     // Players from before the grand campaign get a character now.

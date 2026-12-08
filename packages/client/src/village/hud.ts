@@ -10,6 +10,7 @@ import { grandView, myRealm, send, worldView } from '../main';
 import { renderActivity, renderLeader, renderPeople, renderPolicy, workforceProblems } from './people';
 import { renderBuild } from './build';
 import { renderSecurity } from './security';
+import { armouryTick, isArmouryOpen } from './armoury';
 import { renderTown } from './town';
 import { renderCaravans, renderGoods } from './economy';
 import { renderDiplo } from './diplomacy';
@@ -274,6 +275,7 @@ export function updateHud() {
     renderActivity(realm);
   }
   if (S.tab === 'security') renderSecurity(world, realm);
+  if (isArmouryOpen()) armouryTick(world, realm);
   if (S.tab === 'town' || S.tab === 'research') renderTown(world, realm);
   if (S.tab === 'economy') {
     renderGoods(world, realm);

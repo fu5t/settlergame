@@ -17,6 +17,7 @@ import { policyControls } from './village/people';
 import { centerOnHut, keys } from './village/input';
 import { focusOf } from './village/selection';
 import { drawDaylight, drawWeather } from './village/sky';
+import './pixelui/theme';
 
 if (!gameId) {
   $('join').classList.add('hidden');
