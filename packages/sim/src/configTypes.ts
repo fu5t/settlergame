@@ -720,4 +720,9 @@ export interface VillageWarMore {
   /** Computer villages: chance each day to send one squad to raid a building when not much weaker. */
   botRaidChance: number;
   botRaidRatio: number;
+  /** Peace deals: coin you can ask for per point of war score; how far ahead they may be and still take a white peace; the war score needed to take their whole village (computer villages only); days of truce after a peace. */
+  peaceCoinPerScore: number;
+  peaceWhiteMax: number;
+  takeoverScore: number;
+  truceDays: number;
 }

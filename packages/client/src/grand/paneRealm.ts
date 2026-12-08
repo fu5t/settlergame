@@ -5,6 +5,7 @@ import { RACE_COLORS } from './map';
 import type { GrandView } from './view';
 import { esc, num, signed } from './common';
 import { btn, charLine, decisionCard, bar, rulerTodo } from './paneYou';
+import { dealEditor } from './peace';
 import { guess, knowBar, knowOf } from './knowledge';
 
 export function troopsPane(gv: GrandView): string {
@@ -199,7 +200,7 @@ export function warCard(gv: GrandView, war: War): string {
   const n = gv.myNation();
   let peace = '';
   if (me && n && n.ruler === me.id && (war.attackers[0] === n.id || war.defenders[0] === n.id)) {
-    peace = `<div class="row-btns">${btn(gv, 'Offer white peace', { type: 'OfferPeace', war: war.id, terms: 'white', provinces: [] })}${btn(gv, 'Demand land', { type: 'OfferPeace', war: war.id, terms: 'conquer', provinces: [] })}${btn(gv, 'Demand gold', { type: 'OfferPeace', war: war.id, terms: 'tribute', provinces: [] })}</div>`;
+    peace = `<div class="row-btns">${btn(gv, 'Quick: white peace', { type: 'OfferPeace', war: war.id, terms: 'white', provinces: [] })}${btn(gv, 'Quick: demand land', { type: 'OfferPeace', war: war.id, terms: 'conquer', provinces: [] })}${btn(gv, 'Quick: demand gold', { type: 'OfferPeace', war: war.id, terms: 'tribute', provinces: [] })}</div>${dealEditor(gv, war, war.attackers[0] === n.id ? 0 : 1)}`;
   }
   return `<div class="gcard"><b>${esc(war.name)}</b><div class="small">Attackers: ${side(war.attackers)}</div><div class="small">Defenders: ${side(war.defenders)}</div>${goal ? `<div class="small">War goal: <a data-goto="${goal.id}">${esc(goal.name)}</a></div>` : ''}<div class="small">War score ${war.score > 0 ? '+' : ''}${war.score} <span class="muted">(positive favours the attackers)</span></div>${bar(gv, war.score, -100, 100, war.score >= 0 ? 'var(--bad)' : 'var(--good)')}<div class="muted small">Since ${esc(dateOf(gv, war.started))}. Battles won ${war.battles.map((x) => Math.round(x * 10) / 10).join(' to ')}.</div>${peace}</div>`;
 }

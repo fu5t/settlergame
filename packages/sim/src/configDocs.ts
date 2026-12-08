@@ -248,6 +248,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "unrest.variety": "By kinds of food eaten yesterday (0, 1, 2, 3, 4+).",
  "villageWar": "Wars between villages. sackCooldownDays: a village can be sacked again only after this many days. lootPerSoldier: goods each fit attacker carries off; coinShare / goodsShare: share of the victim's coin and of each good taken. chaseRadius: squads at their post or on guard go for enemies this close. Computer villages: may declare war from day botDeclareFromDay, with botDeclareChance a day, on a village with botDeclareRatio times less power; march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war. deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).",
  "villageWar.holdRadius": "A squad standing still blocks a 3-tile band: enemies passing must fight it first (hold bridges, gaps between buildings and forest edges).",
+ "villageWar.peaceCoinPerScore": "Peace deals (Diplomacy tab): 2 coin per point of war score; a white peace only if they lead by 15 or less; a war score of 60 to take over a computer village whole; 20 days of truce after any peace.",
  "villageWar.raidTicks": "Right-click an enemy building (not the hall) with a squad selected to raid it: 90 ticks next to it with no enemy squad within 4 tiles, then they carry off 20% of what it holds and set it alight.",
  "villageWar.scorePerKill": "War score from -100 to 100 (shown in Diplomacy; peace deals will use it).",
  "visitors": "Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer.",
@@ -398,6 +399,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "war.minLairs": "Lairs that always exist somewhere in the world (new ones appear each year below this).",
  "war.mobiliseWarnDays": "Armies gathering at a border are visible: AI warns its allies this many days ahead.",
  "war.noClaimStability": "War declarations without a claim cost stability and prestige.",
+ "war.peaceGoldPerScore": "Peace deals: gold you can demand per point of war score, and how far behind the other side may be and still take a white peace.",
  "war.truceDays": "Days of truce after peace.",
  "war.wearinessPerMonth": "Weariness per month at war, and the stability/unrest it causes.",
  "war.whitePeaceDays": "A war with little happening ends in a white peace after this many days.",
@@ -511,6 +513,7 @@ export const USED_IN: Record<string, string[]> = {
   "unlocks",
   "unrest and policies",
   "village events",
+  "villagepeace",
   "villagewar",
   "visitors",
   "work output",
@@ -523,6 +526,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "capitalScore": [
+  "world map: peace",
   "world map: war"
  ],
  "caravan": [
@@ -817,6 +821,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: band",
   "world map: food, storage and coin",
   "world map: intel",
+  "world map: peace",
   "world map: player",
   "world map: player orders",
   "world map: tasks",
@@ -935,6 +940,7 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "player orders",
   "unlocks",
+  "villagepeace",
   "work output"
  ],
  "jobOutput": [
@@ -1131,6 +1137,12 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "pactOpinion": [
   "neighbour villages"
+ ],
+ "peaceCoinPerScore": [
+  "villagepeace"
+ ],
+ "peaceGoldPerScore": [
+  "world map: peace"
  ],
  "penaltyFrom": [
   "jobs and skill",
@@ -1473,6 +1485,7 @@ export const USED_IN: Record<string, string[]> = {
   "troops",
   "unrest and policies",
   "village events",
+  "villagepeace",
   "villagewar",
   "work output",
   "yearly chronicle"
@@ -1659,6 +1672,7 @@ export const USED_IN: Record<string, string[]> = {
   "villagewar"
  ],
  "truceDays": [
+  "villagepeace",
   "world map: war"
  ],
  "turnRate": [
@@ -1742,6 +1756,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: diplomacy",
   "world map: food, storage and coin",
   "world map: intel",
+  "world map: peace",
   "world map: player orders",
   "world map: war"
  ],

@@ -347,6 +347,9 @@ export interface GrandConfig {
     /** War score needed to take the loser's capital as well, or the whole realm when all of it is occupied. */
     capitalScore: number;
     annexScore: number;
+    /** Peace deals: gold you can demand per point of war score, and how far behind the other side may be and still take a white peace. */
+    peaceGoldPerScore: number;
+    peaceWhiteMax: number;
     /** Lairs this strong may pour out a horde (monthly chance); hordes ravage a province, then move on after some months. */
     hordeThreat: number;
     hordeChance: number;
@@ -675,6 +678,8 @@ export const DEFAULT_GRAND: GrandConfig = {
     minLairs: 10,
     capitalScore: 70,
     annexScore: 60,
+    peaceGoldPerScore: 3,
+    peaceWhiteMax: 15,
     hordeThreat: 8,
     hordeChance: 0.15,
     hordeMenPerThreat: 450,

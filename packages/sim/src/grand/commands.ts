@@ -102,7 +102,7 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
         if (!t) return { ok: false, error: 'No such realm.' };
         return declareWar(world, n, t, cmd.province ?? undefined);
       }
-      if (cmd.type === 'OfferPeace') return offerPeace(world, n, cmd.war, cmd.terms === 'conquer' || cmd.terms === 'tribute' ? cmd.terms : 'white');
+      if (cmd.type === 'OfferPeace') return offerPeace(world, n, cmd.war, cmd.terms === 'conquer' || cmd.terms === 'tribute' || cmd.terms === 'deal' ? cmd.terms : 'white', { provinces: Array.isArray(cmd.provinces) ? cmd.provinces.filter((x) => Number.isInteger(x)) : [], gold: Number(cmd.gold) || 0 });
       if (cmd.type === 'Settle') return settle(world, n, cmd.province);
       if (cmd.type === 'Recruit') {
         let last: GrandResult = { ok: false, error: 'Nothing raised.' };

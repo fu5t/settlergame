@@ -18,6 +18,7 @@ export { canTrigger, openEvent, chooseEvent, safeOption, missingForOption, event
 export { createDens, raid, launchRaid, dealWithDen, defenceOf, defenceAt, raidStrength, denStrength, denName, denLabel, monstersName, threatLevel, soldiersNeeded, raidTarget, guardsOnDuty, damageBuilding, discoverDens, discoverDen, directionFrom, updateMonsters } from './monsters';
 export { isSoldier, squadMembers, squadPower, soldierPower, isFit, postOf, syncSquads, orderSquad, freeSquad, updateSquads, setFormation } from './squads';
 export { atWar as villagesAtWar, warWith, enemiesOf, warAction, warProblem as villageWarProblem, botWarTurn, fieldPower, sackSpot, makePeace, warScore as villageWarScore } from './villagewar';
+export { evaluateVillagePeace, proposeVillagePeace, signVillagePeace, takeOver, dealText as villageDealText } from './villagepeace';
 export { ensureTroops, kitOf, rankOf, rankName, soldierEdge, soldierDefence, isRanged, isRangedSquad, readyToPromote, designOf, gearProblem, equipPlan, costLabel, promoteCost, forgeCost, troopsAction } from './troops';
 export { groupOfJob, groupName, proficiency, efficiency, currentCounts, groupTotal, lockDaysLeft, moveCost, validateJobs, sharesToHeadcounts, pickLeast, stuckWorkers, groupIds, nextFromIdle, lastJob } from './workforce';
 export { isUnlocked, unlockedBuildings, unlockedGroups, unlockedJobs, unlockedAll } from './unlocks';
@@ -34,6 +35,7 @@ export { controlOf, hopsFromCapital, knowledgeCost, knowledgeGain, provinceIncom
 export { eventText, optionsFor as eventOptions, qualifies as eventQualifies } from './grand/events';
 export { acceptance, alliesOf, atWar, atWarWith, baseOpinion, DIPLO_ACTIONS, diplomacy } from './grand/diplomacy';
 export { armiesOf, armyMen, armyPower, controllerOf, retrainCost, retrainOptions, findPath as findArmyPath, forceLimit, nationPower, peaceCost, regimentCount, unitsFor, warGoalFor, warProblem, warsOf, warScore } from './grand/war';
+export { evaluatePeaceDeal, demandable as peaceDemandable, landCost, type DealVerdict } from './grand/peace';
 export { festivalProblem, hallName, hallProblem, upgradeCost, upgradeProblem, studyProblem, castProblem, growthMultiplier, workProblem, workLevel, worksEffect } from './growth';
 export { bandPath, bandPower, bandProblem, botBandTurn } from './grand/band';
 export { hamletDefence, hamletPeople, hamletProblem } from './hamlets';

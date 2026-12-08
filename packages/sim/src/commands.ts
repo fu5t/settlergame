@@ -17,6 +17,7 @@ import { buildWork, holdFestival, cast, setStudy, upgradeBuilding, upgradeHall }
 import { checkUnlocks } from './unlocks';
 import { addBuilding, covers, footprintAt, getRealm, hutOf, type World } from './world';
 import { doorsReachable, tileCosts } from './roads';
+import { proposeVillagePeace } from './villagepeace';
 
 /** A player's display name for "ordered by" lines (realm owners are named after their realm). */
 function playerName(world: World, actor: string): string {
@@ -125,6 +126,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'Alliance': {
       const error = allianceAction(world, realm, command.to, command.action);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'PeaceDeal': {
+      const error = proposeVillagePeace(world, realm, command.to, { coin: Number(command.coin) || 0, takeover: command.takeover === true });
       return error ? fail(error) : { ok: true };
     }
     case 'Scheme': {

@@ -401,7 +401,8 @@ export type GrandCommand =
   | { type: 'Diplomacy'; actor: string; action: string; target: number }
   | { type: 'Retrain'; actor: string; army: number; regiment: number; unit: string }
   | { type: 'DeclareWar'; actor: string; target: number; goal: string; province: number | null }
-  | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[] }
+  /** terms 'deal': your own peace deal (provinces you hold of theirs, and gold). */
+  | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[]; gold?: number }
   | { type: 'EstateAction'; actor: string; estate: string; action: string; privilege?: string }
   | { type: 'ChooseEvent'; actor: string; uid: number; option: number }
   | { type: 'Decision'; actor: string; decision: string }
@@ -433,4 +434,10 @@ export interface GrandResult {
   error?: string;
   /** A short message to show (e.g. "Peace accepted"). */
   message?: string;
+}
+
+/** A peace deal one side puts to the other: land it holds of theirs, and gold. Empty = white peace. */
+export interface PeaceDeal {
+  provinces: number[];
+  gold: number;
 }

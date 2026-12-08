@@ -19,8 +19,9 @@ import { angleTo, formationOf, groundCharge, isRouting, sideMult, sideOf, tactic
 import { shakeSquad } from './battle';
 import { buildingsOf, hutOf, type World } from './world';
 import { removePeople } from './workforce';
+import { signVillagePeace } from './villagepeace';
 
-const DEFAULTS = { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35, raidTicks: 90, raidRange: 2.5, raidGuard: 4, raidShare: 0.2, holdRadius: 3, scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10, botRaidChance: 0.2, botRaidRatio: 0.9 };
+const DEFAULTS = { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35, raidTicks: 90, raidRange: 2.5, raidGuard: 4, raidShare: 0.2, holdRadius: 3, scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10, botRaidChance: 0.2, botRaidRatio: 0.9, peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20 };
 
 export function warCfg(world: World) {
   return { ...DEFAULTS, ...(world.config.villageWar ?? {}) };
@@ -65,6 +66,9 @@ export function warProblem(world: World, realm: Realm, other: Realm, action: 'wa
   if (action === 'war') {
     if (atWar(realm, other)) return `You are already at war with ${other.name}.`;
     if ((realm.allies ?? []).includes(other.id)) return `${other.name} is your ally: break the alliance first.`;
+    if (other.conqueredBy !== undefined || realm.conqueredBy !== undefined) return 'That village is no more.';
+    const truce = realm.truceUntil?.[other.id] ?? -1;
+    if (truce >= dayNumber(world)) return `You made peace with ${other.name}: the truce lasts until day ${truce + 1}.`;
     return null;
   }
   const w = warWith(realm, other.id);
@@ -98,7 +102,9 @@ export function warAction(world: World, realm: Realm, otherId: number, action: '
     log(world, other.id, 'trade', `${realm.name} offers peace. Answer in the Diplomacy tab (D).`);
     return null;
   }
-  makePeace(world, realm, other);
+  // Accepting their offer: on their terms (coin, or the whole village), or a white peace.
+  const deal = warWith(realm, other.id)?.peaceDeal ?? { coin: 0, takeover: false };
+  signVillagePeace(world, other, realm, deal);
   return null;
 }
 

@@ -4,6 +4,24 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Peace deals: ask for land, coin, or a whole village (2026-12-09)
+
+Ending a war used to be a single take-it-or-leave-it button. Now you write the terms yourself and see, before sending, whether the other side would sign.
+
+### World map: build your own peace deal
+- In the Realm tab's war card, **Peace terms** lists every enemy province you or your allies have taken by siege, plus a gold amount. Tick provinces, add or remove gold, and a line by line breakdown shows what each demand costs in war score and whether they would accept.
+- Each province costs war score by its development; gold costs 1 war score per 3 gold (`war.peaceGoldPerScore`). A white peace (asking nothing) is accepted while they lead by 15 or less (`war.peaceWhiteMax`).
+- You can check a deal at any time in the war, not just at the end, so you know what you are fighting for. The old quick buttons are still there as "Quick: ...".
+
+### Villages: coin, or take the village over
+- At war with another village, its Diplomacy card (D) now has **Peace terms**: ask for coin with the +/- buttons, or tick **Take over their village** (computer-run villages only). The card says right away whether they would sign, and why.
+- Coin costs 1 war score per 2 coin (`villageWar.peaceCoinPerScore`) and they must have the coin. A white peace is taken while they lead by 15 or less (`villageWar.peaceWhiteMax`).
+- **Taking over** needs a war score of 60 (`villageWar.takeoverScore`, about two sacks). Their buildings, people and stores become yours, their soldiers stand down, and the village is gone from the list of rivals. Then march on the next one.
+- Players answer your terms in their own Diplomacy tab ("They offer peace: you pay 40 coin"). Player villages cannot be taken over yet.
+- Every peace brings a **truce of 20 days** (`villageWar.truceDays`): neither side can declare war again until it ends.
+
+---
+
 ## Village wars: raids, holding ground and a war score (2026-12-09)
 
 A war between villages used to mean one thing: march on their town hall and sack it. Now you can hurt them where it counts, block their way, and see who is winning.
