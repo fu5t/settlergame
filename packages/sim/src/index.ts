@@ -15,7 +15,7 @@ export { unrestCauses, topCauses, unrestMultiplier, workHoursMultiplier, rationM
 export { sicknessRisk, treatCapacity } from './sickness';
 export { canTrigger, openEvent, chooseEvent, safeOption, missingForOption, eventDef, applyEffects, resolveOverdue, eventsEndOfDay, eventText as villageEventText, caravanBuyAmount } from './events';
 export { createDens, raid, launchRaid, dealWithDen, defenceOf, defenceAt, raidStrength, denStrength, denName, denLabel, monstersName, threatLevel, soldiersNeeded, raidTarget, guardsOnDuty, damageBuilding, discoverDens, discoverDen, directionFrom, updateMonsters } from './monsters';
-export { isSoldier, squadMembers, squadPower, soldierPower, isFit, postOf, syncSquads, orderSquad, freeSquad, updateSquads } from './squads';
+export { isSoldier, squadMembers, squadPower, soldierPower, isFit, postOf, syncSquads, orderSquad, freeSquad, updateSquads, setFormation } from './squads';
 export { atWar as villagesAtWar, warWith, enemiesOf, warAction, warProblem as villageWarProblem, botWarTurn, fieldPower, sackSpot, makePeace } from './villagewar';
 export { ensureTroops, kitOf, rankOf, rankName, soldierEdge, soldierDefence, isRanged, isRangedSquad, readyToPromote, designOf, gearProblem, equipPlan, costLabel, promoteCost, forgeCost, troopsAction } from './troops';
 export { groupOfJob, groupName, proficiency, efficiency, currentCounts, groupTotal, lockDaysLeft, moveCost, validateJobs, sharesToHeadcounts, pickLeast, stuckWorkers, groupIds, nextFromIdle, lastJob } from './workforce';
@@ -47,4 +47,6 @@ export { ticksPerTileFor } from './villager';
 export { footprint, footprintAt, covers, buildingOn } from './world';
 export { onRoad } from './roads';
 export { intelAccuracy, estimate } from './intel';
+export { FORMATIONS, formationOf, sideOf, angleTo, moraleOf, isRouting } from './tactics';
+export { startHunt, findFoe, battleById } from './battle';
 export { sightGrid, seesTile, realmIntel, buildingVisibility, type SightInput } from './fog';

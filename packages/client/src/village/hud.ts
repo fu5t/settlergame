@@ -211,6 +211,7 @@ export function effectsText(e: EventOption['effects']): string {
   if (e.scheme) out.push('starts a scheme of your own');
   const car: Record<string, string> = { sell: 'coin comes home', trade: 'coin and goods come home', wait: 'a new offer in a few days, the road gets riskier', turnBack: 'the goods come home', press: 'twice the bandit risk', guards: 'no bandits will attack', detour: 'later, but half the bandit risk' };
   if (e.caravan) out.push(car[e.caravan] ?? '');
+  if (e.hunt) out.push(`your nearest free squad hunts ${e.hunt.count} ${S.config!.monsters.kinds[e.hunt.kind]?.monsters.toLowerCase() ?? e.hunt.kind} near the fields (you steer the fight)`);
   const text = out.join(', ');
   return text ? `${text[0]!.toUpperCase()}${text.slice(1)}.` : '';
 }

@@ -38,6 +38,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "events.list.*.options.*.effects.envoyDays": "For cards about another village: your envoy may stay there this many days for free.",
  "events.list.*.options.*.effects.followUp": "Another event that will follow after some days (a chain). With `or`, the other event comes instead with that chance. It keeps the card's village or caravan.",
  "events.list.*.options.*.effects.giveThem": "For cards about another village: goods they get from you (paid by the option's cost), and people they lose (or gain, if negative).",
+ "events.list.*.options.*.effects.hunt": "A pack of animals turns up near the village and your nearest free squad goes after it (needs a squad with fit soldiers).",
  "events.list.*.options.*.effects.joinPeople": "A band of another people joins (count may be a range filled at random).",
  "events.list.*.options.*.effects.loseShare": "Lose this share of each resource. Keys '*food' and '*goods' mean every resource of that storage class.",
  "events.list.*.options.*.effects.myRegard": "For cards about another village: what you think of them (computer villages act on it).",
@@ -198,6 +199,20 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "squads.guardRadius": "A squad on guard meets raids aimed within this many tiles of its spot.",
  "squads.healPerDay": "Health regained per day by wounded soldiers, without and with a staffed Healer.",
  "squads.scoutRadius": "A squad finds dens within this many tiles (scouting).",
+ "squads.tactics": "Positioning in live fights: where you stand and which way you face matter.",
+ "squads.tactics.chargeTicks": "A charge lands this many ticks' worth of blows at once (times the formation's charge).",
+ "squads.tactics.chargeTiles": "A squad that runs at least 3 tiles into the enemy charges: 60 ticks' worth of blows at once and the enemy is knocked down.",
+ "squads.tactics.flank": "Blows from the side do 1.5x, from behind 2x: pin the enemy with one squad, hit it from the side with another.",
+ "squads.tactics.fleeTicks": "A monster that runs is gone from the fight after this many ticks.",
+ "squads.tactics.foeMoraleHit": "Monsters lose heart too: when hurt and when their pack mates fall; at 0.15 they run and are gone after 60 ticks.",
+ "squads.tactics.hitShowTicks": "How long a blow stays on screen (ticks).",
+ "squads.tactics.meleeOnArchers": "Archers caught in melee take 1.3x damage: keep a line in front of them.",
+ "squads.tactics.moraleDeath": "Fighting spirit lost when one of the squad falls.",
+ "squads.tactics.moraleHit": "Fighting spirit: lost when hurt (more from the side and back) and when soldiers fall; a squad at 0.2 breaks and runs home for 240 ticks.",
+ "squads.tactics.rallyPerTick": "Spirit regained per tick when no enemy is near.",
+ "squads.tactics.routAt": "At this spirit the squad breaks and runs home; it rallies after routTicks.",
+ "squads.tactics.stunTicks": "A charged enemy is knocked down and cannot strike back for this long.",
+ "squads.tactics.turnRate": "Radians per tick a squad turns toward a new enemy (about a quarter turn per second).",
  "squads.winHpLoss": "Health lost per soldier in a fight won (times how close it was) and lost (times how outmatched, up to 2x). Full health is 1.",
  "start.stock": "CHANGED food 40 -> 80 (M1; now grain): with 40 the first farms came too late. Coin 50 (roadmap default). Tools: one each, so they wear out around day 30.",
  "storage.base": "Storage per resource from the hut alone ('none' = unlimited).",
@@ -457,6 +472,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "buildings": [
+  "battle",
   "building status",
   "fog",
   "food, storage and coin",
@@ -497,6 +513,14 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "char": [
   "world map: village events"
+ ],
+ "chargeTicks": [
+  "battle",
+  "villagewar"
+ ],
+ "chargeTiles": [
+  "battle",
+  "villagewar"
  ],
  "cohesionLearning": [
   "peoples"
@@ -693,8 +717,18 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events",
   "world map: war"
  ],
+ "flank": [
+  "tactics",
+  "world map: battle"
+ ],
  "fleeRadius": [
   "monsters and raids"
+ ],
+ "fleeTicks": [
+  "battle"
+ ],
+ "foeMoraleHit": [
+  "battle"
  ],
  "fog": [
   "fog"
@@ -717,6 +751,7 @@ export const USED_IN: Record<string, string[]> = {
   "sickness"
  ],
  "from": [
+  "battle",
   "jobs and skill",
   "monsters and raids",
   "world map: mapgen",
@@ -825,11 +860,18 @@ export const USED_IN: Record<string, string[]> = {
  "herbsPerPatient": [
   "sickness"
  ],
+ "hitShowTicks": [
+  "battle"
+ ],
  "homelands": [
   "world map: mapgen"
  ],
  "hordeThreat": [
   "world map: war"
+ ],
+ "hunt": [
+  "new villages",
+  "village events"
  ],
  "improveAuthority": [
   "world map: diplomacy"
@@ -945,6 +987,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: battle",
   "world map: war"
  ],
+ "meleeOnArchers": [
+  "battle"
+ ],
  "menPerDev": [
   "world map: food, storage and coin",
   "world map: nations",
@@ -991,6 +1036,12 @@ export const USED_IN: Record<string, string[]> = {
   "village events",
   "villagewar",
   "world map: war"
+ ],
+ "moraleDeath": [
+  "battle"
+ ],
+ "moraleHit": [
+  "tactics"
  ],
  "moraleRecover": [
   "world map: war"
@@ -1088,6 +1139,7 @@ export const USED_IN: Record<string, string[]> = {
   "battle",
   "town hall, research and magic",
   "troops",
+  "village events",
   "world map: mapgen",
   "world map: player"
  ],
@@ -1139,6 +1191,9 @@ export const USED_IN: Record<string, string[]> = {
  "raidEvery": [
   "monsters and raids"
  ],
+ "rallyPerTick": [
+  "soldiers"
+ ],
  "rations": [
   "food, storage and coin",
   "player orders",
@@ -1176,6 +1231,9 @@ export const USED_IN: Record<string, string[]> = {
  "roads": [
   "roads",
   "work output"
+ ],
+ "routAt": [
+  "battle"
  ],
  "ruler": [
   "world map: actions",
@@ -1283,6 +1341,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "size": [
+  "battle",
   "fog",
   "food, storage and coin",
   "new villages",
@@ -1304,6 +1363,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "speed": [
   "roads",
+  "soldiers",
   "work output"
  ],
  "spoilPerDay": [
@@ -1363,6 +1423,9 @@ export const USED_IN: Record<string, string[]> = {
  "strikeAt": [
   "unrest and policies"
  ],
+ "stunTicks": [
+  "battle"
+ ],
  "subraces": [
   "new villages",
   "peoples",
@@ -1373,6 +1436,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "switchKeep": [
   "jobs and skill"
+ ],
+ "tactics": [
+  "tactics"
  ],
  "takeN": [
   "steward and computer players",
@@ -1463,6 +1529,9 @@ export const USED_IN: Record<string, string[]> = {
   "visitors",
   "work output"
  ],
+ "ticksPerSecond": [
+  "soldiers"
+ ],
  "ticksPerTile": [
   "soldiers",
   "visitors",
@@ -1515,6 +1584,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "truceDays": [
   "world map: war"
+ ],
+ "turnRate": [
+  "tactics"
  ],
  "unit": [
   "world map: battle",
