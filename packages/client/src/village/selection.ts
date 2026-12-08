@@ -205,7 +205,9 @@ export function renderBattleBar(world: World, realm: Realm): void {
     .join('');
   const label = den ? denLabel(world, den) : b.label ?? 'the enemy';
   const running = b.foes.filter((f) => f.fleeing).length;
-  const html = `<b>Fight with ${escapeHtml(label)}</b>: ${b.foes.length} of ${b.total} still standing${running ? `, ${running} running` : ''}.<br>${sqHtml || '<span class="muted">None of your squads are there.</span>'}${picked.size ? `<div>${formationButtons(squads.find((s) => picked.has(s.id))?.formation ?? 'line')}</div>` : ''}<div class="small muted">Right-click a monster: go for that one. Right-drag: move and face that way. Side hits x1.5, from behind x2; run in from 3 tiles to charge. Shift-click to command several squads.</div>`;
+  const boss = b.foes.find((f) => f.boss);
+  const stage = b.stage !== undefined && b.stages ? ` <span class="good">Expedition stage ${b.stage + 1} of ${b.stages}${boss ? `: the boss, ${escapeHtml(S.config!.monsters.kinds[boss.kind]?.boss ?? 'the master')}, ${Math.round((boss.hp / boss.maxHp) * 100)}% health` : ''}</span>` : '';
+  const html = `<b>Fight with ${escapeHtml(label)}</b>${stage}: ${b.foes.length} of ${b.total} still standing${running ? `, ${running} running` : ''}.<br>${sqHtml || '<span class="muted">None of your squads are there.</span>'}${picked.size ? `<div>${formationButtons(squads.find((s) => picked.has(s.id))?.formation ?? 'line')}</div>` : ''}<div class="small muted">Right-click a monster: go for that one. Right-drag: move and face that way. Side hits x1.5, from behind x2; run in from 3 tiles to charge. Shift-click to command several squads.</div>`;
   if (html === battleKey) return;
   battleKey = html;
   el.innerHTML = html;

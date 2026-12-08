@@ -15,10 +15,11 @@ import { buildingName } from './status';
 import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
 import { removePeople } from './workforce';
 import { growthDefence } from './growth';
+import { tierOf } from './caves';
 
 const TERRAIN = { grass: Terrain.Grass, forest: Terrain.Forest, rock: Terrain.Rock, water: Terrain.Water } as const;
 
-function fits(world: World, t: Tile, terrain: keyof typeof TERRAIN | 'shore'): boolean {
+export function fitsTerrain(world: World, t: Tile, terrain: keyof typeof TERRAIN | 'shore'): boolean {
   return terrain === 'shore' ? isShore(world, t.x, t.y) : terrainAt(world, t.x, t.y) === TERRAIN[terrain];
 }
 
@@ -37,10 +38,10 @@ export function createDens(world: World, realm: Realm): void {
     // Try each kind in turn until one has a free spot of its terrain.
     for (let tries = 0; tries < kinds.length; tries++, k++) {
       const kind = kinds[k % kinds.length]!;
-      const spots = ring.filter((t) => fits(world, t, cfg.kinds[kind]!.terrain) && world.dens.every((d) => distance(d, t) >= 6));
+      const spots = ring.filter((t) => fitsTerrain(world, t, cfg.kinds[kind]!.terrain) && world.dens.every((d) => distance(d, t) >= 6));
       if (spots.length === 0) continue;
       const spot = spots[randomInt(world, 0, spots.length - 1)]!;
-      world.dens.push({ id: world.nextId++, kind, x: spot.x, y: spot.y, realmId: realm.id, threat: 1, discoveredBy: [], nextRaidDay: day + cfg.firstRaidDay + i * cfg.staggerDays, quietUntil: 0, warnedFor: -1, lastRaidDay: -1, raidAt: null });
+      world.dens.push({ id: world.nextId++, kind, x: spot.x, y: spot.y, realmId: realm.id, threat: 1, discoveredBy: [], nextRaidDay: day + cfg.firstRaidDay + i * cfg.staggerDays, quietUntil: 0, warnedFor: -1, lastRaidDay: -1, raidAt: null, tier: cfg.startTiers[i] ?? 1 });
       k++;
       break;
     }
@@ -113,7 +114,7 @@ export function raidStrength(world: World, den: Den): number {
   const cfg = world.config.monsters;
   const realm = getRealm(world, den.realmId);
   const age = realm ? dayNumber(world) - realm.founded : 0;
-  return cfg.raidBase + den.threat + Math.max(0, age) * cfg.perVillageDay;
+  return (cfg.raidBase + den.threat + Math.max(0, age) * cfg.perVillageDay) * tierOf(world, den).raidMult;
 }
 
 export function denStrength(world: World, den: Den): number {
@@ -427,6 +428,7 @@ export function raid(world: World, den: Den): void {
 export function dealWithDen(world: World, realm: Realm, denId: number, by: string): string | null {
   const den = world.dens.find((d) => d.id === denId);
   if (!den || !den.discoveredBy.includes(realm.id)) return 'You do not know of that den.';
+  if (den.cleared) return `The ${denName(world, den)} is cleared for good: it is now your ${den.cleared.site}.`;
   if (dayNumber(world) < den.quietUntil) return `The ${denName(world, den)} is empty: it was cleared recently.`;
   const already = realm.squads.filter((s) => s.order.kind === 'attack' && s.order.denId === den.id);
   const need = denStrength(world, den);

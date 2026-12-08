@@ -383,7 +383,7 @@ export class GameHost {
               world: c ? grandStats(this.grand, c) : [],
               creative: !!this.meta.creative,
               speed: this.speed,
-              dens: this.world.dens.filter((d) => d.realmId === realm.id).map((d) => ({ id: d.id, kind: d.kind, threat: Math.round(d.threat) })),
+              dens: this.world.dens.filter((d) => d.realmId === realm.id && !d.cleared).map((d) => ({ id: d.id, kind: d.kind, threat: Math.round(d.threat) })),
               changed: this.changedSettings(),
             },
           };
