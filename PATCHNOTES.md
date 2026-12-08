@@ -4,6 +4,20 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Armoury screen (2026-12-08)
+
+Kitting out soldiers now happens on its own screen instead of in the side bar.
+
+- **Click your Watchtower or Barracks** on the map to open the **Armoury**. The Soldiers tab (S) also has an "Open the armoury" button, and a "Gear and ranks" button on a selected squad. Esc or ✕ closes it.
+- **The soldier in the middle** wears the loadout you are looking at: helmet, armour, the weapon in his hand and the shield on his arm all change as you pick gear. His tabard is your village's colour.
+- **Three gear slots** (Weapon, Armour, Shield) on the left. Click one to list every item for that slot.
+- **No more drop-downs**: every item is a row with its own pixel icon, a red attack bar and a blue defence bar, what it costs, how many spares sit in the armoury, and its forge level. Each row says how it compares with what is equipped now (for example "Sword +25% atk"). Locked items are greyed out with the reason (e.g. needs a Smithy). Click a row to put it in the loadout.
+- **Loadouts** (the old "designs") are tabs along the top: Spearmen, Archers, Swordsmen, + New, Rename, Delete. A summary under the soldier shows the loadout's total attack, defence, whether it fights up close or from a distance, and what one soldier's kit costs.
+- **Squads** sit at the bottom: give a squad the loadout you are looking at, press **Equip** to hand out the gear (spares from the armoury first), and **Promote** soldiers who are ready. Each soldier shows rank stars, the gear they actually carry as icons, and an experience bar.
+- **Forge**: the Improve button now sits on each item's row.
+- The art is drawn by the game itself (original pixel art, no image files).
+---
+
 ## 0.3.1 Quick village fixes (2026-12-08)
 
 - **Games start paused.** A new or loaded game waits at 0x until you press play (host only in shared games).
