@@ -205,7 +205,7 @@ export interface ResearchDef {
   cost: number;
   hall: number;
   requires: string[];
-  effects: { jobOutput?: Record<string, number>; tax?: number; mana?: number; storage?: number };
+  effects: { jobOutput?: Record<string, number>; tax?: number; mana?: number; storage?: number; intel?: number };
 }
 
 export interface SpellDef {
@@ -333,7 +333,7 @@ export interface GameConfig {
    * What you know of other villages. Your guess of their people and fighters is right to within
    * (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.
    */
-  intel: { base: number; lossPerTile: number; min: number; envoy: number; pact: number; ally: number; perOpinion: number; envoyCost: { coin: number }; envoyDays: number; envoyOpinion: number };
+  intel: { base: number; lossPerTile: number; min: number; envoy: number; pact: number; ally: number; perOpinion: number; envoyCost: { coin: number }; envoyDays: number; envoyOpinion: number; network: IntelNetworkConfig };
   /**
    * Fog of war on the village map. You see clearly only near your own buildings, people and squads
    * (and your allies', and where your envoys are). Elsewhere the land shows but things on it are hidden;
@@ -683,4 +683,22 @@ export interface TerrainDef {
   rangedTaken: number;
   /** Charges by a squad that starts its run here or ends it on it hit this much (0 = no charge). */
   charge: number;
+}
+
+
+/** Your own spy network in other villages: it adds to what you know of them, up to `weight`. */
+export interface IntelNetworkConfig {
+  /** How much a full network (1.0) adds to what you know of a village. */
+  weight: number;
+  /** Network lost every day everywhere (spies get found out, news goes stale). */
+  decayPerDay: number;
+  /** A squad of yours within this many tiles of their town hall watches them: network gained per squad per day. */
+  scoutRange: number;
+  scoutPerDay: number;
+  /** Sending a spy: cost, base chance, chance lost per squad they keep, network gained, and how much they like you less if the spy is caught. */
+  spyCost: { coin: number };
+  spyChance: number;
+  spyPerSquad: number;
+  spyGain: number;
+  caughtRegard: number;
 }

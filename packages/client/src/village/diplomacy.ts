@@ -1,5 +1,5 @@
 // Diplomacy tab and neighbour villages (hamlets): gifts, pacts, takeovers.
-import { estimate, hallName, hamletProblem, intelAccuracy, type World } from '@game/sim';
+import { estimate, hallName, hamletProblem, intelAccuracy, networkBonus, type World } from '@game/sim';
 import { type Hamlet, type Realm } from '@game/shared';
 import { S } from './state';
 import { myRealm, send } from '../main';
@@ -32,7 +32,7 @@ export function diploClick(e: Event): boolean {
       toast(a.title);
       return true;
     }
-    send({ type: 'Alliance', realmId: S.welcome.realmId, to: Number(a.dataset.to), action: a.dataset.ally as 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'war' | 'peace' | 'acceptPeace' });
+    send({ type: 'Alliance', realmId: S.welcome.realmId, to: Number(a.dataset.to), action: a.dataset.ally as 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace' });
     diploKey = '';
     S.inspectKey = '';
     return true;
@@ -80,7 +80,8 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   const me = myHutAt();
   const ally = !!realm.allies?.includes(other.id);
   const envoy = (realm.envoys?.[other.id] ?? -1) >= today();
-  const acc = intelAccuracy(S.config!, me, hut, { ally, envoy });
+  const spies = realm.spies?.[other.id] ?? 0;
+  const acc = intelAccuracy(S.config!, me, hut, { ally, envoy, network: networkBonus(S.config!, realm, other.id) });
   const people = S.snap!.villagers.filter((v) => v.realmId === other.id);
   const fighters = people.filter((v) => v.squadId !== null).length;
   const pop = estimate(people.length, acc, other.id * 5 + 1, today());
@@ -105,6 +106,8 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   if (!war && !ally) acts += ` <button class="danger" data-ally="war" data-to="${other.id}" title="Declare war: from then on your squads and theirs fight wherever they meet, and you can march on their town hall to sack it.">Declare war</button>`;
   const k = S.config!.intel;
   acts += envoy ? ` <span class="muted small">Your envoy is there until day ${(realm.envoys?.[other.id] ?? 0) + 1}.</span>` : ` <button data-ally="envoy" data-to="${other.id}" title="Your envoy stays ${k.envoyDays} days: you see their numbers much more clearly.">Send an envoy (${Object.entries(k.envoyCost).map(([r, n]) => `${n} ${r}`).join(', ')})</button>`;
+  const net = k.network;
+  acts += ` <button data-ally="spy" data-to="${other.id}" title="${Math.round(Math.max(0.1, net.spyChance - other.squads.length * net.spyPerSquad) * 100)}% chance (less for every squad they keep): your spy network there grows by ${Math.round(net.spyGain * 100)}%. If caught, they like you ${-net.caughtRegard} less. Squads of yours near their hall also watch them. A full network adds +${Math.round(net.weight * 100)}% to what you know.">Send a spy (${Object.entries(net.spyCost).map(([r, n]) => `${n} ${r}`).join(', ')})</button>`;
   acts += schemeButtons(world, realm, other);
   if (full) acts += `<div style="margin-top:3px"><select data-give-res="${other.id}">${GIFT_GOODS.map((g) => `<option value="${g}">${S.config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${other.id}" data-n="10">Send 10</button><button data-give="${other.id}" data-n="50">Send 50</button></div>`;
   const on = S.sel?.kind === 'building' && S.sel.id === hut.id;
@@ -113,7 +116,7 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   return `<div class="dcard${on ? ' on' : ''}" data-dcard="r:${other.id}" title="Click to fly there"><div class="top"><span class="dot" style="background:${colorOf(other.id)}"></span><b>${escapeHtml(other.name)}</b><span class="muted small">${!player || player.bot ? 'computer' : player.online ? 'online' : 'away'}</span></div>
     <div class="small">${rangeText(pop)} people · ${rangeText(men)} soldiers · ${escapeHtml(hallName(world, other))}</div>
     <div class="muted small">${where}</div>
-    <div class="kn">What you know: ${Math.round(acc * 100)}%${envoy ? ' (envoy)' : ally ? ' (ally)' : ''}</div><div class="bar"><div style="width:${Math.round(acc * 100)}%"></div></div>${look}
+    <div class="kn">What you know: ${Math.round(acc * 100)}%${envoy ? ' (envoy)' : ally ? ' (ally)' : ''}${spies > 0 ? ` · spy network ${Math.round(spies * 100)}%` : ''}</div><div class="bar"><div style="width:${Math.round(acc * 100)}%"></div></div>${look}
     <div class="acts">${acts}</div></div>`;
 }
 /** Their buildings as far as you can see or know them, and what they are building now. */
@@ -158,7 +161,7 @@ function compass(dx: number, dy: number): string {
 }
 export function renderDiplo(world: World, realm: Realm) {
   const others = S.snap!.realms.filter((r) => r.id !== realm.id);
-  const key = JSON.stringify([others.map((r) => [r.id, r.allyOffers, r.wars, S.snap!.villagers.filter((v) => v.realmId === r.id).length]), realm.wars, realm.allies, realm.allyOffers, realm.envoys, realm.hamlets, realm.regard, realm.schemeDay, today(), S.sel, S.snap!.players.map((p) => p.online), Math.floor((realm.stock.coin ?? 0) / 5)]);
+  const key = JSON.stringify([others.map((r) => [r.id, r.allyOffers, r.wars, S.snap!.villagers.filter((v) => v.realmId === r.id).length]), realm.wars, realm.allies, realm.allyOffers, realm.envoys, realm.spies, realm.hamlets, realm.regard, realm.schemeDay, today(), S.sel, S.snap!.players.map((p) => p.online), Math.floor((realm.stock.coin ?? 0) / 5)]);
   if (key === diploKey) return;
   diploKey = key;
   const me = myHutAt();

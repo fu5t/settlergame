@@ -99,6 +99,8 @@ export interface WarBand {
 
 export interface Character {
   id: number;
+  /** Your spy network in each other realm (nation id -> 0..1): adds to what you know of their lands. Fades every month. */
+  spies?: Record<string, number>;
   name: string;
   dynasty: string;
   race: string;
@@ -410,6 +412,8 @@ export type GrandCommand =
   | { type: 'CrownTask'; actor: string; action: 'deliver' | 'refuse' }
   /** Send gold to the ruler for favour. */
   | { type: 'Gift'; actor: string; gold: number }
+  /** Pay for spies in another realm: you see its lands, armies and buildings better. */
+  | { type: 'Spy'; actor: string; target: number }
   /** Send (or call home) your village's men to fight in the realm's war. */
   | { type: 'SendLevy'; actor: string; send: boolean }
   | { type: 'ClearLair'; actor: string; province: number }

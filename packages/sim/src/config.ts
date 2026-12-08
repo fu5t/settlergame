@@ -249,6 +249,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     envoyCost: { coin: 8 },
     envoyDays: 20,
     envoyOpinion: 3,
+    /** Your own spy network: send spies (Diplomacy tab) or keep squads near their hall. A full network adds +40% to what you know of that village; it fades 1% a day. */
+    network: { weight: 0.4, decayPerDay: 0.01, scoutRange: 10, scoutPerDay: 0.04, spyCost: { coin: 15 }, spyChance: 0.75, spyPerSquad: 0.08, spyGain: 0.3, caughtRegard: -15 },
   },
   fog: {
     building: 5,
@@ -430,6 +432,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       ovens: { name: 'Brick ovens', desc: 'Mills and bakeries +30%.', cost: 40, hall: 3, requires: ['rotation'], effects: { jobOutput: { milling: 0.3, baking: 0.3 } } },
       academy: { name: 'Village academy', desc: 'Scholars teach scholars: study +40%.', cost: 50, hall: 3, requires: ['ledgers'], effects: { jobOutput: { scholar: 0.4 } } },
       greater: { name: 'Greater mysteries', desc: 'Mana +60%.', cost: 60, hall: 3, requires: ['mysteries'], effects: { mana: 0.6 } },
+      spycraft: { name: 'Spycraft', desc: 'Watchers on the roads and paid tongues at every market: you know +15% more about every other village.', cost: 30, hall: 2, requires: [], effects: { intel: 0.15 } },
     },
     manaByPower: [0.5, 1, 1.6, 2.4],
     manaCap: 150,

@@ -4,6 +4,29 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Spies, and a fix for the Study buttons (2026-12-09)
+
+### Fix: the Study and spell buttons work again
+The **Study** buttons in the Research tab (and the spell buttons under Magic) did nothing when clicked. They now pick the study or cast the spell as they should.
+
+### Your own spy network
+What you know about other villages and realms used to depend only on distance and friendship. Now you can work at it.
+
+**Villages (Diplomacy tab):**
+- **Send a spy** (15 coin) to any village. Base chance 75%, 8% less for each squad they keep. If it works, your **spy network** there grows by 30%. If your spy is caught, they like you 15 less.
+- **Squads watch:** every squad of yours within 10 tiles of their town hall adds 4% a day to your network there. Park a squad near an enemy to keep an eye on them.
+- A full network adds **+40%** to what you know of that village, however far away it is. That means sharper numbers, and you see what they are building.
+- Networks fade by 1% a day, so keep spies going.
+- New study, **Spycraft** (30 study points, needs a Village hall): +15% to what you know of every other village.
+- The village's card shows "spy network N%" next to "What you know".
+
+**World map (realm tab, under "... and you"):**
+- **Send spies** (20 gold from your own purse) into any other realm. +25% network, with a 20% chance they are caught and that realm likes yours 20 less.
+- A full network adds **+45%** to what you know of every province that realm owns, so you see its armies, buildings and wealth even during a war. Networks fade by 5% a month.
+- The **Embassies** knowledge level now also gives +10% knowledge of all foreign lands.
+
+---
+
 ## Solid buildings, and woods and rocks that matter in a fight (2026-12-09)
 
 Buildings are now solid and the ground under your soldiers changes how they march and fight. Before, soldiers, wolves and raiders walked straight through houses, and a fight in the woods was the same as a fight on open grass.

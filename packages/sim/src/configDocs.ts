@@ -108,6 +108,11 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "hamlets.pactOpinion": "Opinion needed for a trade pact, and coin a day per hamlet person while it lasts (both sides gain).",
  "hamlets.yoursFoodPerPop": "A hamlet that is yours sends food and coin every day, per person.",
  "intel": "What you know of other villages. Your guess of their people and fighters is right to within (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.",
+ "intel.network": "Your own spy network: send spies (Diplomacy tab) or keep squads near their hall. A full network adds +40% to what you know of that village; it fades 1% a day.",
+ "intel.network.decayPerDay": "Network lost every day everywhere (spies get found out, news goes stale).",
+ "intel.network.scoutRange": "A squad of yours within this many tiles of their town hall watches them: network gained per squad per day.",
+ "intel.network.spyCost": "Sending a spy: cost, base chance, chance lost per squad they keep, network gained, and how much they like you less if the spy is caught.",
+ "intel.network.weight": "How much a full network (1.0) adds to what you know of a village.",
  "intel.perOpinion": "Accuracy added per point of their opinion of you (100 opinion = +0.1).",
  "jobs.*.duty": "A duty, not production: workers stand at a building of this job (Healer staff, guards).",
  "jobs.*.gather": "Hand-gathering when no building has room: terrain to work on, what it yields.",
@@ -311,6 +316,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "governments.*.title": "Name pattern: {name} is replaced.",
  "homelands": "How races spread over the map: share of land and favoured terrain (weights).",
  "intel": "What you know of other provinces (0..1). Your own realm's land is known exactly. Elsewhere knowledge starts at base next to your land and falls per province further away; alliances, trade, marriages, military access and good opinion raise it, rivalry and war lower it. Below the show* levels a part of the province panel is hidden; numbers are shown as a range that narrows as knowledge grows.",
+ "intel.network": "Your own spies: a full network in a realm adds `weight` to what you know of each of its provinces. Each payment of `gold` grows it by `gain` (if not caught: `caught` chance, and they like your realm `caughtOpinion` less); it fades `decayPerMonth`.",
  "intel.perOpinion": "Knowledge per point of their opinion of your realm (200 opinion = +0.2).",
  "intel.showLord": "Knowledge needed to see: who holds it, its buildings, what it is building now, armies in it, exact wealth.",
  "knowledge.affinityWeight": "Magic schools also need affinity: points times (0.25 + affinity/10) summed over provinces, capped.",
@@ -487,7 +493,9 @@ export const USED_IN: Record<string, string[]> = {
   "building status",
   "fog",
   "food, storage and coin",
+  "intel",
   "job assignment",
+  "jobs and skill",
   "monsters and raids",
   "new villages",
   "player orders",
@@ -609,6 +617,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "debtPenaltyPerCoin": [
   "food, storage and coin"
+ ],
+ "decayPerDay": [
+  "intel"
  ],
  "decideDays": [
   "village events"
@@ -802,6 +813,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: ai",
   "world map: band",
   "world map: food, storage and coin",
+  "world map: intel",
   "world map: player",
   "world map: player orders",
   "world map: tasks",
@@ -815,6 +827,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "growth": [
   "daily cycle",
+  "intel",
   "neighbour villages",
   "peoples",
   "steward and computer players",
@@ -1084,6 +1097,10 @@ export const USED_IN: Record<string, string[]> = {
  "neighbourDiscount": [
   "world map: food, storage and coin"
  ],
+ "network": [
+  "intel",
+  "world map: intel"
+ ],
  "noClaimStability": [
   "world map: war"
  ],
@@ -1240,6 +1257,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "research": [
   "goals",
+  "intel",
   "new villages",
   "steward and computer players",
   "town hall, research and magic",
@@ -1296,6 +1314,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "scoutRadius": [
   "soldiers"
+ ],
+ "scoutRange": [
+  "intel"
  ],
  "season": [
   "sickness",
@@ -1402,6 +1423,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "spread": [
   "market and caravans"
+ ],
+ "spyCost": [
+  "intel"
  ],
  "start": [
   "market and caravans",
@@ -1720,7 +1744,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: food, storage and coin"
  ],
  "weight": [
-  "village events"
+  "intel",
+  "village events",
+  "world map: intel"
  ],
  "weightMods": [
   "village events"
@@ -1761,6 +1787,7 @@ export const USED_IN: Record<string, string[]> = {
  "workers": [
   "building status",
   "job assignment",
+  "jobs and skill",
   "new villages",
   "town hall, research and magic"
  ],

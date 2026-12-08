@@ -225,6 +225,8 @@ export interface Realm extends RealmExtensions {
   stewardRules?: StewardRules;
   /** Envoys you keep in other player villages: realm id -> last day. */
   envoys?: Record<number, number>;
+  /** Spy network in each other village (0..1): grows from spies sent and squads scouting near them, fades a little each day. */
+  spies?: Record<number, number>;
   /** Player villages allied with this one, and offers of alliance waiting for an answer (from those villages). */
   allies?: number[];
   allyOffers?: number[];
@@ -742,7 +744,7 @@ export interface AllianceCommand {
   actor: string;
   realmId: number;
   to: number;
-  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'war' | 'peace' | 'acceptPeace';
+  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace';
 }
 
 export interface GrowthCommand {

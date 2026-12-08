@@ -228,6 +228,12 @@ export function relationsSection(gv: GrandView, other: Nation): string {
     const problem = warProblem(w, mine, other);
     actions = `<div class="row-btns">${btns}</div><div style="margin-top:6px">${btn(gv, 'Declare war', { type: 'DeclareWar', target: other.id, goal: 'conquest', province: gv.selected }, problem, 'class="danger"')}</div>`;
   }
+  const me = gv.me();
+  const net = (w.config as unknown as { intel?: { network?: { gold: number; gain: number; caught: number; weight: number } } }).intel?.network;
+  if (me && net) {
+    const have = me.spies?.[String(other.id)] ?? 0;
+    actions += `<div style="margin-top:6px" class="small">Your spies in ${esc(other.name)}: <b>${Math.round(have * 100)}%</b> ${btn(gv, `Send spies (${net.gold} gold)`, { type: 'Spy', target: other.id }, me.gold < net.gold ? `You have ${Math.floor(me.gold)} gold.` : '', `title="From your own purse. Network +${Math.round(net.gain * 100)}% (fades a little each month); ${Math.round(net.caught * 100)}% chance they are caught and ${esc(other.name)} likes your realm less. A full network adds +${Math.round(net.weight * 100)}% to what you know of their lands: armies, buildings, wealth."`)}</div>`;
+  }
   return `<section><h3>${esc(other.name)} and you</h3><div class="small" title="${esc(reasons)}">Their opinion of ${esc(mine.name)}: <b class="${op < 0 ? 'bad' : 'up'}">${Math.round(op)}</b> <span class="muted">(settling toward ${base.value}; hover for why)</span></div>${flags.length ? `<div class="small">${flags.join(' · ')}</div>` : ''}${actions}</section>`;
 }
 
