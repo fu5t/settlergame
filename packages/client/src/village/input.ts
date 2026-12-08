@@ -13,6 +13,7 @@ import { laterEvents } from './events';
 import { openTab } from './tabs';
 import { shows } from './fog';
 import { EDGE_DIRS, edgeAt } from './edges';
+import { closeArmoury, isArmouryOpen, openArmoury } from './armoury';
 
 // ---- Camera and input ----
 function resize() {
@@ -234,6 +235,9 @@ window.addEventListener('mouseup', (e) => {
   // Past the edge of the map: the neighbouring land.
   const edge = edgeAt(t);
   S.sel = edge ? { kind: 'edge', id: EDGE_DIRS.indexOf(edge) } : thingAt(t, exactAt(e.clientX, e.clientY));
+  // Your Watchtower or Barracks opens the armoury (gear, loadouts, ranks).
+  const selB = S.sel?.kind === 'building' ? S.snap?.buildings.find((x) => x.id === S.sel!.id) : undefined;
+  if (selB && selB.built && selB.realmId === S.welcome.realmId && (selB.type === 'watchtower' || selB.type === 'barracks')) openArmoury();
   if (S.sel?.kind === 'hamlet' && S.tab !== 'diplo' && S.tab !== 'security') openTab('diplo');
   else if (S.sel && S.sel.kind !== 'building' && S.sel.kind !== 'villager' && S.sel.kind !== 'hamlet' && S.sel.kind !== 'edge' && S.tab !== 'security') openTab('security');
   S.securityKey = '';
@@ -305,6 +309,7 @@ window.addEventListener('keydown', (e) => {
   }
   keys.add(k);
   if (e.key === 'Escape') {
+    if (isArmouryOpen()) return closeArmoury();
     S.placing = null;
     S.orderMode = null;
     if (!$('modal').classList.contains('hidden')) $('modal').classList.add('hidden');
