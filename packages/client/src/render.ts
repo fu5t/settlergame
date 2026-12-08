@@ -672,7 +672,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   ctx.restore();
 
   // Realm names above huts (drawn unscaled so text stays crisp).
-  ctx.font = '11px ui-monospace, Menlo, Consolas, monospace';
+  ctx.font = "11px 'Pixelify Sans', ui-monospace, Menlo, Consolas, monospace";
   ctx.textAlign = 'center';
   for (const realm of snap.realms) {
     const hut = snap.buildings.find((b) => b.id === realm.hutId);

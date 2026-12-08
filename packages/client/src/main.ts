@@ -19,6 +19,7 @@ import { focusOf } from './village/selection';
 import { drawDaylight, drawWeather } from './village/sky';
 import { fogCanvas, sees, shows, updateFog } from './village/fog';
 import { drawEdges } from './village/edges';
+import './pixelui/theme';
 
 if (!gameId) {
   $('join').classList.add('hidden');

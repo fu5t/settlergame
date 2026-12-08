@@ -37,6 +37,9 @@ grand-strategy world map (provinces, nations, wars). The owner is non-technical:
   (selection bar, inspector, fight bar), `town.ts`, `input.ts` (camera, mouse, keys, tooltips), `sky.ts`.
   Drawing: `render.ts`, `sprites.ts`; inspector cards `inspect.ts`; panel helpers `ui.ts`; launcher `hub.ts`;
   creative tools `creative.ts`; sounds `sound.ts`.
+- **HUD look (pixel-art theme):** `client/src/pixelui/pixel.css` (colours, frames, `.px-panel`, `.px-parchment`,
+  `.px-slot`/`.px-grid`, `.px-btn`, `.px-bar`; reuse these for new screens), `pixelui/icons.ts` (`pxIcon('wood')`,
+  12x12 text-grid icons), `pixelui/theme.ts` (loads it). Base layout CSS stays in `client/index.html`.
 - **Client world map** (`client/src/grand/`): `view.ts` (GrandView class: state, frame, tabs), `paneYou.ts`,
   `paneRealm.ts` (side panel tabs), `draw.ts` (armies), `input.ts`, `map.ts` (painting, map modes), `sprites.ts`.
 - **Tests:** `packages/*/test/*.test.ts` (Vitest).
