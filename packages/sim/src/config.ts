@@ -250,6 +250,22 @@ export const DEFAULT_CONFIG: GameConfig = {
     envoyDays: 20,
     envoyOpinion: 3,
   },
+  fog: {
+    building: 5,
+    hut: 10,
+    /** Watchtowers see far: build one toward a neighbour to watch them. */
+    watchtower: 14,
+    person: 3,
+    squad: 6,
+    scout: 9,
+    hamletPact: 4,
+    hamletYours: 6,
+    envoy: 9,
+    shareAllies: 1,
+    knowBuildingsAt: 0.5,
+    knowSitesAt: 0.85,
+    shade: 0.55,
+  },
   roads: {
     /** People walk this many times faster on a road tile. */
     speed: 2,

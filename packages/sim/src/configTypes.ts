@@ -332,6 +332,34 @@ export interface GameConfig {
    * (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.
    */
   intel: { base: number; lossPerTile: number; min: number; envoy: number; pact: number; ally: number; perOpinion: number; envoyCost: { coin: number }; envoyDays: number; envoyOpinion: number };
+  /**
+   * Fog of war on the village map. You see clearly only near your own buildings, people and squads
+   * (and your allies', and where your envoys are). Elsewhere the land shows but things on it are hidden;
+   * other villages' buildings show only if you know enough about that village (its intel accuracy).
+   */
+  fog: {
+    /** Sight radius in tiles around each of your finished buildings, your town hall, your watchtowers, your people and your squads. */
+    building: number;
+    hut: number;
+    watchtower: number;
+    person: number;
+    squad: number;
+    /** Sight around a squad that is out scouting. */
+    scout: number;
+    /** Sight around a neighbour village that trades with you (pact) or is yours. */
+    hamletPact: number;
+    hamletYours: number;
+    /** Sight around a village where your envoy lives. */
+    envoy: number;
+    /** 1 = allies share what they see with you. */
+    shareAllies: number;
+    /** Intel accuracy needed to know another village's finished buildings when you cannot see them. */
+    knowBuildingsAt: number;
+    /** Intel accuracy needed to know what they are building right now (construction sites) when you cannot see them. */
+    knowSitesAt: number;
+    /** How dark unseen land is drawn, 0 (clear) to 1 (black). */
+    shade: number;
+  };
   /** Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer. */
   visitors: { events: string[]; traderEveryDays: number; traderStayDays: number; ticksPerTile: number };
   policy: {

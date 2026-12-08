@@ -14,7 +14,7 @@ export const S = {
   /** Building type being placed (Build tab), or null. */
   placing: null as (BuildingType | null),
   /** What is selected on the map. */
-  sel: null as ({ kind: 'building' | 'squad' | 'den' | 'hamlet' | 'villager'; id: number } | null),
+  sel: null as ({ kind: 'building' | 'squad' | 'den' | 'hamlet' | 'villager' | 'edge'; id: number } | null),
   /** A squad order waiting for a click on the map. */
   orderMode: null as ('move' | 'guard' | 'scout' | null),
   hover: null as ({ x: number; y: number } | null),

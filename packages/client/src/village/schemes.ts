@@ -1,7 +1,7 @@
 // Schemes and courtesies on another village's card (Diplomacy tab): hold a feast,
 // steal food, spread rumours, lure their people, demand tribute. The rules are in
 // sim/src/schemes.ts; the answers come back as event cards days later.
-import { regardOf, schemeChance, schemeCost, schemeProblem, stealAmount, type World } from '@game/sim';
+import { regardOf, schemeChance, schemeCost, schemeProblem, type World } from '@game/sim';
 import type { Realm, SchemeKind } from '@game/shared';
 import { S } from './state';
 import { escapeHtml, toast } from './hud';
@@ -31,8 +31,7 @@ export function schemeButtons(world: World, realm: Realm, other: Realm): string 
     const p = schemeProblem(world, realm, other.id, k);
     const c = cost(k);
     const chance = k === 'steal' || k === 'rumours' || k === 'lure' ? ` ${Math.round(schemeChance(world, realm, other, k) * 100)}% chance it works.` : '';
-    const extra = k === 'steal' && !p ? ` About ${stealAmount(world, other)} grain.` : '';
-    const help = `${LABELS[k][1]}${chance}${extra}${c ? ` Costs ${c}.` : ''}`;
+    const help = `${LABELS[k][1]}${chance}${c ? ` Costs ${c}.` : ''}`;
     return `<button data-scheme="${k}" data-to="${other.id}" title="${escapeHtml(p ?? help)}"${p ? ' data-short="1" class="dim"' : ''}>${LABELS[k][0]}${c ? ` (${c})` : ''}</button>`;
   };
   return `<div class="schemes" style="margin-top:3px"><div class="muted small">${regardText(realm, other.id)}. Schemes and courtesies: the news comes back by event cards.</div>${(['feast', 'steal', 'rumours', 'lure', 'tribute'] as SchemeKind[]).map(btn).join(' ')}</div>`;

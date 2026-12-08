@@ -13,6 +13,7 @@ const GTAB_ICONS: Partial<Record<GTab, string>> = { you: 'people', realm: 'crown
 import { wire } from './input';
 import { nextRankHtml, myEvents, learnPane, youPane } from './paneYou';
 import { troopsPane, realmPane, provincePane, worldPane } from './paneRealm';
+import { fogImage } from './knowledge';
 
 
 export interface GrandViewHost {
@@ -285,6 +286,13 @@ export class GrandView {
       g.drawImage(this.highlight.img, sx(0), sy(0), world.map.w * z, world.map.h * z);
     }
     const myN = this.myNation();
+    // Fog of war: lands you know little of are darker.
+    const fog = this.scope === 'kingdom' && myN ? null : fogImage(world, this.me());
+    if (fog) {
+      g.imageSmoothingEnabled = true;
+      g.drawImage(fog, sx(0), sy(0), world.map.w * z, world.map.h * z);
+      g.imageSmoothingEnabled = z < S;
+    }
     if (this.scope === 'kingdom' && myN) {
       const dk = `${myN.id}|${world.provinces.map((p) => (p.owner === myN.id ? 1 : 0)).join('')}`;
       if (this.dimImg?.key !== dk) this.dimImg = { key: dk, img: paintDim(world, new Set(world.provinces.filter((p) => p.owner === myN.id).map((p) => p.id))) };

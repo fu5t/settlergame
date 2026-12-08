@@ -36,6 +36,35 @@ Every other village's card now shows **how they feel about you** (warm, friendly
 
 ---
 
+## Fog of war and the lands next door (2026-12-08)
+
+You no longer see everything. What you see depends on where your people are and how well you know your neighbours.
+
+### Fog of war on the village map
+- Land you cannot see right now is **darker**. You see clearly:
+  - around your **town hall** (10 tiles), your other **buildings** (5), your **people** (3) and your **squads** (6, or 9 when scouting)
+  - around **watchtowers**: 14 tiles. Build one facing a neighbour to watch them.
+  - around neighbour villages that **trade with you** or are **yours**, and around a village where your **envoy** lives
+  - everything your **allies** see
+- Out in the fog, **other villages' people, squads and carts are not shown**. Monsters raiding **you** still are, so danger stays visible.
+- **Other villages' buildings** in the fog:
+  - their **town hall** is always shown (everyone knows where their neighbours live)
+  - their finished buildings show **faded** only if you know them well enough (50% or more)
+  - **what they are building now** is hidden unless you know them very well (85%: an envoy or an alliance) or can see it
+- Hidden buildings cannot be clicked. Clicking any building of another village now opens **what you know of that village**: people and soldiers as a range, the buildings you know of, and what they are building now (if you can tell).
+
+### The lands past the edges of your map
+- Past each edge of the village map you now see **the neighbouring land of the world map** in that direction, in its colours, with a **signpost**: its name and how its realm stands with you (your realm, ally, at war, neutral, wild land...).
+- **Click past an edge** to look at that land: terrain, who rules it, its people, wealth, buildings, what is being built, armies, lairs and rebels. **You see only as much as you know**: numbers are a range and some lines say "not known".
+- **Show on the world map** opens the map on that land.
+
+### Fog of war on the world map
+- Every province has a **"What you know"** level. Your own realm is known exactly. Next door starts at 80% and each province further away is 12% less. Alliances (+30%), trade, marriage, military access and good opinion raise it; rivalry and war lower it.
+- Lands you know little of are **darker** on the map (World view).
+- The province panel and the hover tip hide what you do not know: who holds it (under 30%), its buildings (under 45%), what is being built (under 70%), armies there (under 35%; their sprites are hidden too). Wealth, army sizes and lair threat are shown as ranges until you know 90%.
+
+---
+
 ## New look: pixel-art screens (2026-12-08)
 
 The whole interface has been redrawn in a chunky pixel-art style, to match the pixel world instead of looking like a flat web page.

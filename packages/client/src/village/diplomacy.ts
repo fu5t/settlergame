@@ -7,6 +7,7 @@ import { colorOf, escapeHtml, toast, updateHud } from './hud';
 import { locate } from './tabs';
 import { $ } from './core';
 import { schemeButtons, schemeClick } from './schemes';
+import { shows } from './fog';
 
 const GIFT_GOODS = ['grain', 'bread', 'fish', 'wood', 'stone', 'planks', 'tools', 'metal', 'coin'];
 /** Buttons in the Diplomacy tab and on another village's card: alliances, envoys, gifts, fly-to. */
@@ -107,12 +108,36 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   acts += schemeButtons(world, realm, other);
   if (full) acts += `<div style="margin-top:3px"><select data-give-res="${other.id}">${GIFT_GOODS.map((g) => `<option value="${g}">${S.config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${other.id}" data-n="10">Send 10</button><button data-give="${other.id}" data-n="50">Send 50</button></div>`;
   const on = S.sel?.kind === 'building' && S.sel.id === hut.id;
+  const look = full ? villageLook(other, acc) : '';
   void world;
   return `<div class="dcard${on ? ' on' : ''}" data-dcard="r:${other.id}" title="Click to fly there"><div class="top"><span class="dot" style="background:${colorOf(other.id)}"></span><b>${escapeHtml(other.name)}</b><span class="muted small">${!player || player.bot ? 'computer' : player.online ? 'online' : 'away'}</span></div>
     <div class="small">${rangeText(pop)} people · ${rangeText(men)} soldiers · ${escapeHtml(hallName(world, other))}</div>
     <div class="muted small">${where}</div>
-    <div class="kn">What you know: ${Math.round(acc * 100)}%${envoy ? ' (envoy)' : ally ? ' (ally)' : ''}</div><div class="bar"><div style="width:${Math.round(acc * 100)}%"></div></div>
+    <div class="kn">What you know: ${Math.round(acc * 100)}%${envoy ? ' (envoy)' : ally ? ' (ally)' : ''}</div><div class="bar"><div style="width:${Math.round(acc * 100)}%"></div></div>${look}
     <div class="acts">${acts}</div></div>`;
+}
+/** Their buildings as far as you can see or know them, and what they are building now. */
+function villageLook(other: Realm, acc: number): string {
+  const counts = new Map<string, number>();
+  const sites: string[] = [];
+  let unseen = 0;
+  for (const b of S.snap!.buildings) {
+    if (b.realmId !== other.id || b.type === 'road' || b.type === 'hut') continue;
+    const v = shows(b);
+    if (v === 'hidden') {
+      unseen++;
+      continue;
+    }
+    const name = S.config!.buildings[b.type]?.name ?? b.type;
+    if (b.built) counts.set(name, (counts.get(name) ?? 0) + 1);
+    else sites.push(name);
+  }
+  const f = S.config!.fog;
+  const known = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([n, c]) => `${escapeHtml(n)}${c > 1 ? ` ×${c}` : ''}`).join(', ');
+  let html = `<div class="small" style="margin-top:3px"><b>Buildings you know of:</b> ${known || '<span class="muted">none</span>'}${unseen && acc < (f?.knowBuildingsAt ?? 0) ? ' <span class="muted">(more out of sight)</span>' : ''}</div>`;
+  if (sites.length) html += `<div class="small"><b>Building now:</b> ${sites.map(escapeHtml).join(', ')}</div>`;
+  else if (f && acc < f.knowSitesAt) html += '<div class="small muted">What they are building now: you cannot tell from here. A watchtower nearby, an envoy or an alliance would show you.</div>';
+  return html;
 }
 function hamletCard(world: World, realm: Realm, h: Hamlet): string {
   const me = myHutAt();

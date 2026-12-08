@@ -273,6 +273,12 @@ export interface DrawOptions {
   flash: { x: number; y: number; until: number } | null;
   /** Land you can stand on (walls are not drawn over water). */
   walkable?: (tx: number, ty: number) => boolean;
+  /** Fog of war: is this map spot in your sight now? Missing = you see everything (creative mode, old callers). */
+  sees?: (x: number, y: number) => boolean;
+  /** How another village's building shows: seen exactly, known (faded, under the fog), or hidden. */
+  shows?: (b: Building) => 'seen' | 'known' | 'hidden';
+  /** The fog itself: one pixel per tile, dark where you cannot see (drawn stretched, so its edges are soft). */
+  fog?: HTMLCanvasElement | null;
 }
 
 /** Where something walking along a path is between tiles right now. */
@@ -301,6 +307,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   const ticksPerTile = o.villagerTicksPerTile;
   const now = snap.tick + ticksSinceSnapshot;
   const { width, height } = ctx.canvas;
+  const sees = o.sees ?? (() => true);
+  const shows = o.shows ?? (() => 'seen' as const);
   ctx.imageSmoothingEnabled = false;
   // Beyond the edge of the map: open sea.
   ctx.fillStyle = '#1c4670';
@@ -333,7 +341,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       const hx = hut.x * TILE + 6;
       const hy = hut.y * TILE + 12;
       for (const b of snap.buildings) {
-        if (b.realmId !== r.id || !b.built || b === hut || Math.hypot(b.x - hut.x, b.y - hut.y) > 14) continue;
+        if (b.realmId !== r.id || !b.built || b === hut || Math.hypot(b.x - hut.x, b.y - hut.y) > 14 || shows(b) === 'hidden') continue;
         const bx = b.x * TILE + 6;
         const by = b.y * TILE + 12;
         // Across, then down: an L-shaped lane, 4 pixels wide with a darker kerb.
@@ -381,12 +389,12 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Draw from the top of the map down so taller sprites overlap correctly.
   // Roads first, flat on the ground, joined to their neighbours.
   const roadAt = new Set<number>();
-  for (const b of snap.buildings) if (b.type === 'road') roadAt.add(b.y * 10000 + b.x);
-  for (const b of snap.buildings) {
-    if (b.type !== 'road') continue;
+  const roads = snap.buildings.filter((b) => b.type === 'road' && shows(b) !== 'hidden');
+  for (const b of roads) roadAt.add(b.y * 10000 + b.x);
+  for (const b of roads) {
     drawRoad(ctx, b.x, b.y, b.built, (dx, dy) => roadAt.has((b.y + dy) * 10000 + b.x + dx));
   }
-  const ordered = snap.buildings.filter((b) => b.type !== 'road').sort((p, q) => p.y - q.y || p.x - q.x);
+  const ordered = snap.buildings.filter((b) => b.type !== 'road' && shows(b) !== 'hidden').sort((p, q) => p.y - q.y || p.x - q.x);
   for (const b of ordered) {
     const f = footprint(b);
     const s = f.s;
@@ -402,6 +410,11 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       drawBuildingSprite(ctx, b, 0, 0, color, halls.get(b.realmId));
       ctx.restore();
     };
+    if (shows(b) === 'known' && b.realmId !== myRealmId) {
+      // Known by report only: a faded outline of it, no detail of how it is doing.
+      art(b.built ? 0.75 : 0.35);
+      continue;
+    }
     if (b.built) {
       // A soft shadow to the lower right gives buildings some depth.
       ctx.fillStyle = 'rgba(10,16,6,0.28)';
@@ -444,6 +457,15 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Neighbour villages around yours: a few small houses with a flag (grey free, gold trading, your colour once yours).
   const mine = snap.realms.find((r) => r.id === myRealmId);
   for (const h of mine?.hamlets ?? []) drawHamlet(ctx, h, h.status === 'yours' ? o.colorOf(myRealmId) : h.status === 'pact' ? '#e8c252' : '#9a9a9a', h.id === o.selectedHamlet);
+
+  // Fog of war: land you cannot see now is darker. Buildings you only know of sit under it;
+  // people, squads and carts out there are not drawn at all (only raiders coming for you).
+  if (o.fog) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(o.fog, 0, 0, o.fog.width * TILE, o.fog.height * TILE);
+    ctx.restore();
+  }
 
   // Raids, fires and storms of the last day: pulsing rings. Raid warnings: a red "!" marker.
   const pulse = (performance.now() / 600) % 1;
@@ -491,6 +513,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       const at = sq.state === 'marching' ? along(sq.x, sq.y, sq.path, sq.moveTicks, ticksSinceSnapshot, o.squadTicksPerTile) : { x: sq.x, y: sq.y };
       squadAt.set(sq.id, at);
       const mine = realm.id === myRealmId;
+      if (!mine && !sees(at.x, at.y)) continue;
       if (mine && sq.id === o.selectedSquad) drawOrder(ctx, sq, at);
       drawSquadBase(ctx, sq, at, colorOf(realm.id), mine && sq.id === o.selectedSquad);
     }
@@ -502,6 +525,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   if (snap.realms.some((r) => r.wars?.length)) {
     const all = snap.realms.flatMap((r) => (r.squads ?? []).map((sq) => ({ r, sq, at: squadAt.get(sq.id) ?? sq })));
     for (const a of all) {
+      if (a.r.id !== myRealmId && !sees(a.at.x, a.at.y)) continue;
       if (foes.has(a.r.id)) {
         px(ctx, Math.round(a.at.x * TILE + 6), Math.round(a.at.y * TILE - 12), 4, 4, DANGER);
         px(ctx, Math.round(a.at.x * TILE + 7), Math.round(a.at.y * TILE - 11), 2, 2, '#fff');
@@ -517,6 +541,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Villagers, smoothly walking along their next few tiles. Soldiers stand with their squad.
   const sorted = [...snap.villagers].sort((a, b) => a.y - b.y);
   for (const v of sorted) {
+    if (v.realmId !== myRealmId && !sees(v.x, v.y)) continue;
     const sq = v.squadId !== null ? squadAt.get(v.squadId) : undefined;
     drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined);
   }
@@ -524,6 +549,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Visitors: a merchant with his mule cart, a trader's wagon at the market.
   for (const vis of snap.visitors ?? []) {
     const at = along(vis.x, vis.y, vis.path, vis.moveTicks, ticksSinceSnapshot, o.visitorTicksPerTile ?? 14);
+    if (!sees(at.x, at.y)) continue;
     const next = vis.path[0];
     drawCart(ctx, at, vis.kind, next ? next.x < vis.x : vis.leaving, now, vis.realmId === myRealmId && !vis.leaving && vis.path.length === 0);
   }
@@ -549,6 +575,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Monsters walking in from their den.
   for (const m of snap.monsters ?? []) {
     const at = m.state === 'fighting' ? { x: m.x, y: m.y } : along(m.x, m.y, m.path, m.moveTicks, ticksSinceSnapshot, o.monsterTicksPerTile);
+    if (m.realmId !== myRealmId && !sees(at.x, at.y)) continue;
     drawMonster(ctx, m, at, now);
   }
   // One red danger sign over each raiding band.
@@ -561,7 +588,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   // Fights: crossed swords and two health bars that run down over the fight.
-  for (const f of snap.fights ?? []) drawFight(ctx, f, now, colorOf(f.realmId));
+  for (const f of snap.fights ?? []) if (f.realmId === myRealmId || sees(f.x, f.y)) drawFight(ctx, f, now, colorOf(f.realmId));
 
   // Loot floating up, order markers flashing.
   for (const inc of snap.incidents) {
