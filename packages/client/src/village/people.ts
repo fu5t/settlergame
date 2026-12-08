@@ -1,5 +1,5 @@
 // People tab: village leader card, workforce (jobs), villagers list, policies.
-import { ageOf, familyOf, type GrandConfig, groupOfJob, lockDaysLeft, moveCost, nextFromIdle, type World } from '@game/sim';
+import { AUTO_FILL, ageOf, familyOf, type GrandConfig, groupOfJob, lockDaysLeft, moveCost, nextFromIdle, type World } from '@game/sim';
 import { drawPortrait } from '../hub';
 import { type Headcounts, type Realm } from '@game/shared';
 import { applyStep, costText as retrainText, openJobs, peopleTraits } from '../ui';
@@ -123,7 +123,7 @@ export function renderPeople(world: World, realm: Realm) {
       : `<div class="small muted" title="A village of one people learns a little faster (close-knit). Migrant bands of other peoples sometimes ask to join: they bring their own strengths.">One people: close-knit, learns a little faster.</div>`) +
     `</div>` +
     problemsHtml(world, realm) +
-    `<div style="margin-bottom:8px">Idle pool: <b class="${idle ? 'bad' : ''}">${idle}</b> <span class="muted small">${idle ? 'doing nothing: press + on a job, or use the button above' : 'everyone has a job'}</span></div>` +
+    `<div style="margin-bottom:8px">Idle pool: <b class="${idle ? 'bad' : ''}">${idle}</b> <span class="muted small">${idle ? 'doing nothing: press + on a job, or use the button above' : 'everyone has a job'}</span>${idle && Object.keys(freeSlots(realm, jobsNow(realm))).length ? ` <button id="fill-empty" title="Idle people go to empty workplaces (most free slots first), the rest to Farming. Choose auto-fill below to keep doing this on its own.">Fill empty workplaces</button>` : ''}</div>` +
     `<details class="small" style="margin-bottom:8px"><summary>How jobs, skill and tools work</summary><div class="muted">` +
     `<p><b>Jobs:</b> every villager has one job. Press + on a job to give it one more person (from the idle pool first), − to send one back to the idle pool. Workshop jobs (Milling, Sawing, Smithing...) need their building: without a Mill, a miller has nothing to do. Farming, Wood, Stone, Fishing and Herbs work by hand when no building is free.</p>` +
     `<p><b>Skill (0 to 100):</b> each of the four groups gets better with practice, +1 every ${Math.round(1 / c.workforce.proficiencyPerDay)} days of work. At 100 they work ${Math.round(c.workforce.proficiencyBonus * 100)}% faster. Moving someone to another group keeps only ${Math.round(c.workforce.switchKeep * 100)}% of their skill and they work at half speed for ${c.workforce.switchDays} days while they learn. Moving inside a group (Farming to Wood) is cheap.</p>` +
@@ -131,7 +131,7 @@ export function renderPeople(world: World, realm: Realm) {
     `<p><b>Tools:</b> a worker with tools works ${Math.round((c.tools.bonus - 1) * 100)}% faster. Tools are handed out from the store automatically and wear out after ${c.tools.lifeWorkDays} working days. Make more at a Smithy (Mine → Smelter → Smithy: ore and wood become metal, metal and wood become tools) or buy them at a Market.</p>` +
     `</div></details>` +
     rows +
-    `<label class="small" title="Where newborns and newcomers go.">New villagers join: <select id="autoassign">${[`<option value=""${auto === null ? ' selected' : ''}>the idle pool</option>`, ...groups.map((g) => `<option value="${g.group}"${auto === g.group ? ' selected' : ''}>${c.workforce.groups[g.group]!.name}</option>`)].join('')}</select></label>` +
+    `<label class="small" title="Where newborns and newcomers go. Auto-fill also puts idle people into empty workplaces every day, in any group.">New villagers join: <select id="autoassign">${[`<option value=""${auto === null ? ' selected' : ''}>the idle pool</option>`, `<option value="${AUTO_FILL}"${auto === AUTO_FILL ? ' selected' : ''}>empty workplaces anywhere (auto-fill)</option>`, ...groups.map((g) => `<option value="${g.group}"${auto === g.group ? ' selected' : ''}>${c.workforce.groups[g.group]!.name}</option>`)].join('')}</select></label>` +
     `${openJobs(c, realm.unlocked).some((g) => g.group === 'security') ? `<div class="muted small" style="margin-top:6px">Soldiers: ${jobsNow(realm).guard ?? 0}, raised in the Soldiers tab.</div>` : '<div class="muted small" style="margin-top:6px">Soldiers open when you build a Watchtower (Defence).</div>'}`;
 }
 $('warn').addEventListener('click', () => {
@@ -140,7 +140,7 @@ $('warn').addEventListener('click', () => {
 $('rank').addEventListener('click', () => toggleMap(true));
 function peopleClick(e: Event) {
   const t = e.target as HTMLElement;
-  if (t.closest('#fix-workforce')) {
+  if (t.closest('#fix-workforce, #fill-empty')) {
     const realm = myRealm();
     const world = worldView();
     if (realm && world) fixWorkforce(world, realm);

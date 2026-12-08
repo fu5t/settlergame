@@ -108,6 +108,8 @@ function endOfDay(world: World): void {
     const change: Record<string, number> = {};
     for (const r of Object.keys(realm.stock)) change[r] = (realm.stock[r] ?? 0) - (realm.dayStartStock[r] ?? 0);
     realm.lastDayChange = change;
+    realm.lastDayFlow = realm.flow ?? {};
+    realm.flow = {};
     realm.dayStartStock = { ...realm.stock };
   }
   monstersEndOfDay(world);

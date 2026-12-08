@@ -4,6 +4,20 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## 0.3.1 People auto-fill and top-bar breakdowns (2026-12-08)
+
+### Auto-fill empty workplaces
+- The People tab's **New villagers join** list has a new choice: **empty workplaces anywhere (auto-fill)**. With it on, newborns and newcomers go to whichever built workplace has the most free slots, in any group. Every morning, idle people are also moved into free workplaces, and anyone left over farms.
+- A **Fill empty workplaces** button next to the idle pool does the same once, right now.
+
+### Top bar
+- Wood and Stone now show **current/maximum** (for example 30/100). Click any of **People, Food, Wood, Stone, Coin or Unrest** to see a breakdown.
+- **Resources:** what came in (made by which job, bought, taxes) and what went out (eaten, used by a workshop, firewood, spoilage, upkeep, sold) over the last full day, with the net change. Anything else (events, loot, gifts) shows as "Other". Minimum (0, or debt for coin) is explained.
+- **Unrest:** every cause that makes it worse or calms people, biggest first, with a hint on how to lower it.
+- Saves from before this change simply start with an empty ledger and fill in after the first full day.
+
+---
+
 ## 0.3 "Steel and Banners" (2026-12-07, evening)
 
 Your soldiers grow, carry real gear, and fight real wars that you lead yourself. There are no war "decisions": every fight is troops you move.
