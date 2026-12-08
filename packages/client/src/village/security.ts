@@ -9,7 +9,7 @@ import { send } from '../main';
 import { locate } from './tabs';
 
 // ---- Security tab ----
-export const ORDER_TEXT: Record<string, string> = { post: 'at its post', move: 'moving', attack: 'attacking', guard: 'guarding an area', scout: 'scouting' };
+export const ORDER_TEXT: Record<string, string> = { post: 'at its post', move: 'moving', attack: 'attacking', guard: 'guarding an area', scout: 'scouting', engage: 'going for one enemy' };
 export function squadPlace(world: World, realm: Realm, sq: { x: number; y: number }): string {
   const hut = S.snap!.buildings.find((b) => b.id === realm.hutId);
   if (!hut) return '';

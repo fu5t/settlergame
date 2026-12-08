@@ -1,6 +1,7 @@
 // Drawing the world on a canvas with placeholder pixel art.
 import { Terrain, type Building, type Den, type Hamlet, type Fight, type Monster, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
 import { drawBuildingArt, setBuildingEra } from './sprites';
+import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
 
 export const TILE = 16;
 
@@ -262,6 +263,10 @@ export interface DrawOptions {
   ghost: Ghost | null;
   myRealmId: number;
   selectedSquad: number | null;
+  /** More squads picked with shift-click (they take orders together). */
+  selectedGroup?: number[];
+  /** Right-drag in progress: where the squads will stand and which way they will face. */
+  facingDrag?: { from: { x: number; y: number }; to: { x: number; y: number }; spots: { x: number; y: number }[] } | null;
   selectedDen: number | null;
   selectedHamlet: number | null;
   selectedBuilding: number | null;
@@ -491,8 +496,28 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       const at = sq.state === 'marching' ? along(sq.x, sq.y, sq.path, sq.moveTicks, ticksSinceSnapshot, o.squadTicksPerTile) : { x: sq.x, y: sq.y };
       squadAt.set(sq.id, at);
       const mine = realm.id === myRealmId;
-      if (mine && sq.id === o.selectedSquad) drawOrder(ctx, sq, at);
-      drawSquadBase(ctx, sq, at, colorOf(realm.id), mine && sq.id === o.selectedSquad);
+      const picked = mine && (sq.id === o.selectedSquad || (o.selectedGroup ?? []).includes(sq.id));
+      if (picked) drawOrder(ctx, sq, at);
+      drawSquadBase(ctx, sq, at, colorOf(realm.id), picked);
+    }
+  }
+  // Live fights: where each monster is now, and where each soldier stands in its squad's formation (lunging as it strikes).
+  const nowTick = snap.tick + ticksSinceSnapshot;
+  const foeAt = new Map<number, { x: number; y: number }>();
+  for (const b of snap.battles ?? []) for (const f of b.foes) foeAt.set(f.id, along(f.x, f.y, f.path, f.moveTicks, ticksSinceSnapshot, 4));
+  const slotOf = new Map<number, { x: number; y: number }>();
+  {
+    const bySquad = new Map<number, VillagerView[]>();
+    for (const v of snap.villagers) if (v.squadId !== null && v.hp >= 0.3) (bySquad.get(v.squadId) ?? bySquad.set(v.squadId, []).get(v.squadId)!).push(v);
+    for (const realm of snap.realms) {
+      for (const sq of realm.squads ?? []) {
+        const members = (bySquad.get(sq.id) ?? []).sort((a, b) => a.id - b.id);
+        const lunge = lungeOf(snap.battles, sq, foeAt, nowTick);
+        members.forEach((v, i) => {
+          const p = formationSlot(sq.formation, sq.facing, i, members.length);
+          slotOf.set(v.id, { x: p.x + lunge.x, y: p.y + lunge.y });
+        });
+      }
     }
   }
 
@@ -518,7 +543,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   const sorted = [...snap.villagers].sort((a, b) => a.y - b.y);
   for (const v of sorted) {
     const sq = v.squadId !== null ? squadAt.get(v.squadId) : undefined;
-    drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined);
+    drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined, slotOf.get(v.id));
   }
 
   // Visitors: a merchant with his mule cart, a trader's wagon at the market.
@@ -531,8 +556,21 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Live den fights: each defender with a health bar; your squads in reach get a health bar too.
   for (const b of snap.battles ?? []) {
     for (const f of b.foes) {
-      const at = along(f.x, f.y, f.path, f.moveTicks, ticksSinceSnapshot, 4);
+      const at0 = foeAt.get(f.id)!;
+      // Lunge at the squad it just struck.
+      const hit = [...(b.hits ?? [])].reverse().find((h) => h.by === 'foe' && h.from === f.id && nowTick - h.tick <= 4 && nowTick >= h.tick);
+      const k = hit ? 0.15 * (1 - (nowTick - hit.tick) / 4) : 0;
+      const at = { x: at0.x + Math.cos(f.facing ?? 0) * k, y: at0.y + Math.sin(f.facing ?? 0) * k };
+      const left = Math.cos(f.facing ?? 0) < -0.1;
+      ctx.save();
+      if (f.fleeing) ctx.globalAlpha = 0.6;
+      if (left) {
+        // Face left: mirror the sprite around its tile's middle.
+        ctx.translate((at.x * TILE + 8) * 2, 0);
+        ctx.scale(-1, 1);
+      }
       drawMonster(ctx, { id: f.id, kind: f.kind, denId: b.denId, realmId: b.realmId, x: f.x, y: f.y, path: f.path, moveTicks: f.moveTicks, state: f.target !== null ? 'fighting' : 'marching', raidId: b.id }, at, now);
+      ctx.restore();
       healthBar(ctx, at.x * TILE + 2, at.y * TILE - 2, 12, f.hp / f.maxHp, DANGER);
     }
     if (b.realmId !== myRealmId) continue;
@@ -545,6 +583,9 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       healthBar(ctx, at.x * TILE - 2, at.y * TILE - 8, 20, avg, '#7cc46a');
     }
   }
+
+  drawBattleFx(ctx, snap, squadAt, foeAt, nowTick, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]));
+  if (o.facingDrag) drawFacingDrag(ctx, o.facingDrag.from, o.facingDrag.to, o.facingDrag.spots);
 
   // Monsters walking in from their den.
   for (const m of snap.monsters ?? []) {
@@ -707,8 +748,8 @@ export function lookOf(v: { people: string; looks: number }): { skin: string; ha
   };
 }
 
-function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, squadAt?: { x: number; y: number }) {
-  if (v.role === 'guard') return drawSoldier(ctx, v, color, squadAt);
+function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, squadAt?: { x: number; y: number }, slot?: { x: number; y: number }) {
+  if (v.role === 'guard') return drawSoldier(ctx, v, color, squadAt, squadAt ? slot : undefined);
   // Where along the path are we now?
   let fx = v.x;
   let fy = v.y;
@@ -1034,11 +1075,11 @@ function drawOrder(ctx: CanvasRenderingContext2D, sq: Squad, at: { x: number; y:
   }
 }
 
-function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, squadAt?: { x: number; y: number }) {
+function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, squadAt?: { x: number; y: number }, place?: { x: number; y: number }) {
   const base = squadAt ?? { x: v.x, y: v.y };
-  // Five places around the squad's tile, so a squad reads as a group.
+  // Each soldier has a place in the squad's formation (a line across the way it faces, a tight wall, a wedge...).
   const slot = v.id % 5;
-  const offs = [
+  const offs = place ? [place.x - 5, place.y - 2] : [
     [0, 0],
     [-4, 2],
     [4, 2],

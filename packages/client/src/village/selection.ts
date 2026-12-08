@@ -10,6 +10,9 @@ import { ORDER_TEXT, squadPlace } from './security';
 import { diploClick, hamletButtons, hamletLine, realmCard } from './diplomacy';
 import { $ } from './core';
 import { paintPerson } from './people';
+import { orderedSquads, setFormation, toggleGroup } from './tactics';
+import { locate } from './tabs';
+import type { Formation } from '@game/shared';
 import { send } from '../main';
 import { centerOn } from './input';
 
@@ -36,7 +39,10 @@ export function renderSelection(world: World, realm: Realm) {
     }
   } else if (S.sel?.kind === 'squad') {
     const sq = realm.squads.find((s) => s.id === S.sel!.id);
-    if (sq) html = `<b>${sq.name}</b> ${S.snap!.villagers.filter((v) => v.squadId === sq.id).length} soldiers, ${sq.state === 'fighting' ? '<span class="bad">fighting</span>' : ORDER_TEXT[sq.order.kind]}, ${squadPlace(world, realm, sq)}. <span class="muted">Right-click the map to move; right-click a den to attack. Orders in the Security tab.</span>`;
+    const more = S.group.filter((id) => id !== sq?.id && realm.squads.some((s) => s.id === id)).length;
+    const form = sq ? S.config!.squads.tactics.formations[sq.formation ?? 'line'] : undefined;
+    const routing = sq && (sq.routUntil ?? -1) > S.snap!.tick;
+    if (sq) html = `<b>${sq.name}</b>${more ? ` <b>+${more} more</b>` : ''} ${S.snap!.villagers.filter((v) => v.squadId === sq.id).length} soldiers, ${routing ? '<span class="bad">running away!</span>' : sq.state === 'fighting' ? '<span class="bad">fighting</span>' : ORDER_TEXT[sq.order.kind]}, ${squadPlace(world, realm, sq)}. ${form?.name ?? 'Line'}, spirit ${Math.round((sq.morale ?? 1) * 100)}%. ${formationButtons(sq.formation ?? 'line')} <span class="muted">Right-click to move or attack; right-drag to move and face that way; shift-click more squads.</span>`;
   } else if (S.sel?.kind === 'den') {
     const d = S.snap!.dens.find((x) => x.id === S.sel!.id);
     if (d) html = `<b>${escapeHtml(denLabel(world, d))}</b> threat ${threatLevel(world, d)}. <span class="muted">Details in the Soldiers tab. Select a squad, then right-click the den to attack.</span>`;
@@ -157,6 +163,11 @@ $('inspect').addEventListener('click', (e) => {
     return updateHud();
   }
 });
+/** F1-F4 formation buttons (they act on every squad you have picked). */
+export function formationButtons(current: string): string {
+  const f = S.config!.squads.tactics.formations;
+  return (['line', 'shieldwall', 'loose', 'wedge'] as const).map((k, i) => `<button data-formation="${k}" class="${current === k ? 'on' : ''}" title="F${i + 1}: ${escapeHtml(f[k].help)}">F${i + 1} ${escapeHtml(f[k].name)}</button>`).join('');
+}
 // ---- Live den fights: a bar at the top while one is on ----
 let battleKey = '';
 export function renderBattleBar(world: World, realm: Realm): void {
@@ -169,25 +180,51 @@ export function renderBattleBar(world: World, realm: Realm): void {
     }
     return;
   }
-  const den = S.snap!.dens.find((d) => d.id === b.denId);
-  const squads = realm.squads.filter((s) => Math.hypot(s.x - b.x, s.y - b.y) <= 9 || (s.order.kind === 'attack' && s.order.denId === b.denId));
+  const den = b.kind === 'pack' ? undefined : S.snap!.dens.find((d) => d.id === b.denId);
+  const squads = realm.squads.filter((s) => Math.hypot(s.x - b.x, s.y - b.y) <= 12 || s.order.battleId === b.id || (s.order.kind === 'attack' && s.order.denId === b.denId && b.kind !== 'pack'));
+  const picked = new Set(S.sel?.kind === 'squad' ? [S.sel.id, ...S.group] : []);
   const sqHtml = squads
     .map((s) => {
       const m = S.snap!.villagers.filter((v) => v.squadId === s.id);
       const hp = m.length ? m.reduce((a, v) => a + Math.max(0, v.hp), 0) / m.length : 0;
-      return `<span class="sq${S.sel?.kind === 'squad' && S.sel.id === s.id ? ' on' : ''}" data-bsq="${s.id}" title="Select ${escapeHtml(s.name)}, then right-click on the map to move it">${escapeHtml(s.name)}<span class="hb"><i style="width:${Math.round(hp * 100)}%"></i></span></span>`;
+      const routing = (s.routUntil ?? -1) > S.snap!.tick;
+      const form = S.config!.squads.tactics.formations[s.formation ?? 'line'];
+      return `<span class="sq${picked.has(s.id) ? ' on' : ''}${routing ? ' run' : ''}" data-bsq="${s.id}" title="Click to select, shift-click to add, double-click to look. Green: health. Yellow: spirit (at the bottom they run).">${escapeHtml(s.name)} <span class="muted small">${routing ? 'RUNNING' : escapeHtml(form?.name ?? '')}</span><span class="hb"><i style="width:${Math.round(hp * 100)}%"></i></span><span class="hb mb"><i style="width:${Math.round((s.morale ?? 1) * 100)}%"></i></span></span>`;
     })
     .join('');
-  const html = `<b>Fight at ${escapeHtml(den ? denLabel(world, den) : 'the den')}</b>: ${b.foes.length} of ${b.total} still standing.<br>${sqHtml || '<span class="muted">None of your squads are there.</span>'}<div class="small muted">Click a squad, then right-click the map to move it. Pull back the wounded, gang up on one monster at a time.</div>`;
+  const label = den ? denLabel(world, den) : b.label ?? 'the enemy';
+  const running = b.foes.filter((f) => f.fleeing).length;
+  const html = `<b>Fight with ${escapeHtml(label)}</b>: ${b.foes.length} of ${b.total} still standing${running ? `, ${running} running` : ''}.<br>${sqHtml || '<span class="muted">None of your squads are there.</span>'}${picked.size ? `<div>${formationButtons(squads.find((s) => picked.has(s.id))?.formation ?? 'line')}</div>` : ''}<div class="small muted">Right-click a monster: go for that one. Right-drag: move and face that way. Side hits x1.5, from behind x2; run in from 3 tiles to charge. Shift-click to command several squads.</div>`;
   if (html === battleKey) return;
   battleKey = html;
   el.innerHTML = html;
   el.classList.remove('hidden');
 }
 $('battlebar').addEventListener('click', (e) => {
+  if (formationClick(e)) return;
   const t = (e.target as HTMLElement).closest<HTMLElement>('[data-bsq]');
   if (!t) return;
-  S.sel = { kind: 'squad', id: Number(t.dataset.bsq) };
+  const id = Number(t.dataset.bsq);
+  if ((e as MouseEvent).shiftKey) toggleGroup(id);
+  else {
+    S.sel = { kind: 'squad', id };
+    S.group = [];
+  }
   battleKey = '';
   updateHud();
+});
+
+/** A formation button (battle bar or selection bar). */
+export function formationClick(e: Event): boolean {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-formation]');
+  if (!b) return false;
+  setFormation(orderedSquads(), b.dataset.formation as Formation);
+  battleKey = '';
+  return true;
+}
+// Double-click a squad in the fight bar: look at it.
+$('battlebar').addEventListener('dblclick', (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-bsq]');
+  const sq = t && S.snap?.realms.find((r) => r.id === S.welcome?.realmId)?.squads.find((s) => s.id === Number(t.dataset.bsq));
+  if (sq) locate(sq.x, sq.y);
 });

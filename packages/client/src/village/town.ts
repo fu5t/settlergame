@@ -5,6 +5,7 @@ import { S } from './state';
 import { escapeHtml, toast } from './hud';
 import { $ } from './core';
 import { hamletClick } from './diplomacy';
+import { formationClick } from './selection';
 import { myRealm, send } from '../main';
 
 // ---- Town tab: hall, research, magic ----
@@ -144,7 +145,7 @@ $('pane-town').addEventListener('click', (e) => {
   S.townKey = '';
 });
 $('selbar').addEventListener('click', (e) => {
-  if (hamletClick(e)) return;
+  if (hamletClick(e) || formationClick(e)) return;
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-upgrade]');
   if (!b || !S.welcome) return;
   if (b.dataset.short) return toast(b.title);

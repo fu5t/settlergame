@@ -159,9 +159,18 @@ function stepFoe(world: World, f: Foe, goal: { x: number; y: number }, ticksPerT
 
 /** Keep a blow for the screen: every blow that is worth calling out, and one swing in six of the steady trading of blows. */
 function record(world: World, b: Battle, hit: Omit<BattleHit, 'tick'>, every: number): void {
-  if (!hit.tag && (world.tick + hit.from * 7 + hit.to) % every !== 0) return;
+  // Charges and breaks always show; side and back blows are called out every third swing, so the screen does not flood.
+  const once = hit.tag === 'charge' || hit.tag === 'break';
+  const period = once ? 1 : hit.tag === 'flank' || hit.tag === 'rear' ? every * 3 : every;
+  if ((world.tick + hit.from * 7 + hit.to) % period !== 0) {
+    if (!hit.tag || once || (world.tick + hit.from * 7 + hit.to) % every !== 0) return;
+    // A plain swing on the off beats of the call-outs.
+    const { tag: _tag, ...plain } = hit;
+    void _tag;
+    hit = plain;
+  }
   b.hits ??= [];
-  b.hits.push({ tick: world.tick, ...hit, amount: Math.round(hit.amount * (hit.tag && hit.tag !== 'flank' && hit.tag !== 'rear' ? 1 : every) * 100) / 100 });
+  b.hits.push({ tick: world.tick, ...hit, amount: Math.round(hit.amount * (once ? 1 : every) * 100) / 100 });
 }
 
 /** A squad hurt in a fight loses heart; at the bottom it breaks and runs home. */

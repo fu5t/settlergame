@@ -28,7 +28,8 @@ export function squadMembers(world: World, squad: Squad): Villager[] {
 
 /** Fit to fight: not sick or badly wounded. */
 export function isFit(world: World, v: Villager): boolean {
-  return v.sick === 0 && v.hp >= world.config.squads.fitHp;
+  // (The page sees sickness as true/false, the server as days left: both are "not sick" when falsy.)
+  return !v.sick && v.hp >= world.config.squads.fitHp;
 }
 
 /** One soldier's fighting power: base, times health, proficiency bonus and retraining. */
