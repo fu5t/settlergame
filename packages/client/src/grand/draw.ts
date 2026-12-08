@@ -1,7 +1,8 @@
 // World map: drawing armies, war bands and battles on the map canvas.
-import { armyMen } from '@game/sim';
+import { armyMen, type GrandConfig } from '@game/sim';
 import { drawSprite, soldierSprite } from './sprites';
 import type { GrandView } from './view';
+import { knowOf } from './knowledge';
 
 export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: number) => number, sy: (y: number) => number, m: number, now: number): void {
   const w = gv.world!;
@@ -11,6 +12,8 @@ export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: n
   for (const a of w.armies) {
     // Players' war bands are drawn as bands (banner and men), not as a second army.
     if (a.ledBy !== undefined) continue;
+    // Fog of war: armies in lands you know too little of are not shown (your own always are).
+    if (a.nation !== gv.myNation()?.id && knowOf(w, gv.me(), a.at) < ((w.config as GrandConfig).intel?.showArmies ?? 0)) continue;
     const here = w.provinces[a.at]!;
     let x = here.cx;
     let y = here.cy;

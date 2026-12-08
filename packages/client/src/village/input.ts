@@ -11,6 +11,8 @@ import { STATUS_LABEL } from './selection';
 import { ORDER_TEXT } from './security';
 import { laterEvents } from './events';
 import { openTab } from './tabs';
+import { shows } from './fog';
+import { EDGE_DIRS, edgeAt } from './edges';
 
 // ---- Camera and input ----
 function resize() {
@@ -57,7 +59,8 @@ function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }):
   if (den) return { kind: 'den', id: den.id };
   const h = hamletAt(t);
   if (h) return { kind: 'hamlet', id: h.id };
-  const b = S.snap.buildings.find((x) => x.type !== 'road' && covers(x, t.x, t.y));
+  // Other villages' buildings hidden in the fog cannot be picked.
+  const b = S.snap.buildings.find((x) => x.type !== 'road' && covers(x, t.x, t.y) && shows(x) !== 'hidden');
   if (b) return { kind: 'building', id: b.id };
   // One of your people (not soldiers: those are picked as a squad).
   if (exact && S.config) {
@@ -71,7 +74,7 @@ function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }):
     }
     if (best) return { kind: 'villager', id: best.id };
   }
-  const road = S.snap.buildings.find((x) => x.type === 'road' && x.x === t.x && x.y === t.y);
+  const road = S.snap.buildings.find((x) => x.type === 'road' && x.x === t.x && x.y === t.y && shows(x) !== 'hidden');
   if (road) return { kind: 'building', id: road.id };
   return null;
 }
@@ -152,7 +155,8 @@ function showTip(e: MouseEvent) {
     const b = S.snap!.buildings.find((x) => x.id === thing.id)!;
     const owner = S.snap!.realms.find((r) => r.id === b.realmId);
     const mine = b.realmId === S.welcome?.realmId;
-    html = `<b>${escapeHtml(S.config?.buildings[b.type]?.name ?? b.type)}</b>${mine ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`}<br>${b.damaged ? STATUS_LABEL.damaged : (STATUS_LABEL[b.status] ?? b.status)}${mine && b.statusReason ? `<br><span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
+    if (shows(b) === 'known') html = `<b>${escapeHtml(S.config?.buildings[b.type]?.name ?? b.type)}</b> <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span><br><span class="muted">Out of sight: you only know it is there. Click to see what you know of ${escapeHtml(owner?.name ?? 'them')}.</span>`;
+    else html = `<b>${escapeHtml(S.config?.buildings[b.type]?.name ?? b.type)}</b>${mine ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`}<br>${b.damaged ? STATUS_LABEL.damaged : (STATUS_LABEL[b.status] ?? b.status)}${mine && b.statusReason ? `<br><span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
   } else if (thing?.kind === 'squad' && realm) {
     const sq = realm.squads.find((s) => s.id === thing.id)!;
     html = `<b>${sq.name}</b><br>${ORDER_TEXT[sq.order.kind]}. Click to select.`;
@@ -227,9 +231,11 @@ window.addEventListener('mouseup', (e) => {
     S.popupKey = '#';
     return updateHud();
   }
-  S.sel = thingAt(t, exactAt(e.clientX, e.clientY));
+  // Past the edge of the map: the neighbouring land.
+  const edge = edgeAt(t);
+  S.sel = edge ? { kind: 'edge', id: EDGE_DIRS.indexOf(edge) } : thingAt(t, exactAt(e.clientX, e.clientY));
   if (S.sel?.kind === 'hamlet' && S.tab !== 'diplo' && S.tab !== 'security') openTab('diplo');
-  else if (S.sel && S.sel.kind !== 'building' && S.sel.kind !== 'villager' && S.sel.kind !== 'hamlet' && S.tab !== 'security') openTab('security');
+  else if (S.sel && S.sel.kind !== 'building' && S.sel.kind !== 'villager' && S.sel.kind !== 'hamlet' && S.sel.kind !== 'edge' && S.tab !== 'security') openTab('security');
   S.securityKey = '';
   updateHud();
 });

@@ -4,6 +4,7 @@ import { armyMen, devOf } from '@game/sim';
 import { MAP_MODES, provinceAt, type MapMode } from './map';
 import type { GrandView } from './view';
 import { GTab, esc } from './common';
+import { guess, knowOf } from './knowledge';
 
 export function wire(gv: GrandView): void {
   const c = gv.canvas;
@@ -129,16 +130,22 @@ export function provinceTip(gv: GrandView, p: Province): string {
   if (p.sea) return `<b>${esc(p.name)}</b><div class="muted">Sea</div>`;
   const owner = p.owner === null ? null : w.nations[p.owner]!;
   const people = cfg.peoples.kinds[p.race];
+  // Fog of war: numbers you do not know well are a range; armies you cannot see are left out.
+  const know = knowOf(w, gv.me(), p.id);
+  const k = cfg.intel;
+  const exact = know >= k.exactAt;
   const lines = [
     `<b>${esc(p.name)}</b> <span class="muted">${cfg.terrains[p.terrain]?.name ?? p.terrain}</span>`,
     owner ? `<span class="dot" style="background:${owner.color}"></span> ${esc(owner.name)}${owner.capital === p.id ? ' (capital)' : ''}` : '<span class="muted">Wild land: no realm rules here</span>',
     `${esc(people?.subraces[p.sub]?.name ?? p.race)}, ${esc(cfg.religions[p.religion]?.name ?? p.religion)}`,
-    `Wealth ${devOf(p)} <span class="muted">(tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man})</span> · ${esc(cfg.goods[p.good]?.name ?? p.good)}`,
+    `${exact ? `Wealth ${devOf(p)} <span class="muted">(tax ${p.dev.tax}, goods ${p.dev.prod}, men ${p.dev.man})</span>` : `Wealth about ${guess(devOf(p), know, p.id * 7 + 1, w.day, k.exactAt)}`} · ${esc(cfg.goods[p.good]?.name ?? p.good)}`,
   ];
-  if (p.lair) lines.push(`<span class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}: threat ${Math.ceil(p.lair.threat)}</span>`);
+  if (know < 1) lines.push(`<span class="muted">What you know: ${Math.round(know * 100)}%</span>`);
+  if (p.lair) lines.push(`<span class="bad">${esc(cfg.lairs[p.lair.kind]?.name ?? 'Lair')}: threat ${exact ? Math.ceil(p.lair.threat) : guess(p.lair.threat, know, p.id * 7 + 3, w.day, k.exactAt)}</span>`);
   for (const mg of gv.world!.migrations ?? []) if (mg.at === p.id) lines.push(`<span>${mg.people} ${esc(gv.cfg!.peoples.kinds[mg.race]?.subraces[mg.sub]?.name ?? mg.race)} on the move, heading for ${esc(gv.world!.provinces[mg.path[mg.path.length - 1] ?? mg.at]!.name)}</span>`);
   if (p.revolt) lines.push(`<span class="bad">${p.revolt.kind === 'horde' ? `A horde of ${esc(gv.cfg!.lairs[p.revolt.lair ?? '']?.monsters ?? 'monsters')}: ${p.revolt.men} strong` : `Rebels hold it: ${p.revolt.men} ${p.revolt.kind === 'separatists' ? 'separatists' : 'angry peasants'}`}</span>`);
-  for (const a of w.armies.filter((x) => x.at === p.id)) lines.push(`<span class="dot" style="background:${w.nations[a.nation]!.color}"></span> ${esc(a.name)}: ${armyMen(a)} men${a.battle !== null ? ' <span class="bad">in battle</span>' : a.siege ? ` besieging (${Math.round((a.siege.progress / a.siege.days) * 100)}%)` : a.retreating ? ' retreating' : ''}`);
+  const myN = gv.myNation()?.id;
+  for (const a of w.armies.filter((x) => x.at === p.id && (x.nation === myN || know >= k.showArmies))) lines.push(`<span class="dot" style="background:${w.nations[a.nation]!.color}"></span> ${esc(a.name)}: ${exact || a.nation === myN ? armyMen(a) : `about ${guess(armyMen(a), know, a.id * 11, w.day, k.exactAt)}`} men${a.battle !== null ? ' <span class="bad">in battle</span>' : a.siege ? ` besieging (${Math.round((a.siege.progress / a.siege.days) * 100)}%)` : a.retreating ? ' retreating' : ''}`);
   if (p.controller !== null && p.controller !== p.owner) lines.push(`<span class="bad">Occupied by ${esc(w.nations[p.controller]?.name ?? '?')}</span>`);
   if (p.site) lines.push(`<span style="color:#c9a0ff">${esc(cfg.wonders[p.site]?.name ?? p.site)}</span>`);
   const me = gv.me();

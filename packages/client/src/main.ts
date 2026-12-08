@@ -17,6 +17,8 @@ import { policyControls } from './village/people';
 import { centerOnHut, keys } from './village/input';
 import { focusOf } from './village/selection';
 import { drawDaylight, drawWeather } from './village/sky';
+import { fogCanvas, sees, shows, updateFog } from './village/fog';
+import { drawEdges } from './village/edges';
 
 if (!gameId) {
   $('join').classList.add('hidden');
@@ -246,7 +248,11 @@ function frame(now: number) {
       if (S.roadDrag) ghost.tiles = S.roadDrag.tiles.map((t) => ({ ...t, ok: ok(t.x, t.y) }));
     }
     setEra(S.snap.realms.find((r) => r.id === S.welcome!.realmId)?.age);
+    updateFog();
     drawWorld(ctx, terrainFor(S.snap.tick), S.snap, cam, {
+      sees,
+      shows,
+      fog: fogCanvas,
       colorOf,
       sinceTicks,
       villagerTicksPerTile: S.config.villager.ticksPerTile,
@@ -268,6 +274,7 @@ function frame(now: number) {
         return t !== undefined && t !== Terrain.Water;
       },
     });
+    drawEdges(ctx);
     drawDaylight(sinceTicks);
     drawWeather(now);
   }
