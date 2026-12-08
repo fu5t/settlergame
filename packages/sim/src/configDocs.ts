@@ -28,7 +28,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "buildings.farm": "CHANGED output 2 -> 3 grain (M6): with seasons a farm yields almost nothing for a quarter of the year.",
  "coin.debtPenaltyPerCoin": "Work slows by this share per coin of debt, up to the maximum.",
  "events.dailyChance": "Daily chance of a new event card when none is waiting and the gap has passed.",
- "events.decideDays": "Roadmap default: an undecided event takes its mildest option after 3 game days.",
+ "events.decideDays": "Roadmap default: an undecided event takes its mildest option after 3 game days. CHANGED: 8 days, owner found 3 too short.",
  "events.flagEffects": "What story flags do while set.",
  "events.list.*.incident": "Shown on the map where it happens.",
  "events.list.*.options.*.cost": "Must be paid to pick this option.",
@@ -152,6 +152,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "resources.*.spoilPerDay": "Share of the stock lost each day.",
  "resources.*.storage": "Which storage limit applies ('none' = unlimited, e.g. coin).",
  "roads": "Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings.",
+ "roads.preference": "How strongly walkers go out of their way to use a road: a road tile counts as 1 / this many tiles when picking a route (never less attractive than speed alone).",
  "roads.speed": "People walk this many times faster on a road tile.",
  "roads.throughBuildingCost": "Walking across a building counts as this many tiles, so people go round it (or use its door).",
  "seasons.curves": "Yield multipliers per season, in season order.",
@@ -1010,6 +1011,9 @@ export const USED_IN: Record<string, string[]> = {
   "troops",
   "world map: mapgen",
   "world map: player"
+ ],
+ "preference": [
+  "roads"
  ],
  "prestige": [
   "world map: actions",

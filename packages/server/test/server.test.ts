@@ -44,13 +44,14 @@ describe('server', () => {
 
     const second = await startServer({ port: 0, savePath, log: quiet });
     expect(second.host.world.tick).toBe(savedTick);
-    expect(second.host.speed).toBe(16);
+    expect(second.host.speed).toBe(0); // loaded games start paused
     const c2 = connect(second.port);
     await c2.opened;
     c2.send({ t: 'join', name: 'ignored', token: welcome.token });
     const back = (await c2.waitFor('welcome')) as Welcome;
     expect(back.realmId).toBe(welcome.realmId);
     expect(back.playerId).toBe(welcome.playerId);
+    second.host.speed = 16; // the host unpauses it
     await new Promise((r) => setTimeout(r, 200));
     expect(second.host.world.tick).toBeGreaterThan(savedTick);
     await second.close();
