@@ -69,6 +69,8 @@ For a single-player version with nothing to install, run
 
 ## How the code is laid out
 
+A fuller map of where each system lives is in `CLAUDE.md`.
+
 | Folder | What it is |
 | --- | --- |
 | `packages/shared` | Types and the network message format shared by everything else. |

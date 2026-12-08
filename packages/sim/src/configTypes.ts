@@ -1,0 +1,530 @@
+// The shapes (TypeScript types) of the village config. The values are in ./config.ts,
+// which re-exports everything here, so import from './config' as before.
+import type { PeoplesConfig } from './content/peoples';
+
+export type TerrainName = 'grass' | 'forest' | 'rock' | 'water';
+/** Where a building must be: near forest/rock, or next to water. */
+export type NearbyRule = 'forest' | 'rock' | 'water' | null;
+export type SeasonCurve = 'farm' | 'fish' | 'forage' | null;
+export type StorageClass = 'food' | 'goods' | 'none';
+
+export interface ResourceDef {
+  name: string;
+  /** Nourishment per unit if edible (0 = not food). */
+  nourishment: number;
+  /** Share of the stock lost each day. */
+  spoilPerDay: number;
+  /** Which storage limit applies ('none' = unlimited, e.g. coin). */
+  storage: StorageClass;
+  /** Base price in coin at the market (0 = cannot be traded). */
+  basePrice: number;
+  /** Colour for the UI. */
+  color: string;
+}
+
+export interface JobDef {
+  name: string;
+  /** Slider group in the UI. */
+  group: 'Food' | 'Materials' | 'Crafts' | 'Other';
+  /** Short help text for the slider. */
+  help: string;
+  /** Hand-gathering when no building has room: terrain to work on, what it yields. */
+  gather: { terrain: (TerrainName | 'shore')[]; output: string; perDay: number; season: SeasonCurve } | null;
+  /** A duty, not production: workers stand at a building of this job (Healer staff, guards). */
+  duty?: boolean;
+  /** Soldiers: controlled as squads by the player, not placed at workplaces. */
+  soldier?: boolean;
+}
+
+export interface BuildingDef {
+  name: string;
+  group: 'Food' | 'Materials' | 'Industry' | 'Civic' | 'Defence';
+  /** Built buildings needed before this one can be built (any one of them unlocks it). Empty = available from the start. */
+  requires: string[];
+  /** Town hall level needed to build it (1 = from the start). */
+  hall?: number;
+  desc: string;
+  cost: Record<string, number>;
+  /** Villager-days of work to build. */
+  buildDays: number;
+  /** Max workers; 0 = no workers. */
+  workers: number;
+  /** Job its workers count as. */
+  job: string | null;
+  /** What one worker makes per game day (before season, tools and other modifiers). */
+  output: { resource: string; perDay: number; season: SeasonCurve } | null;
+  /** Ingredients used per unit of output. */
+  inputs: Record<string, number>;
+  housing: number;
+  /** Extra storage per storage class. */
+  storage: Partial<Record<StorageClass, number>>;
+  /** Coin per game day. */
+  upkeep: number;
+  needsNearby: NearbyRule;
+  placeable: boolean;
+  /** Footprint: it covers size x size tiles. Its door is the bottom-middle tile. */
+  size: number;
+  /** Added to the village's defence against raids while built. */
+  defence: number;
+  /** Warns of raids early: fewer people are caught outside. */
+  earlyWarning: boolean;
+  /** Sick villagers a built one can treat at once. */
+  treats: number;
+  /** Multiplies the chance of fire in the village while built (a Well lowers it). */
+  fireRisk: number;
+  /** Multiplies the chance of falling sick while built. */
+  sicknessRisk: number;
+  /** Unrest change while built (negative calms people). */
+  unrest?: number;
+  /** Prestige on the world map each month while built. */
+  prestige?: number;
+  /** Only villages founded by these peoples can build it (their own special building). */
+  people?: string[];
+}
+
+/** What choosing an event option does. Negative resources are losses (never below zero, except coin). */
+export interface EventEffects {
+  resources?: Record<string, number>;
+  /** Lose this share of each resource. Keys '*food' and '*goods' mean every resource of that storage class. */
+  loseShare?: Record<string, number>;
+  /** Added to lingering unrest (negative calms people). */
+  unrest?: number;
+  /** Flags to set, with how many days they last (0 = for good). */
+  setFlags?: Record<string, number>;
+  clearFlags?: string[];
+  /** Another event that will follow after some days (a chain). */
+  followUp?: { event: string; inDays: number };
+  /** People who join (+) or leave (-). */
+  villagers?: number;
+  /** People who fall sick, and sick people cured. */
+  sicken?: number;
+  cure?: number;
+  /** Random buildings damaged (never the hut). */
+  damage?: number;
+  /** Added to the threat of the realm's monster dens. */
+  threat?: number;
+  /** Share of food and goods stolen, made smaller by guards. */
+  steal?: number;
+  /** A band of another people joins (count may be a range filled at random). */
+  joinPeople?: { people: string; sub?: string; count: number };
+}
+
+export interface EventOption {
+  label: string;
+  /** Log line when chosen. */
+  result: string;
+  /** Must be paid to pick this option. */
+  cost?: Record<string, number>;
+  effects: EventEffects;
+  /** The safe default: chosen automatically when nobody decides in time. Exactly one per event, always free. */
+  safe?: boolean;
+}
+
+export interface EventDef {
+  title: string;
+  text: string;
+  /** Relative chance among the events that can happen today. */
+  weight: number;
+  trigger: {
+    /** Season indexes (0 spring .. 3 winter). */
+    seasons?: number[];
+    minPop?: number;
+    maxPop?: number;
+    /** Built buildings needed (all of them). */
+    buildings?: string[];
+    minUnrest?: number;
+    maxUnrest?: number;
+    /** Flags that must be set / must not be set. */
+    flags?: string[];
+    notFlags?: string[];
+    minDay?: number;
+    /** Only when someone is sick. */
+    sick?: boolean;
+    /** Never rolled at random: only arrives as a follow-up. */
+    chainOnly?: boolean;
+    /** At most once per realm. */
+    once?: boolean;
+    /** Only villages founded by one of these peoples. */
+    people?: string[];
+    /** Only villages on land of one of these faiths (world map religion ids). */
+    faiths?: string[];
+    /** Only from this age of the world on (index into the world map's ages). */
+    minAge?: number;
+    /** Only for migrant bands: rolled more often when the realm is near this terrain. */
+    nearTerrain?: string;
+  };
+  /** Weight multipliers: per flammable (wood-built) building, and when a building type is built. */
+  weightMods?: { perFlammable?: number; ifBuilt?: Record<string, number> };
+  /** Shown on the map where it happens. */
+  incident?: 'fire' | 'storm';
+  options: EventOption[];
+}
+
+export interface DenKind {
+  name: string;
+  /** Monsters' name in log lines. */
+  monsters: string;
+  terrain: TerrainName | 'shore';
+  /** Drops per point of raid or den strength. */
+  drops: Record<string, number>;
+}
+
+export interface ResearchDef {
+  name: string;
+  desc: string;
+  /** Study points needed (Scholars at a School make about 1 a day each). */
+  cost: number;
+  hall: number;
+  requires: string[];
+  effects: { jobOutput?: Record<string, number>; tax?: number; mana?: number; storage?: number };
+}
+
+export interface SpellDef {
+  name: string;
+  desc: string;
+  mana: number;
+  /** How long it lasts (0 = at once). */
+  days: number;
+  /** Extra work from these jobs while it lasts. */
+  jobOutput?: Record<string, number>;
+  /** Extra defence against raids while it lasts. */
+  defence?: number;
+  /** Heals every sick villager. */
+  heal?: boolean;
+  /** Weakens a den (share of its threat). */
+  smite?: number;
+  /** Calms the village at once (added to grievance, negative is calmer). */
+  unrest?: number;
+  /** Only where the land's magic is of this school (its name, as the Town tab shows it). */
+  school?: string;
+}
+
+/** A goal: what to reach, a hint where to do it, and a small reward. */
+export interface GoalDef {
+  id: string;
+  text: string;
+  hint: string;
+  check:
+    | { kind: 'build'; type: string; count: number }
+    | { kind: 'pop'; count: number }
+    | { kind: 'soldiers'; count: number }
+    | { kind: 'den' }
+    | { kind: 'food'; amount: number }
+    | { kind: 'hall'; level: number }
+    | { kind: 'gift' }
+    | { kind: 'study'; count: number }
+    | { kind: 'pact' }
+    | { kind: 'spell' }
+    | { kind: 'upgrade' }
+    | { kind: 'hamlets'; count: number }
+    | { kind: 'winter' };
+  reward: Record<string, number>;
+}
+
+export interface GrowthConfig {
+  /** Town hall levels: [0] is the starting hut. */
+  hall: { name: string; desc: string; cost: Record<string, number>; minPop: number; storage: number; /** Prestige a month on the world map. */ prestige?: number }[];
+  /** Building upgrades: cost multiplier per level (of the building's own cost) and extra output per level. */
+  upgrade: { maxLevel: number; costMult: number[]; outputPerLevel: number };
+  research: Record<string, ResearchDef>;
+  /** Mana from a Shrine is multiplied by the land's magic (power 0..3). */
+  manaByPower: number[];
+  manaCap: number;
+  spells: Record<string, SpellDef>;
+  /** Town works: village-wide projects bought in levels with surplus goods. */
+  works: Record<string, WorkDef>;
+}
+
+export interface WorkDef {
+  name: string;
+  desc: string;
+  hall: number;
+  /** Cost of each level, in order. */
+  levels: Record<string, number>[];
+  /** Per level: extra output for every job, defence against raids, unrest, storage, prestige on the world map (monthly). */
+  per: { output?: number; defence?: number; unrest?: number; storage?: number; prestige?: number };
+}
+
+export interface GameConfig {
+  peoples: PeoplesConfig;
+  time: { ticksPerSecond: number; ticksPerDay: number };
+  map: { width: number; height: number; tileSizePx: number; waterShare: number; forestShare: number; rockShare: number; minSpawnDistance: number; spawnResourceRadius: number };
+  start: { villagers: number; stock: Record<string, number> };
+  villager: { ticksPerTile: number; carryCapacity: number; energyDrainPerTick: number; energyRestorePerTick: number; restThreshold: number };
+  food: { eatPerVillagerPerDay: number; starvationGraceDays: number; starvationDeathsPerDay: number };
+  births: { foodPerVillagerRequired: number; daysPerBirth: number };
+  work: { gatherRadius: number; reassignEveryTicks: number };
+  resources: Record<string, ResourceDef>;
+  jobs: Record<string, JobDef>;
+  workforce: {
+    /** The four groups and their jobs. Security also needs one of `requires` built before it shows. */
+    groups: Record<string, { name: string; jobs: string[]; help: string; requires: string[] }>;
+    /** Starting headcounts (20 villagers). */
+    start: Record<string, number>;
+    /** Proficiency gained per day in the same group (+1 per 3 days), and the work bonus at 100. */
+    proficiencyPerDay: number;
+    proficiencyBonus: number;
+    lockDays: number;
+    /** Moving to another group: share of old-group proficiency kept, efficiency lost, days to recover. */
+    switchKeep: number;
+    switchPenalty: number;
+    switchDays: number;
+    /** Extra loss and extra days when moved while the group is still locked (times the share of the lock left). */
+    earlyPenalty: number;
+    earlyDays: number;
+    /** Moving to another job in the same group. */
+    fineTunePenalty: number;
+    fineTuneDays: number;
+  };
+  buildings: Record<string, BuildingDef>;
+  seasons: {
+    daysPerSeason: number;
+    names: string[];
+    /** Yield multipliers per season, in season order. */
+    curves: Record<'farm' | 'fish' | 'forage', number[]>;
+    /** Food eaten multiplier per season. */
+    eatMultiplier: number[];
+    /** Firewood burned per villager per day, per season. */
+    fuelPerVillager: number[];
+    /** Harvest quality each year is a random number in this range (applies to farms in the harvest season). */
+    harvestQuality: [number, number];
+    harvestSeason: number;
+    /** Days before the harvest season that farmers can tell how it will go. */
+    harvestHintDays: number;
+  };
+  storage: { base: Record<StorageClass, number>; granarySpoilageMultiplier: number; fullWarningEveryDays: number };
+  tools: { bonus: number; lifeWorkDays: number; shortageWarningEveryDays: number };
+  coin: { debtPenaltyPerCoin: number; maxDebtPenalty: number };
+  market: { spread: number; dailyLimitPerResource: number; priceImpactPerUnit: number; meanReversion: number; dailyDrift: number; minFactor: number; maxFactor: number; historyDays: number };
+  log: { maxEntries: number; perRealmInSnapshot: number; lowFoodDays: number };
+  placement: { maxDistanceFromHut: number; nearbyRadius: number };
+  /** Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings. */
+  roads: { speed: number; throughBuildingCost: number };
+  /**
+   * What you know of other villages. Your guess of their people and fighters is right to within
+   * (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.
+   */
+  intel: { base: number; lossPerTile: number; min: number; envoy: number; pact: number; ally: number; perOpinion: number; envoyCost: { coin: number }; envoyDays: number; envoyOpinion: number };
+  /** Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer. */
+  visitors: { events: string[]; traderEveryDays: number; traderStayDays: number; ticksPerTile: number };
+  policy: {
+    levels: string[];
+    default: { tax: number; rations: number; workHours: number };
+    /** Coin each villager pays per day, and its unrest, per level. */
+    tax: { coinPerVillager: number[]; unrest: number[] };
+    /** Food eaten (share of normal), unrest and sickness multiplier per level. */
+    rations: { eat: number[]; unrest: number[]; sickness: number[] };
+    /** Work output (share of normal), unrest and sickness multiplier per level. */
+    workHours: { output: number[]; unrest: number[]; sickness: number[] };
+  };
+  unrest: {
+    start: number;
+    /** Share of the gap to today's target closed each day (smooths it). */
+    approach: number;
+    base: number;
+    hunger: number;
+    lowFood: number;
+    /** By kinds of food eaten yesterday (0, 1, 2, 3, 4+). */
+    variety: number[];
+    /** When every bed is taken, and per person without a bed. */
+    crowded: number;
+    perHomeless: number;
+    cold: number;
+    debtPerCoin: number;
+    maxDebt: number;
+    /** Times the share of people who are sick. */
+    sickness: number;
+    /** Lingering unrest added per death (any cause), and the share of grievance kept each day. */
+    perDeath: number;
+    grievanceKeep: number;
+    grievanceMin: number;
+    grievanceMax: number;
+    /** Work slows from this unrest, down to (1 - maxPenalty) at 100. */
+    penaltyFrom: number;
+    maxPenalty: number;
+    /** Strikes from this unrest (ending 5 below it): share of workers who strike at the threshold and at 100. */
+    strikeAt: number;
+    strikeShare: [number, number];
+    /** Desertion from this unrest: people leaving per day, plus one more per this many points above. */
+    desertAt: number;
+    desertPer: number;
+    labels: Record<string, string>;
+  };
+  sickness: {
+    /** Daily chance for each person to fall sick, before the multipliers. */
+    baseChance: number;
+    /** Multiplier when every bed is taken, rising by `crowdingPerHomeless` per person without one. */
+    crowded: number;
+    /** By kinds of food eaten yesterday (0, 1, 2, 3, 4+). */
+    variety: number[];
+    /** Per season. */
+    season: number[];
+    cold: number;
+    days: [number, number];
+    /** Daily chance a sick person dies, untreated and treated by a Healer. */
+    deathChance: number;
+    treatedDeathChance: number;
+    /** A treated patient uses this many herbs a day, or this much coin when there are no herbs. */
+    herbsPerPatient: number;
+    coinPerPatient: number;
+    /** Days of sickness a treated patient recovers per day. */
+    treatedRecovery: number;
+  };
+  events: {
+    /** Daily chance of a new event card when none is waiting and the gap has passed. */
+    dailyChance: number;
+    minGapDays: number;
+    firstDay: number;
+    /** Days before an undecided event picks its safe default. */
+    decideDays: number;
+    list: Record<string, EventDef>;
+    /** What story flags do while set. */
+    flagEffects: Record<string, { sickness?: number; output?: Record<string, number>; unrest?: number }>;
+  };
+  monsters: {
+    densPerRealm: number;
+    kinds: Record<string, DenKind>;
+    /** Den distance from the hut. */
+    minDistance: number;
+    maxDistance: number;
+    /** A villager this close finds a den. */
+    discoverRadius: number;
+    threatPerDay: number;
+    maxThreat: number;
+    /** The first den's first raid, then each other den this many days later. */
+    firstRaidDay: number;
+    staggerDays: number;
+    /** Days between a den's raids: at least this, plus a random 0..raidJitter. */
+    raidEvery: number;
+    raidJitter: number;
+    /** Raid strength = base + threat + days since the village was founded x perVillageDay. */
+    raidBase: number;
+    perVillageDay: number;
+    /** Fighting power of one healthy, fully trained soldier (proficiency adds up to +25%). */
+    guardPower: number;
+    /** Losses by how much the raid beats the defence. */
+    stealPerPoint: number;
+    maxSteal: number;
+    damagePerPoints: number;
+    maxDamage: number;
+    deathPerPoints: number;
+    maxDeaths: number;
+    /** Never more than this share of the village dies in one raid. */
+    maxDeathShare: number;
+    /** With early warning (a Watchtower): deaths and theft are multiplied by this. */
+    warnedLossFactor: number;
+    /** Strength of a den when your squads attack it. */
+    denBase: number;
+    denPerThreat: number;
+    /** After clearing: quiet for this many days, threat back to 0. */
+    quietDays: number;
+    /** Villagers within this many tiles of a raid flee home. */
+    fleeRadius: number;
+    /** A damaged building needs this share of its build work to repair. */
+    repairShare: number;
+    /** Days of warning before a raid ("gathering near the den"). */
+    warnDays: number;
+    /** Raid strength per monster sprite, and monsters' walking speed. */
+    strengthPerMonster: number;
+    monsterTicksPerTile: number;
+    /** Length of a fight on screen. */
+    fightTicks: number;
+    /** Threat level names by raid strength: below each number. */
+    threatLevels: { name: string; below: number }[];
+  };
+  growth: GrowthConfig;
+  /** Holding a festival (Town tab): cost, calm, and how often. */
+  festival: { coin: number; food: number; grievance: number; everyDays: number };
+  /** Caravans to far markets: sell bulk goods for more than at home, but they take days and may meet bandits. */
+  /** What each age of the world (index from the world map) does to the village: soldier power, workshop output and mana, as +shares. */
+  ages?: { soldier: number[]; workshop: number[]; mana: number[]; workshopJobs: string[] };
+  /** Alliances between player villages: share of an ally's soldier strength that rides to help against a raid (capped per ally), study speed per ally, most allies. */
+  alliance?: { helpShare: number; helpCap: number; studyBonus: number; maxAllies: number };
+  /**
+   * Wars between villages. sackCooldownDays: a village can be sacked again only after this many days. lootPerSoldier: goods each fit attacker carries off;
+   * coinShare / goodsShare: share of the victim's coin and of each good taken. chaseRadius: squads at their post or on guard go for enemies this close.
+   * Computer villages: may declare war from day botDeclareFromDay, with botDeclareChance a day, on a village with botDeclareRatio times less power;
+   * march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war.
+   * deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).
+   */
+  villageWar?: { sackCooldownDays: number; lootPerSoldier: number; coinShare: number; goodsShare: number; chaseRadius: number; botDeclareFromDay: number; botDeclareChance: number; botDeclareRatio: number; botAttackRatio: number; botPeaceDays: number; warUnrest: number; deathShare: number };
+  caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[] };
+  /** Goals that guide a new player, in order; a few are shown at a time. */
+  goals: GoalDef[];
+  /** Neighbour villages around each player's village. */
+  hamlets: {
+    count: number;
+    minDistance: number;
+    maxDistance: number;
+    pop: [number, number];
+    /** Share of a hamlet's people who would fight for it. */
+    menShare: number;
+    names: string[];
+    gift: { coin: number; grain: number; opinion: number; everyDays: number };
+    aid: { grainPerPop: number; opinion: number; minOpinion: number; everyDays: number };
+    /** Opinion needed for a trade pact, and coin a day per hamlet person while it lasts (both sides gain). */
+    pactOpinion: number;
+    pactCoinPerPop: number;
+    /** Joining you peacefully: opinion, hall level, and how much bigger your village must be. */
+    inviteOpinion: number;
+    inviteHall: number;
+    invitePopRatio: number;
+    /** A hamlet that is yours sends food and coin every day, per person. */
+    yoursFoodPerPop: number;
+    yoursCoinPerPop: number;
+    /** Daily: opinion drifts toward 0 by this much; hamlets grow by this many people. */
+    drift: number;
+    growPerDay: number;
+    /** Taking one by force: its defenders' strength per man (squad power units), unrest at home, and what the other hamlets think of it. */
+    defencePerMan: number;
+    conquestUnrest: number;
+    conquestOpinion: number;
+  };
+  /**
+   * Soldiers' gear, ranks and troop designs.
+   * gear: every item a soldier can carry. attack adds to a soldier's power (0.3 = +30%), defence takes that share off the wounds they take,
+   * ranged weapons strike from rangedReach tiles. cost is paid once per soldier when a squad is equipped; needs = a building that must stand.
+   * ranks: experience needed, power multiplier and coin to promote. Soldiers gain xpPerFightTick for every moment in a fight,
+   * xpForWin for a fight won, and xpPerDrillDay at their post (Barracks needed) up to the rank drillCap.
+   * forge: each level makes one kind of gear forgeBonus better (attack and defence), up to forgeLevels, for forgeCost x the next level.
+   */
+  troops: {
+    gear: Record<string, { name: string; slot: 'weapon' | 'armour' | 'shield'; attack: number; defence: number; ranged?: boolean; cost: Record<string, number>; needs?: string; desc: string }>;
+    ranks: { name: string; xp: number; power: number; cost: number }[];
+    xpPerFightTick: number;
+    xpForWin: number;
+    xpPerDrillDay: number;
+    drillCap: number;
+    rangedReach: number;
+    forgeLevels: number;
+    forgeBonus: number;
+    forgeCost: Record<string, number>;
+    maxDesigns: number;
+    designs: { name: string; weapon: string; armour: string; shield: string }[];
+  };
+  squads: {
+    size: number;
+    ticksPerTile: number;
+    /** A squad on guard meets raids aimed within this many tiles of its spot. */
+    guardRadius: number;
+    /** Soldiers within this many tiles of a raid's target fight it. */
+    defendRadius: number;
+    /** A squad finds dens within this many tiles (scouting). */
+    scoutRadius: number;
+    /** Health regained per day by wounded soldiers, without and with a staffed Healer. */
+    healPerDay: number;
+    healerHealPerDay: number;
+    /** Soldiers below this health cannot fight (they rest). */
+    fitHp: number;
+    /** Health lost per soldier in a fight won (times how close it was) and lost (times how outmatched, up to 2x). Full health is 1. */
+    winHpLoss: number;
+    loseHpLoss: number;
+    /**
+     * Live den fights. foePower: strength of one defender (the den's strength is split into this many).
+     * maxFoes: most defenders that come out. reach: tiles at which squads and monsters hit each other.
+     * aggro: monsters go for squads this close to their den. evenFightTicks: how long an even fight takes.
+     * woundShare: health a squad loses over an even fight (share of its soldiers' total). giveUpTicks: monsters go back in when nobody has come near for this long.
+     */
+    battle: { foePower: number; maxFoes: number; reach: number; aggro: number; foeTicksPerTile: number; evenFightTicks: number; woundShare: number; giveUpTicks: number };
+  };
+}
