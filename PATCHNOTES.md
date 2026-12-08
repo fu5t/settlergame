@@ -16,6 +16,7 @@ Kitting out soldiers now happens on its own screen instead of in the side bar.
 - **Squads** sit at the bottom: give a squad the loadout you are looking at, press **Equip** to hand out the gear (spares from the armoury first), and **Promote** soldiers who are ready. Each soldier shows rank stars, the gear they actually carry as icons, and an experience bar.
 - **Forge**: the Improve button now sits on each item's row.
 - The art is drawn by the game itself (original pixel art, no image files).
+
 ---
 
 ## 0.3.1 Quick village fixes (2026-12-08)
