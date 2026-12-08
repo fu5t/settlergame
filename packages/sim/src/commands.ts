@@ -3,7 +3,7 @@ import { allianceAction } from './alliance';
 import { hamletAction } from './hamlets';
 import { Terrain, type StewardRules, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
 import { log } from './log';
-import { distance, hasTerrainNear, inBounds, isShore, terrainAt, tilesWithin } from './map';
+import { distance, hasTerrainNear, inBounds, isShore, isWalkable, terrainAt, tilesWithin } from './map';
 import { chooseEvent } from './events';
 import { sendCaravan, trade } from './market';
 import { schemeAction } from './schemes';
@@ -16,6 +16,7 @@ import { setWorkforce } from './workforce';
 import { buildWork, holdFestival, cast, setStudy, upgradeBuilding, upgradeHall } from './growth';
 import { checkUnlocks } from './unlocks';
 import { addBuilding, covers, footprintAt, getRealm, hutOf, type World } from './world';
+import { doorsReachable, tileCosts } from './roads';
 
 /** A player's display name for "ordered by" lines (realm owners are named after their realm). */
 function playerName(world: World, actor: string): string {
@@ -165,7 +166,31 @@ export function placementProblem(world: World, realm: Realm, type: BuildingType,
   if (def.needsNearby === 'forest' && !hasTerrainNear(world, x, y, radius, Terrain.Forest)) return 'Must be near forest.';
   if (def.needsNearby === 'rock' && !hasTerrainNear(world, x, y, radius, Terrain.Rock)) return 'Must be near rock.';
   if (def.needsNearby === 'water' && !tiles.some((t) => isShore(world, t.x, t.y))) return 'Must be right next to water.';
+  if (config.roads.solidBuildings && f.s > 1 && !keepsDoorsOpen(world, tiles, { x, y })) return 'That would wall in a door: leave a way through.';
   return null;
+}
+
+/** With solid buildings: would the new building cut any ground off, or have a door that opens onto nothing?
+ * Walk round the ring of tiles just outside it: if the open tiles form one stretch, nothing is cut off;
+ * if they form several, those stretches must still reach each other the long way round. */
+function keepsDoorsOpen(world: World, tiles: Tile[], door: Tile): boolean {
+  const costs = tileCosts(world);
+  const f = footprintAt(door.x, door.y, Math.round(Math.sqrt(tiles.length)));
+  const ring: Tile[] = [];
+  for (let x = f.x0 - 1; x <= f.x0 + f.s; x++) ring.push({ x, y: f.y0 - 1 });
+  for (let y = f.y0; y <= f.y0 + f.s; y++) ring.push({ x: f.x0 + f.s, y });
+  for (let x = f.x0 + f.s - 1; x >= f.x0 - 1; x--) ring.push({ x, y: f.y0 + f.s });
+  for (let y = f.y0 + f.s - 1; y >= f.y0; y--) ring.push({ x: f.x0 - 1, y });
+  const open = ring.map((t) => inBounds(world, t.x, t.y) && isWalkable(world, t.x, t.y) && costs[t.y * world.width + t.x]! < Infinity);
+  // The door must open onto open ground.
+  const touches = (t: Tile) => Math.abs(t.x - door.x) + Math.abs(t.y - door.y) === 1;
+  if (!ring.some((t, i) => open[i] && touches(t))) return false;
+  // One representative tile per stretch of open ring.
+  const reps: Tile[] = [];
+  for (let i = 0; i < ring.length; i++) if (open[i] && !open[(i - 1 + ring.length) % ring.length]) reps.push(ring[i]!);
+  if (reps.length <= 1) return true;
+  const blocked = new Set(tiles.map((t) => t.y * world.width + t.x));
+  return doorsReachable(world, reps[0]!, reps.slice(1), blocked);
 }
 
 export function missingForCost(world: World, realm: Realm, type: BuildingType): string[] {
@@ -209,5 +234,23 @@ export function findBuildSpot(world: World, realm: Realm, type: BuildingType): T
   const tiles = tilesWithin(world, hut.x, hut.y, world.config.placement.maxDistanceFromHut)
     .filter((t) => distance(t, hut) >= 3)
     .sort((a, b) => distance(a, hut) - distance(b, hut));
-  return tiles.find((t) => placementProblem(world, realm, type, t.x, t.y) === null) ?? null;
+  const ok = (t: Tile) => placementProblem(world, realm, type, t.x, t.y) === null;
+  // With solid buildings, leave a lane round each new building when there is room, so the village stays walkable.
+  if (world.config.roads.solidBuildings && world.config.roads.villagersCutThrough === false) {
+    const size = world.config.buildings[type]?.size ?? 1;
+    const lane = tiles.find((t) => hasLane(world, t, size) && ok(t));
+    if (lane) return lane;
+  }
+  return tiles.find(ok) ?? null;
+}
+
+/** Is there a free tile all round this footprint (no other building touching it)? */
+function hasLane(world: World, door: Tile, size: number): boolean {
+  const f = footprintAt(door.x, door.y, size);
+  for (let y = f.y0 - 1; y <= f.y0 + f.s; y++) {
+    for (let x = f.x0 - 1; x <= f.x0 + f.s; x++) {
+      if (world.buildings.some((b) => b.type !== 'road' && covers(b, x, y))) return false;
+    }
+  }
+  return true;
 }

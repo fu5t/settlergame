@@ -11,11 +11,11 @@ import { dayNumber } from './economy';
 import { log } from './log';
 import { distance, isWalkable } from './map';
 import { damageBuilding } from './monsters';
-import { findPath } from './path';
+import { routeFor } from './roads';
 import { randomInt, random } from './rng';
 import { isFit, postOf, soldierPower, squadMembers, squadPower, woundSoldiers } from './squads';
 import { gainXp, isRangedSquad, squadReach } from './troops';
-import { angleTo, formationOf, isRouting, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
+import { angleTo, formationOf, groundCharge, isRouting, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { shakeSquad } from './battle';
 import { buildingsOf, hutOf, type World } from './world';
 import { removePeople } from './workforce';
@@ -117,7 +117,7 @@ export function makePeace(world: World, a: Realm, b: Realm): void {
 function goHome(world: World, realm: Realm, s: Squad): void {
   const post = postOf(world, realm);
   s.order = { kind: 'post', x: post.x, y: post.y, by: '', tick: world.tick };
-  s.path = findPath(world, s, post) ?? [];
+  s.path = routeFor(world, s, post) ?? [];
   s.moveTicks = 0;
   s.state = s.path.length ? 'marching' : 'holding';
 }
@@ -160,7 +160,7 @@ export function updateClashes(world: World): void {
         const side = sideOf(near.squad, near.squad.facing, s);
         let loss = squadPower(world, s) * woundRate * form.attack * sideMult(world, side) * takenMult(world, near.squad, side, ranged);
         if (!ranged && (s.run ?? 0) >= tac.chargeTiles && form.charge > 0) {
-          loss += squadPower(world, s) * woundRate * tac.chargeTicks * form.charge * sideMult(world, side) * takenMult(world, near.squad, side, false);
+          loss += squadPower(world, s) * woundRate * tac.chargeTicks * form.charge * groundCharge(world, s, near.squad) * sideMult(world, side) * takenMult(world, near.squad, side, false);
           log(world, realm.id, 'squad', `${s.name} charges into ${near.squad.name} of ${near.realm.name}${side !== 'front' ? ` from the ${side === 'rear' ? 'back' : 'side'}` : ''}!`, s);
         }
         s.run = 0;
@@ -173,7 +173,7 @@ export function updateClashes(world: World): void {
         const home = s.order.kind === 'post' ? hutOf(world, realm) : { x: s.order.x, y: s.order.y };
         const raider = foes.filter((f) => distance(f.squad, home) <= wc.chaseRadius + 4 && distance(f.squad, s) <= wc.chaseRadius * 2).sort((p, q) => distance(p.squad, s) - distance(q.squad, s))[0];
         if (raider) {
-          const path = findPath(world, s, { x: raider.squad.x, y: raider.squad.y });
+          const path = routeFor(world, s, { x: raider.squad.x, y: raider.squad.y });
           if (path) {
             s.path = path.slice(0, Math.max(0, path.length - 1));
             s.moveTicks = 0;
@@ -181,7 +181,7 @@ export function updateClashes(world: World): void {
           }
         } else if (s.state === 'holding' && distance(s, { x: s.order.x, y: s.order.y }) > 1.5) {
           // Raiders gone: back to the post or guard spot.
-          s.path = findPath(world, s, { x: s.order.x, y: s.order.y }) ?? [];
+          s.path = routeFor(world, s, { x: s.order.x, y: s.order.y }) ?? [];
           s.moveTicks = 0;
           s.state = s.path.length ? 'marching' : 'holding';
         }
@@ -309,7 +309,7 @@ export function botWarTurn(world: World, realm: Realm): void {
       const ready = realm.squads.filter((s) => fitOf(world, s).length >= 3 && s.order.kind !== 'attack').sort((a, b) => squadPower(world, b) - squadPower(world, a));
       const spot = sackSpot(world, enemy);
       for (const s of ready.slice(0, ready.length - 1)) {
-        const path = findPath(world, s, spot);
+        const path = routeFor(world, s, spot);
         if (!path) continue;
         s.order = { kind: 'attack', x: spot.x, y: spot.y, by: realm.name, tick: world.tick, targetRealm: enemy.id };
         s.path = path;

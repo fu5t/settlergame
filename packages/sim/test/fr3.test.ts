@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addBuilding, applyCommand, covers, findBuildSpot, findPath, footprint, hutOf, ticksPerTileFor, villagersOf } from '../src/index';
-import { tileCosts } from '../src/roads';
+import { tileCosts, villagerCosts } from '../src/roads';
 import { newWorld } from './helpers';
 
 describe('0.2: bigger buildings and roads', () => {
@@ -34,9 +34,9 @@ describe('0.2: bigger buildings and roads', () => {
     expect(b.size).toBe(1);
     expect(ticksPerTileFor(world, v)).toBeLessThan(normal);
     const costs = tileCosts(world);
-    expect(costs[(hut.y - 1) * world.width + hut.x]).toBeGreaterThan(1); // inside the hut
+    expect(costs[(hut.y - 1) * world.width + hut.x]).toBe(Infinity); // inside the hut: walls are solid
     expect(costs[hut.y * world.width + hut.x]).toBe(1); // the hut's door
-    expect(costs[(hut.y + 1) * world.width + hut.x + 2]).toBeLessThan(1); // road
+    expect(villagerCosts(world)[(hut.y + 1) * world.width + hut.x + 2]).toBeLessThan(1); // road (villagers hurry along it)
     expect(findPath(world, { x: hut.x - 3, y: hut.y - 1 }, { x: hut.x + 3, y: hut.y - 1 }, costs, 0.5)).not.toBeNull();
   });
 
