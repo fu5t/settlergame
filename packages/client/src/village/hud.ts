@@ -202,7 +202,7 @@ export function effectsText(e: EventOption['effects']): string {
   if (e.regard) out.push(e.regard > 0 ? 'they will like you more' : 'they will resent you');
   if (e.myRegard && e.myRegard < -15) out.push('you will not forget it');
   if (e.giveThem) out.push('they get it');
-  if (e.theirVillagers) out.push(e.theirVillagers > 0 ? `they lose ${e.theirVillagers} people` : `${-e.theirVillagers} go back to them`);
+  if (e.theirVillagers) out.push(e.theirVillagers > 0 ? `they lose ${e.theirVillagers === 1 ? 'one person' : `${e.theirVillagers} people`}` : `${-e.theirVillagers} go back to them`);
   if (e.theirUnrest || e.theirLoseShare) out.push('hurts them');
   if (e.theirEvent) out.push('they will answer');
   if (e.followUp) out.push('the story goes on');
