@@ -310,3 +310,18 @@ input[type='range']::-webkit-slider-thumb {
 input[type='range']::-moz-range-track { height: 6px; background: var(--px-slot); border: 2px solid var(--px-ink); }
 input[type='range']::-moz-range-thumb { width: 8px; height: 14px; background: #d9a23a; border: 2px solid var(--px-ink); border-radius: 0; }
 #evpop button:disabled { background: #cdb789; color: #8a7450; box-shadow: none; }
+
+/* ---------- Armoury pop-up (village/armoury.ts keeps its own layout; this gives it the shared look) ---------- */
+body #armoury { background: rgba(8, 5, 3, 0.6); }
+body #armoury .inv {
+  font-family: var(--px-font); font-weight: 400; font-size: 13px; outline: none;
+  background-color: var(--panel); background-image: var(--px-dither); background-size: 8px 8px;
+  border-style: solid; border-width: 8px; border-image: var(--px-frame-wood) 4 / 8px stretch;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.55);
+}
+body #armoury .parch { border-style: solid; border-width: 8px; border-image: var(--px-frame-parch) 4 / 8px stretch; box-shadow: none; background-image: var(--px-dither); background-size: 8px 8px; }
+body #armoury h2 { font-family: var(--px-font); font-weight: 600; font-size: 18px; color: var(--px-gold); text-shadow: 2px 2px 0 var(--px-ink); }
+body #armoury h3 { font-family: var(--px-font); font-weight: 600; font-size: 13px; box-shadow: none; padding: 0 0 3px; text-shadow: none; color: var(--px-parch-ink); border-bottom: 2px solid #b39462; }
+body #armoury h3::before { display: none; }
+body #armoury button, body #armoury input { font-family: var(--px-font); font-weight: 600; text-shadow: none; }
+body #armoury .head { border-bottom: 2px solid var(--px-ink); box-shadow: 0 2px 0 var(--px-hi); }
