@@ -22,7 +22,8 @@
     "sim": "tsx packages/sim/harness/cli.ts",
     "play": "npm run build -w @game/client && npm start -w @game/server",
     "build:standalone": "npm run build:standalone -w @game/client",
-    "perf": "tsx packages/sim/harness/perf.ts"
+    "perf": "tsx packages/sim/harness/perf.ts",
+    "docs:dev": "tsx tools/build-dev-docs.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

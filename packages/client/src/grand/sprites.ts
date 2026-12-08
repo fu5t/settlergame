@@ -199,6 +199,9 @@ function toHex(css: string): string {
   return `#${[f(0), f(8), f(4)].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** Every sprite name, for the dev reference page. */
+export const SPRITE_NAMES = Object.keys(GRIDS);
+
 const cache = new Map<string, HTMLCanvasElement>();
 
 /** The sprite as a canvas, `scale` screen pixels per sprite pixel, with a 1-pixel outline. */

@@ -250,6 +250,10 @@ export interface Realm extends RealmExtensions {
   /** Stock at the start of the current game day, and the change over the last full day. */
   dayStartStock: Stock;
   lastDayChange: Stock | null;
+  /** Where stock came from and went today, per resource then cause (for the top-bar breakdown). Old saves lack it. */
+  flow?: Record<string, Record<string, number>>;
+  /** The same for the last full day. */
+  lastDayFlow?: Record<string, Record<string, number>>;
   /** Units bought/sold today at the market, per resource. */
   tradedToday: Stock;
   /** How many kinds of food were eaten yesterday. */

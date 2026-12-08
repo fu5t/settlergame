@@ -1,6 +1,6 @@
 // The villager state machine: walk to work, work, carry home, rest.
 import type { Villager } from '@game/shared';
-import { addStock, debtMultiplier, seasonMultiplier, storageCap } from './economy';
+import { addStock, debtMultiplier, noteFlow, seasonMultiplier, storageCap } from './economy';
 import { flagOutputMultiplier, unrestMultiplier, workHoursMultiplier } from './unrest';
 import { checkUnlocks } from './unlocks';
 import { workerMultiplier } from './workforce';
@@ -161,6 +161,7 @@ function pickUp(world: World, v: Villager): void {
   for (const [r, n] of Object.entries(inputs)) {
     realm.stock[r] = (realm.stock[r] ?? 0) - n * unit;
     taken[r] = n * unit;
+    noteFlow(realm, r, `Used by ${world.config.jobs[job.kind]?.name ?? job.kind}`, -n * unit);
   }
   v.fetched = taken;
   v.batchPaid = true;
@@ -254,6 +255,7 @@ function work(world: World, v: Villager): void {
     v.carrying = res;
     v.carryAmount = unit;
     realm.produced += unit;
+    noteFlow(realm, res, `Made by ${cfg.jobs[job.kind]?.name ?? job.kind}`, unit);
     goHome(world, v, 'toStore');
   }
 }
