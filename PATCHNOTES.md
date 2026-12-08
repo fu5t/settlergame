@@ -4,6 +4,20 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## New look: pixel-art screens (2026-12-08)
+
+The whole interface has been redrawn in a chunky pixel-art style, to match the pixel world instead of looking like a flat web page.
+
+- **Pixel fonts.** All text uses a pixel font (Pixelify Sans). Event titles use a pixel blackletter font (Jacquard 12).
+- **Framed panels.** The side panel, goals, the inspector, the launcher cards and the join screen sit in dark wood panels with a brass pixel frame and corner studs. Tooltips, alerts and map boxes get a thinner frame; danger messages get a red one.
+- **Event popups are parchment pages** with dark ink and a framed header, so a decision stands out from the rest of the screen.
+- **Top bar:** every resource now has its own little pixel icon (people, bread, log, stone, coin, flame for unrest, sun for the date) in a sunken slot. The words were dropped to make room; hover any number to see what it is.
+- **Side tabs** (village and world map) are square icon slots with hand-drawn pixel icons. The open tab has a gold frame.
+- **Buttons** are bevelled wooden blocks that press down when clicked; the chosen one is gold. Sliders, scroll bars, progress bars and text boxes are pixel-styled too.
+- World map names and army counts use the pixel font as well.
+
+---
+
 ## 0.3 "Steel and Banners" (2026-12-07, evening)
 
 Your soldiers grow, carry real gear, and fight real wars that you lead yourself. There are no war "decisions": every fight is troops you move.

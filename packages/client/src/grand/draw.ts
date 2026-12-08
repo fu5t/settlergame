@@ -53,7 +53,7 @@ export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: n
       g.lineWidth = 2;
       g.strokeRect(px - 2.5, py - 2.5, bw + 5, bh + 5);
     }
-    g.font = 'bold 10px ui-monospace, Menlo, Consolas, monospace';
+    g.font = 'bold 10px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#fff';
@@ -113,7 +113,7 @@ export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: n
       g.lineWidth = 2;
       g.strokeRect(px - 2.5, py - 2.5, bw + 5, bh + 5);
     }
-    g.font = 'bold 10px ui-monospace, Menlo, Consolas, monospace';
+    g.font = 'bold 10px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#120e0a';
