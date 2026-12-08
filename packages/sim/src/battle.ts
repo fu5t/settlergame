@@ -1,21 +1,58 @@
-// Live den fights: the den's defenders come out as monsters you can see. Squads fight whatever is
-// within reach; monsters go for the nearest squad near their den. Move squads during the fight:
-// pull back the wounded, bring fresh ones in, gang up on one monster at a time.
-import type { DenBattle as Battle, Realm, Squad } from '@game/shared';
-import { dayNumber } from './economy';
+// Live fights you steer: a den's defenders coming out, or a pack of animals your soldiers hunt.
+// Where you stand matters. Every squad and monster faces a way: blows from the side hit harder and
+// from behind harder still, so pin the enemy with one squad and hit it from the side with another.
+// A squad that runs into the enemy charges and knocks it down. Formations trade attack for defence.
+// Hurt squads lose heart and can break and run home; monsters break too. Right-click a monster to
+// send a squad after that one.
+import type { BattleHit, DenBattle as Battle, Foe, Realm, Squad } from '@game/shared';
+import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { isWalkable } from './map';
 import { denLabel, denStrength, dropsText } from './monsters';
 import { findPath } from './path';
-import { randomInt } from './rng';
-import { isFit, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
-import type { World } from './world';
-import { gainXp, squadReach } from './troops';
+import { random, randomInt } from './rng';
+import { freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
+import { angleTo, formationOf, isRouting, moraleLoss, moraleOf, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
+import { hutOf, type World } from './world';
+import { gainXp, isRangedSquad, squadReach } from './troops';
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function battleAt(world: World, denId: number): Battle | undefined {
-  return (world.battles ?? []).find((b) => b.denId === denId);
+  return (world.battles ?? []).find((b) => b.denId === denId && (b.kind ?? 'den') === 'den');
+}
+
+export function battleById(world: World, id: number): Battle | undefined {
+  return (world.battles ?? []).find((b) => b.id === id);
+}
+
+/** A foe in any of this realm's fights. */
+export function findFoe(world: World, realmId: number, foeId: number): { battle: Battle; foe: Foe } | null {
+  for (const b of world.battles ?? []) {
+    if (b.realmId !== realmId) continue;
+    const foe = b.foes.find((f) => f.id === foeId);
+    if (foe) return { battle: b, foe };
+  }
+  return null;
+}
+
+/** Walkable spots around a place, nearest first. */
+function spotsAround(world: World, at: { x: number; y: number }, n: number): { x: number; y: number }[] {
+  const spots: { x: number; y: number }[] = [];
+  for (let r = 0; r <= 4 && spots.length < n; r++) {
+    for (let dy = -r; dy <= r && spots.length < n; dy++) {
+      for (let dx = -r; dx <= r && spots.length < n; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const t = { x: at.x + dx, y: at.y + dy };
+        if (isWalkable(world, t.x, t.y) && !spots.some((s) => s.x === t.x && s.y === t.y)) spots.push(t);
+      }
+    }
+  }
+  return spots;
+}
+
+function newFoe(world: World, kind: string, t: { x: number; y: number }, power: number, facing: number): Foe {
+  return { id: world.nextId++, kind, x: t.x, y: t.y, path: [], moveTicks: 0, hp: power, maxHp: power, power, target: null, facing, morale: 1 };
 }
 
 /** Squads arrived at a den: its defenders come out (or the fight already going on carries on). */
@@ -29,37 +66,120 @@ export function startBattle(world: World, realm: Realm, team: Squad[], denId: nu
   const strength = denStrength(world, den);
   const n = Math.max(2, Math.min(cfg.maxFoes, Math.round(strength / cfg.foePower)));
   const each = strength / n;
-  const spots: { x: number; y: number }[] = [];
-  for (let r = 0; r <= 3 && spots.length < n; r++) {
-    for (let dy = -r; dy <= r && spots.length < n; dy++) {
-      for (let dx = -r; dx <= r && spots.length < n; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const t = { x: den.x + dx, y: den.y + dy };
-        if (isWalkable(world, t.x, t.y) && !spots.some((s) => s.x === t.x && s.y === t.y)) spots.push(t);
-      }
-    }
-  }
+  const spots = spotsAround(world, den, n);
+  const face = team[0] ? angleTo(den, team[0]) : 0;
   const battle: Battle = {
     id: world.nextId++,
     realmId: realm.id,
     denId,
+    kind: 'den',
     x: den.x,
     y: den.y,
     start: world.tick,
     total: n,
     lastContact: world.tick,
-    foes: spots.map((t) => ({ id: world.nextId++, kind: den.kind, x: t.x, y: t.y, path: [], moveTicks: 0, hp: each, maxHp: each, power: each, target: null })),
+    foes: spots.map((t) => newFoe(world, den.kind, t, each, face)),
+    hits: [],
   };
   world.battles.push(battle);
   const names = team.map((s) => s.name).join(' and ');
-  log(world, realm.id, 'squad', `${names} reached ${denLabel(world, den)}: ${n} of them come out to fight (strength ${strength.toFixed(0)} against your ${Math.round(team.reduce((a, s) => a + squadPower(world, s), 0))}). Select a squad and right-click to move it: pull back the wounded, bring in fresh soldiers.`, { x: den.x, y: den.y, denId });
+  log(world, realm.id, 'squad', `${names} reached ${denLabel(world, den)}: ${n} of them come out to fight (strength ${strength.toFixed(0)} against your ${Math.round(team.reduce((a, s) => a + squadPower(world, s), 0))}). Hit them from the side or behind for more damage; run in from 3 tiles away to charge.`, { x: den.x, y: den.y, denId });
   return battle;
+}
+
+/** A pack of animals turns up near the village (an event's "track them"): your nearest free squad goes after it. */
+export function startHunt(world: World, realm: Realm, kind: string, count: number, power: number): Battle | null {
+  const hut = hutOf(world, realm);
+  let spot: { x: number; y: number } | null = null;
+  for (let tries = 0; tries < 80 && !spot; tries++) {
+    const a = random(world) * Math.PI * 2;
+    const d = 9 + random(world) * 6;
+    const t = { x: Math.round(hut.x + Math.cos(a) * d), y: Math.round(hut.y + Math.sin(a) * d) };
+    if (!isWalkable(world, t.x, t.y)) continue;
+    if (world.buildings.some((b) => Math.abs(b.x - t.x) <= 2 && Math.abs(b.y - t.y) <= 2)) continue;
+    if (!findPath(world, hut, t)) continue;
+    spot = t;
+  }
+  if (!spot) return null;
+  world.battles ??= [];
+  const spots = spotsAround(world, spot, count);
+  const name = world.config.monsters.kinds[kind]?.monsters.toLowerCase() ?? kind;
+  const battle: Battle = {
+    id: world.nextId++,
+    realmId: realm.id,
+    denId: -1,
+    kind: 'pack',
+    label: `the pack of ${name}`,
+    x: spot.x,
+    y: spot.y,
+    start: world.tick,
+    total: spots.length,
+    lastContact: world.tick,
+    foes: spots.map((t) => newFoe(world, kind, t, power, angleTo(t, hut))),
+    hits: [],
+  };
+  world.battles.push(battle);
+  const sq = freeSquad(world, realm, spot);
+  const sent = sq && !orderSquad(world, realm, sq.id, { kind: 'attack', battleId: battle.id }, '') ? sq : null;
+  log(world, realm.id, 'squad', `Tracks in the snow: ${battle.label} is ${Math.round(dist(hut, spot))} tiles from the hall. ${sent ? `${sent.name} is on its way.` : 'Send a squad: select it and right-click the pack.'} Packs go for your sides and back: keep your squads together and facing them.`, spot);
+  return battle;
+}
+
+/** Everyone near enough to count as in the fight. */
+function inFight(world: World, b: Battle, s: Squad): boolean {
+  const cfg = world.config.squads.battle;
+  if (dist(s, b) <= cfg.aggro + 2) return true;
+  return b.foes.some((f) => dist(f, s) <= cfg.aggro);
+}
+
+/** Where a monster goes for: pack animals circle to their prey's side and back, the rest come straight on. */
+function approach(world: World, f: Foe, i: number, target: Squad, pack: boolean): { x: number; y: number } {
+  if (!pack) return { x: Math.round(target.x), y: Math.round(target.y) };
+  const offs = [Math.PI, 2.1, -2.1, 1.6, -1.6, 2.6, -2.6];
+  const a = (target.facing ?? angleTo(target, f)) + offs[i % offs.length]!;
+  const t = { x: Math.round(target.x + Math.cos(a)), y: Math.round(target.y + Math.sin(a)) };
+  return isWalkable(world, t.x, t.y) ? t : { x: Math.round(target.x), y: Math.round(target.y) };
+}
+
+function stepFoe(world: World, f: Foe, goal: { x: number; y: number }, ticksPerTile: number, stopShort: boolean): void {
+  if (f.path.length === 0 || world.tick % 12 === 0) {
+    const path = findPath(world, f, goal);
+    f.path = path ? path.slice(0, Math.max(0, path.length - (stopShort ? 1 : 0))) : [];
+    f.moveTicks = 0;
+  }
+  if (!f.path.length) return;
+  f.moveTicks += 1;
+  if (f.moveTicks < ticksPerTile) return;
+  const next = f.path.shift()!;
+  f.facing = angleTo(f, next);
+  f.x = next.x;
+  f.y = next.y;
+  f.moveTicks = 0;
+}
+
+/** Keep a blow for the screen: every blow that is worth calling out, and one swing in six of the steady trading of blows. */
+function record(world: World, b: Battle, hit: Omit<BattleHit, 'tick'>, every: number): void {
+  if (!hit.tag && (world.tick + hit.from * 7 + hit.to) % every !== 0) return;
+  b.hits ??= [];
+  b.hits.push({ tick: world.tick, ...hit, amount: Math.round(hit.amount * (hit.tag && hit.tag !== 'flank' && hit.tag !== 'rear' ? 1 : every) * 100) / 100 });
+}
+
+/** A squad hurt in a fight loses heart; at the bottom it breaks and runs home. */
+export function shakeSquad(world: World, realm: Realm, s: Squad, share: number, side: Side, died: number): boolean {
+  const t = tactics(world);
+  s.morale = Math.max(0, moraleOf(s) - moraleLoss(world, share, side) - died * t.moraleDeath);
+  if (s.morale > t.routAt || isRouting(world, s)) return false;
+  s.routUntil = world.tick + t.routTicks;
+  log(world, realm.id, 'squad', `${s.name} has lost heart and is running home! They will rally in a while. Fresh squads, a shield wall and not getting hit from behind keep spirits up.`, s);
+  goHome(world, realm, s);
+  return true;
 }
 
 /** Every tick: monsters move and strike, squads strike back, the fallen fall, and the fight ends when one side is gone. */
 export function updateBattles(world: World): void {
   if (!world.battles?.length) return;
   const cfg = world.config.squads.battle;
+  const t = tactics(world);
   const guard = world.config.monsters.guardPower;
   // An even fight (power = strength) takes evenFightTicks: each point of power removes 1/evenFightTicks of a point of monster health per tick.
   const hitRate = 1 / cfg.evenFightTicks;
@@ -68,79 +188,203 @@ export function updateBattles(world: World): void {
   for (const b of world.battles) {
     const realm = world.realms.find((r) => r.id === b.realmId);
     if (!realm) continue;
-    const den = world.dens.find((d) => d.id === b.denId);
+    const pack = b.kind === 'pack';
+    const den = pack ? undefined : world.dens.find((d) => d.id === b.denId);
     const squads = realm.squads.filter((s) => squadMembers(world, s).some((v) => isFit(world, v)));
-    const near = squads.filter((s) => dist(s, b) <= cfg.aggro + 2);
+    const near = squads.filter((s) => inFight(world, b, s));
     if (near.length) b.lastContact = world.tick;
-    // Monsters: go for the nearest squad close to the den, else go home.
-    for (const f of b.foes) {
-      const target = near.filter((s) => dist(s, b) <= cfg.aggro).sort((p, q) => dist(p, f) - dist(q, f) || p.id - q.id)[0];
-      f.target = target ? target.id : null;
-      const goal = target ?? b;
-      if (dist(f, goal) > cfg.reach) {
-        if (f.path.length === 0 || world.tick % 20 === 0) {
-          const path = findPath(world, f, { x: Math.round(goal.x), y: Math.round(goal.y) });
-          f.path = path ? path.slice(0, Math.max(0, path.length - (target ? 1 : 0))) : [];
-          f.moveTicks = 0;
-        }
-        if (f.path.length) {
-          f.moveTicks += 1;
-          if (f.moveTicks >= cfg.foeTicksPerTile) {
-            const next = f.path.shift()!;
-            f.x = next.x;
-            f.y = next.y;
-            f.moveTicks = 0;
-          }
-        }
-      } else if (target) {
-        f.path = [];
-        // Strike: the squad's fit soldiers lose health.
-        const members = squadMembers(world, target).filter((v) => isFit(world, v));
-        if (members.length) woundSoldiers(world, realm, members, f.power * woundRate, true);
+    // Squads sent after one monster: follow it.
+    for (const s of realm.squads) {
+      if (s.order.kind !== 'engage' || s.order.battleId !== b.id || isRouting(world, s)) continue;
+      const foe = b.foes.find((f) => f.id === s.order.foeId);
+      if (!foe) {
+        s.order = { kind: 'move', x: s.x, y: s.y, by: s.order.by, tick: world.tick, battleId: b.id };
+        s.path = [];
+        s.state = 'holding';
+        continue;
       }
-      if (!target) f.hp = Math.min(f.maxHp, f.hp + f.maxHp / 1200); // they lick their wounds
+      const reach = squadReach(world, squadMembers(world, s).filter((v) => isFit(world, v)), cfg.reach);
+      if (dist(s, foe) <= reach) {
+        if (s.state === 'marching') {
+          s.path = [];
+          s.state = 'holding';
+        }
+      } else if (s.path.length === 0 || world.tick % 8 === 0) {
+        const path = findPath(world, s, { x: foe.x, y: foe.y });
+        if (path) {
+          s.path = path.slice(0, Math.max(0, path.length - 1));
+          s.state = s.path.length ? 'marching' : 'holding';
+          if (s.path.length && s.moveTicks > 0 && world.tick % 8 === 0) s.moveTicks = Math.min(s.moveTicks, 1);
+        }
+      }
     }
-    // Squads hit the nearest monster within reach (soldiers stand still while fighting unless ordered away).
-    // Archers reach further, so they strike before the monsters close in.
+    // Squads sent to attack go for the nearest enemy that is not already in reach (squads ordered to move hold where you put them).
+    if (world.tick % 10 === 0) {
+      for (const s of near) {
+        if (!sentHere(s, b) || s.order.kind !== 'attack' || s.state !== 'holding' || isRouting(world, s)) continue;
+        const reach = squadReach(world, squadMembers(world, s).filter((v) => isFit(world, v)), cfg.reach);
+        if (b.foes.some((f) => !f.fleeing && dist(f, s) <= reach)) continue;
+        const foe = b.foes.filter((f) => !f.fleeing).sort((p, q) => dist(p, s) - dist(q, s) || p.id - q.id)[0];
+        if (!foe || dist(foe, s) > cfg.aggro + 6) continue;
+        const path = findPath(world, s, { x: foe.x, y: foe.y });
+        if (path && path.length > 1) {
+          s.path = path.slice(0, path.length - 1);
+          s.moveTicks = 0;
+          s.state = 'marching';
+        }
+      }
+    }
+    // Monsters: pick a squad (and stay on it), close in, strike. Broken ones run.
+    const fallen = new Set<number>();
+    b.foes.forEach((f, i) => {
+      const speed = Math.max(1, Math.round(cfg.foeTicksPerTile * (pack ? 0.6 : 1)));
+      if (f.fleeing) {
+        const from = [...near].sort((p, q) => dist(p, f) - dist(q, f))[0];
+        const a = from ? angleTo(from, f) : angleTo(b, f);
+        stepFoe(world, f, { x: Math.round(f.x + Math.cos(a) * 6), y: Math.round(f.y + Math.sin(a) * 6) }, speed, false);
+        return;
+      }
+      // Den monsters guard their den; a hunted pack fights anyone who comes after it.
+      const pool = pack ? near : near.filter((s) => dist(s, b) <= cfg.aggro || dist(s, f) <= cfg.aggro);
+      let target = pool.find((s) => s.id === f.target);
+      if (!target) target = [...pool].sort((p, q) => dist(p, f) - dist(q, f) || p.id - q.id)[0];
+      f.target = target ? target.id : null;
+      const reach = f.reach ?? cfg.reach;
+      const stunned = (f.stunUntil ?? -1) > world.tick;
+      if (!target) {
+        f.hp = Math.min(f.maxHp, f.hp + f.maxHp / 1200); // they lick their wounds
+        if (dist(f, b) > 2) stepFoe(world, f, { x: b.x, y: b.y }, speed, false);
+        return;
+      }
+      if (stunned) return;
+      if (dist(f, target) > reach) {
+        stepFoe(world, f, approach(world, f, i, target, pack), speed, !pack);
+        return;
+      }
+      const side = sideOf(target, target.facing, f);
+      // Pack animals in front of the squad slip round to its side or back (all but the one holding its attention).
+      if (pack && side === 'front' && i > 0 && target.state !== 'marching') {
+        const to = approach(world, f, i, target, true);
+        if ((to.x !== f.x || to.y !== f.y) && dist(to, target) <= reach) {
+          stepFoe(world, f, to, speed, false);
+          return;
+        }
+      }
+      f.path = [];
+      f.facing = angleTo(f, target);
+      // Strike: the squad's fit soldiers lose health, more from the side and back, less into a shield wall.
+      const members = squadMembers(world, target).filter((v) => isFit(world, v));
+      if (!members.length) return;
+      const ranged = reach > cfg.reach + 0.5;
+      const onArchers = !ranged && isRangedSquad(world, members) ? t.meleeOnArchers : 1;
+      const loss = f.power * woundRate * sideMult(world, side) * takenMult(world, target, side, ranged) * onArchers;
+      const died = woundSoldiers(world, realm, members, loss, true);
+      record(world, b, { by: 'foe', from: f.id, to: target.id, amount: loss, ...(side !== 'front' ? { tag: side } : ranged ? { tag: 'shot' } : {}) }, 6);
+      if (shakeSquad(world, realm, target, loss / members.length, side, died)) record(world, b, { by: 'squad', from: target.id, to: target.id, amount: 0, tag: 'break' }, 1);
+    });
+    // Squads strike the monster they were sent after, else the nearest in reach. Archers reach further.
     for (const s of near) {
+      if (isRouting(world, s)) continue;
       const fit = squadMembers(world, s).filter((v) => isFit(world, v));
       const reach = squadReach(world, fit, cfg.reach);
-      const foe = b.foes.filter((f) => f.hp > 0 && dist(f, s) <= reach).sort((p, q) => p.hp - q.hp || p.id - q.id)[0];
+      const ranged = isRangedSquad(world, fit);
+      const inReach = b.foes.filter((f) => f.hp > 0 && dist(f, s) <= reach);
+      const focus = s.order.kind === 'engage' ? inReach.find((f) => f.id === s.order.foeId) : undefined;
+      const foe = focus ?? inReach.sort((p, q) => dist(p, s) - dist(q, s) || p.hp - q.hp || p.id - q.id)[0];
       if (!foe) continue;
-      foe.hp -= squadPower(world, s) * hitRate;
+      const form = formationOf(world, s);
+      if (form.turns && s.state !== 'marching') s.facing = turnToward(world, s.facing, angleTo(s, foe));
+      const side = sideOf(foe, foe.facing, s);
+      const down = (foe.stunUntil ?? -1) > world.tick || foe.fleeing ? 1.25 : 1;
+      let dmg = squadPower(world, s) * hitRate * form.attack * sideMult(world, side) * down;
+      let tag: BattleHit['tag'] = side !== 'front' ? side : ranged ? 'shot' : undefined;
+      // Ran into them: a charge lands many blows at once and knocks the monster down.
+      if (!ranged && (s.run ?? 0) >= t.chargeTiles && form.charge > 0) {
+        dmg += squadPower(world, s) * hitRate * t.chargeTicks * form.charge * sideMult(world, side);
+        foe.stunUntil = world.tick + t.stunTicks;
+        tag = 'charge';
+        log(world, realm.id, 'squad', `${s.name} charges into the ${world.config.monsters.kinds[foe.kind]?.monsters.toLowerCase() ?? foe.kind}${side !== 'front' ? ` from the ${side === 'rear' ? 'back' : 'side'}` : ''}!`, s);
+      }
+      s.run = 0;
+      foe.hp -= dmg;
+      if (!foe.fleeing) foe.morale = Math.max(0, moraleOf(foe) - (dmg / foe.maxHp) * t.foeMoraleHit * sideMult(world, side));
+      record(world, b, { by: 'squad', from: s.id, to: foe.id, amount: dmg, ...(tag ? { tag } : {}) }, 6);
       gainXp(world, fit, world.config.troops.xpPerFightTick);
+      if (foe.hp <= 0) fallen.add(foe.id);
     }
-    // Squads sent here with nobody left standing fall back to their post.
+    // The fallen dishearten the rest; the broken run.
+    for (const f of b.foes) {
+      if (f.hp <= 0 || f.fleeing) continue;
+      if (fallen.size) f.morale = Math.max(0, moraleOf(f) - fallen.size * t.foeMoraleDeath);
+      if (moraleOf(f) <= t.foeBreakAt) {
+        f.fleeing = true;
+        f.fleeUntil = world.tick + t.fleeTicks;
+        f.target = null;
+        f.path = [];
+        record(world, b, { by: 'foe', from: f.id, to: f.id, amount: 0, tag: 'break' }, 1);
+      }
+    }
+    // Squads sent here with nobody left standing fall back.
     for (const s of realm.squads) {
-      if (s.order.kind !== 'attack' || s.order.denId !== b.denId || squadMembers(world, s).some((v) => isFit(world, v))) continue;
+      if (!sentHere(s, b) || squadMembers(world, s).some((v) => isFit(world, v))) continue;
       log(world, realm.id, 'squad', `${s.name} has nobody left fit to fight and falls back.`, s);
       goHome(world, realm, s);
     }
-    b.foes = b.foes.filter((f) => f.hp > 0);
-    if (b.foes.length === 0 && den) {
-      const cfgM = world.config.monsters;
-      const strength = denStrength(world, den);
-      const got = dropsText(world, realm, den, strength * 1.5);
-      den.threat = 0;
-      den.quietUntil = dayNumber(world) + cfgM.quietDays;
-      den.nextRaidDay = Math.max(den.nextRaidDay, den.quietUntil + randomInt(world, 0, cfgM.raidJitter));
-      den.warnedFor = -1;
-      den.raidAt = null;
-      realm.grievance -= 3;
-      log(world, realm.id, 'squad', `You cleared ${denLabel(world, den)}! No raids from it for ${cfgM.quietDays} days.${got.text}`, { x: den.x, y: den.y, denId: den.id });
-      if (got.text) world.incidents.push({ kind: 'loot', realmId: realm.id, x: den.x, y: den.y, tick: world.tick, text: got.short });
-      for (const s of realm.squads) {
-        if (s.order.kind !== 'attack' || s.order.denId !== den.id) continue;
-        gainXp(world, squadMembers(world, s).filter((v) => isFit(world, v)), world.config.troops.xpForWin);
-        goHome(world, realm, s);
-      }
-    } else if (world.tick - b.lastContact > cfg.giveUpTicks && den) {
-      den.threat = Math.min(world.config.monsters.maxThreat, den.threat + 1);
-      log(world, realm.id, 'squad', `Your soldiers left ${denLabel(world, den)}: the ${b.foes.length} monsters still standing went back in and are angrier than before.`, { x: den.x, y: den.y, denId: den.id });
-      b.foes = [];
-    }
+    const ran = b.foes.filter((f) => f.fleeing && (f.fleeUntil ?? 0) <= world.tick).length;
+    b.foes = b.foes.filter((f) => f.hp > 0 && !(f.fleeing && (f.fleeUntil ?? 0) <= world.tick));
+    b.hits = (b.hits ?? []).filter((h) => world.tick - h.tick <= t.hitShowTicks);
+    if (b.foes.length === 0) win(world, realm, b, den, ran);
+    else if (world.tick - b.lastContact > cfg.giveUpTicks) giveUp(world, realm, b, den);
   }
-  world.battles = world.battles.filter((b) => b.foes.length > 0);
+  world.battles = world.battles.filter((x) => x.foes.length > 0);
+}
+
+function sentHere(s: Squad, b: Battle): boolean {
+  const o = s.order;
+  if (o.battleId === b.id && (o.kind === 'attack' || o.kind === 'engage')) return true;
+  return o.kind === 'attack' && (b.kind ?? 'den') === 'den' && o.denId === b.denId;
+}
+
+function win(world: World, realm: Realm, b: Battle, den: ReturnType<typeof world.dens.find>, ran: number): void {
+  const fled = ran ? ` (${ran} of them ran for it)` : '';
+  if (b.kind === 'pack') {
+    const hides = Math.max(1, b.total - ran) * 2;
+    addStock(world, realm, 'hide', hides);
+    addStock(world, realm, 'bone', Math.max(1, b.total - ran));
+    for (const d of world.dens) if (d.realmId === realm.id) d.threat = Math.max(0, d.threat - 1);
+    realm.grievance -= 2;
+    log(world, realm.id, 'squad', `Your soldiers broke ${b.label}${fled}! The fields are safe again. They bring back ${hides} hides and some bone.`, { x: b.x, y: b.y });
+    world.incidents.push({ kind: 'loot', realmId: realm.id, x: b.x, y: b.y, tick: world.tick, text: `+${hides} hide` });
+  } else if (den) {
+    const cfgM = world.config.monsters;
+    const strength = denStrength(world, den);
+    const got = dropsText(world, realm, den, strength * 1.5);
+    den.threat = 0;
+    den.quietUntil = dayNumber(world) + cfgM.quietDays;
+    den.nextRaidDay = Math.max(den.nextRaidDay, den.quietUntil + randomInt(world, 0, cfgM.raidJitter));
+    den.warnedFor = -1;
+    den.raidAt = null;
+    realm.grievance -= 3;
+    log(world, realm.id, 'squad', `You cleared ${denLabel(world, den)}${fled}! No raids from it for ${cfgM.quietDays} days.${got.text}`, { x: den.x, y: den.y, denId: den.id });
+    if (got.text) world.incidents.push({ kind: 'loot', realmId: realm.id, x: den.x, y: den.y, tick: world.tick, text: got.short });
+  }
+  for (const s of realm.squads) {
+    if (!sentHere(s, b) && !(s.order.kind === 'move' && s.order.battleId === b.id)) continue;
+    gainXp(world, squadMembers(world, s).filter((v) => isFit(world, v)), world.config.troops.xpForWin);
+    goHome(world, realm, s);
+  }
+}
+
+function giveUp(world: World, realm: Realm, b: Battle, den: ReturnType<typeof world.dens.find>): void {
+  if (b.kind === 'pack') {
+    for (const d of world.dens) if (d.realmId === realm.id) d.threat = Math.min(world.config.monsters.maxThreat, d.threat + 1);
+    const label = b.label ?? 'the pack';
+    log(world, realm.id, 'squad', `${label[0]!.toUpperCase()}${label.slice(1)} slipped away into the woods. The dens grow bolder.`, { x: b.x, y: b.y });
+  } else if (den) {
+    den.threat = Math.min(world.config.monsters.maxThreat, den.threat + 1);
+    log(world, realm.id, 'squad', `Your soldiers left ${denLabel(world, den)}: the ${b.foes.length} monsters still standing went back in and are angrier than before.`, { x: den.x, y: den.y, denId: den.id });
+  }
+  b.foes = [];
 }
 
 function goHome(world: World, realm: Realm, s: Squad): void {

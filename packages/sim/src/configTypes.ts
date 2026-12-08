@@ -107,6 +107,8 @@ export interface EventEffects {
   steal?: number;
   /** A band of another people joins (count may be a range filled at random). */
   joinPeople?: { people: string; sub?: string; count: number };
+  /** A pack of animals turns up near the village and your nearest free squad goes after it (needs a squad with fit soldiers). */
+  hunt?: { kind: string; count: number; power: number };
 }
 
 export interface EventOption {
@@ -526,5 +528,61 @@ export interface GameConfig {
      * woundShare: health a squad loses over an even fight (share of its soldiers' total). giveUpTicks: monsters go back in when nobody has come near for this long.
      */
     battle: { foePower: number; maxFoes: number; reach: number; aggro: number; foeTicksPerTile: number; evenFightTicks: number; woundShare: number; giveUpTicks: number };
+    tactics: TacticsConfig;
   };
+}
+
+/** How a formation changes a squad. All are multipliers (1 = no change). */
+export interface FormationDef {
+  name: string;
+  help: string;
+  /** Damage the squad deals. */
+  attack: number;
+  /** Damage it takes from the sides and back. */
+  taken: number;
+  /** Damage it takes from the front (a shield wall is strong here). */
+  front: number;
+  /** Damage it takes from arrows and shots. */
+  ranged: number;
+  /** Ticks per tile while walking (2 = half speed). */
+  speed: number;
+  /** Strength of its charge (0 = cannot charge). */
+  charge: number;
+  /** Turns to face new enemies by itself (a shield wall holds the way you set it). */
+  turns: boolean;
+}
+
+/** Positioning in live fights: facing, flanks, charges, formations and fighting spirit. */
+export interface TacticsConfig {
+  /** Damage multiplier for blows from the side and from behind. */
+  flank: number;
+  rear: number;
+  /** Tiles a squad must run before hitting the enemy for its run to count as a charge. */
+  chargeTiles: number;
+  /** A charge lands this many ticks' worth of blows at once (times the formation's charge). */
+  chargeTicks: number;
+  /** A charged enemy is knocked down and cannot strike back for this long. */
+  stunTicks: number;
+  /** How fast a squad turns to face a new enemy (radians per tick). */
+  turnRate: number;
+  /** Fighting spirit lost per share of the squad's health lost (blows from the side/back count flank/rear times more). */
+  moraleHit: number;
+  /** Fighting spirit lost when one of the squad falls. */
+  moraleDeath: number;
+  /** At this spirit the squad breaks and runs home; it rallies after routTicks. */
+  routAt: number;
+  routTicks: number;
+  /** Spirit regained per tick when no enemy is near. */
+  rallyPerTick: number;
+  /** Monsters: spirit lost per share of their health lost, and when one of their own falls; they run at foeBreakAt. */
+  foeMoraleHit: number;
+  foeMoraleDeath: number;
+  foeBreakAt: number;
+  /** A monster that runs is gone from the fight after this many ticks. */
+  fleeTicks: number;
+  /** Melee blows on archers hurt this much more (they have no business in a brawl). */
+  meleeOnArchers: number;
+  /** Ticks a blow stays on screen. */
+  hitShowTicks: number;
+  formations: Record<'line' | 'shieldwall' | 'loose' | 'wedge', FormationDef>;
 }

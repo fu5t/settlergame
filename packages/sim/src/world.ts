@@ -456,6 +456,10 @@ export function migrateWorld(world: World): World {
   // The world keeps its own copy of the rules: anything added to the game since is filled in from today's defaults.
   fillMissing(world.config as unknown as Record<string, unknown>, defaultConfig() as unknown as Record<string, unknown>);
   for (const r of world.realms) r.stock = fullStock(world.config, r.stock);
+  // 0.3: the wolves-in-the-snow event gained "track them with your soldiers" (event options are a list, so fillMissing skips them).
+  const wolves = world.config.events.list.hard_winter_wolves;
+  const freshWolves = defaultConfig().events.list.hard_winter_wolves;
+  if (wolves && freshWolves && !wolves.options.some((o) => o.effects.hunt)) wolves.options = freshWolves.options;
   // 0.2: the made-up small villages are gone (every neighbour is a real village now), and the goals about them are about real villages.
   if (world.config.hamlets.count > 0) {
     world.config.hamlets.count = 0;
