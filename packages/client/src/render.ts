@@ -618,12 +618,15 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     const v = snap.villagers.find((x) => x.id === o.selectedVillager);
     if (v) {
       const at = along(v.x, v.y, v.path, v.mt, ticksSinceSnapshot, v.tpt ?? ticksPerTile);
-      // Soft spotlight around the chosen person, so they are easy to follow.
-      ctx.fillStyle = 'rgba(6, 8, 12, 0.45)';
+      // Everything else dims; the chosen person sits in a crisp square window (no circle), framed by pixel corners.
+      const hx = Math.round(at.x * TILE) - 8;
+      const hy = Math.round(at.y * TILE) - 10;
+      ctx.fillStyle = 'rgba(6, 8, 12, 0.55)';
       ctx.beginPath();
       ctx.rect(cam.x - 50, cam.y - 50, width / cam.zoom + 100, height / cam.zoom + 100);
-      ctx.arc(at.x * TILE + 8, at.y * TILE + 6, 14, 0, Math.PI * 2, true);
+      ctx.rect(hx, hy, 32, 32);
       ctx.fill('evenodd');
+      corners(ctx, hx, hy, 32, 32, '#f6e7a8');
       pointAt(ctx, at, '#ffffff', now, true);
     }
   }

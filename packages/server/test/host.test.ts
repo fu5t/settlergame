@@ -87,6 +87,8 @@ describe('game host', () => {
     host.join('Ann');
     for (let i = 0; i < 50; i++) host.advance(100);
     const copy = new GameHost({ save: JSON.parse(JSON.stringify(host.toSave())) }, token);
+    expect(copy.speed).toBe(0); // a loaded game starts paused
+    copy.speed = host.speed;
     expect(JSON.stringify(copy.toSave())).toBe(JSON.stringify(host.toSave()));
     copy.advance(1000);
     host.advance(1000);
@@ -141,7 +143,7 @@ describe('the realm at war reaches the village', () => {
 describe('alliances with computer neighbours', () => {
   it('a computer village accepts an alliance offer', () => {
     let n = 0;
-    const host = new GameHost({ seed: 4, config: defaultConfig() }, () => `t${n++}`);
+    const host = new GameHost({ seed: 4, config: defaultConfig(), speed: 1 }, () => `t${n++}`);
     const r = host.join('Testford');
     if (!r.ok) throw new Error('join');
     const bot = host.addBot('Botham');
@@ -157,7 +159,7 @@ describe('alliances with computer neighbours', () => {
 describe('steward', () => {
   it('runs a village while its player is away, and not while they are here', () => {
     let n = 0;
-    const host = new GameHost({ seed: 6, config: defaultConfig() }, () => `t${n++}`);
+    const host = new GameHost({ seed: 6, config: defaultConfig(), speed: 1 }, () => `t${n++}`);
     const r = host.join('Testford');
     if (!r.ok) throw new Error('join');
     const realm = host.world.realms.find((x) => x.id === r.player.realmId)!;
