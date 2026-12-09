@@ -243,7 +243,7 @@ export interface ResearchDef {
   cost: number;
   hall: number;
   requires: string[];
-  effects: { jobOutput?: Record<string, number>; tax?: number; mana?: number; storage?: number };
+  effects: { jobOutput?: Record<string, number>; tax?: number; mana?: number; storage?: number; intel?: number };
   /** How the study is discovered (then it shows in the School). Any one condition is enough. Missing = known from the start. */
   discover?: DiscoveryCond[];
 }
@@ -390,7 +390,7 @@ export interface GameConfig {
    * What you know of other villages. Your guess of their people and fighters is right to within
    * (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.
    */
-  intel: { base: number; lossPerTile: number; min: number; envoy: number; pact: number; ally: number; perOpinion: number; envoyCost: { coin: number }; envoyDays: number; envoyOpinion: number };
+  intel: { base: number; lossPerTile: number; min: number; envoy: number; pact: number; ally: number; perOpinion: number; envoyCost: { coin: number }; envoyDays: number; envoyOpinion: number; network: IntelNetworkConfig };
   /**
    * Fog of war on the village map. You see clearly only near your own buildings, people and squads
    * (and your allies', and where your envoys are). Elsewhere the land shows but things on it are hidden;
@@ -573,7 +573,7 @@ export interface GameConfig {
    * march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war.
    * deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).
    */
-  villageWar?: { sackCooldownDays: number; lootPerSoldier: number; coinShare: number; goodsShare: number; chaseRadius: number; botDeclareFromDay: number; botDeclareChance: number; botDeclareRatio: number; botAttackRatio: number; botPeaceDays: number; warUnrest: number; deathShare: number };
+  villageWar?: { sackCooldownDays: number; lootPerSoldier: number; coinShare: number; goodsShare: number; chaseRadius: number; botDeclareFromDay: number; botDeclareChance: number; botDeclareRatio: number; botAttackRatio: number; botPeaceDays: number; warUnrest: number; deathShare: number } & Partial<VillageWarMore>;
   /**
    * Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin
    * times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk.
@@ -752,4 +752,46 @@ export interface TerrainDef {
   rangedTaken: number;
   /** Charges by a squad that starts its run here or ends it on it hit this much (0 = no charge). */
   charge: number;
+}
+
+
+/** Your own spy network in other villages: it adds to what you know of them, up to `weight`. */
+export interface IntelNetworkConfig {
+  /** How much a full network (1.0) adds to what you know of a village. */
+  weight: number;
+  /** Network lost every day everywhere (spies get found out, news goes stale). */
+  decayPerDay: number;
+  /** A squad of yours within this many tiles of their town hall watches them: network gained per squad per day. */
+  scoutRange: number;
+  scoutPerDay: number;
+  /** Sending a spy: cost, base chance, chance lost per squad they keep, network gained, and how much they like you less if the spy is caught. */
+  spyCost: { coin: number };
+  spyChance: number;
+  spyPerSquad: number;
+  spyGain: number;
+  caughtRegard: number;
+}
+
+/** Raids on single buildings, holding ground, and the war score. */
+export interface VillageWarMore {
+  /** Soldiers must stand this many ticks next to an enemy building, with no enemy squad within raidGuard tiles, to raid it. */
+  raidTicks: number;
+  raidRange: number;
+  raidGuard: number;
+  /** Share of each good the raided building holds (food for a granary or farm, materials for a storehouse, coin for a market) that is carried off, up to lootPerSoldier each. */
+  raidShare: number;
+  /** An enemy squad that walks within this many tiles of a squad of yours standing its ground is drawn into a fight before it can go on. */
+  holdRadius: number;
+  /** War score (-100..100): points per enemy soldier killed (minus your own lost), per sack and per raid (minus theirs). */
+  scorePerKill: number;
+  scorePerSack: number;
+  scorePerRaid: number;
+  /** Computer villages: chance each day to send one squad to raid a building when not much weaker. */
+  botRaidChance: number;
+  botRaidRatio: number;
+  /** Peace deals: coin you can ask for per point of war score; how far ahead they may be and still take a white peace; the war score needed to take their whole village (computer villages only); days of truce after a peace. */
+  peaceCoinPerScore: number;
+  peaceWhiteMax: number;
+  takeoverScore: number;
+  truceDays: number;
 }

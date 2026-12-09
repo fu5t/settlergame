@@ -262,7 +262,8 @@ export class GameHost {
     if (this.world.tick % botEvery === 0) {
       for (const p of this.players) {
         const realm = this.world.realms.find((r) => r.id === p.realmId);
-        if (!realm) continue;
+        if (!realm || realm.conqueredBy !== undefined) continue;
+        if (p.bot) realm.computer = true;
         if (!p.bot) {
           // A steward runs a player's village while they are away (or always, if they asked).
           const mode = realm.steward ?? 'off';

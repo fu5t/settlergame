@@ -1,7 +1,8 @@
 // Armies and war: raising regiments, marching, battles that last days,
 // sieges, occupation, war score and peace. Computer rulers plan wars, hunt
 // monster lairs at peace and settle the land they clear.
-import type { Army, Battle, Character, GrandResult, GrandWorld, Nation, Province, Regiment, War } from '@game/shared';
+import type { Army, Battle, Character, GrandResult, GrandWorld, Nation, PeaceDeal, Province, Regiment, War } from '@game/shared';
+import { evaluatePeaceDeal } from './peace';
 import { fightOut, fightRound, pursue, sideMen, type BattleSide } from './battle';
 import type { UnitDef } from './content/units';
 import { alliesOf, atWar, atWarWith } from './diplomacy';
@@ -365,11 +366,32 @@ export function aiTerms(world: GrandWorld, war: War, winner: 0 | 1): 'conquer' |
 }
 
 /** End a war. `winner` is 0 (attackers) or 1 (defenders) or null for a white peace. */
-export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, terms: 'white' | 'conquer' | 'tribute'): string {
+export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, terms: 'white' | 'conquer' | 'tribute' | PeaceDeal): string {
   const cfg = cfgOf(world);
   const lead = [world.nations[war.attackers[0]!]!, world.nations[war.defenders[0]!]!];
   let text = 'white peace';
-  if (winner !== null && terms !== 'white') {
+  if (winner !== null && typeof terms === 'object') {
+    // A deal the winner picked: exactly these provinces and this much gold.
+    const w = lead[winner]!;
+    const l = lead[1 - winner]!;
+    const take = terms.provinces.map((id) => world.provinces[id]).filter((p): p is Province => !!p && p.owner === l.id);
+    const theirs = world.provinces.filter((p) => p.owner === l.id);
+    if (take.some((p) => p.id === l.capital)) {
+      const next = theirs.filter((p) => !take.includes(p)).sort((a, b) => devOf(b) - devOf(a))[0];
+      if (next) l.capital = next.id;
+    }
+    for (const p of take) cede(world, p, w.id);
+    const gold = Math.min(Math.max(0, Math.floor(terms.gold)), Math.max(0, Math.floor(l.treasury)));
+    l.treasury -= gold;
+    w.treasury += gold;
+    const parts = [take.length ? `cedes ${take.map((p) => p.name).join(', ')}` : '', gold ? `pays ${gold} gold` : ''].filter(Boolean);
+    text = parts.length ? `${l.name} ${parts.join(' and ')} to ${w.name}` : 'white peace';
+    if (parts.length) {
+      w.prestige = Math.min(100, w.prestige + 10);
+      l.prestige = Math.max(0, l.prestige - 10);
+      l.stability = Math.max(-3, l.stability - 1);
+    }
+  } else if (winner !== null && terms !== 'white') {
     const w = lead[winner]!;
     const l = lead[1 - winner]!;
     const score = winner === 0 ? war.score : -war.score;
@@ -444,11 +466,19 @@ export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, ter
 }
 
 /** A player ruler's peace offer; computer leaders answer by the war score. */
-export function offerPeace(world: GrandWorld, n: Nation, warId: number, terms: 'white' | 'conquer' | 'tribute'): GrandResult {
+export function offerPeace(world: GrandWorld, n: Nation, warId: number, terms: 'white' | 'conquer' | 'tribute' | 'deal', deal?: PeaceDeal): GrandResult {
   const war = world.wars.find((w) => w.id === warId);
   if (!war) return { ok: false, error: 'No such war.' };
   const side = sideIn(war, n.id);
   if (side === null || (side === 0 ? war.attackers[0] : war.defenders[0]) !== n.id) return { ok: false, error: 'Only the leader of a side can make peace.' };
+  if (terms === 'deal') {
+    const d = deal ?? { provinces: [], gold: 0 };
+    const v = evaluatePeaceDeal(world, war, side, d);
+    if (v.problems.length) return { ok: false, error: v.problems.join(' ') };
+    if (!v.accept) return { ok: true, message: `They refuse: ${v.reasons.filter((r) => r.value < 0).map((r) => r.text).join('; ') || 'not enough war score'}.` };
+    const text = makePeace(world, war, v.cost ? side : null, d);
+    return { ok: true, message: `Peace: ${text}.` };
+  }
   const mine = side === 0 ? war.score : -war.score;
   if (terms === 'white' && mine < -15) return { ok: true, message: 'They refuse: they are winning.' };
   if (terms === 'tribute' && mine < 25) return { ok: true, message: `They refuse: you need a war score of 25 (you have ${mine}).` };

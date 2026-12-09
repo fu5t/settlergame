@@ -170,7 +170,19 @@ export interface VillageWar {
   sacked: number;
   wasSacked: number;
   lastSack: number;
+  /** Buildings of theirs you raided, and of yours they raided. */
+  raided?: number;
+  wasRaided?: number;
+  /** They offered peace (a white peace when there is no deal with it). */
   peaceOffer?: boolean;
+  /** What they ask of you for that peace. */
+  peaceDeal?: VillagePeaceDeal;
+}
+
+/** Terms of a peace between villages: coin paid by the loser, or the loser's whole village taken over. */
+export interface VillagePeaceDeal {
+  coin: number;
+  takeover: boolean;
 }
 
 /** A kind of soldier the player designs: a name and the gear its soldiers should carry. */
@@ -190,6 +202,12 @@ export interface Realm extends RealmExtensions {
   name: string;
   /** Player id of the owner. Ownership is never lost in this slice. */
   owner: string;
+  /** Run by the computer (a neighbour village, not a player). */
+  computer?: boolean;
+  /** Taken over by this village in a war: its people and buildings are theirs now, and it plays no more. */
+  conqueredBy?: number;
+  /** No new war with these villages before this day (village id -> day). */
+  truceUntil?: Record<number, number>;
   hutId: number;
   stock: Stock;
   workforce: Workforce;
@@ -226,6 +244,8 @@ export interface Realm extends RealmExtensions {
   stewardRules?: StewardRules;
   /** Envoys you keep in other player villages: realm id -> last day. */
   envoys?: Record<number, number>;
+  /** Spy network in each other village (0..1): grows from spies sent and squads scouting near them, fades a little each day. */
+  spies?: Record<number, number>;
   /** Player villages allied with this one, and offers of alliance waiting for an answer (from those villages). */
   allies?: number[];
   allyOffers?: number[];
@@ -305,6 +325,8 @@ export interface SquadOrder {
   denId?: number;
   /** Enemy village being attacked. */
   targetRealm?: number;
+  /** One building of that enemy village to raid (instead of the town hall). */
+  buildingId?: number;
   /** A live fight being joined (packs of animals, defenders of a village). */
   battleId?: number;
   /** One enemy in a live fight to go for ('engage'). */
@@ -340,6 +362,10 @@ export interface Squad {
   routUntil?: number;
   /** Tiles walked since it last fought: a squad that runs into the enemy charges. */
   run?: number;
+  /** Ticks spent raiding a building unopposed. */
+  raidTicks?: number;
+  /** Turned aside by an enemy squad holding its ground: fight it, then carry on with the order. */
+  diverted?: boolean;
 }
 
 /** A monster walking in from its den to raid, or back. */
@@ -649,7 +675,7 @@ export interface SquadOrderCommand {
   actor: string;
   realmId: number;
   squadId: number;
-  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; battleId?: number; foeId?: number; face?: number };
+  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number };
 }
 
 /** Change how a squad stands (line, shield wall, loose, wedge). */
@@ -721,6 +747,15 @@ export interface Caravan {
 
 /** Schemes and courtesies toward another village: steal food, spread rumours, lure their people, demand tribute, hold a feast. Each starts a chain of event cards. */
 export type SchemeKind = 'steal' | 'rumours' | 'lure' | 'tribute' | 'feast';
+/** Put a peace deal to a village you are at war with (coin from them, or their whole village). */
+export interface PeaceDealCommand {
+  type: 'PeaceDeal';
+  actor: string;
+  realmId: number;
+  to: number;
+  coin: number;
+  takeover: boolean;
+}
 export interface SchemeCommand {
   type: 'Scheme';
   actor: string;
@@ -762,7 +797,7 @@ export interface AllianceCommand {
   actor: string;
   realmId: number;
   to: number;
-  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'war' | 'peace' | 'acceptPeace';
+  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace';
 }
 
 export interface GrowthCommand {
@@ -801,7 +836,7 @@ export interface TroopsCommand {
   gear?: string;
 }
 
-export type Command = SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
+export type Command = PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -823,6 +858,7 @@ export type ClientCommand =
   | Omit<GiveCommand, 'actor'>
   | Omit<CaravanCommand, 'actor'>
   | Omit<SchemeCommand, 'actor'>
+  | Omit<PeaceDealCommand, 'actor'>
   | Omit<DemolishCommand, 'actor'>
   | Omit<TroopsCommand, 'actor'>;
 

@@ -2,7 +2,7 @@
 // Pure functions over plain state, so the client (drawing) and tests use the same rules.
 import type { Building, Realm } from '@game/shared';
 import type { GameConfig } from './configTypes';
-import { intelAccuracy } from './intel';
+import { intelAccuracy, networkBonus } from './intel';
 
 /** The parts of a world (or a client snapshot) that sight depends on. */
 export interface SightInput {
@@ -77,7 +77,7 @@ export function realmIntel(c: GameConfig, s: SightInput, me: Realm, other: Realm
   const myHut = s.buildings.find((b) => b.id === me.hutId);
   const hut = s.buildings.find((b) => b.id === other.hutId);
   if (!myHut || !hut) return c.intel?.min ?? 0.25;
-  return intelAccuracy(c, myHut, hut, { ally: !!me.allies?.includes(other.id), envoy: (me.envoys?.[other.id] ?? -1) >= day });
+  return intelAccuracy(c, myHut, hut, { ally: !!me.allies?.includes(other.id), envoy: (me.envoys?.[other.id] ?? -1) >= day, network: networkBonus(c, me, other.id) });
 }
 
 /**
