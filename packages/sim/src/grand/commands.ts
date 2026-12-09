@@ -1,5 +1,6 @@
 // Players' commands in the grand campaign. The actor is a player id; their
 // character decides what they may do.
+import { grandShapeProblem } from '../commandShape';
 import { taskCommand } from './tasks';
 import type { GrandCommand, GrandResult, GrandWorld } from '@game/shared';
 import { develop, grantPrivilege, startBuilding, takeDecision } from './actions';
@@ -12,6 +13,8 @@ import { cfgOf, glog } from './world';
 import { sendSpies } from './intel';
 
 export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandResult {
+  const shape = grandShapeProblem(cmd);
+  if (shape) return { ok: false, error: shape };
   const c = playerChar(world, cmd.actor);
   if (!c) return { ok: false, error: 'You have no character in the world yet.' };
   const cfg = cfgOf(world);

@@ -52,8 +52,13 @@ export function activeFlags(world: World, realm: Realm): string[] {
 }
 
 export function flagOutputMultiplier(world: World, realm: Realm, job: string): number {
+  // Runs for every working villager each tick: no arrays built here.
+  const day = dayNumber(world);
   let m = 1;
-  for (const f of activeFlags(world, realm)) m *= world.config.events.flagEffects[f]?.output?.[job] ?? 1;
+  for (const f in realm.flags) {
+    const until = realm.flags[f]!;
+    if (until === 0 || day < until) m *= world.config.events.flagEffects[f]?.output?.[job] ?? 1;
+  }
   return m;
 }
 

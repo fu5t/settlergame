@@ -56,6 +56,7 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
 - Browser check: build the client, serve `packages/client/dist`, open `/?local` (single-player in the page),
   fill `#join-name`, click `#join-form button[type=submit]`. Playwright is preinstalled in cloud sessions.
 - After editing config comments: `npx tsx packages/sim/harness/configdocs.ts` (regenerates configDocs.ts).
+- Stress/robustness: `npm run stress [fuzz|long|save|scale|grand|war|edge] [seeds] [days]` (sim/harness/stress.ts + stresslib.ts).
 - Balance: `npx tsx packages/sim/harness/sweep.ts`, `qa.ts`, `battles.ts`, `caves.ts 200 5`, `grand.ts 7 30`.
 
 ## Design decisions

@@ -51,6 +51,8 @@ export interface DevResult {
 }
 /** Never run more than this many ticks in one advance() (e.g. after the computer slept). */
 const MAX_TICKS_PER_ADVANCE = 2000;
+/** Orders one player may have waiting for the next tick (a flood of commands is turned away, not queued forever). */
+const MAX_QUEUED = 300; // a long road drag sends one order per tile
 
 interface Queued {
   playerId: string;
@@ -170,6 +172,7 @@ export class GameHost {
   }
 
   submitGrand(playerId: string, cmd: GrandCommand, done: (r: GrandResult) => void): void {
+    if (this.grandQueue.filter((q) => q.playerId === playerId).length >= MAX_QUEUED) return done({ ok: false, error: 'Too many orders at once: wait a moment.' });
     this.grandQueue.push({ playerId, cmd, done });
   }
 
@@ -229,6 +232,7 @@ export class GameHost {
 
   /** Queue a command; it is applied at the next tick. */
   submit(playerId: string, cmd: ClientCommand, done: (ok: boolean, error?: string) => void): void {
+    if (this.queue.filter((q) => q.playerId === playerId).length >= MAX_QUEUED) return done(false, 'Too many orders at once: wait a moment.');
     this.queue.push({ playerId, cmd, done });
   }
 
@@ -490,6 +494,7 @@ export class GameHost {
     const realm = this.world.realms.find((r) => r.id === player?.realmId);
     if (!c || !realm) return { ok: false, error: 'You have no village.' };
     const rate = (this.grand.config as GrandConfig).player.coinPerGold ?? 4;
+    if (action !== 'deposit' && action !== 'withdraw') return { ok: false, error: 'Bad command.' };
     const gold = Math.floor(Number(goldIn));
     if (!(gold >= 1 && gold <= 10000)) return { ok: false, error: 'Pick an amount.' };
     if (action === 'deposit') {

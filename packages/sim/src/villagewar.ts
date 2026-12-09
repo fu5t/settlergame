@@ -6,7 +6,7 @@
 // near, they sack it: they carry off coin and goods, set a building on fire, and head home.
 // Peace is offered and accepted, like an alliance. Computer villages decide for themselves.
 import { botGrudgeTurn } from './schemes';
-import type { Realm, Squad, VillageWar } from '@game/shared';
+import type { Realm, Squad, Villager, VillageWar } from '@game/shared';
 import { dayNumber } from './economy';
 import { log } from './log';
 import { distance, isWalkable } from './map';
@@ -130,6 +130,18 @@ function goHome(world: World, realm: Realm, s: Squad): void {
 
 const fitOf = (world: World, s: Squad) => squadMembers(world, s).filter((v) => isFit(world, v));
 
+/** Fit soldiers of every squad, found in one pass over the villagers (per-squad scans cost squads x villagers each tick). */
+function fitIndex(world: World): (s: Squad) => Villager[] {
+  const by = new Map<number, Villager[]>();
+  for (const v of world.villagers) {
+    if (v.squadId == null || !isFit(world, v)) continue;
+    const list = by.get(v.squadId);
+    if (list) list.push(v);
+    else by.set(v.squadId, [v]);
+  }
+  return (s) => by.get(s.id) ?? [];
+}
+
 /** Squads in a fight this tick (they stand and fight instead of walking on, unless ordered away). */
 const engagedBy = new WeakMap<World, Set<number>>();
 export function isEngaged(world: World, squad: Squad): boolean {
@@ -148,11 +160,12 @@ export function updateClashes(world: World): void {
   const wc = warCfg(world);
   const tac = tactics(world);
   const hits: { realm: Realm; squad: Squad; loss: number; by: Realm; side: Side }[] = [];
+  let fitNow = fitIndex(world);
   for (const realm of warring) {
-    const foes = enemiesOf(world, realm).flatMap((e) => e.squads.map((s) => ({ realm: e, squad: s, fit: fitOf(world, s) }))).filter((x) => x.fit.length > 0);
+    const foes = enemiesOf(world, realm).flatMap((e) => e.squads.map((s) => ({ realm: e, squad: s, fit: fitNow(s) }))).filter((x) => x.fit.length > 0);
     if (!foes.length) continue;
     for (const s of realm.squads) {
-      const fit = fitOf(world, s);
+      const fit = fitNow(s);
       if (!fit.length) continue;
       const reach = squadReach(world, fit, cfg.reach);
       const near = foes.filter((f) => distance(f.squad, s) <= reach).sort((p, q) => distance(p.squad, s) - distance(q.squad, s) || p.squad.id - q.squad.id)[0];
@@ -220,6 +233,7 @@ export function updateClashes(world: World): void {
     }
   }
   // Attackers at an enemy town hall: sack it if nobody defends it. Raiders at one building: raid it.
+  fitNow = fitIndex(world);
   for (const realm of warring) {
     for (const s of realm.squads) {
       const o = s.order;
@@ -239,7 +253,7 @@ export function updateClashes(world: World): void {
         resume(world, s, sackSpot(world, target));
         continue;
       }
-      const defended = target.squads.some((d) => fitOf(world, d).length > 0 && distance(d, hall) <= 6);
+      const defended = target.squads.some((d) => fitNow(d).length > 0 && distance(d, hall) <= 6);
       if (defended) continue;
       sack(world, realm, target);
     }

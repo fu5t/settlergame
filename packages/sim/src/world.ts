@@ -250,8 +250,16 @@ export function getRealm(world: World, realmId: number): Realm | undefined {
   return world.realms.find((r) => r.id === realmId);
 }
 
+/** id -> building, rebuilt when the buildings list is replaced or changes length (looked up for every villager each tick). */
+const buildingIndex = new WeakMap<World, { list: Building[]; length: number; byId: Map<number, Building> }>();
+
 export function getBuilding(world: World, id: number): Building | undefined {
-  return world.buildings.find((b) => b.id === id);
+  let idx = buildingIndex.get(world);
+  if (!idx || idx.list !== world.buildings || idx.length !== world.buildings.length) {
+    idx = { list: world.buildings, length: world.buildings.length, byId: new Map(world.buildings.map((b) => [b.id, b])) };
+    buildingIndex.set(world, idx);
+  }
+  return idx.byId.get(id);
 }
 
 export function hutOf(world: World, realm: Realm): Tile {
