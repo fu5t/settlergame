@@ -6,6 +6,7 @@
 // The village loop never uses the world's shared random stream: it draws from a hash of
 // (seed, day, village, purpose), so adding this layer cannot change how the rest of a world plays out.
 import type { Character, GrandWorld, Province, Village } from '@game/shared';
+import { leadershipControl } from './control';
 import { personName } from './names';
 import { VILLAGES, type VillageConfig } from './villageConfig';
 import { cfgOf, charOf, glog } from './world';
@@ -62,6 +63,7 @@ function newVillage(world: GrandWorld, p: Province): Village {
     leader: null,
     support: cfg.leader.startSupport,
     notables: [],
+    backer: null,
     holder: holderKey(p),
     realmId: null,
     garrison: {},
@@ -171,6 +173,11 @@ function linkPlayerVillages(world: GrandWorld): void {
 /** Fighters an owner has in the village: men posted there, plus its armies standing in it. */
 export function garrisonOf(world: GrandWorld, v: Village, key: string): number {
   let men = v.garrison[key] ?? 0;
+  if (key.startsWith('c')) {
+    // A person's war band standing in the village is their hard power there.
+    const b = charOf(world, Number(key.slice(1)))?.band;
+    if (b && b.at === v.id && !b.path.length) men += b.men;
+  }
   const nation = keyNation(key);
   if (nation !== null) {
     const scale = vcfg(world).control.armyScale;
@@ -306,4 +313,9 @@ export function villagesMonth(world: GrandWorld): void {
     v.fear = clamp(v.fear - 1, 0, 100);
     v.defiance = clamp(v.defiance - 1, 0, 100);
   }
+}
+
+/** Unrest the village adds to a province its realm holds (reads the leadership's backing of that realm). */
+export function villageUnrest(world: GrandWorld, nation: { id: number }, p: Province): number {
+  return unrestPressure(world, p, leadershipControl(world, world.villages![p.id]!, nKey(nation.id)));
 }

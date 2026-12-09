@@ -145,6 +145,8 @@ export interface VillageConfig {
     failUnrest: number;
     /** Cooldown (days) per village between leadership moves. */
     cooldown: number;
+    /** How far from its own lands (hops) a realm or person can work on a village's leaders. */
+    reach: number;
   };
   directives: {
     /** Authority each kind costs. */
@@ -247,6 +249,7 @@ export const VILLAGES: VillageConfig = {
     failOpinion: -14,
     failUnrest: 2,
     cooldown: 60,
+    reach: 3,
   },
   directives: {
     cost: { tribute: 2, levy: 3, build: 2, aid: 1, garrison: 2 },

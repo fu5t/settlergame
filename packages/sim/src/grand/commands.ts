@@ -2,6 +2,7 @@
 // character decides what they may do.
 import { grandShapeProblem } from '../commandShape';
 import { taskCommand } from './tasks';
+import { leadershipCommand, type LeadershipAction } from './control';
 import type { GrandCommand, GrandResult, GrandWorld } from '@game/shared';
 import { develop, grantPrivilege, startBuilding, takeDecision } from './actions';
 import { bandCommand } from './band';
@@ -27,6 +28,8 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       return takeDecision(world, c, cmd.decision);
     case 'Petition':
       return petition(world, c, cmd.rank);
+    case 'Leadership':
+      return leadershipCommand(world, c.id, cmd.province, cmd.action as LeadershipAction, cmd.gold);
     case 'CrownTask':
       return taskCommand(world, c, cmd.action);
     case 'Tribute':

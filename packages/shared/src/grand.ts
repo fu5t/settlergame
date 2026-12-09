@@ -207,6 +207,8 @@ export interface Village {
   /** 0..100: how firmly the villagers accept their leader. */
   support: number;
   notables: Notable[];
+  /** Owner key that put the current leader in place (their sponsor), or null. */
+  backer: string | null;
   /** Owner key that held it last month (a change means the village changed hands). */
   holder: string | null;
   /** Village-view realm id when this village is simulated in detail (a person's or a computer's), else null. */

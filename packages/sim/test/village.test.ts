@@ -65,3 +65,94 @@ describe('villages (phase 1: unified state and loop)', () => {
     expect(v.standing[nKey(p.owner!)]!.opinion).toBeLessThan(60);
   });
 });
+
+import { bumpStanding, leadershipCommand, leadershipControl, physicalControl, villageControl } from '../src/grand/control';
+
+/** A realm, one of its land provinces next to its capital, and the village there. */
+function setup() {
+  const w = fresh();
+  const n = w.nations.find((x) => w.provinces.filter((p) => p.owner === x.id).length >= 3)!;
+  const p = w.provinces.find((q) => q.owner === n.id && q.id !== n.capital)!;
+  return { w, n, p, v: w.villages![p.id]!, key: nKey(n.id) };
+}
+
+describe('dual control (phase 2)', () => {
+  it('physical and leadership control are separate scores for each owner', () => {
+    const { w, v, key, p } = setup();
+    const before = villageControl(w, v, key);
+    expect(before.physical).toBeGreaterThan(0);
+    // A garrison raises hard power but does not buy love.
+    v.garrison[key] = 500;
+    const garrisoned = villageControl(w, v, key);
+    expect(garrisoned.physical).toBeGreaterThan(before.physical);
+    expect(garrisoned.leadership).toBe(before.leadership);
+    // A hostile leadership stays hostile under the guns.
+    bumpStanding(w, v, key, { opinion: -90, trust: -90, respect: -90 });
+    const sour = villageControl(w, v, key);
+    expect(sour.leadership).toBeLessThan(25);
+    expect(sour.physical).toBe(garrisoned.physical);
+    // A rival's army in the village cuts into the holder's hard power.
+    const other = w.nations.find((x) => x.id !== p.owner)!;
+    v.garrison[nKey(other.id)] = 500;
+    expect(physicalControl(w, v, key)).toBeLessThan(garrisoned.physical);
+    expect(physicalControl(w, v, nKey(other.id))).toBeGreaterThan(0);
+  });
+
+  it('works for any owner key, including a person', () => {
+    const { w, v } = setup();
+    const ruler = w.characters.find((c) => c.alive && c.nation !== null && c.rank !== 'ruler')!;
+    const c = villageControl(w, v, `c${ruler.id}`);
+    expect(c.physical).toBe(0);
+    expect(c.leadership).toBeGreaterThan(0);
+  });
+
+  it('a hostile village adds unrest to its province', () => {
+    const calm = setup();
+    const angry = setup();
+    bumpStanding(angry.w, angry.v, angry.key, { opinion: -100, trust: -100, respect: -100 });
+    angry.v.defiance = 80;
+    runGrandDays(calm.w, 30);
+    runGrandDays(angry.w, 30);
+    expect(angry.w.provinces[angry.p.id]!.unrest).toBeGreaterThan(calm.w.provinces[calm.p.id]!.unrest);
+  });
+
+  it('leadership diplomacy: gifts win leaders; a backed figure can be installed', () => {
+    const { w, n, v, key } = setup();
+    n.treasury = 1000;
+    n.authority = 100;
+    const before = leadershipControl(w, v, key);
+    expect(leadershipCommand(w, n.ruler, v.id, 'gift', 40).ok).toBe(true);
+    expect(leadershipControl(w, v, key)).toBeGreaterThan(before);
+    // Cooldown stops spamming.
+    expect(leadershipCommand(w, n.ruler, v.id, 'gift', 40).ok).toBe(false);
+    w.day += 100;
+    expect(leadershipCommand(w, n.ruler, v.id, 'install').ok).toBe(false); // nobody backed yet
+    expect(leadershipCommand(w, n.ruler, v.id, 'sponsor').ok).toBe(true);
+    expect(v.notables[0]!.backer).toBe(key);
+    // Tries until it takes (it can fail and then costs goodwill): the notable must end up leading.
+    for (let i = 0; i < 12 && v.backer !== key; i++) {
+      w.day += 100;
+      n.treasury = 1000;
+      n.authority = 100;
+      if (!v.notables.length) leadershipCommand(w, n.ruler, v.id, 'sponsor');
+      else leadershipCommand(w, n.ruler, v.id, 'install');
+    }
+    expect(v.backer).toBe(key);
+    expect(leadershipControl(w, v, key)).toBeGreaterThan(before);
+  });
+
+  it('removing a leader needs hard power and angers the village', () => {
+    const { w, n, v, key, p } = setup();
+    n.treasury = 500;
+    n.authority = 100;
+    v.garrison[key] = 0;
+    // Make the owner's writ weak so physical control is low.
+    p.fort = 0;
+    const weak = leadershipCommand(w, n.ruler, v.id, 'remove');
+    if (physicalControl(w, v, key) < 55) expect(weak.ok).toBe(false);
+    v.garrison[key] = 1000;
+    const r = leadershipCommand(w, n.ruler, v.id, 'remove');
+    expect(r.ok).toBe(true);
+    expect(v.fear).toBeGreaterThan(10);
+  });
+});
