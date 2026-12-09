@@ -48,6 +48,8 @@ const GRAND: Record<string, Record<string, Field>> = {
   ChooseEvent: { uid: 'int', option: 'int' },
   Decision: { decision: 'str' },
   Petition: { rank: 'str' },
+  Leadership: { province: 'int', action: 'str', gold: 'num?' },
+  Directive: { province: 'int', kind: 'str', action: 'str', amount: 'num?', building: 'str?' },
   Tribute: { pay: 'bool' },
   CrownTask: { action: 'str' },
   Gift: { gold: 'num' },

@@ -161,6 +161,68 @@ export interface Faction {
   ultimatum: number | null;
 }
 
+/** What a village's leaders think of one owner (a realm "n<id>" or a character "c<id>"), each -100..100. */
+export interface Standing {
+  opinion: number;
+  trust: number;
+  respect: number;
+}
+
+/** What an owner asked of a village and has not yet been answered (the village refused; the owner must enforce or let it pass). */
+export interface PendingDirective {
+  owner: string;
+  kind: string;
+  amount: number;
+  building?: string;
+  day: number;
+  deadline: number;
+}
+
+/** A local figure who could lead the village, and who backs them. */
+export interface Notable {
+  char: number;
+  /** 0..100: how much the villagers would follow them. */
+  support: number;
+  /** Owner key who sponsors them, or null. */
+  backer: string | null;
+}
+
+/**
+ * One village: the foundation every layer sits on. Every land province holds one. Day-to-day life (people,
+ * food, wealth, raids, local events) runs here; nations and the world act on it through control and orders.
+ * Control is never stored: it is worked out per owner from garrisons (physical) and standing (leadership).
+ */
+export interface Village {
+  /** Equals the province id. */
+  id: number;
+  name: string;
+  pop: number;
+  /** Fit fighters at home. */
+  men: number;
+  wealth: number;
+  /** 0..100: how well the village feeds itself. */
+  food: number;
+  /** The leader (a character), or null until one is needed. */
+  leader: number | null;
+  /** 0..100: how firmly the villagers accept their leader. */
+  support: number;
+  notables: Notable[];
+  /** Owner key that held it last month (a change means the village changed hands). */
+  holder: string | null;
+  /** Village-view realm id when this village is simulated in detail (a person's or a computer's), else null. */
+  realmId: number | null;
+  /** Men posted here by an owner key. */
+  garrison: Record<string, number>;
+  /** Leadership attitude by owner key (missing = the baseline for that owner). */
+  standing: Record<string, Standing>;
+  /** 0..100: fear of authority here; and how emboldened people are to defy it. */
+  fear: number;
+  defiance: number;
+  pending: PendingDirective | null;
+  /** Cooldowns by key (day it last happened). */
+  last: Record<string, number>;
+}
+
 export interface Estate {
   id: string;
   /** 0..100: how happy they are with the crown. */
@@ -365,6 +427,8 @@ export interface GrandWorld {
   /** Follow-up events of chains, by the day they happen. */
   scheduled: GScheduled[];
   log: GLogEntry[];
+  /** One village per land province (the unified village layer). Missing in old saves: made on load. */
+  villages?: Village[];
   /** Peoples on the move: bands that left a war-torn or crowded land looking for a new home. */
   migrations?: Migration[];
 }
@@ -424,6 +488,10 @@ export type GrandCommand =
   | { type: 'Purse'; actor: string; action: 'deposit' | 'withdraw'; gold: number }
   /** Ruler: settle a cleared wild province next to the realm. */
   | { type: 'Settle'; actor: string; province: number }
+  /** Leadership diplomacy in a village: gift (win its leaders), back (a notable), install (put your backed notable in charge), remove (push out the leader). */
+  | { type: 'Leadership'; actor: string; province: number; action: 'gift' | 'sponsor' | 'install' | 'remove'; gold?: number }
+  /** Orders to a village you hold: send, enforce a refused one, or let it pass. kind: tribute, levy, build, aid, garrison. */
+  | { type: 'Directive'; actor: string; province: number; kind: string; amount?: number; building?: string; action: 'send' | 'enforce' | 'ignore' }
   | { type: 'StartFaction'; actor: string; goal: string }
   | { type: 'JoinFaction'; actor: string; faction: number }
   | { type: 'LeaveFaction'; actor: string }
