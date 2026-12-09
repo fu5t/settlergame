@@ -159,6 +159,7 @@ export class GrandView {
   }
 
   toast(text: string, ok = false): void {
+    document.dispatchEvent(new CustomEvent('grand-toast', { detail: { text, ok } }));
     const box = document.getElementById('gtoasts')!;
     const el = document.createElement('div');
     el.className = 'toast' + (ok ? ' ok' : '');

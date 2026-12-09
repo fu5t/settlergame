@@ -9,7 +9,7 @@ import type { Character, GrandWorld, Province, Village } from '@game/shared';
 import { leadershipControl } from './control';
 import { personName } from './names';
 import { VILLAGES, type VillageConfig } from './villageConfig';
-import { cfgOf, charOf, glog } from './world';
+import { cfgOf, charOf, DAYS_PER_MONTH, glog } from './world';
 
 export function vcfg(world: GrandWorld): VillageConfig {
   return cfgOf(world).villages ?? VILLAGES;
@@ -216,25 +216,39 @@ function isPlayerRealm(world: GrandWorld, nation: number | null): boolean {
   return nation !== null && !!world.nations[nation]?.player;
 }
 
-/** One month of village life for one village (people, food, wealth, raids). */
-function lifeMonth(world: GrandWorld, v: Village, p: Province): void {
+/** The light background step for one village: food, people, fighters and wealth drift by `s` of a month. Villages with a detailed sim keep their own people and coin; food is shared. */
+function driftStep(world: GrandWorld, v: Village, p: Province, s: number): void {
   const cfg = vcfg(world);
-  const detailed = v.realmId !== null;
   const dev = p.dev.tax + p.dev.prod + p.dev.man;
   const capacity = Math.max(8, dev * cfg.popPerDev * (1 - p.devastation / 100));
   let posted = 0;
   for (const k of Object.keys(v.garrison)) posted += v.garrison[k] ?? 0;
   const need = v.pop + posted * cfg.soldierEats;
   const target = clamp((capacity / Math.max(1, need)) * 100, 0, 100);
-  v.food = clamp(v.food + (target - v.food) * cfg.foodSpeed, 0, 100);
-  if (!detailed) {
-    // The detailed sim owns people, fighters and coin where it runs; elsewhere the village loop does.
-    const fed = (v.food - 50) / 50;
-    const grow = fed >= 0 ? cfg.growth * fed * Math.max(0, 1 - v.pop / capacity) : cfg.growth * fed;
-    v.pop = Math.max(5, v.pop * (1 + grow));
-    v.men = Math.round(v.pop * cfg.menShare);
-    v.wealth = v.wealth * cfg.wealthKeep + v.pop * cfg.wealthPerPop * (1 + p.dev.prod / 10);
+  v.food = clamp(v.food + (target - v.food) * cfg.foodSpeed * s, 0, 100);
+  if (v.realmId !== null) return;
+  const fed = (v.food - 50) / 50;
+  const grow = (fed >= 0 ? cfg.growth * fed * Math.max(0, 1 - v.pop / capacity) : cfg.growth * fed) * s;
+  v.pop = Math.max(5, v.pop * (1 + grow));
+  v.men = Math.round(v.pop * cfg.menShare);
+  v.wealth = v.wealth * Math.pow(cfg.wealthKeep, s) + v.pop * cfg.wealthPerPop * (1 + p.dev.prod / 10) * s;
+}
+
+/** Background simulation of every village, every `abstract.every` days: no tiles, no walking, just the numbers (EU-style). The tile-level view of a village is drawn only when someone looks into it. */
+export function villagesDay(world: GrandWorld): void {
+  const every = Math.max(1, Math.round(vcfg(world).abstract.every));
+  if (world.day % every !== 0 || !world.villages) return;
+  const s = every / DAYS_PER_MONTH;
+  for (const p of world.provinces) {
+    const v = p.sea ? undefined : world.villages[p.id];
+    if (v) driftStep(world, v, p, s);
   }
+}
+
+/** One month of village life for one village (raids; people, food and wealth drift daily). */
+function lifeMonth(world: GrandWorld, v: Village, p: Province): void {
+  const cfg = vcfg(world);
+  const detailed = v.realmId !== null;
   // Monster lairs next door raid the village; garrisons and the holder's hard power turn them away.
   const holder = holderKey(p);
   for (const nid of p.neighbors) {
