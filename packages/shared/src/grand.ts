@@ -223,6 +223,8 @@ export interface Village {
   pending: PendingDirective | null;
   /** Cooldowns by key (day it last happened). */
   last: Record<string, number>;
+  /** Event chains in progress: the next step arrives on `due` (a world day); `path` lists the steps so far. Missing on old saves. */
+  chains?: { event: string; due: number; path: string[] }[];
 }
 
 export interface Estate {

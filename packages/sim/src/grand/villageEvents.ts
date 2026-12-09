@@ -8,8 +8,8 @@ import { buildProblem } from './actions';
 import { bumpStanding, presenceOf, standingOf, villageControl } from './control';
 import { spread } from './directives';
 import { clamp, holderKey, keyNation, leaderIf, vcfg, vrand } from './village';
-import type { VillageEventDef, VillageStat } from './villageConfig';
-import { cfgOf, glog } from './world';
+import type { ChainBranch, VillageEventDef, VillageStat } from './villageConfig';
+import { cfgOf, DAYS_PER_MONTH, glog } from './world';
 
 export type StatBlock = Record<VillageStat, number>;
 
@@ -30,6 +30,7 @@ export function villageStats(world: GrandWorld, v: Village, p: Province, key: st
     hunger: 1 - v.food / 100,
     presence: presenceOf(c),
     support: v.support / 100,
+    wealth: clamp(v.wealth / Math.max(1, v.pop), 0, 1),
   };
 }
 
@@ -48,7 +49,7 @@ export function eventOdds(world: GrandWorld, v: Village): { id: string; name: st
   if (!key) return [];
   const cfg = vcfg(world);
   const stats = villageStats(world, v, p, key);
-  return Object.entries(cfg.events).map(([id, def]) => ({ id, name: def.name, tone: def.tone, chance: eventChance(def, stats, v.pop, cfg.eventChance.max) }));
+  return Object.entries(cfg.events).filter(([, d]) => !d.chainOnly).map(([id, def]) => ({ id, name: def.name, tone: def.tone, chance: eventChance(def, stats, v.pop, cfg.eventChance.max) }));
 }
 
 function freeBuilding(world: GrandWorld, nation: Nation, p: Province): string | null {
@@ -60,7 +61,7 @@ function freeBuilding(world: GrandWorld, nation: Nation, p: Province): string | 
 }
 
 /** An event happens in a village. */
-export function applyVillageEvent(world: GrandWorld, v: Village, p: Province, id: string): void {
+export function applyVillageEvent(world: GrandWorld, v: Village, p: Province, id: string, path: string[] = []): void {
   const def = vcfg(world).events[id];
   const key = holderKey(p);
   if (!def || !key) return;
@@ -100,6 +101,59 @@ export function applyVillageEvent(world: GrandWorld, v: Village, p: Province, id
   if (fx.killLeader && leader && !leader.player) leader.alive = false;
   if (fx.spread && nation) spread(world, v, nation, fx.spread / 8);
   if (nation?.player) glog(world, nation.id, 'village', `${def.text.replace('{village}', v.name).replace('{leader}', leader?.name ?? 'the leader')}${note}`, p.id);
+  if (def.next) scheduleNext(world, v, id, def.next.months, [...path, id]);
+}
+
+/** Season of the world's calendar: 0 spring, 1 summer, 2 autumn, 3 winter. */
+export function worldSeason(world: GrandWorld): number {
+  return Math.floor(((world.day / DAYS_PER_MONTH) % 12) / 3);
+}
+
+/** Weight of one branch of a chain right now: stats, season, earlier steps and the leader's traits all move it. */
+export function branchWeight(world: GrandWorld, v: Village, b: ChainBranch, stats: StatBlock, path: string[]): number {
+  let x = b.base;
+  for (const [stat, w] of Object.entries(b.weights)) x += (w ?? 0) * stats[stat as VillageStat];
+  if (b.seasons) x += b.seasons[worldSeason(world)] ?? 0;
+  for (const [ev, w] of Object.entries(b.after ?? {})) if (path.includes(ev)) x += w;
+  const traits = leaderIf(world, v)?.traits ?? [];
+  for (const [t, w] of Object.entries(b.traits ?? {})) if (traits.includes(t)) x += w;
+  return Math.max(0, x);
+}
+
+/** Queue the next step of a chain: the pool is weighed later, when the step is due. */
+function scheduleNext(world: GrandWorld, v: Village, from: string, months: number, path: string[]): void {
+  const chains = (v.chains ??= []);
+  if (chains.length >= vcfg(world).chains.maxPending) return;
+  chains.push({ event: from, due: world.day + months * DAYS_PER_MONTH, path });
+}
+
+/** Weigh the follow-up pool of `from` against the village as it is now; null means the story ends. */
+export function pickBranch(world: GrandWorld, v: Village, p: Province, from: string, path: string[]): string | null {
+  const next = vcfg(world).events[from]?.next;
+  const key = holderKey(p);
+  if (!next || !key) return null;
+  const stats = villageStats(world, v, p, key);
+  const ws = next.pool.map((b) => branchWeight(world, v, b, stats, path));
+  const total = ws.reduce((a, b) => a + b, 0);
+  if (total <= 0) return null;
+  let left = vrand(world, p.id, `chain-${from}`) * total;
+  for (let i = 0; i < ws.length; i++) {
+    left -= ws[i]!;
+    if (left < 0) return next.pool[i]!.event || null;
+  }
+  return null;
+}
+
+/** Follow-ups that are due arrive (and may queue yet another step). */
+function chainsDue(world: GrandWorld, v: Village, p: Province): void {
+  const chains = v.chains;
+  if (!chains?.length) return;
+  const due = chains.filter((c) => c.due <= world.day);
+  v.chains = chains.filter((c) => c.due > world.day);
+  for (const c of due) {
+    const id = pickBranch(world, v, p, c.event, c.path);
+    if (id && vcfg(world).events[id]) applyVillageEvent(world, v, p, id, c.path);
+  }
 }
 
 /** Which event (if any) a village has this month; stats decide the odds. */
@@ -107,7 +161,7 @@ export function pickVillageEvent(world: GrandWorld, v: Village, p: Province): st
   const cfg = vcfg(world);
   const key = holderKey(p);
   if (!key) return null;
-  const ids = Object.keys(cfg.events);
+  const ids = Object.keys(cfg.events).filter((i) => !cfg.events[i]!.chainOnly);
   const stats = villageStats(world, v, p, key);
   const chances = ids.map((id) => eventChance(cfg.events[id]!, stats, v.pop, cfg.eventChance.max));
   const total = chances.reduce((a, b) => a + b, 0);
@@ -127,6 +181,7 @@ export function villageEventsMonth(world: GrandWorld): void {
   for (const p of world.provinces) {
     if (p.sea) continue;
     const v = world.villages![p.id]!;
+    chainsDue(world, v, p);
     const id = pickVillageEvent(world, v, p);
     if (id) applyVillageEvent(world, v, p, id);
   }

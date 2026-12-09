@@ -13,7 +13,8 @@ export type VillageStat =
   | 'unrest' // province unrest, 0 at 0 and 1 at 10 or more
   | 'hunger' // 1 minus how well the village feeds itself
   | 'presence' // hard power over an unfriendly village: physical x (1 - leadership)
-  | 'support'; // how firmly the villagers accept their leader
+  | 'support' // how firmly the villagers accept their leader
+  | 'wealth'; // the village's coin per villager, 1 at one coin each or more (a stockpile gauge)
 
 /** What a local event does when it happens (all optional). */
 export interface VillageEventEffects {
@@ -46,6 +47,26 @@ export interface VillageEventEffects {
   spread?: number;
 }
 
+/** One possible next step of an event chain. Its weight is `base` plus the stat weights (like an event's odds), plus bonuses from the season, earlier steps and the leader's traits. */
+export interface ChainBranch {
+  /** The follow-up event id (a `chainOnly` event). An empty id means "the story ends here". */
+  event: string;
+  base: number;
+  weights: Partial<Record<VillageStat, number>>;
+  /** Added in each season (0 spring, 1 summer, 2 autumn, 3 winter). */
+  seasons?: [number, number, number, number];
+  /** Added when this earlier step already happened in the same chain (earlier choices shape later odds). */
+  after?: Record<string, number>;
+  /** Added when the village leader has this trait. */
+  traits?: Record<string, number>;
+}
+
+/** What may follow an event: after `months` the pool is weighed against the village as it is THEN, and one branch is picked. */
+export interface ChainNext {
+  months: number;
+  pool: ChainBranch[];
+}
+
 export interface VillageEventDef {
   name: string;
   /** Log text; {village} and {leader} are filled in. */
@@ -58,6 +79,10 @@ export interface VillageEventDef {
   effects: VillageEventEffects;
   /** Only in villages with at least this many people. */
   minPop?: number;
+  /** Never starts by itself: only arrives as the follow-up of another event. */
+  chainOnly?: boolean;
+  /** The story goes on: follow-up chosen from a weighted pool when it is time (see ChainBranch). */
+  next?: ChainNext;
 }
 
 export interface VillageConfig {
@@ -199,6 +224,8 @@ export interface VillageConfig {
   };
   /** Local events, chosen by stats. */
   eventChance: { max: number };
+  /** Event chains: most follow-ups waiting in one village at once. */
+  chains: { maxPending: number };
   events: Record<string, VillageEventDef>;
 }
 
@@ -300,6 +327,7 @@ export const VILLAGES: VillageConfig = {
     aiChance: 0.15,
   },
   eventChance: { max: 0.35 },
+  chains: { maxPending: 4 },
   events: {
     barn_raising: {
       name: 'A barn raising',
@@ -358,6 +386,15 @@ export const VILLAGES: VillageConfig = {
       base: 0,
       weights: { hunger: 0.12, unrest: 0.05, trust: -0.03 },
       effects: { unrest: 2, food: 6, trust: -4, defiance: 6, wealth: -8 },
+      next: {
+        months: 1,
+        pool: [
+          { event: 'riot_crushed', base: 0.1, weights: { presence: 1.2, fear: 0.5, leadership: -0.2 } },
+          { event: 'riot_relief', base: 0.1, weights: { trust: 0.5, opinion: 0.4, wealth: 0.8, hunger: -0.3 } },
+          { event: 'riot_spreads', base: 0.05, weights: { defiance: 1, hunger: 0.8, unrest: 0.6, leadership: -0.4 }, seasons: [0, -0.1, 0, 0.3] },
+          { event: '', base: 0.15, weights: {} },
+        ],
+      },
     },
     garrison_clash: {
       name: 'Blood in the square',
@@ -366,6 +403,14 @@ export const VILLAGES: VillageConfig = {
       base: 0,
       weights: { presence: 0.14, fear: 0.04, defiance: 0.06 },
       effects: { unrest: 2, opinion: -8, trust: -4, garrisonLoss: 0.1, pop: -0.01, defiance: 8, fear: -5 },
+      next: {
+        months: 1,
+        pool: [
+          { event: 'martyrs', base: 0.05, weights: { defiance: 0.9, fear: 0.4, respect: -0.3 } },
+          { event: 'inquiry', base: 0.05, weights: { leadership: 0.6, respect: 0.6, opinion: 0.3 } },
+          { event: '', base: 0.2, weights: {} },
+        ],
+      },
     },
     tax_strike: {
       name: 'A tax strike',
@@ -374,6 +419,15 @@ export const VILLAGES: VillageConfig = {
       base: 0,
       weights: { defiance: 0.1, leadership: -0.06, unrest: 0.04 },
       effects: { unrest: 1, authority: -2, respect: -5, spread: 4, wealth: 0 },
+      next: {
+        months: 2,
+        pool: [
+          { event: 'strike_broken', base: 0.05, weights: { presence: 1.2, fear: 0.4 } },
+          { event: 'strike_deal', base: 0.1, weights: { trust: 0.5, respect: 0.5, opinion: 0.3, defiance: -0.3 } },
+          { event: 'strike_revolt', base: 0, weights: { defiance: 1, unrest: 0.7, leadership: -0.5 }, after: { grain_riot: 0.3 } },
+          { event: '', base: 0.1, weights: {} },
+        ],
+      },
     },
     plague: {
       name: 'Plague',
@@ -382,6 +436,14 @@ export const VILLAGES: VillageConfig = {
       base: 0.003,
       weights: { hunger: 0.03 },
       effects: { pop: -0.15, garrisonLoss: 0.2, unrest: 1, killLeader: false, food: -10 },
+      next: {
+        months: 1,
+        pool: [
+          { event: 'plague_returns', base: 0.05, weights: { hunger: 0.7, unrest: 0.2 }, seasons: [0, 0, 0.1, 0.4] },
+          { event: 'quarantine_thanks', base: 0.05, weights: { leadership: 0.5, trust: 0.5, respect: 0.3 } },
+          { event: '', base: 0.2, weights: {} },
+        ],
+      },
       minPop: 60,
     },
     assassination: {
@@ -392,6 +454,72 @@ export const VILLAGES: VillageConfig = {
       weights: { presence: 0.02, defiance: 0.03, trust: -0.012, opinion: -0.01 },
       effects: { killLeader: true, unrest: 2, fear: 10, defiance: 6 },
     },
+    wanderers: {
+      name: 'Hungry wanderers',
+      text: 'A ragged band camps outside {village} and begs for food.',
+      tone: 'good',
+      base: 0.004,
+      weights: { hunger: -0.01, unrest: -0.01 },
+      effects: { food: -3 },
+      minPop: 30,
+      next: {
+        months: 1,
+        pool: [
+          { event: 'wanderers_settle', base: 0.05, weights: { trust: 0.4, opinion: 0.3, hunger: -0.3, wealth: 0.3 }, seasons: [0.1, 0.1, 0, -0.1] },
+          { event: 'wanderers_thieves', base: 0.05, weights: { presence: -0.3, unrest: 0.6, defiance: 0.3 }, seasons: [0, 0, 0, 0.2] },
+          { event: '', base: 0.2, weights: {} },
+        ],
+      },
+    },
+    wanderers_settle: {
+      name: 'The wanderers stay',
+      text: 'The wanderers of {village} build huts and join the work.',
+      tone: 'good',
+      base: 0,
+      weights: {},
+      chainOnly: true,
+      effects: { pop: 0.04, opinion: 1, wealth: 3 },
+    },
+    wanderers_thieves: {
+      name: 'Thieves in the night',
+      text: 'The wanderers vanish from {village}, and so do tools and grain.',
+      tone: 'bad',
+      base: 0,
+      weights: {},
+      chainOnly: true,
+      effects: { food: -5, wealth: -6, trust: -2, unrest: 1 },
+    },
+    bandit_scouts: {
+      name: 'Strangers on the ridge',
+      text: 'Armed strangers watch {village} from the ridge and count its doors.',
+      tone: 'bad',
+      base: 0.003,
+      weights: { presence: -0.03, unrest: 0.02, wealth: 0.02 },
+      effects: { fear: 2 },
+      minPop: 30,
+      next: {
+        months: 1,
+        pool: [
+          { event: 'bandit_raid', base: 0.05, weights: { presence: -0.8, wealth: 0.5, leadership: -0.2 }, seasons: [0, 0, 0.1, 0.3] },
+          { event: 'bandit_tribute', base: 0.05, weights: { presence: -0.3, fear: 0.4, wealth: 0.3 } },
+          { event: 'bandits_repelled', base: 0.05, weights: { presence: 0.9, respect: 0.3, support: 0.3 } },
+          { event: '', base: 0.1, weights: {} },
+        ],
+      },
+    },
+    bandit_raid: { name: 'A bandit raid', text: 'Bandits strike {village}, take what they can carry and burn a barn.', tone: 'bad', base: 0, weights: {}, chainOnly: true, effects: { wealth: -15, pop: -0.02, food: -8, unrest: 1, trust: -3, garrisonLoss: 0.1 } },
+    bandit_tribute: { name: 'Protection money', text: '{village} quietly pays the strangers to leave it alone.', tone: 'bad', base: 0, weights: {}, chainOnly: true, effects: { wealth: -8, respect: -3, fear: 3 } },
+    bandits_repelled: { name: 'Bandits driven off', text: 'The people of {village} see the strangers off with spears and pride.', tone: 'good', base: 0, weights: {}, chainOnly: true, effects: { respect: 3, opinion: 2, defiance: -3, fear: -2 } },
+    riot_crushed: { name: 'The riot is crushed', text: 'The garrison of {village} puts the hungry crowd down; the streets go quiet.', tone: 'bad', base: 0, weights: {}, chainOnly: true, effects: { fear: 15, pop: -0.01, opinion: -4, trust: -5, defiance: -4, unrest: -1 } },
+    riot_relief: { name: 'The granary is opened', text: 'The holder of {village} opens the stores and the hunger eases.', tone: 'good', base: 0, weights: {}, chainOnly: true, effects: { food: 10, wealth: -6, trust: 5, opinion: 3, defiance: -5, unrest: -1 } },
+    riot_spreads: { name: 'The riot spreads', text: 'The unrest in {village} turns into open defiance, and neighbouring villages take notice.', tone: 'bad', base: 0, weights: {}, chainOnly: true, effects: { defiance: 12, unrest: 2, authority: -2, spread: 6 } },
+    strike_broken: { name: 'The strike is broken', text: 'Soldiers collect the taxes in {village} at spearpoint.', tone: 'bad', base: 0, weights: {}, chainOnly: true, effects: { fear: 12, trust: -6, respect: -3, defiance: -3, wealth: -4 } },
+    strike_deal: { name: 'A deal is struck', text: '{leader} and the holder agree terms in {village}; the taxes flow again.', tone: 'good', base: 0, weights: {}, chainOnly: true, effects: { trust: 5, respect: 3, defiance: -8, authority: 1 } },
+    strike_revolt: { name: 'The strike turns to revolt', text: '{village} drives out the tax-collectors and bars the gates.', tone: 'bad', base: 0, weights: {}, chainOnly: true, effects: { defiance: 15, unrest: 3, authority: -3, respect: -6, spread: 8 } },
+    martyrs: { name: 'Martyrs of the square', text: 'The dead of the clash are buried as heroes in {village}; songs are sung.', tone: 'bad', base: 0, weights: {}, chainOnly: true, effects: { defiance: 10, opinion: -5, spread: 3 } },
+    inquiry: { name: 'An honest inquiry', text: 'The holder hears both sides in {village} and punishes the guilty.', tone: 'good', base: 0, weights: {}, chainOnly: true, effects: { trust: 6, respect: 3, defiance: -6, unrest: -1 } },
+    plague_returns: { name: 'The sickness returns', text: 'Plague stalks {village} a second time, among the weakened.', tone: 'bad', base: 0, weights: {}, chainOnly: true, effects: { pop: -0.08, food: -6, unrest: 1 } },
+    quarantine_thanks: { name: 'Care for the sick', text: 'The care shown to the sick of {village} is remembered.', tone: 'good', base: 0, weights: {}, chainOnly: true, effects: { trust: 4, opinion: 3, respect: 2, unrest: -1 } },
     defiant_stand: {
       name: 'A defiant stand',
       text: '{village} closes its gates to the realm\'s officials.',
