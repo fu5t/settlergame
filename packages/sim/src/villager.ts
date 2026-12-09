@@ -4,7 +4,7 @@ import { addStock, debtMultiplier, noteFlow, seasonMultiplier, storageCap } from
 import { flagOutputMultiplier, unrestMultiplier, workHoursMultiplier } from './unrest';
 import { checkUnlocks } from './unlocks';
 import { workerMultiplier } from './workforce';
-import { growthMultiplier } from './growth';
+import { carryCapacityFor, growthMultiplier } from './growth';
 import { log } from './log';
 import { onRoad, routeFor } from './roads';
 import { buildingName } from './status';
@@ -221,7 +221,8 @@ function work(world: World, v: Villager): void {
     return;
   }
   const res = output.resource;
-  const unit = cfg.villager.carryCapacity;
+  // Baskets only help raw food (farms, fishing, foraging); batches that fetch ingredients stay as they were.
+  const unit = Object.keys(def?.inputs ?? {}).length > 0 ? cfg.villager.carryCapacity : carryCapacityFor(world, realm, res);
   if (!v.batchPaid) {
     // Storage full: wait rather than make something that would be thrown away.
     if ((realm.stock[res] ?? 0) + unit > storageCap(world, realm.id, res) + 1e-9) {
