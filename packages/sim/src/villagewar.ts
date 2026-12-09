@@ -11,16 +11,17 @@ import { dayNumber } from './economy';
 import { log } from './log';
 import { distance, isWalkable } from './map';
 import { damageBuilding } from './monsters';
-import { routeFor } from './roads';
+import { openNear, routeFor } from './roads';
 import { randomInt, random } from './rng';
-import { isFit, postOf, soldierPower, squadMembers, squadPower, woundSoldiers } from './squads';
+import { isFit, orderSquad, postOf, soldierPower, squadMembers, squadPower, woundSoldiers } from './squads';
 import { gainXp, isRangedSquad, squadReach } from './troops';
 import { angleTo, formationOf, groundCharge, isRouting, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { shakeSquad } from './battle';
 import { buildingsOf, hutOf, type World } from './world';
 import { removePeople } from './workforce';
+import { signVillagePeace } from './villagepeace';
 
-const DEFAULTS = { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35 };
+const DEFAULTS = { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35, raidTicks: 90, raidRange: 2.5, raidGuard: 4, raidShare: 0.2, holdRadius: 3, scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10, botRaidChance: 0.2, botRaidRatio: 0.9, peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20 };
 
 export function warCfg(world: World) {
   return { ...DEFAULTS, ...(world.config.villageWar ?? {}) };
@@ -65,6 +66,9 @@ export function warProblem(world: World, realm: Realm, other: Realm, action: 'wa
   if (action === 'war') {
     if (atWar(realm, other)) return `You are already at war with ${other.name}.`;
     if ((realm.allies ?? []).includes(other.id)) return `${other.name} is your ally: break the alliance first.`;
+    if (other.conqueredBy !== undefined || realm.conqueredBy !== undefined) return 'That village is no more.';
+    const truce = realm.truceUntil?.[other.id] ?? -1;
+    if (truce >= dayNumber(world)) return `You made peace with ${other.name}: the truce lasts until day ${truce + 1}.`;
     return null;
   }
   const w = warWith(realm, other.id);
@@ -98,7 +102,9 @@ export function warAction(world: World, realm: Realm, otherId: number, action: '
     log(world, other.id, 'trade', `${realm.name} offers peace. Answer in the Diplomacy tab (D).`);
     return null;
   }
-  makePeace(world, realm, other);
+  // Accepting their offer: on their terms (coin, or the whole village), or a white peace.
+  const deal = warWith(realm, other.id)?.peaceDeal ?? { coin: 0, takeover: false };
+  signVillagePeace(world, other, realm, deal);
   return null;
 }
 
@@ -226,7 +232,7 @@ export function updateClashes(world: World): void {
       log(world, h.by.id, 'squad', `Your soldiers killed ${died === 1 ? 'a soldier' : `${died} soldiers`} of ${h.realm.name}.`, h.squad);
     }
   }
-  // Attackers at an enemy town hall: sack it if nobody defends it.
+  // Attackers at an enemy town hall: sack it if nobody defends it. Raiders at one building: raid it.
   fitNow = fitIndex(world);
   for (const realm of warring) {
     for (const s of realm.squads) {
@@ -237,13 +243,121 @@ export function updateClashes(world: World): void {
         goHome(world, realm, s);
         continue;
       }
+      if (o.buildingId !== undefined) {
+        raidStep(world, realm, target, s, o.buildingId);
+        continue;
+      }
       const hall = hutOf(world, target);
-      if (distance(s, hall) > 5) continue;
+      if (distance(s, hall) > 5) {
+        // Turned aside on the way (a fight, a squad holding the road): march on.
+        resume(world, s, sackSpot(world, target));
+        continue;
+      }
       const defended = target.squads.some((d) => fitNow(d).length > 0 && distance(d, hall) <= 6);
       if (defended) continue;
       sack(world, realm, target);
     }
   }
+  // Squads standing their ground draw passing enemies into a fight; the diverted carry on afterwards.
+  if (world.tick % 10 === 0) holdGround(world, warring, engaged);
+}
+
+/** Walk on toward `to` if standing still somewhere else. */
+function resume(world: World, s: Squad, to: { x: number; y: number }): void {
+  if (s.path.length) return;
+  const path = routeFor(world, s, to);
+  if (!path || !path.length) return;
+  s.path = path;
+  s.moveTicks = 0;
+  s.state = 'marching';
+}
+
+/** Enemy squads marching past a squad that stands its ground turn to fight it. */
+function holdGround(world: World, warring: Realm[], engaged: Set<number>): void {
+  const wc = warCfg(world);
+  for (const realm of warring) {
+    const holders = enemiesOf(world, realm).flatMap((e) => e.squads.filter((h) => h.state === 'holding' && !isRouting(world, h) && fitOf(world, h).length > 0));
+    for (const s of realm.squads) {
+      if (s.state === 'marching' && !s.diverted && !isRouting(world, s) && s.order.kind !== 'post') {
+        const h = holders.filter((x) => distance(x, s) <= wc.holdRadius).sort((a, b) => distance(a, s) - distance(b, s))[0];
+        if (!h) continue;
+        const path = routeFor(world, s, h);
+        if (!path) continue;
+        path.pop();
+        s.path = path;
+        s.moveTicks = 0;
+        s.diverted = true;
+        log(world, realm.id, 'squad', `${s.name} runs into ${h.name}, who hold their ground: they must fight their way past.`, s);
+      } else if (s.diverted && !engaged.has(s.id) && !holders.some((x) => distance(x, s) <= wc.holdRadius)) {
+        // The way is clear again: carry on with the order (attack orders are picked up above).
+        s.diverted = false;
+        if (s.order.kind === 'move' || s.order.kind === 'guard' || s.order.kind === 'scout') resume(world, s, { x: s.order.x, y: s.order.y });
+      }
+    }
+  }
+}
+
+/** Raiders next to one enemy building: after a while unopposed, carry off what it holds and set it alight. */
+function raidStep(world: World, realm: Realm, target: Realm, s: Squad, buildingId: number): void {
+  const wc = warCfg(world);
+  const b = world.buildings.find((x) => x.id === buildingId);
+  if (!b || !b.built || b.realmId !== target.id) {
+    log(world, realm.id, 'squad', `${s.name}: there is nothing left to raid there. They come home.`, s);
+    s.raidTicks = 0;
+    goHome(world, realm, s);
+    return;
+  }
+  if (distance(s, b) > wc.raidRange) {
+    resume(world, s, openNear(world, b));
+    return;
+  }
+  if (target.squads.some((d) => fitOf(world, d).length > 0 && distance(d, b) <= wc.raidGuard)) {
+    s.raidTicks = 0;
+    return;
+  }
+  s.raidTicks = (s.raidTicks ?? 0) + 1;
+  if (s.raidTicks < wc.raidTicks) return;
+  s.raidTicks = 0;
+  const def = world.config.buildings[b.type];
+  const what = def?.name.toLowerCase() ?? b.type;
+  // What this building holds: food in a granary or a food workplace, materials in a storehouse, coin at a market.
+  const kinds = new Set<string>();
+  if (def?.storage?.food) for (const [r, d] of Object.entries(world.config.resources)) if (d.storage === 'food') kinds.add(r);
+  if (def?.storage?.goods) for (const [r, d] of Object.entries(world.config.resources)) if (d.storage === 'goods') kinds.add(r);
+  if (b.type === 'market') kinds.add('coin');
+  if (def?.output?.resource) kinds.add(def.output.resource);
+  let room = fitOf(world, s).length * wc.lootPerSoldier;
+  const took: string[] = [];
+  for (const r of kinds) {
+    if (room <= 0) break;
+    const n = Math.min(room, Math.floor((target.stock[r] ?? 0) * wc.raidShare));
+    if (n <= 0) continue;
+    target.stock[r] = (target.stock[r] ?? 0) - n;
+    realm.stock[r] = (realm.stock[r] ?? 0) + n;
+    room -= n;
+    took.push(`${n} ${r === 'coin' ? 'coin' : (world.config.resources[r]?.name.toLowerCase() ?? r)}`);
+  }
+  damageBuilding(world, b, `${realm.name}'s raiders`);
+  const mine = warWith(realm, target.id);
+  const theirs = warWith(target, realm.id);
+  if (mine) mine.raided = (mine.raided ?? 0) + 1;
+  if (theirs) theirs.wasRaided = (theirs.wasRaided ?? 0) + 1;
+  target.grievance += 1;
+  const loot = took.length ? took.join(', ') : 'nothing worth carrying';
+  log(world, realm.id, 'squad', `${s.name} raided the ${what} of ${target.name}: they carry off ${loot} and set it alight.`, b);
+  log(world, target.id, 'raid', `Raiders from ${realm.name} burnt your ${what} and carried off ${loot}!`, b);
+  world.incidents.push({ kind: 'loot', realmId: realm.id, x: b.x, y: b.y, tick: world.tick, text: 'Raided!' });
+  gainXp(world, fitOf(world, s), world.config.troops.xpForWin);
+  goHome(world, realm, s);
+}
+
+/** How the war with `otherId` is going for `realm`, from -100 (lost) to 100 (won). */
+export function warScore(world: World, realm: Realm, otherId: number): number {
+  const w = warWith(realm, otherId);
+  if (!w) return 0;
+  const wc = warCfg(world);
+  const v = (w.kills - w.losses) * wc.scorePerKill + (w.sacked - w.wasSacked) * wc.scorePerSack + ((w.raided ?? 0) - (w.wasRaided ?? 0)) * wc.scorePerRaid;
+  return Math.max(-100, Math.min(100, Math.round(v)));
 }
 
 /** Carry off coin and goods, set a building alight, and go home. */
@@ -331,6 +445,15 @@ export function botWarTurn(world: World, realm: Realm): void {
         s.state = path.length ? 'marching' : 'holding';
       }
       log(world, enemy.id, 'raid', `Soldiers of ${realm.name} are marching on your village!`, hutOf(world, realm));
+    }
+    // Not much weaker: now and then send one squad to raid a building (a field, a storehouse, the market).
+    else if (mine > theirs * wc.botRaidRatio && random(world) < wc.botRaidChance && !realm.squads.some((s) => s.order.kind === 'attack' && s.order.targetRealm === enemy.id)) {
+      const raider = realm.squads.filter((s) => fitOf(world, s).length >= 3 && s.order.kind !== 'attack').sort((a, b) => squadPower(world, b) - squadPower(world, a))[0];
+      const targets = buildingsOf(world, enemy.id).filter((b) => b.built && b.type !== 'road' && b.id !== enemy.hutId);
+      if (raider && targets.length && realm.squads.length >= 2) {
+        const b = targets[randomInt(world, 0, targets.length - 1)]!;
+        if (!orderSquad(world, realm, raider.id, { kind: 'attack', targetRealm: enemy.id, buildingId: b.id }, realm.name)) log(world, enemy.id, 'raid', `Raiders of ${realm.name} are heading for your ${world.config.buildings[b.type]?.name.toLowerCase() ?? b.type}!`, b);
+      }
     }
   }
   // A deep grudge (stolen grain, burnt fields, insults) can start a war on its own.

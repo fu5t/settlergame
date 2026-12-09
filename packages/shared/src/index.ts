@@ -170,7 +170,19 @@ export interface VillageWar {
   sacked: number;
   wasSacked: number;
   lastSack: number;
+  /** Buildings of theirs you raided, and of yours they raided. */
+  raided?: number;
+  wasRaided?: number;
+  /** They offered peace (a white peace when there is no deal with it). */
   peaceOffer?: boolean;
+  /** What they ask of you for that peace. */
+  peaceDeal?: VillagePeaceDeal;
+}
+
+/** Terms of a peace between villages: coin paid by the loser, or the loser's whole village taken over. */
+export interface VillagePeaceDeal {
+  coin: number;
+  takeover: boolean;
 }
 
 /** A kind of soldier the player designs: a name and the gear its soldiers should carry. */
@@ -190,6 +202,12 @@ export interface Realm extends RealmExtensions {
   name: string;
   /** Player id of the owner. Ownership is never lost in this slice. */
   owner: string;
+  /** Run by the computer (a neighbour village, not a player). */
+  computer?: boolean;
+  /** Taken over by this village in a war: its people and buildings are theirs now, and it plays no more. */
+  conqueredBy?: number;
+  /** No new war with these villages before this day (village id -> day). */
+  truceUntil?: Record<number, number>;
   hutId: number;
   stock: Stock;
   workforce: Workforce;
@@ -226,6 +244,8 @@ export interface Realm extends RealmExtensions {
   stewardRules?: StewardRules;
   /** Envoys you keep in other player villages: realm id -> last day. */
   envoys?: Record<number, number>;
+  /** Spy network in each other village (0..1): grows from spies sent and squads scouting near them, fades a little each day. */
+  spies?: Record<number, number>;
   /** Player villages allied with this one, and offers of alliance waiting for an answer (from those villages). */
   allies?: number[];
   allyOffers?: number[];
@@ -267,6 +287,10 @@ export interface Realm extends RealmExtensions {
   unrestParts: Record<string, number>;
   /** Lingering anger (or goodwill, when negative) from recent events, deaths and raids. Fades each day. */
   grievance: number;
+  /** Relics brought up from cleared deep caves: each makes every soldier a little stronger (missing = 0). */
+  relics?: number;
+  /** How many of the late-awakening caves (config monsters.awaken) have been placed for this realm (missing = 0). */
+  awakened?: number;
   /** The three policy sliders, each a level from 0 (very low) to 4 (very high). */
   policy: Policy;
   /** Story flags, with the day they run out (0 = never). */
@@ -301,6 +325,8 @@ export interface SquadOrder {
   denId?: number;
   /** Enemy village being attacked. */
   targetRealm?: number;
+  /** One building of that enemy village to raid (instead of the town hall). */
+  buildingId?: number;
   /** A live fight being joined (packs of animals, defenders of a village). */
   battleId?: number;
   /** One enemy in a live fight to go for ('engage'). */
@@ -336,6 +362,10 @@ export interface Squad {
   routUntil?: number;
   /** Tiles walked since it last fought: a squad that runs into the enemy charges. */
   run?: number;
+  /** Ticks spent raiding a building unopposed. */
+  raidTicks?: number;
+  /** Turned aside by an enemy squad holding its ground: fight it, then carry on with the order. */
+  diverted?: boolean;
 }
 
 /** A monster walking in from its den to raid, or back. */
@@ -377,6 +407,8 @@ export interface Foe {
   /** Running away (broken); gone from the fight at fleeUntil. */
   fleeing?: boolean;
   fleeUntil?: number;
+  /** The cave's master, met at the bottom of an expedition: bigger, and never loses heart. */
+  boss?: boolean;
 }
 
 /** One blow in a live fight, kept a short while so the screen can show it (swing, arrow, FLANK!). */
@@ -410,6 +442,9 @@ export interface DenBattle {
   hamletId?: number;
   /** Shown in the fight bar ("the wolf pack", "Elmford"). */
   label?: string;
+  /** Expedition fights: the stage being fought (0-based) and how many stages the cave has. */
+  stage?: number;
+  stages?: number;
   /** Recent blows, for the screen. */
   hits?: BattleHit[];
 }
@@ -540,6 +575,16 @@ export interface Den {
   lastRaidDay: number;
   /** Where the next raid will strike, chosen when the warning is given (null until then). */
   raidAt: { x: number; y: number; what: string } | null;
+  /** Cave tier: 1 lair, 2 cave, 3 deep warren (missing = 1). Deeper tiers have stronger monsters, more stages and better rewards. */
+  tier?: number;
+  /** Stages of the cave an expedition has fought through so far (missing = 0). Monsters retake one stage every few days. */
+  depth?: number;
+  /** Day the monsters retake the next cleared stage. */
+  regrowDay?: number;
+  /** An expedition under way: the realm, and the stage it is fighting (0-based). */
+  expedition?: { realmId: number; stage: number; day: number } | null;
+  /** Cleared for good: it raids no more and became a site that yields every day. */
+  cleared?: { day: number; realmId: number; site: string } | null;
 }
 
 /** A recent raid or fire, for the map. */
@@ -630,7 +675,7 @@ export interface SquadOrderCommand {
   actor: string;
   realmId: number;
   squadId: number;
-  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; battleId?: number; foeId?: number; face?: number };
+  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number };
 }
 
 /** Change how a squad stands (line, shield wall, loose, wedge). */
@@ -702,6 +747,15 @@ export interface Caravan {
 
 /** Schemes and courtesies toward another village: steal food, spread rumours, lure their people, demand tribute, hold a feast. Each starts a chain of event cards. */
 export type SchemeKind = 'steal' | 'rumours' | 'lure' | 'tribute' | 'feast';
+/** Put a peace deal to a village you are at war with (coin from them, or their whole village). */
+export interface PeaceDealCommand {
+  type: 'PeaceDeal';
+  actor: string;
+  realmId: number;
+  to: number;
+  coin: number;
+  takeover: boolean;
+}
 export interface SchemeCommand {
   type: 'Scheme';
   actor: string;
@@ -743,7 +797,7 @@ export interface AllianceCommand {
   actor: string;
   realmId: number;
   to: number;
-  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'war' | 'peace' | 'acceptPeace';
+  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace';
 }
 
 export interface GrowthCommand {
@@ -764,6 +818,8 @@ export interface ClearDenCommand {
   actor: string;
   realmId: number;
   denId: number;
+  /** 'drive' (default): send squads to beat the monsters back for a while. 'expedition': pay supplies and send every free squad down the cave to clear it for good. */
+  mode?: 'drive' | 'expedition';
 }
 
 /** Soldiers' gear, ranks and designs (Soldiers tab). */
@@ -780,7 +836,7 @@ export interface TroopsCommand {
   gear?: string;
 }
 
-export type Command = SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
+export type Command = PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -802,6 +858,7 @@ export type ClientCommand =
   | Omit<GiveCommand, 'actor'>
   | Omit<CaravanCommand, 'actor'>
   | Omit<SchemeCommand, 'actor'>
+  | Omit<PeaceDealCommand, 'actor'>
   | Omit<DemolishCommand, 'actor'>
   | Omit<TroopsCommand, 'actor'>;
 

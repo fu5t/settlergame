@@ -260,6 +260,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     envoyCost: { coin: 8 },
     envoyDays: 20,
     envoyOpinion: 3,
+    /** Your own spy network: send spies (Diplomacy tab) or keep squads near their hall. A full network adds +40% to what you know of that village; it fades 1% a day. */
+    network: { weight: 0.4, decayPerDay: 0.01, scoutRange: 10, scoutPerDay: 0.04, spyCost: { coin: 15 }, spyChance: 0.75, spyPerSquad: 0.08, spyGain: 0.3, caughtRegard: -15 },
   },
   fog: {
     building: 5,
@@ -379,9 +381,9 @@ export const DEFAULT_CONFIG: GameConfig = {
   monsters: {
     densPerRealm: 2,
     kinds: {
-      wolves: { name: 'Wolf den', monsters: 'Dire wolves', terrain: 'forest', drops: { hide: 0.4, bone: 0.2 } },
-      trolls: { name: 'Troll cave', monsters: 'Cave trolls', terrain: 'rock', drops: { bone: 0.4, essence: 0.08 } },
-      drowners: { name: 'Drowner nest', monsters: 'Drowners', terrain: 'shore', drops: { essence: 0.12, hide: 0.2 } },
+      wolves: { name: 'Wolf den', monsters: 'Dire wolves', terrain: 'forest', drops: { hide: 0.4, bone: 0.2 }, boss: 'the Grey Matriarch', site: { name: 'Hunting grounds', desc: 'The woods are safe: hunters bring in hides and bone every day.', perDay: { hide: 0.6, bone: 0.3 } } },
+      trolls: { name: 'Troll cave', monsters: 'Cave trolls', terrain: 'rock', drops: { bone: 0.4, essence: 0.08 }, boss: 'the Stone-Gut Troll King', site: { name: 'Troll mine', desc: 'The trolls dug deep: their tunnels give stone and ore every day.', perDay: { stone: 0.8, ore: 0.5 } } },
+      drowners: { name: 'Drowner nest', monsters: 'Drowners', terrain: 'shore', drops: { essence: 0.12, hide: 0.2 }, boss: 'the Drowned Mother', site: { name: 'Spirit spring', desc: 'The cleansed pool gives healing herbs and magic essence every day.', perDay: { herbs: 0.6, essence: 0.12 } } },
     },
     minDistance: 9,
     maxDistance: 18,
@@ -419,6 +421,21 @@ export const DEFAULT_CONFIG: GameConfig = {
       { name: 'High', below: 20 },
       { name: 'Severe', below: 1e9 },
     ],
+    /** The nearer starting den is a shallow lair; the second a proper cave. */
+    startTiers: [1, 2],
+    tiers: [
+      /** Tier 1: a handful of soldiers can clear it early on. */
+      { name: 'Lair', strength: 1, raidMult: 1, minThreat: 2, stages: 2, stageGrowth: 0.3, bossShare: 0.5, minSoldiers: 3, supplies: { food: 12 }, loot: { coin: 25 }, siteMult: 1, relics: 0, regrowDays: 8 },
+      /** Tier 2: needs a real company and some kit. */
+      { name: 'Cave', strength: 1.3, raidMult: 1, minThreat: 4, stages: 3, stageGrowth: 0.3, bossShare: 0.5, minSoldiers: 6, supplies: { food: 25, coin: 20 }, loot: { coin: 60, metal: 6 }, siteMult: 1.6, relics: 0, regrowDays: 10 },
+      /** Tier 3: a late challenge for a trained army; the boss guards a relic. */
+      { name: 'Deep warren', strength: 1.6, raidMult: 1.15, minThreat: 8, stages: 4, stageGrowth: 0.3, bossShare: 0.55, minSoldiers: 10, supplies: { food: 40, coin: 40, herbs: 8 }, loot: { coin: 120, metal: 12, essence: 8 }, siteMult: 2.5, relics: 1, regrowDays: 12 },
+    ],
+    /** A deep warren opens up around day 70 of the village; its monsters first come up some 40 days later. */
+    awaken: [{ day: 70, tier: 3, firstRaidAfter: 40 }],
+    bossFocus: 0.5,
+    relicPower: 0.08,
+    clearCalm: 3,
   },
   growth: {
     hall: [
@@ -447,6 +464,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       horses: { name: 'Horse husbandry', desc: 'Breeding and breaking horses: unlocks the Horse farm.', cost: 45, hall: 2, requires: ['cattle'], effects: {}, discover: [{ building: 'cowfarm', level: 2 }] },
       hunting: { name: "Hunter's craft", desc: "Tracking and snaring in the woods: unlocks the Hunter's lodge.", cost: 20, hall: 2, requires: [], effects: {}, discover: [{ building: 'farm', level: 3 }, { building: 'woodcutter', level: 2 }] },
       greater: { name: 'Greater mysteries', desc: 'Mana +60%.', cost: 60, hall: 3, requires: ['mysteries'], effects: { mana: 0.6 }, discover: [{ building: 'shrine', level: 2 }, { building: 'moongrove', level: 2 }] },
+      spycraft: { name: 'Spycraft', desc: 'Watchers on the roads and paid tongues at every market: you know +15% more about every other village.', cost: 30, hall: 2, requires: [], effects: { intel: 0.15 } },
     },
     manaByPower: [0.5, 1, 1.6, 2.4],
     manaCap: 150,
@@ -536,7 +554,16 @@ export const DEFAULT_CONFIG: GameConfig = {
     conquestUnrest: 6,
     conquestOpinion: 30,
   },
-  villageWar: { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35 },
+  villageWar: { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35,
+    /** Right-click an enemy building (not the hall) with a squad selected to raid it: 90 ticks next to it with no enemy squad within 4 tiles, then they carry off 20% of what it holds and set it alight. */
+    raidTicks: 90, raidRange: 2.5, raidGuard: 4, raidShare: 0.2,
+    /** A squad standing still blocks a 3-tile band: enemies passing must fight it first (hold bridges, gaps between buildings and forest edges). */
+    holdRadius: 3,
+    /** War score from -100 to 100 (shown in Diplomacy; peace deals will use it). */
+    scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10,
+    botRaidChance: 0.2, botRaidRatio: 0.9,
+    /** Peace deals (Diplomacy tab): 2 coin per point of war score; a white peace only if they lead by 15 or less; a war score of 60 to take over a computer village whole; 20 days of truce after any peace. */
+    peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20 },
   troops: {
     gear: {
       club: { name: 'Club', slot: 'weapon', attack: 0, defence: 0, cost: {}, desc: 'A stout stick. Free, and every soldier has one.' },

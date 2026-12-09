@@ -25,7 +25,8 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
   `content/villageEvents.ts`; peoples `content/peoples.ts` + `peopleEvents.ts`); world `sim/src/grand/config.ts`
   (events `grand/content/events*.ts`, units, knowledge).
 - **Village sim:** workforce/assign (jobs), villager (walking/working), economy, market, growth (hall, research,
-  magic), unrest, sickness, events, goals, unlocks, monsters + battle (dens, fights), squads + troops (soldiers,
+  magic), unrest, sickness, events, goals, unlocks, monsters + battle (dens, fights), caves (tiers, expeditions,
+  clearing dens for good, sites, relics), squads + troops (soldiers,
   gear), tactics (facing, flanks, formations, morale), villagewar, hamlets/alliance/intel/schemes (neighbours),
   fog (fog of war), roads/path/map, visitors, world (create, save/restore), tick (one tick), commands
   (validated player commands), bot (computer players), dev (creative mode), rng (seeded random).
@@ -33,7 +34,7 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
   sieges, rebels), battle, band (player war band), events, tasks, intel, migrations (old saves), ai, mods, tick, world.
 - **Client village:** `main.ts` is only the entry (join, server messages, frame loop). Panels in `client/src/village/`:
   `state.ts` (shared mutable `S.*`), `core.ts` (connection, canvas, helpers), `hud.ts`, `tabs.ts`, `build.ts`,
-  `people.ts`, `armoury.ts` + `gearArt.ts` (soldier gear pop-up), `security.ts`, `economy.ts`, `diplomacy.ts`,
+  `people.ts`, `armoury.ts` + `gearArt.ts` (soldier gear pop-up), `expedition.ts` (cave expedition pop-up), `security.ts`, `economy.ts`, `diplomacy.ts`,
   `events.ts`, `selection.ts`, `tactics.ts`, `fog.ts`, `edges.ts`, `schemes.ts`, `town.ts`, `input.ts`, `sky.ts`.
   Drawing: `render.ts`, `sprites.ts`, `battlefx.ts`; inspector cards `inspect.ts`; helpers `ui.ts`; launcher
   `hub.ts`; creative tools `creative.ts`; sound `sound.ts`; connection `connection.ts`; game speed `speed.ts`.
@@ -56,7 +57,7 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
   fill `#join-name`, click `#join-form button[type=submit]`. Playwright is preinstalled in cloud sessions.
 - After editing config comments: `npx tsx packages/sim/harness/configdocs.ts` (regenerates configDocs.ts).
 - Stress/robustness: `npm run stress [fuzz|long|save|scale|grand|war|edge] [seeds] [days]` (sim/harness/stress.ts + stresslib.ts).
-- Balance: `npx tsx packages/sim/harness/sweep.ts`, `qa.ts`, `battles.ts`, `grand.ts 7 30`.
+- Balance: `npx tsx packages/sim/harness/sweep.ts`, `qa.ts`, `battles.ts`, `caves.ts 200 5`, `grand.ts 7 30`.
 
 ## Design decisions
 - Sim is deterministic: random numbers only from `sim/src/rng.ts` (world-seeded). ESLint bans `Math.random`

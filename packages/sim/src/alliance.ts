@@ -1,6 +1,6 @@
 // Alliances between player villages in one game. Allies send riders when raiders come
 // and share what their scholars learn. Either side can break it at any time.
-import { sendEnvoyToRealm } from './intel';
+import { sendEnvoyToRealm, sendSpy } from './intel';
 import type { Realm } from '@game/shared';
 import { log } from './log';
 import { guardsOnDuty } from './monsters';
@@ -18,7 +18,7 @@ export function alliesOf(world: World, realm: Realm): Realm[] {
   return (realm.allies ?? []).map((id) => world.realms.find((r) => r.id === id)).filter((r): r is Realm => !!r);
 }
 
-export function allianceAction(world: World, realm: Realm, to: number, action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'war' | 'peace' | 'acceptPeace'): string | null {
+export function allianceAction(world: World, realm: Realm, to: number, action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace'): string | null {
   if (action === 'war' || action === 'peace' || action === 'acceptPeace') return warAction(world, realm, to, action);
   const other = world.realms.find((r) => r.id === to);
   if (!other || other.id === realm.id) return 'Pick another village.';
@@ -29,6 +29,8 @@ export function allianceAction(world: World, realm: Realm, to: number, action: '
   other.allyOffers ??= [];
   const allied = realm.allies.includes(to);
   switch (action) {
+    case 'spy':
+      return sendSpy(world, realm, to);
     case 'envoy': {
       const err = sendEnvoyToRealm(world, realm, to);
       if (!err) {

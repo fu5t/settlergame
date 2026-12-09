@@ -595,9 +595,18 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
         ctx.translate((at.x * TILE + 8) * 2, 0);
         ctx.scale(-1, 1);
       }
+      if (f.boss) {
+        // The cave's boss: half again as big, grown from its feet.
+        const fx = at.x * TILE + 8;
+        const fy = at.y * TILE + 15;
+        ctx.translate(fx, fy);
+        ctx.scale(1.5, 1.5);
+        ctx.translate(-fx, -fy);
+      }
       drawMonster(ctx, { id: f.id, kind: f.kind, denId: b.denId, realmId: b.realmId, x: f.x, y: f.y, path: f.path, moveTicks: f.moveTicks, state: f.target !== null ? 'fighting' : 'marching', raidId: b.id }, at, now);
       ctx.restore();
-      healthBar(ctx, at.x * TILE + 2, at.y * TILE - 2, 12, f.hp / f.maxHp, DANGER);
+      if (f.boss) healthBar(ctx, at.x * TILE - 4, at.y * TILE - 10, 24, f.hp / f.maxHp, '#e0a020');
+      else healthBar(ctx, at.x * TILE + 2, at.y * TILE - 2, 12, f.hp / f.maxHp, DANGER);
     }
     if (b.realmId !== myRealmId) continue;
     const realm = snap.realms.find((r) => r.id === b.realmId);
@@ -1032,6 +1041,7 @@ function drawHamlet(ctx: CanvasRenderingContext2D, h: Hamlet, flag: string, sele
 function drawDen(ctx: CanvasRenderingContext2D, d: Den, quiet: boolean, selected: boolean) {
   const ox = d.x * TILE;
   const oy = d.y * TILE;
+  if (d.cleared) return drawClearedDen(ctx, d, ox, oy, selected);
   px(ctx, ox + 2, oy + 5, 12, 10, '#2a2420');
   px(ctx, ox + 4, oy + 3, 8, 2, '#2a2420');
   px(ctx, ox + 5, oy + 8, 6, 7, '#0a0806');
@@ -1045,6 +1055,26 @@ function drawDen(ctx: CanvasRenderingContext2D, d: Den, quiet: boolean, selected
     // Cleared: a grey marker, no danger.
     px(ctx, ox + 7, oy - 3, 3, 3, '#8a8a8a');
   } else drawDanger(ctx, ox + 8, oy - 4, 0.9);
+}
+
+/** A den cleared for good: the cave mouth propped with timber, your banner over it, and what it yields piled in front. */
+function drawClearedDen(ctx: CanvasRenderingContext2D, d: Den, ox: number, oy: number, selected: boolean) {
+  px(ctx, ox + 2, oy + 5, 12, 10, '#4a4036');
+  px(ctx, ox + 4, oy + 3, 8, 2, '#4a4036');
+  px(ctx, ox + 5, oy + 8, 6, 7, '#1a1410');
+  // Timber frame.
+  px(ctx, ox + 4, oy + 7, 1, 8, '#8a6a3a');
+  px(ctx, ox + 11, oy + 7, 1, 8, '#8a6a3a');
+  px(ctx, ox + 4, oy + 7, 8, 1, '#a07a44');
+  // What it yields.
+  const pile = d.kind === 'trolls' ? ['#9a9a9a', '#b07a4a'] : d.kind === 'drowners' ? ['#5aa04a', '#9a6ad0'] : ['#a0784a', '#e8e0c8'];
+  px(ctx, ox + 1, oy + 13, 3, 2, pile[0]!);
+  px(ctx, ox + 12, oy + 13, 3, 2, pile[1]!);
+  // Banner.
+  px(ctx, ox + 13, oy - 4, 1, 10, '#3a2a1a');
+  px(ctx, ox + 14, oy - 4, 5, 4, '#5a9a3a');
+  for (let i = 0; i < (d.tier ?? 1); i++) px(ctx, ox + 15 + i, oy - 3, 1, 1, '#f0d060');
+  if (selected) selectionRing(ctx, ox + 8, oy + 10, 11);
 }
 
 function drawSquadBase(ctx: CanvasRenderingContext2D, sq: Squad, at: { x: number; y: number }, color: string, selected: boolean) {

@@ -29,6 +29,106 @@ The game was pushed hard by a new stress harness (thousands of random and broken
 
 ---
 
+## Monster caves you can clear for good (2026-12-09)
+
+Monster dens used to be a timer: beat the monsters back, wait 30 days, do it again. Once you had three or four soldiers they stopped mattering. Now every den is a cave with a tier, and you can mount an **expedition** to go all the way down, kill its boss and end it for good.
+
+### Cave tiers
+- Every den now has a tier, shown on its card in the Security tab: **Lair** (tier 1), **Cave** (tier 2) and **Deep warren** (tier 3).
+- Your nearer starting den is a Lair, the other a Cave. Around day 70 of your village a **Deep warren** wakes further out than the first dens (you get a warning in the log). Its monsters first come up about 40 days later, and its raids are 15% stronger.
+- Beating the surface monsters back ("Attack" or right-click the den) works as before for every tier, so the early game is no harder than it was.
+
+### Expeditions
+- Click **⚔ Expedition** on a den card to open the expedition window. It shows each stage of the cave and how strong it is, the boss at the bottom, what you need and what you win.
+- **What it takes:** a minimum number of fit soldiers in free squads (Lair 3, Cave 6, Deep warren 10) and supplies paid when they set out (Lair 12 food; Cave 25 food and 20 coin; Deep warren 40 food, 40 coin and 8 herbs). "Food" means any food you have. If the expedition fails, the supplies are lost.
+- **Launch** sends every free squad. They fight their way down one stage at a time in a normal live fight, so flanks, charges, formations and morale all count. Each stage is 30% stronger than the one above, and wounds carry over from stage to stage.
+- The last stage holds the cave's **boss** (the Grey Matriarch, the Stone-Gut Troll King or the Drowned Mother) with a few of its monsters. The boss is half again as big on the map, has its own gold health bar, **never loses heart**, and goes for your most wounded soldier. **A soldier the boss knocks out of the fight is killed.** The fight bar shows the stage you are on and the boss's health.
+- Deeper caves count as having at least some threat even after you beat them back (Lair 2, Cave 4, Deep warren 8). It is still cheapest to go down soon after beating the surface monsters back.
+- **Pulling back:** call your squads back (Return to post) and the expedition ends. You keep the stages you took, but the monsters take one back every 8 / 10 / 12 days (Lair / Cave / Warren) unless you go down again. The window shows how many stages you still hold.
+- Rough guide with fully trained, unarmoured soldiers and no clever tactics: a Lair takes about 5 soldiers (3 can win the first stage but not the boss), a Cave about 12, and a Deep warren about 24. Good gear, a shield wall and flank attacks need fewer.
+
+### The reward
+- **Loot** on clearing: Lair 25 coin; Cave 60 coin and 6 metal; Deep warren 120 coin, 12 metal and 8 essence. On top of that come the monsters' usual drops for every stage you fought. Your soldiers gain double battle experience and the village's grievance drops (3 per tier).
+- **No more raids** from that den, ever. It cannot be attacked or raided from again.
+- **The den becomes a site** that yields every day, more the deeper the tier (x1 / x1.6 / x2.5):
+  - Wolf den: **Hunting grounds**, 0.6 hide and 0.3 bone a day.
+  - Troll cave: **Troll mine**, 0.8 stone and 0.5 ore a day.
+  - Drowner nest: **Spirit spring**, 0.6 herbs and 0.12 essence a day.
+- A **Deep warren** also gives a **relic**: every soldier in your village fights 8% harder from then on, for good.
+- On the map a cleared cave gets a timber-framed entrance, your green banner (one gold pip per tier) and a pile of what it yields.
+
+### Computer players
+- Careful computer villages now also send expeditions, but only when their whole force is at least 1.3 times the strength of every stage left. In long test games they clear their Lair somewhere between day 85 and day 210.
+
+### Settings
+- All of it is in `monsters` in the village config: `tiers` (per tier: `strength`, `raidMult`, `minThreat`, `stages`, `stageGrowth`, `bossShare`, `minSoldiers`, `supplies`, `loot`, `siteMult`, `relics`, `regrowDays`), `startTiers`, `awaken`, `relicPower`, `bossFocus`, `clearCalm`, and per den kind `boss` and `site`.
+- Old saves load fine: their dens become Lairs, and a village older than 70 days gets its Deep warren on the next day.
+
+---
+
+## Peace deals: ask for land, coin, or a whole village (2026-12-09)
+
+Ending a war used to be a single take-it-or-leave-it button. Now you write the terms yourself and see, before sending, whether the other side would sign.
+
+### World map: build your own peace deal
+- In the Realm tab's war card, **Peace terms** lists every enemy province you or your allies have taken by siege, plus a gold amount. Tick provinces, add or remove gold, and a line by line breakdown shows what each demand costs in war score and whether they would accept.
+- Each province costs war score by its development; gold costs 1 war score per 3 gold (`war.peaceGoldPerScore`). A white peace (asking nothing) is accepted while they lead by 15 or less (`war.peaceWhiteMax`).
+- You can check a deal at any time in the war, not just at the end, so you know what you are fighting for. The old quick buttons are still there as "Quick: ...".
+
+### Villages: coin, or take the village over
+- At war with another village, its Diplomacy card (D) now has **Peace terms**: ask for coin with the +/- buttons, or tick **Take over their village** (computer-run villages only). The card says right away whether they would sign, and why.
+- Coin costs 1 war score per 2 coin (`villageWar.peaceCoinPerScore`) and they must have the coin. A white peace is taken while they lead by 15 or less (`villageWar.peaceWhiteMax`).
+- **Taking over** needs a war score of 60 (`villageWar.takeoverScore`, about two sacks). Their buildings, people and stores become yours, their soldiers stand down, and the village is gone from the list of rivals. Then march on the next one.
+- Players answer your terms in their own Diplomacy tab ("They offer peace: you pay 40 coin"). Player villages cannot be taken over yet.
+- Every peace brings a **truce of 20 days** (`villageWar.truceDays`): neither side can declare war again until it ends.
+
+---
+
+## Village wars: raids, holding ground and a war score (2026-12-09)
+
+A war between villages used to mean one thing: march on their town hall and sack it. Now you can hurt them where it counts, block their way, and see who is winning.
+
+### Raid single buildings
+- At war, select a squad and **right-click any building of theirs** (not the town hall) to raid it. Right-clicking the town hall still marches on it to sack the village.
+- The raiders walk to the building. If they stand next to it for 90 ticks with no enemy squad within 4 tiles, they carry off **20%** of what it holds (up to 15 per soldier) and set it alight.
+  - A **granary** or a food workplace: food. A **storehouse**: materials and tools. The **market**: coin. A workshop: what it makes.
+- The burnt building has to be rebuilt, the same as after a monster raid.
+- If the building is already gone when they arrive, they come home.
+- Computer villages at war now send a squad to raid one of your buildings from time to time (20% a day, if they are not much weaker than you).
+
+### Hold your ground
+- A squad **standing still** blocks the way. An enemy squad that walks within **3 tiles** of it turns to fight it before it can go on. Use it on bridges, in gaps between buildings and at the edge of the woods (where Phase 1's ground bonuses help too).
+- When the fight is over, the attackers carry on with their orders (to the town hall, the building they were raiding, or where you sent them).
+
+### War score
+- The Diplomacy tab now shows a **war score** from -100 to +100 for every war: +3 for each enemy soldier killed (and -3 for each of yours lost), ±30 for each sack and ±10 for each raid.
+- It also counts raids each way. Peace deals will use the war score soon.
+
+### Settings
+`villageWar.raidTicks`, `raidRange`, `raidGuard`, `raidShare`, `holdRadius`, `scorePerKill`, `scorePerSack`, `scorePerRaid`, `botRaidChance`, `botRaidRatio`.
+
+---
+
+## Spies, and a fix for the Study buttons (2026-12-09)
+
+### Fix: the Study and spell buttons work again
+The **Study** buttons in the Research tab (and the spell buttons under Magic) did nothing when clicked. They now pick the study or cast the spell as they should.
+
+### Your own spy network
+What you know about other villages and realms used to depend only on distance and friendship. Now you can work at it.
+
+**Villages (Diplomacy tab):**
+- **Send a spy** (15 coin) to any village. Base chance 75%, 8% less for each squad they keep. If it works, your **spy network** there grows by 30%. If your spy is caught, they like you 15 less.
+- **Squads watch:** every squad of yours within 10 tiles of their town hall adds 4% a day to your network there. Park a squad near an enemy to keep an eye on them.
+- A full network adds **+40%** to what you know of that village, however far away it is. That means sharper numbers, and you see what they are building.
+- Networks fade by 1% a day, so keep spies going.
+- New study, **Spycraft** (30 study points, needs a Village hall): +15% to what you know of every other village.
+- The village's card shows "spy network N%" next to "What you know".
+
+**World map (realm tab, under "... and you"):**
+- **Send spies** (20 gold from your own purse) into any other realm. +25% network, with a 20% chance they are caught and that realm likes yours 20 less.
+- A full network adds **+45%** to what you know of every province that realm owns, so you see its armies, buildings and wealth even during a war. Networks fade by 5% a month.
+- The **Embassies** knowledge level now also gives +10% knowledge of all foreign lands.
 ## 0.3.3 Building upgrades and discovered research (2026-12-08)
 
 ### Build more, or upgrade?

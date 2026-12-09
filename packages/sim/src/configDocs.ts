@@ -130,23 +130,42 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "market.meanReversion": "Share of the gap to the base price closed each day.",
  "market.priceImpactPerUnit": "Each unit sold lowers the price by this share (bought raises it).",
  "market.spread": "Gap between buying and selling price (0.2 = buy 10% above, sell 10% below).",
+ "monsters.awaken": "A deep warren opens up around day 70 of the village; its monsters first come up some 40 days later.",
+ "monsters.bossFocus": "A cave boss lands all its blows on one soldier (the most hurt), at this share of what it would spread over the squad: it can kill.",
+ "monsters.clearCalm": "Share of the village's grievance lifted when a cave is cleared for good, per tier.",
  "monsters.denBase": "Strength of a den when your squads attack it.",
  "monsters.discoverRadius": "A villager this close finds a den.",
  "monsters.fightTicks": "Length of a fight on screen.",
  "monsters.firstRaidDay": "Roadmap default: the first raid around day 25, and weak.",
  "monsters.fleeRadius": "Villagers within this many tiles of a raid flee home.",
  "monsters.guardPower": "Fighting power of one healthy, fully trained soldier (proficiency adds up to +25%).",
+ "monsters.kinds.*.boss": "The master waiting at the bottom of an expedition.",
  "monsters.kinds.*.drops": "Drops per point of raid or den strength.",
  "monsters.kinds.*.monsters": "Monsters' name in log lines.",
+ "monsters.kinds.*.site": "What the den becomes once cleared for good: a site that yields goods every day (multiplied by the tier's siteMult).",
  "monsters.maxDeathShare": "Never more than this share of the village dies in one raid.",
  "monsters.minDistance": "Den distance from the hut.",
  "monsters.quietDays": "After clearing: quiet for this many days, threat back to 0.",
  "monsters.raidBase": "Raid strength = base + threat + days since the village was founded x perVillageDay.",
  "monsters.raidEvery": "Days between a den's raids: at least this, plus a random 0..raidJitter.",
+ "monsters.relicPower": "Extra share of soldier power per relic (0.08 = +8%).",
  "monsters.repairShare": "A damaged building needs this share of its build work to repair.",
+ "monsters.startTiers": "The nearer starting den is a shallow lair; the second a proper cave.",
  "monsters.stealPerPoint": "Losses by how much the raid beats the defence.",
  "monsters.strengthPerMonster": "Raid strength per monster sprite, and monsters' walking speed.",
  "monsters.threatLevels": "Threat level names by raid strength: below each number.",
+ "monsters.tiers": "Cave tiers 1, 2, 3...: see CaveTier.",
+ "monsters.tiers.*.bossShare": "Share of the last stage's strength in the boss alone.",
+ "monsters.tiers.*.loot": "Loot on clearing, on top of the monsters' drops.",
+ "monsters.tiers.*.minSoldiers": "Fit soldiers in free squads needed to set out.",
+ "monsters.tiers.*.minThreat": "Expeditions count the den's threat as at least this (a calm deep cave is still full of monsters).",
+ "monsters.tiers.*.raidMult": "Raids from a den of this tier are this many times stronger.",
+ "monsters.tiers.*.regrowDays": "Monsters retake one cleared stage every this many days (when no expedition is under way).",
+ "monsters.tiers.*.relics": "Relics found on clearing (each: +relicPower soldier power for good).",
+ "monsters.tiers.*.siteMult": "The site's daily yield is multiplied by this.",
+ "monsters.tiers.*.stages": "Fights in a row down the cave; each deeper one is stageGrowth stronger than the one above.",
+ "monsters.tiers.*.strength": "Monster strength multiplier for this tier's expedition stages (driving the surface monsters off is the same for every tier).",
+ "monsters.tiers.*.supplies": "Paid up front when the expedition sets out (lost if it fails). \"food\" means any food, by nourishment.",
  "monsters.warnDays": "Days of warning before a raid (\"gathering near the den\").",
  "monsters.warnedLossFactor": "With early warning (a Watchtower): deaths and theft are multiplied by this.",
  "peoples.cohesionLearning": "Research bonus at a single-people village (falls to 0 as it mixes). Diverse villages get breadth instead: every people's learning counts by its share.",
@@ -407,7 +426,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "wonders.*.power": "Extra affinity (on top of terrain) for that school, and other effects for the owner."
 };
 /** Paths whose children are entries of a list (any key), so their help is under "path.*". */
-export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.kinds","monsters.kinds.*.drops","monsters.threatLevels","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","unrest.labels","workforce.groups","workforce.start"];
+export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.awaken","monsters.kinds","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","unrest.labels","workforce.groups","workforce.start"];
 export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
@@ -447,6 +466,9 @@ export const USED_IN: Record<string, string[]> = {
  "authorityBase": [
   "world map: food, storage and coin"
  ],
+ "awaken": [
+  "caves"
+ ],
  "band": [
   "world map: band",
   "world map: tasks"
@@ -468,6 +490,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "battle": [
   "battle",
+  "caves",
   "soldiers",
   "villagewar",
   "world map: band",
@@ -480,6 +503,16 @@ export const USED_IN: Record<string, string[]> = {
  "bonus": [
   "food, storage and coin",
   "work output"
+ ],
+ "boss": [
+  "battle",
+  "caves"
+ ],
+ "bossFocus": [
+  "battle"
+ ],
+ "bossShare": [
+  "caves"
  ],
  "buildDays": [
   "monsters and raids",
@@ -498,6 +531,7 @@ export const USED_IN: Record<string, string[]> = {
  "buildings": [
   "battle",
   "building status",
+  "caves",
   "discovery",
   "fog",
   "food, storage and coin",
@@ -555,6 +589,9 @@ export const USED_IN: Record<string, string[]> = {
  "chargeTiles": [
   "battle",
   "villagewar"
+ ],
+ "clearCalm": [
+  "caves"
  ],
  "cohesionLearning": [
   "peoples"
@@ -654,6 +691,7 @@ export const USED_IN: Record<string, string[]> = {
   "steward and computer players"
  ],
  "denBase": [
+  "caves",
   "monsters and raids"
  ],
  "desertAt": [
@@ -796,8 +834,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "from": [
   "battle",
+  "caves",
   "jobs and skill",
   "monsters and raids",
+  "steward and computer players",
   "world map: mapgen",
   "world map: migrations",
   "world map: war"
@@ -995,6 +1035,11 @@ export const USED_IN: Record<string, string[]> = {
  "lifeWorkDays": [
   "food, storage and coin"
  ],
+ "loot": [
+  "caves",
+  "world map: band",
+  "world map: war"
+ ],
  "loseShare": [
   "steward and computer players",
   "village events"
@@ -1060,6 +1105,7 @@ export const USED_IN: Record<string, string[]> = {
   "village events"
  ],
  "minDistance": [
+  "caves",
   "monsters and raids",
   "neighbour villages"
  ],
@@ -1068,6 +1114,12 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "minRank": [
   "world map: village events"
+ ],
+ "minSoldiers": [
+  "caves"
+ ],
+ "minThreat": [
+  "caves"
  ],
  "mixUnrest": [
   "peoples"
@@ -1081,6 +1133,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "monsters": [
   "battle",
+  "caves",
   "monsters and raids",
   "new villages",
   "soldiers",
@@ -1199,6 +1252,8 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "power": [
   "battle",
+  "caves",
+  "steward and computer players",
   "town hall, research and magic",
   "troops",
   "village events",
@@ -1253,6 +1308,9 @@ export const USED_IN: Record<string, string[]> = {
  "raidEvery": [
   "monsters and raids"
  ],
+ "raidMult": [
+  "monsters and raids"
+ ],
  "rallyPerTick": [
   "soldiers"
  ],
@@ -1273,6 +1331,15 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "regimentUpkeep": [
   "world map: food, storage and coin"
+ ],
+ "regrowDays": [
+  "caves"
+ ],
+ "relicPower": [
+  "caves"
+ ],
+ "relics": [
+  "caves"
  ],
  "repairShare": [
   "monsters and raids"
@@ -1404,9 +1471,15 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "site": [
+  "caves",
+  "monsters and raids",
+  "soldiers",
   "world map: mapgen",
   "world map: mods",
   "world map: village events"
+ ],
+ "siteMult": [
+  "caves"
  ],
  "size": [
   "battle",
@@ -1444,6 +1517,11 @@ export const USED_IN: Record<string, string[]> = {
  "spread": [
   "market and caravans"
  ],
+ "stages": [
+  "battle",
+  "caves",
+  "steward and computer players"
+ ],
  "start": [
   "market and caravans",
   "new villages",
@@ -1451,6 +1529,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "startMen": [
   "world map: war"
+ ],
+ "startTiers": [
+  "monsters and raids"
  ],
  "steal": [
   "schemes",
@@ -1461,6 +1542,7 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids"
  ],
  "stock": [
+  "caves",
   "daily cycle",
   "food, storage and coin",
   "goals",
@@ -1489,6 +1571,11 @@ export const USED_IN: Record<string, string[]> = {
   "village events",
   "work output"
  ],
+ "strength": [
+  "caves",
+  "monsters and raids",
+  "steward and computer players"
+ ],
  "strengthPerMonster": [
   "monsters and raids"
  ],
@@ -1505,6 +1592,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: mapgen",
   "world map: migrations",
   "world map: player"
+ ],
+ "supplies": [
+  "caves"
  ],
  "switchKeep": [
   "jobs and skill"
@@ -1543,6 +1633,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: food, storage and coin"
  ],
  "terrain": [
+  "caves",
   "job assignment",
   "map making",
   "monsters and raids",
@@ -1573,6 +1664,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "threat": [
   "battle",
+  "caves",
   "monsters and raids",
   "soldiers",
   "steward and computer players",
@@ -1617,7 +1709,11 @@ export const USED_IN: Record<string, string[]> = {
   "work output"
  ],
  "tier": [
+  "caves",
   "world map: player"
+ ],
+ "tiers": [
+  "caves"
  ],
  "time": [
   "daily cycle",
@@ -1657,6 +1753,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "troops": [
   "battle",
+  "caves",
   "soldiers",
   "troops",
   "villagewar"

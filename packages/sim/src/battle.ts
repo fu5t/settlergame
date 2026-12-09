@@ -4,14 +4,15 @@
 // A squad that runs into the enemy charges and knocks it down. Formations trade attack for defence.
 // Hurt squads lose heart and can break and run home; monsters break too. Right-click a monster to
 // send a squad after that one.
-import type { BattleHit, DenBattle as Battle, Foe, Realm, Squad } from '@game/shared';
+import type { BattleHit, Den, DenBattle as Battle, Foe, Realm, Squad } from '@game/shared';
+import { expeditionFailed, expeditionStageWon, spawnStage, stageStrength, tierOf } from './caves';
 import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { isWalkable } from './map';
 import { denLabel, denStrength, dropsText } from './monsters';
 import { routeFor } from './roads';
 import { random, randomInt } from './rng';
-import { freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
+import { fallInBattle, freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
 import { angleTo, formationOf, groundCharge, groundTaken, isRouting, moraleLoss, moraleOf, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { hutOf, type World } from './world';
 import { gainXp, isRangedSquad, squadReach } from './troops';
@@ -62,6 +63,7 @@ export function startBattle(world: World, realm: Realm, team: Squad[], denId: nu
   world.battles ??= [];
   const existing = battleAt(world, denId);
   if (existing) return existing;
+  if (den.expedition?.realmId === realm.id) return startExpeditionBattle(world, realm, team, den);
   const cfg = world.config.squads.battle;
   const strength = denStrength(world, den);
   const n = Math.max(2, Math.min(cfg.maxFoes, Math.round(strength / cfg.foePower)));
@@ -84,6 +86,18 @@ export function startBattle(world: World, realm: Realm, team: Squad[], denId: nu
   world.battles.push(battle);
   const names = team.map((s) => s.name).join(' and ');
   log(world, realm.id, 'squad', `${names} reached ${denLabel(world, den)}: ${n} of them come out to fight (strength ${strength.toFixed(0)} against your ${Math.round(team.reduce((a, s) => a + squadPower(world, s), 0))}). Hit them from the side or behind for more damage; run in from 3 tiles away to charge.`, { x: den.x, y: den.y, denId });
+  return battle;
+}
+
+/** An expedition reaches the cave: the fight starts at the first stage not yet taken. */
+function startExpeditionBattle(world: World, realm: Realm, team: Squad[], den: Den): Battle {
+  const stage = den.expedition?.stage ?? 0;
+  const battle: Battle = { id: world.nextId++, realmId: realm.id, denId: den.id, kind: 'den', x: den.x, y: den.y, start: world.tick, total: 0, lastContact: world.tick, foes: [], hits: [], stage };
+  const face = team[0] ? angleTo(den, team[0]) : 0;
+  spawnStage(world, battle, den, (n) => spotsAround(world, den, n), face);
+  world.battles!.push(battle);
+  const tier = tierOf(world, den);
+  log(world, realm.id, 'squad', `${team.map((s) => s.name).join(' and ')} go down into ${denLabel(world, den)}: stage ${stage + 1} of ${tier.stages}, ${battle.foes.length} ${world.config.monsters.kinds[den.kind]?.monsters.toLowerCase() ?? 'monsters'} (strength ${stageStrength(world, den, stage).toFixed(0)} against your ${Math.round(team.reduce((a, s) => a + squadPower(world, s), 0))}).`, { x: den.x, y: den.y, denId: den.id });
   return battle;
 }
 
@@ -287,7 +301,16 @@ export function updateBattles(world: World): void {
       const ranged = reach > cfg.reach + 0.5;
       const onArchers = !ranged && isRangedSquad(world, members) ? t.meleeOnArchers : 1;
       const loss = f.power * woundRate * sideMult(world, side) * takenMult(world, target, side, ranged) * onArchers;
-      const died = woundSoldiers(world, realm, members, loss, true);
+      // A cave boss does not trade blows with the whole line: it singles out the most hurt soldier, and its blows can kill.
+      const struck = f.boss ? [[...members].sort((p, q) => p.hp - q.hp || p.id - q.id)[0]!] : members;
+      let died = woundSoldiers(world, realm, struck, f.boss ? loss * world.config.monsters.bossFocus : loss, true);
+      // Whoever the boss knocks out of the fight does not get up again.
+      const victim = struck[0]!;
+      if (f.boss && !died && !isFit(world, victim)) {
+        fallInBattle(world, realm, [victim]);
+        died = 1;
+        log(world, realm.id, 'squad', `${victim.name} of ${target.name} was cut down by ${world.config.monsters.kinds[f.kind]?.boss ?? 'the boss'}.`, target);
+      }
       record(world, b, { by: 'foe', from: f.id, to: target.id, amount: loss, ...(side !== 'front' ? { tag: side } : ranged ? { tag: 'shot' } : {}) }, 6);
       if (shakeSquad(world, realm, target, loss / members.length, side, died)) record(world, b, { by: 'squad', from: target.id, to: target.id, amount: 0, tag: 'break' }, 1);
     });
@@ -323,7 +346,7 @@ export function updateBattles(world: World): void {
     }
     // The fallen dishearten the rest; the broken run.
     for (const f of b.foes) {
-      if (f.hp <= 0 || f.fleeing) continue;
+      if (f.hp <= 0 || f.fleeing || f.boss) continue;
       if (fallen.size) f.morale = Math.max(0, moraleOf(f) - fallen.size * t.foeMoraleDeath);
       if (moraleOf(f) <= t.foeBreakAt) {
         f.fleeing = true;
@@ -342,7 +365,11 @@ export function updateBattles(world: World): void {
     const ran = b.foes.filter((f) => f.fleeing && (f.fleeUntil ?? 0) <= world.tick).length;
     b.foes = b.foes.filter((f) => f.hp > 0 && !(f.fleeing && (f.fleeUntil ?? 0) <= world.tick));
     b.hits = (b.hits ?? []).filter((h) => world.tick - h.tick <= t.hitShowTicks);
-    if (b.foes.length === 0) win(world, realm, b, den, ran);
+    if (b.foes.length === 0 && den && b.stage !== undefined && den.expedition?.realmId === realm.id) {
+      const face = near[0] ? angleTo(den, near[0]) : 0;
+      if (expeditionStageWon(world, realm, b, den, (n) => spotsAround(world, den, n), face)) continue;
+      win(world, realm, b, undefined, ran);
+    } else if (b.foes.length === 0) win(world, realm, b, den, ran);
     else if (world.tick - b.lastContact > cfg.giveUpTicks) giveUp(world, realm, b, den);
   }
   world.battles = world.battles.filter((x) => x.foes.length > 0);
@@ -389,6 +416,8 @@ function giveUp(world: World, realm: Realm, b: Battle, den: ReturnType<typeof wo
     for (const d of world.dens) if (d.realmId === realm.id) d.threat = Math.min(world.config.monsters.maxThreat, d.threat + 1);
     const label = b.label ?? 'the pack';
     log(world, realm.id, 'squad', `${label[0]!.toUpperCase()}${label.slice(1)} slipped away into the woods. The dens grow bolder.`, { x: b.x, y: b.y });
+  } else if (den && b.stage !== undefined && den.expedition?.realmId === realm.id) {
+    expeditionFailed(world, realm, den, `the soldiers pulled back with ${b.foes.length} monsters still standing at stage ${b.stage + 1}`);
   } else if (den) {
     den.threat = Math.min(world.config.monsters.maxThreat, den.threat + 1);
     log(world, realm.id, 'squad', `Your soldiers left ${denLabel(world, den)}: the ${b.foes.length} monsters still standing went back in and are angrier than before.`, { x: den.x, y: den.y, denId: den.id });

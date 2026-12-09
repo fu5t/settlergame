@@ -15,6 +15,7 @@ import { engageFoe, foeUnder, formationKey, moveSquads, orderedSquads, toggleGro
 import { shows } from './fog';
 import { EDGE_DIRS, edgeAt } from './edges';
 import { closeArmoury, isArmouryOpen, openArmoury } from './armoury';
+import { closeExpedition, isExpeditionOpen } from './expedition';
 
 // ---- Camera and input ----
 function resize() {
@@ -304,7 +305,7 @@ function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: num
   const eb = S.snap?.buildings.find((x) => x.type !== 'road' && x.realmId !== S.welcome!.realmId && covers(x, t.x, t.y));
   if (eb) {
     const them = S.snap?.realms.find((r) => r.id === eb.realmId);
-    if (me?.wars?.some((w) => w.with === eb.realmId)) return order({ kind: 'attack', targetRealm: eb.realmId });
+    if (me?.wars?.some((w) => w.with === eb.realmId)) return order({ kind: 'attack', targetRealm: eb.realmId, ...(eb.id !== them?.hutId && eb.built ? { buildingId: eb.id } : {}) });
     if (me?.allies?.includes(eb.realmId)) {
       toast(`${them?.name ?? 'They'} are your allies. Break the alliance in the Diplomacy tab (D) before you attack them.`);
       return;
@@ -364,6 +365,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(k);
   if (e.key === 'Escape') {
     if (isArmouryOpen()) return closeArmoury();
+    if (isExpeditionOpen()) return closeExpedition();
     S.placing = null;
     S.orderMode = null;
     if (!$('modal').classList.contains('hidden')) $('modal').classList.add('hidden');

@@ -1,4 +1,5 @@
 // Player commands: validate, then apply. The sim never trusts the caller.
+import { launchExpedition } from './caves';
 import { allianceAction } from './alliance';
 import { commandShapeProblem } from './commandShape';
 import { hamletAction } from './hamlets';
@@ -18,6 +19,7 @@ import { buildWork, holdFestival, cast, setStudy, upgradeBuilding, upgradeHall }
 import { checkUnlocks } from './unlocks';
 import { addBuilding, covers, footprintAt, getRealm, hutOf, type World } from './world';
 import { doorsReachable, tileCosts } from './roads';
+import { proposeVillagePeace } from './villagepeace';
 
 /** A player's display name for "ordered by" lines (realm owners are named after their realm). */
 function playerName(world: World, actor: string): string {
@@ -130,6 +132,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
       const error = allianceAction(world, realm, command.to, command.action);
       return error ? fail(error) : { ok: true };
     }
+    case 'PeaceDeal': {
+      const error = proposeVillagePeace(world, realm, command.to, { coin: Number(command.coin) || 0, takeover: command.takeover === true });
+      return error ? fail(error) : { ok: true };
+    }
     case 'Scheme': {
       const error = schemeAction(world, realm, command.to, command.kind);
       return error ? fail(error) : { ok: true };
@@ -143,7 +149,9 @@ export function applyCommand(world: World, command: Command): CommandResult {
       return error ? fail(error) : { ok: true };
     }
     case 'ClearDen': {
-      const error = dealWithDen(world, realm, command.denId, playerName(world, command.actor));
+      if (command.mode !== undefined && command.mode !== 'drive' && command.mode !== 'expedition') return fail('Unknown den order.');
+      const by = playerName(world, command.actor);
+      const error = command.mode === 'expedition' ? launchExpedition(world, realm, command.denId, by) : dealWithDen(world, realm, command.denId, by);
       return error ? fail(error) : { ok: true };
     }
     default:
