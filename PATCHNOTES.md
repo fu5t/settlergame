@@ -14,6 +14,12 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 - **Selling.** Spare gear can be sold at a Market (value by tier, wear and maker).
 
 ---
+## Stories that unfold: dynamic event chains (2026-12-09)
+
+Events now often continue as multi-step stories, and what comes next depends on how the village looks *at that moment*, not on a flat dice roll.
+
+- **Village view.** A choice can queue a follow-up picked from a weighted pool. Each candidate's weight reads lingering unrest, soldiers on guard, stores, the season, your people, and flags that remember earlier choices. Examples: the pilgrim (quarrel, season of devotion, or zealots), the deserter (hunters, his family, or he defends the gate), and new chains: **Hungry strangers** (settle or steal, shaped by your stores and unrest) and **Riders on the ridge** (demand, raid or turn back, shaped by your guards and whether you paid them). A chain can end quietly. Setting: `followUp.pool` on an option (`ChainPick`).
+- **World-map villages.** Grain riots, tax strikes, blood in the square and plague now have a second act a month or two later, weighed by control, opinion, trust, fear, defiance, unrest, hunger, wealth, season, the leader's traits and the earlier steps of the story (a strike after a riot is likelier to turn into revolt). New stories: wanderers (settle or steal) and strangers on the ridge (raid, protection money or driven off). Settings: `next` pool on an event, `chains.maxPending`; old saves load unchanged.
 
 ## Look into neighbours, send caravans, background villages (2026-12-09)
 
