@@ -1274,6 +1274,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "policy": [
+  "commandShape",
   "food, storage and coin",
   "new villages",
   "player orders",

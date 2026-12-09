@@ -12,6 +12,7 @@ import { renderBuild } from './build';
 import { renderSecurity } from './security';
 import { armouryTick, isArmouryOpen } from './armoury';
 import { isExpeditionOpen, renderExpedition } from './expedition';
+import { isResearchOpen, renderResearch } from './researchWeb';
 import { renderTown } from './town';
 import { renderCaravans, renderGoods } from './economy';
 import { renderDiplo } from './diplomacy';
@@ -282,6 +283,7 @@ export function updateHud() {
   if (S.tab === 'security') renderSecurity(world, realm);
   if (isArmouryOpen()) armouryTick(world, realm);
   if (isExpeditionOpen()) renderExpedition(world, realm);
+  if (isResearchOpen()) renderResearch(world, realm);
   if (S.tab === 'town' || S.tab === 'research') renderTown(world, realm);
   if (S.tab === 'economy') {
     renderGoods(world, realm);
