@@ -1,5 +1,5 @@
 // Town tab: town hall, research, magic, steward rules.
-import { castProblem, festivalProblem, hallName, hallProblem, studyProblem, workLevel, workProblem, type World } from '@game/sim';
+import { buildingsUnlockedBy, castProblem, festivalProblem, hallName, hallProblem, isDiscovered, studyProblem, workLevel, workProblem, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { S } from './state';
 import { escapeHtml, toast } from './hud';
@@ -29,7 +29,7 @@ export function renderTown(world: World, realm: Realm) {
   if (next) {
     const unlocks = [
       ...Object.values(S.config!.buildings).filter((d) => d.hall === realm.hall + 1).map((d) => d.name),
-      ...Object.values(g.research).filter((r) => r.hall === realm.hall + 1).map((r) => r.name),
+      ...Object.entries(g.research).filter(([id, r]) => r.hall === realm.hall + 1 && isDiscovered(world, realm, id)).map(([, r]) => r.name),
     ];
     hall += `<div style="margin-top:6px">Next: <b>${escapeHtml(next.name)}</b>. Costs ${resText(next.cost)}, needs ${next.minPop} people.${unlocks.length ? ` Unlocks: ${escapeHtml(unlocks.join(', '))}.` : ''} Every building can then be upgraded one more level, and storage grows.</div>`;
     hall += `<button data-hall="1" ${hp ? `data-short="1" title="${escapeHtml(hp)}"` : ''} style="margin-top:4px">Upgrade to ${escapeHtml(next.name)}</button>${hp ? ` <span class="muted small">${escapeHtml(hp)}</span>` : ''}`;
@@ -57,19 +57,24 @@ export function renderTown(world: World, realm: Realm) {
   // Research.
   const rs = realm.research;
   let res = '';
-  if (!built('school')) res += `<div class="muted">Build a <b>School</b> (Build tab, Civic; needs a ${escapeHtml(g.hall[1]?.name ?? 'Village hall')}) and put Scholars in it (People tab, Crafting). Scholars make study points every day. You can pick a study now; it starts once you have scholars.</div>`;
+  if (!built('school')) res += `<div class="muted">Build a <b>School</b> (Build tab, Civic; needs a ${escapeHtml(g.hall[1]?.name ?? 'Village hall')}) and put Scholars in it (People tab, Crafting). Scholars make study points every day. Research is done only at the School.</div>`;
   if (rs.current) {
     const r = g.research[rs.current]!;
     res += `<div style="margin:6px 0">Studying <b>${escapeHtml(r.name)}</b>: ${Math.floor(rs.progress)} / ${r.cost}</div>`;
   } else res += `<div style="margin:6px 0" class="warn">Nothing being studied: pick one below.</div>`;
-  res += Object.entries(g.research)
+  const known = Object.entries(g.research).filter(([id]) => isDiscovered(world, realm, id));
+  const hidden = Object.keys(g.research).length - known.length;
+  res += known
     .map(([id, r]) => {
       const done = rs.done.includes(id);
       const p = done ? null : studyProblem(world, realm, id);
       const status = done ? '<span class="good">learned</span>' : rs.current === id ? '<span class="good">studying</span>' : p ? `<span class="muted">${escapeHtml(p)}</span>` : `<button data-study="${id}">Study (${r.cost})</button>`;
-      return `<div class="row" style="margin:3px 0"><b>${escapeHtml(r.name)}</b> ${status}<div class="muted small">${escapeHtml(r.desc)}</div></div>`;
+      const opens = buildingsUnlockedBy(world, id).map((t) => S.config!.buildings[t]?.name ?? t);
+      const fresh = r.discover?.length && !done ? ' <span class="good small">discovered</span>' : '';
+      return `<div class="row" style="margin:3px 0"><b>${escapeHtml(r.name)}</b>${fresh} ${status}<div class="muted small">${escapeHtml(r.desc)}${opens.length ? ` Unlocks: ${escapeHtml(opens.join(', '))}${done ? ' (now in the Build tab)' : ''}.` : ''}</div></div>`;
     })
     .join('');
+  if (hidden > 0) res += `<div class="muted small" style="margin-top:6px">${hidden} more ${hidden === 1 ? 'study is' : 'studies are'} still undiscovered. Grow and upgrade your buildings to find them.</div>`;
   $('research').innerHTML = res;
   // Magic.
   const m = realm.magic ?? { school: 'none', power: 1 };

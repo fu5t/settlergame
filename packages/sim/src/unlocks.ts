@@ -1,6 +1,7 @@
 // What a realm can see and use yet. Prerequisites are data in the config
 // (BuildingDef.requires, workforce group `requires`); nothing locked is shown.
 import type { Realm } from '@game/shared';
+import { checkDiscoveries } from './discovery';
 import { log } from './log';
 import { buildingsOf, type World } from './world';
 
@@ -14,6 +15,7 @@ export function isUnlocked(world: World, realm: Realm, type: string): boolean {
   if (!def || !def.placeable) return false;
   if ((def.hall ?? 1) > (realm.hall ?? 1)) return false;
   if (def.people && !def.people.includes(realm.founders)) return false;
+  if (def.research && !(realm.research?.done ?? []).includes(def.research)) return false;
   if (def.requires.length === 0) return true;
   const built = builtTypes(world, realm.id);
   return def.requires.some((r) => built.has(r));
@@ -52,8 +54,9 @@ export function unlockedAll(world: World, realm: Realm): string[] {
   return [...unlockedBuildings(world, realm), ...unlockedJobs(world, realm).map((j) => `job:${j}`)];
 }
 
-/** After a building is finished: log anything new it unlocked. */
+/** After a building is finished or upgraded, or a study is done: record discoveries and log anything new it unlocked. */
 export function checkUnlocks(world: World, realm: Realm): void {
+  checkDiscoveries(world, realm);
   const now = unlockedAll(world, realm);
   const fresh = now.filter((t) => !realm.unlocked.includes(t));
   realm.unlocked = now;

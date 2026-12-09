@@ -8,16 +8,19 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "births.daysPerBirth": "...and there is free housing: one birth every this many game days.",
  "births.foodPerVillagerRequired": "Births happen while stored nourishment is above this many times the population...",
  "buildings.*.buildDays": "Villager-days of work to build.",
+ "buildings.*.byproduct": "Extra goods made alongside each unit of output (e.g. hides from cattle), straight into the store.",
  "buildings.*.defence": "Added to the village's defence against raids while built.",
  "buildings.*.earlyWarning": "Warns of raids early: fewer people are caught outside.",
  "buildings.*.fireRisk": "Multiplies the chance of fire in the village while built (a Well lowers it).",
  "buildings.*.hall": "Town hall level needed to build it (1 = from the start).",
  "buildings.*.inputs": "Ingredients used per unit of output.",
  "buildings.*.job": "Job its workers count as.",
+ "buildings.*.maxLevel": "Highest upgrade level for this building (default growth.upgrade.maxLevel).",
  "buildings.*.output": "What one worker makes per game day (before season, tools and other modifiers).",
  "buildings.*.people": "Only villages founded by these peoples can build it (their own special building).",
  "buildings.*.prestige": "Prestige on the world map each month while built.",
  "buildings.*.requires": "Built buildings needed before this one can be built (any one of them unlocks it). Empty = available from the start.",
+ "buildings.*.research": "A study (growth.research id) the School must finish before it can be built.",
  "buildings.*.sicknessRisk": "Multiplies the chance of falling sick while built.",
  "buildings.*.size": "Footprint: it covers size x size tiles. Its door is the bottom-middle tile.",
  "buildings.*.storage": "Extra storage per storage class.",
@@ -25,6 +28,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "buildings.*.unrest": "Unrest change while built (negative calms people).",
  "buildings.*.upkeep": "Coin per game day.",
  "buildings.*.workers": "Max workers; 0 = no workers.",
+ "buildings.chickenfarm": "Livestock: unlocked by studies at the School (growth.research), each discovered by growing the one before.",
  "buildings.farm": "CHANGED output 2 -> 3 grain (M6): with seasons a farm yields almost nothing for a quarter of the year.",
  "caravan": "Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk. Selling and buying: buySpend share of the coin buys the market's cheap good at its base price times buyPriceMult. roadEventChance: chance a road card (bandits seen ahead) comes up on each leg; a detour round them adds detourDays.",
  "coin.debtPenaltyPerCoin": "Work slows by this share per coin of debt, up to the maximum.",
@@ -87,6 +91,8 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "growth.hall": "Town hall levels: [0] is the starting hut.",
  "growth.manaByPower": "Mana from a Shrine is multiplied by the land's magic (power 0..3).",
  "growth.research.*.cost": "Study points needed (Scholars at a School make about 1 a day each).",
+ "growth.research.*.discover": "How the study is discovered (then it shows in the School). Any one condition is enough. Missing = known from the start.",
+ "growth.research.husbandry": "Discovered by growing the economy (see discover), then studied at the School. They unlock buildings (buildings.*.research).",
  "growth.spells.*.days": "How long it lasts (0 = at once).",
  "growth.spells.*.defence": "Extra defence against raids while it lasts.",
  "growth.spells.*.heal": "Heals every sick villager.",
@@ -94,7 +100,11 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "growth.spells.*.school": "Only where the land's magic is of this school (its name, as the Town tab shows it).",
  "growth.spells.*.smite": "Weakens a den (share of its threat).",
  "growth.spells.*.unrest": "Calms the village at once (added to grievance, negative is calmer).",
- "growth.upgrade": "Building upgrades: cost multiplier per level (of the building's own cost) and extra output per level.",
+ "growth.upgrade": "CHANGED (upgrades and discovery): a new level-1 building is always cheaper than an upgrade; each upgrade costs more than the last, plus coin; upgraded buildings cost coin every day.",
+ "growth.upgrade.costMult": "Share of the building's own cost paid again to upgrade (1.5 = half as much again as building a new one).",
+ "growth.upgrade.extraCost": "Extra investment on top of that, per upgrade (coin, stone, planks...).",
+ "growth.upgrade.maintenance": "Coin upkeep a day at each level (index 0 = level 1), on top of the building's own upkeep.",
+ "growth.upgrade.outputPerLevel": "Extra output per worker for each level above 1 (0.4 = +40% at level 2, +80% at level 3).",
  "growth.works": "Town works: village-wide projects bought in levels with surplus goods.",
  "growth.works.*.levels": "Cost of each level, in order.",
  "growth.works.*.per": "Per level: extra output for every job, defence against raids, unrest, storage, prestige on the world map (monthly).",
@@ -108,11 +118,6 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "hamlets.pactOpinion": "Opinion needed for a trade pact, and coin a day per hamlet person while it lasts (both sides gain).",
  "hamlets.yoursFoodPerPop": "A hamlet that is yours sends food and coin every day, per person.",
  "intel": "What you know of other villages. Your guess of their people and fighters is right to within (1 - accuracy); accuracy starts at base, falls with distance, rises with friendship, a pact or an envoy.",
- "intel.network": "Your own spy network: send spies (Diplomacy tab) or keep squads near their hall. A full network adds +40% to what you know of that village; it fades 1% a day.",
- "intel.network.decayPerDay": "Network lost every day everywhere (spies get found out, news goes stale).",
- "intel.network.scoutRange": "A squad of yours within this many tiles of their town hall watches them: network gained per squad per day.",
- "intel.network.spyCost": "Sending a spy: cost, base chance, chance lost per squad they keep, network gained, and how much they like you less if the spy is caught.",
- "intel.network.weight": "How much a full network (1.0) adds to what you know of a village.",
  "intel.perOpinion": "Accuracy added per point of their opinion of you (100 opinion = +0.1).",
  "jobs.*.duty": "A duty, not production: workers stand at a building of this job (Healer staff, guards).",
  "jobs.*.gather": "Hand-gathering when no building has room: terrain to work on, what it yields.",
@@ -181,6 +186,8 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "resources.*.nourishment": "Nourishment per unit if edible (0 = not food).",
  "resources.*.spoilPerDay": "Share of the stock lost each day.",
  "resources.*.storage": "Which storage limit applies ('none' = unlimited, e.g. coin).",
+ "resources.horses": "Horses from a Horse farm: a valuable trade good for now.",
+ "resources.meat": "Meat from chickens, cattle and hunting: more filling than grain, but spoils fast.",
  "roads": "Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings.",
  "roads.preference": "How strongly walkers go out of their way to use a road: a road tile counts as 1 / this many tiles when picking a route (never less attractive than speed alone).",
  "roads.solidBuildings": "Buildings are solid: nobody walks through their walls, only in and out by the door. Off = walls only cost throughBuildingCost tiles to cross.",
@@ -247,10 +254,6 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "unrest.strikeAt": "Strikes from this unrest (ending 5 below it): share of workers who strike at the threshold and at 100.",
  "unrest.variety": "By kinds of food eaten yesterday (0, 1, 2, 3, 4+).",
  "villageWar": "Wars between villages. sackCooldownDays: a village can be sacked again only after this many days. lootPerSoldier: goods each fit attacker carries off; coinShare / goodsShare: share of the victim's coin and of each good taken. chaseRadius: squads at their post or on guard go for enemies this close. Computer villages: may declare war from day botDeclareFromDay, with botDeclareChance a day, on a village with botDeclareRatio times less power; march when botAttackRatio times stronger; accept peace after botPeaceDays (sooner when losing). warUnrest: unrest for declaring a war. deathShare: chance that a soldier struck down in a fight between villages dies (the rest are wounded and rest).",
- "villageWar.holdRadius": "A squad standing still blocks a 3-tile band: enemies passing must fight it first (hold bridges, gaps between buildings and forest edges).",
- "villageWar.peaceCoinPerScore": "Peace deals (Diplomacy tab): 2 coin per point of war score; a white peace only if they lead by 15 or less; a war score of 60 to take over a computer village whole; 20 days of truce after any peace.",
- "villageWar.raidTicks": "Right-click an enemy building (not the hall) with a squad selected to raid it: 90 ticks next to it with no enemy squad within 4 tiles, then they carry off 20% of what it holds and set it alight.",
- "villageWar.scorePerKill": "War score from -100 to 100 (shown in Diplomacy; peace deals will use it).",
  "visitors": "Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer.",
  "visitors.ticksPerTile": "Carts are slow.",
  "visitors.traderEveryDays": "With a Market, a trader's cart comes this often (days) and stays this long.",
@@ -320,7 +323,6 @@ export const WORLD_DOCS: Record<string, string> = {
  "governments.*.title": "Name pattern: {name} is replaced.",
  "homelands": "How races spread over the map: share of land and favoured terrain (weights).",
  "intel": "What you know of other provinces (0..1). Your own realm's land is known exactly. Elsewhere knowledge starts at base next to your land and falls per province further away; alliances, trade, marriages, military access and good opinion raise it, rivalry and war lower it. Below the show* levels a part of the province panel is hidden; numbers are shown as a range that narrows as knowledge grows.",
- "intel.network": "Your own spies: a full network in a realm adds `weight` to what you know of each of its provinces. Each payment of `gold` grows it by `gain` (if not caught: `caught` chance, and they like your realm `caughtOpinion` less); it fades `decayPerMonth`.",
  "intel.perOpinion": "Knowledge per point of their opinion of your realm (200 opinion = +0.2).",
  "intel.showLord": "Knowledge needed to see: who holds it, its buildings, what it is building now, armies in it, exact wealth.",
  "knowledge.affinityWeight": "Magic schools also need affinity: points times (0.25 + affinity/10) summed over provinces, capped.",
@@ -399,14 +401,13 @@ export const WORLD_DOCS: Record<string, string> = {
  "war.minLairs": "Lairs that always exist somewhere in the world (new ones appear each year below this).",
  "war.mobiliseWarnDays": "Armies gathering at a border are visible: AI warns its allies this many days ahead.",
  "war.noClaimStability": "War declarations without a claim cost stability and prestige.",
- "war.peaceGoldPerScore": "Peace deals: gold you can demand per point of war score, and how far behind the other side may be and still take a white peace.",
  "war.truceDays": "Days of truce after peace.",
  "war.wearinessPerMonth": "Weariness per month at war, and the stability/unrest it causes.",
  "war.whitePeaceDays": "A war with little happening ends in a white peace after this many days.",
  "wonders.*.power": "Extra affinity (on top of terrain) for that school, and other effects for the owner."
 };
 /** Paths whose children are entries of a list (any key), so their help is under "path.*". */
-export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.kinds","monsters.kinds.*.drops","monsters.threatLevels","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","unrest.labels","workforce.groups","workforce.start"];
+export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.kinds","monsters.kinds.*.drops","monsters.threatLevels","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","unrest.labels","workforce.groups","workforce.start"];
 export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
@@ -485,6 +486,7 @@ export const USED_IN: Record<string, string[]> = {
   "new villages"
  ],
  "building": [
+  "discovery",
   "fog",
   "player orders",
   "world map: actions",
@@ -496,9 +498,9 @@ export const USED_IN: Record<string, string[]> = {
  "buildings": [
   "battle",
   "building status",
+  "discovery",
   "fog",
   "food, storage and coin",
-  "intel",
   "job assignment",
   "jobs and skill",
   "monsters and raids",
@@ -513,7 +515,6 @@ export const USED_IN: Record<string, string[]> = {
   "unlocks",
   "unrest and policies",
   "village events",
-  "villagepeace",
   "villagewar",
   "visitors",
   "work output",
@@ -522,11 +523,13 @@ export const USED_IN: Record<string, string[]> = {
   "world map: food, storage and coin",
   "world map: village events"
  ],
+ "byproduct": [
+  "work output"
+ ],
  "calmDays": [
   "world map: war"
  ],
  "capitalScore": [
-  "world map: peace",
   "world map: war"
  ],
  "caravan": [
@@ -571,7 +574,11 @@ export const USED_IN: Record<string, string[]> = {
  "convert": [
   "world map: village events"
  ],
+ "costMult": [
+  "town hall, research and magic"
+ ],
  "count": [
+  "discovery",
   "goals",
   "neighbour villages",
   "new villages",
@@ -625,9 +632,6 @@ export const USED_IN: Record<string, string[]> = {
  "debtPenaltyPerCoin": [
   "food, storage and coin"
  ],
- "decayPerDay": [
-  "intel"
- ],
  "decideDays": [
   "village events"
  ],
@@ -654,6 +658,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "desertAt": [
   "unrest and policies"
+ ],
+ "discover": [
+  "discovery"
  ],
  "discoverRadius": [
   "monsters and raids"
@@ -707,6 +714,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: mods",
   "world map: nations",
   "world map: village events"
+ ],
+ "extraCost": [
+  "town hall, research and magic"
  ],
  "faiths": [
   "village events"
@@ -820,8 +830,6 @@ export const USED_IN: Record<string, string[]> = {
   "world map: ai",
   "world map: band",
   "world map: food, storage and coin",
-  "world map: intel",
-  "world map: peace",
   "world map: player",
   "world map: player orders",
   "world map: tasks",
@@ -835,7 +843,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "growth": [
   "daily cycle",
-  "intel",
+  "discovery",
   "neighbour villages",
   "peoples",
   "steward and computer players",
@@ -900,9 +908,6 @@ export const USED_IN: Record<string, string[]> = {
  "hitShowTicks": [
   "battle"
  ],
- "holdRadius": [
-  "villagewar"
- ],
  "homelands": [
   "world map: mapgen"
  ],
@@ -939,8 +944,8 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids",
   "new villages",
   "player orders",
+  "town hall, research and magic",
   "unlocks",
-  "villagepeace",
   "work output"
  ],
  "jobOutput": [
@@ -1009,6 +1014,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: mapgen",
   "world map: village events"
  ],
+ "maintenance": [
+  "town hall, research and magic"
+ ],
  "manaByPower": [
   "town hall, research and magic"
  ],
@@ -1017,6 +1025,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "maxDistanceFromHut": [
   "player orders"
+ ],
+ "maxLevel": [
+  "town hall, research and magic"
  ],
  "meanDays": [
   "world map: village events"
@@ -1109,10 +1120,6 @@ export const USED_IN: Record<string, string[]> = {
  "neighbourDiscount": [
   "world map: food, storage and coin"
  ],
- "network": [
-  "intel",
-  "world map: intel"
- ],
  "noClaimStability": [
   "world map: war"
  ],
@@ -1132,17 +1139,13 @@ export const USED_IN: Record<string, string[]> = {
  "output": [
   "town hall, research and magic",
   "unrest and policies",
-  "villagewar",
   "work output"
+ ],
+ "outputPerLevel": [
+  "town hall, research and magic"
  ],
  "pactOpinion": [
   "neighbour villages"
- ],
- "peaceCoinPerScore": [
-  "villagepeace"
- ],
- "peaceGoldPerScore": [
-  "world map: peace"
  ],
  "penaltyFrom": [
   "jobs and skill",
@@ -1250,9 +1253,6 @@ export const USED_IN: Record<string, string[]> = {
  "raidEvery": [
   "monsters and raids"
  ],
- "raidTicks": [
-  "villagewar"
- ],
  "rallyPerTick": [
   "soldiers"
  ],
@@ -1278,11 +1278,12 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids"
  ],
  "research": [
+  "discovery",
   "goals",
-  "intel",
   "new villages",
   "steward and computer players",
   "town hall, research and magic",
+  "unlocks",
   "world map: food, storage and coin",
   "world map: nations",
   "world map: village events",
@@ -1331,17 +1332,11 @@ export const USED_IN: Record<string, string[]> = {
   "town hall, research and magic",
   "world map: mapgen"
  ],
- "scorePerKill": [
-  "villagewar"
- ],
  "scout": [
   "fog"
  ],
  "scoutRadius": [
   "soldiers"
- ],
- "scoutRange": [
-  "intel"
  ],
  "season": [
   "sickness",
@@ -1449,9 +1444,6 @@ export const USED_IN: Record<string, string[]> = {
  "spread": [
   "market and caravans"
  ],
- "spyCost": [
-  "intel"
- ],
  "start": [
   "market and caravans",
   "new villages",
@@ -1485,7 +1477,6 @@ export const USED_IN: Record<string, string[]> = {
   "troops",
   "unrest and policies",
   "village events",
-  "villagepeace",
   "villagewar",
   "work output",
   "yearly chronicle"
@@ -1496,7 +1487,6 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids",
   "town hall, research and magic",
   "village events",
-  "villagewar",
   "work output"
  ],
  "strengthPerMonster": [
@@ -1672,7 +1662,6 @@ export const USED_IN: Record<string, string[]> = {
   "villagewar"
  ],
  "truceDays": [
-  "villagepeace",
   "world map: war"
  ],
  "turnRate": [
@@ -1756,7 +1745,6 @@ export const USED_IN: Record<string, string[]> = {
   "world map: diplomacy",
   "world map: food, storage and coin",
   "world map: intel",
-  "world map: peace",
   "world map: player orders",
   "world map: war"
  ],
@@ -1773,9 +1761,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: food, storage and coin"
  ],
  "weight": [
-  "intel",
-  "village events",
-  "world map: intel"
+  "village events"
  ],
  "weightMods": [
   "village events"
