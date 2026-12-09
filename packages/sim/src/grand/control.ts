@@ -36,9 +36,9 @@ export function baselineStanding(world: GrandWorld, v: Village, key: string): St
   const p = world.provinces[v.id]!;
   const k = vcfg(world).standing;
   const nation = keyNation(key);
-  let race = '';
-  let faith = '';
-  let renown = 50;
+  let race: string;
+  let faith: string;
+  let renown: number;
   if (nation !== null) {
     const n = world.nations[nation];
     race = n?.race ?? '';
@@ -47,6 +47,7 @@ export function baselineStanding(world: GrandWorld, v: Village, key: string): St
   } else {
     const c = charOf(world, Number(key.slice(1)));
     race = c?.race ?? '';
+    faith = '';
     renown = 40 + (c?.prestige ?? 0) / 2;
   }
   const opinion = (race === p.race ? k.baseSameRace : k.baseOtherRace) + (!faith || faith === p.religion ? k.baseSameFaith : k.baseOtherFaith);
