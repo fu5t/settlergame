@@ -448,6 +448,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     upgrade: { maxLevel: 3, costMult: [0, 1.5, 2.5], extraCost: [{}, { coin: 10, stone: 10 }, { coin: 30, planks: 15, stone: 20 }], outputPerLevel: 0.4, maintenance: [0, 0.5, 1.5] },
     research: {
       rotation: { name: 'Crop rotation', desc: 'Rest a field every third year: farms give +20%.', cost: 20, hall: 2, requires: [], effects: { jobOutput: { food: 0.2 } }, discover: [{ building: 'farm' }] },
+      baskets: { name: 'Woven baskets', desc: 'Farmers and gatherers carry twice as much per trip: fewer walks to storage, more time at work.', cost: 12, hall: 1, requires: [], effects: { carryFood: 1 }, discover: [{ building: 'farm' }, { building: 'fishinghut' }] },
       nets: { name: 'Better nets', desc: 'Fishing +25%.', cost: 15, hall: 2, requires: [], effects: { jobOutput: { fishing: 0.25 } }, discover: [{ building: 'fishinghut' }] },
       felling: { name: 'Felling saws', desc: 'Wood and sawmills +20%.', cost: 20, hall: 2, requires: [], effects: { jobOutput: { wood: 0.2, sawing: 0.2 } }, discover: [{ building: 'woodcutter' }] },
       ledgers: { name: 'Ledgers', desc: 'Written accounts: taxes bring in +25% coin.', cost: 25, hall: 2, requires: [], effects: { tax: 0.25 }, discover: [{ building: 'market' }, { building: 'school' }] },

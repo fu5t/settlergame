@@ -243,7 +243,9 @@ export interface ResearchDef {
   cost: number;
   hall: number;
   requires: string[];
-  effects: { jobOutput?: Record<string, number>; tax?: number; mana?: number; storage?: number; intel?: number };
+  effects: { jobOutput?: Record<string, number>; tax?: number; mana?: number; storage?: number; intel?: number;
+    /** Extra carry per trip for food (farms, fishing, foraging, hunting): 1 = double. Fewer walks to storage, same output per day. */
+    carryFood?: number };
   /** How the study is discovered (then it shows in the School). Any one condition is enough. Missing = known from the start. */
   discover?: DiscoveryCond[];
 }

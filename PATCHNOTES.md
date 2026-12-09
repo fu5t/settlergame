@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Winter pop-up, baskets, neighbour lands fix (2026-12-09)
+
+- **Survived the winter.** When spring arrives a pop-up congratulates the village with the winter's figures: people at the start and end, deaths, food and firewood left, and the change in unrest. One button closes it. (`realm.winterReport`; old saves simply get their first report at the next spring.)
+- **Woven baskets (new study, Hall 1, cost 12).** Discovered by building a Farm or a Fishing hut. Farmers, fishers and gatherers then carry **twice as much per trip**, so they walk to storage half as often and spend more time producing. Output per day is unchanged except for the saved walking. Setting: `effects.carryFood` on the study (1 = double). Batches that fetch ingredients (bakery, chicken farm) are unaffected.
+- **Neighbouring lands fix.** The lands past the village edges were cached for the whole session, so their owner, army and lair details never updated; they now read the latest world. Neighbours that no edge showed (diagonal ones) are now listed in the card of the side they lean towards, and a side with no neighbour of its own shows the leaning one, so every adjacent province can be inspected.
+
+---
+
 ## Villages first: control, leaders and orders (2026-12-09)
 
 Every province now holds a real **village** with the same state and the same monthly life, whoever owns it. Nations sit on top as strategic control; the world map sits on top of that. This changes how the climb works: you no longer just "own" a province, you hold its villagers in two different ways.

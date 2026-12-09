@@ -247,6 +247,15 @@ export function growthStorage(world: World, realm: Realm): number {
   return extra + worksEffect(world, realm, 'storage');
 }
 
+/** How many units a villager carries per trip for this resource (baskets etc. help food). */
+export function carryCapacityFor(world: World, realm: Realm, res: string): number {
+  const base = world.config.villager.carryCapacity;
+  if (world.config.resources[res]?.storage !== 'food') return base;
+  let extra = 0;
+  for (const id of realm.research?.done ?? []) extra += world.config.growth.research[id]?.effects.carryFood ?? 0;
+  return base * (1 + extra);
+}
+
 export function taxMultiplier(world: World, realm: Realm): number {
   return 1 + (realm.research?.done ?? []).reduce((s, id) => s + (world.config.growth.research[id]?.effects.tax ?? 0), 0);
 }

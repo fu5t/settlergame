@@ -13,6 +13,7 @@ import { S } from './village/state';
 import { $, cam, conn, ctx, gameId, inviteCode, speed, standalone, store, terrainFor, tokenKey } from './village/core';
 import { addChat, colorOf, escapeHtml, speedControls, toast, updateHud, updateSpeedButtons } from './village/hud';
 import { newLogLines, tabControls } from './village/tabs';
+import { checkWinterPopup } from './village/winter';
 import { policyControls } from './village/people';
 import { centerOnHut, keys } from './village/input';
 import { focusOf } from './village/selection';
@@ -214,6 +215,7 @@ function setSnapshot(s: Snapshot) {
   S.snapAt = performance.now();
   speed.onSnapshot(s.speed, S.snapAt);
   newLogLines();
+  checkWinterPopup(myRealm());
   updateHud();
 }
 export function myRealm(): Realm | undefined {

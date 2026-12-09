@@ -16,21 +16,54 @@ const DIR_NAME: Record<EdgeDir, string> = { n: 'North', e: 'East', s: 'South', w
 /** How deep the land beyond the edge is drawn, in tiles. */
 const BAND = 7;
 
-let around: { key: string; at: Record<EdgeDir, Province | null> } | null = null;
+/** Which province sits past each edge, and the other neighbours that lean the same way (by province id). */
+let around: { key: string; at: Record<EdgeDir, number | null>; extra: Record<EdgeDir, number[]> } | null = null;
 
 function me(): Character | undefined {
   return grandView.me();
 }
 
-/** The province past each edge (null where none, e.g. before the world map has loaded). */
-export function edgeProvinces(): Record<EdgeDir, Province | null> {
+function layout(): NonNullable<typeof around> | null {
   const w = grandView.world;
   const c = me();
   const home = c?.village ? w?.provinces[c.village.province] : undefined;
-  if (!w || !home) return { n: null, e: null, s: null, w: null };
-  const key = `${home.id}`;
-  if (around?.key !== key) around = { key, at: provincesAround(w, home) };
-  return around.at;
+  if (!w || !home) return null;
+  const key = `${home.id}:${w.provinces.length}`;
+  if (around?.key !== key) {
+    const main = provincesAround(w, home);
+    const at = { n: main.n?.id ?? null, e: main.e?.id ?? null, s: main.s?.id ?? null, w: main.w?.id ?? null } as Record<EdgeDir, number | null>;
+    const extra = { n: [], e: [], s: [], w: [] } as Record<EdgeDir, number[]>;
+    const shown = new Set(Object.values(at).filter((x): x is number => x !== null));
+    // Neighbours that no edge shows (diagonals, crowded sides) go to the side they lean to most, so every neighbour can be looked at.
+    for (const id of home.neighbors) {
+      const p = w.provinces[id];
+      if (!p || shown.has(id)) continue;
+      const vx = p.cx - home.cx;
+      const vy = p.cy - home.cy;
+      const d: EdgeDir = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'e' : 'w') : vy > 0 ? 's' : 'n';
+      extra[d].push(id);
+    }
+    // A side with nothing of its own but a leaning neighbour shows that one.
+    for (const d of EDGE_DIRS) if (at[d] === null && extra[d].length) at[d] = extra[d].shift()!;
+    around = { key, at, extra };
+  }
+  return around;
+}
+
+/** The province past each edge, read fresh from the latest world (null where none, e.g. before the world map has loaded). */
+export function edgeProvinces(): Record<EdgeDir, Province | null> {
+  const w = grandView.world;
+  const l = layout();
+  const out = { n: null, e: null, s: null, w: null } as Record<EdgeDir, Province | null>;
+  if (!w || !l) return out;
+  for (const d of EDGE_DIRS) out[d] = l.at[d] !== null ? (w.provinces[l.at[d]!] ?? null) : null;
+  return out;
+}
+
+/** Other neighbours leaning towards an edge (shown in its card). */
+function edgeExtras(d: EdgeDir): Province[] {
+  const w = grandView.world;
+  return (w ? (layout()?.extra[d] ?? []).map((id) => w.provinces[id]).filter((p): p is Province => !!p) : []);
 }
 
 /** Which edge a tile past the map's border belongs to, if any. */
@@ -150,10 +183,11 @@ export function edgeCard(dir: EdgeDir): string {
   const p = edgeProvinces()[dir];
   if (!w || !p) return '';
   const know = knowOf(w, me(), p.id);
+  const extras = edgeExtras(dir).map((q) => `<div class="dcard"><b>Also this way: ${esc(q.sea ? 'the sea' : q.name)}</b>${glimpse(w, me(), q, knowOf(w, me(), q.id))}<div class="acts" style="margin-top:4px"><button data-edge-map="${q.id}">Show on the world map</button></div></div>`).join('');
   return `<div class="ins-title"><b>${DIR_NAME[dir]} of your village: ${esc(p.sea ? 'the sea' : p.name)}</b></div>
     <div class="dcard">${glimpse(w, me(), p, know)}
     <div class="muted small" style="margin-top:4px">${know >= 1 ? 'Your own realm: you know it well.' : 'To know more: ally with its realm, trade with it, marry into it, or win its people over. Watchtowers and envoys show you more of the villages on your own map.'}</div>
-    <div class="acts" style="margin-top:4px"><button data-edge-map="${p.id}" title="Open the world map on this land">Show on the world map</button></div></div>`;
+    <div class="acts" style="margin-top:4px"><button data-edge-map="${p.id}" title="Open the world map on this land">Show on the world map</button></div></div>${extras}`;
 }
 
 /** The selection bar line for an edge. */
