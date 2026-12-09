@@ -24,6 +24,7 @@ const VILLAGE: Record<string, Record<string, Field>> = {
   Scheme: { to: 'int', kind: 'str' },
   Alliance: { to: 'int', action: 'str' },
   Hamlet: { hamletId: 'int', action: 'str' },
+  PeaceDeal: { to: 'int', coin: 'num', takeover: 'bool' },
 };
 const ORDER: Record<string, Field> = { kind: 'str', x: 'num?', y: 'num?', denId: 'int?', hamletId: 'int?', targetRealm: 'int?', battleId: 'int?', foeId: 'int?', face: 'num?' };
 const POLICY: Record<string, Field> = { tax: 'int', rations: 'int', workHours: 'int' };
@@ -52,6 +53,7 @@ const GRAND: Record<string, Record<string, Field>> = {
   Gift: { gold: 'num' },
   SendLevy: { send: 'bool' },
   ClearLair: { province: 'int' },
+  Spy: { target: 'int' },
   Band: { action: 'str', to: 'int?' },
   Purse: { action: 'str', gold: 'num' },
   Settle: { province: 'int' },
