@@ -104,9 +104,6 @@ What you know about other villages and realms used to depend only on distance an
 - **Send spies** (20 gold from your own purse) into any other realm. +25% network, with a 20% chance they are caught and that realm likes yours 20 less.
 - A full network adds **+45%** to what you know of every province that realm owns, so you see its armies, buildings and wealth even during a war. Networks fade by 5% a month.
 - The **Embassies** knowledge level now also gives +10% knowledge of all foreign lands.
-
----
-
 ## 0.3.3 Building upgrades and discovered research (2026-12-08)
 
 ### Build more, or upgrade?
