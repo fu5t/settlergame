@@ -72,7 +72,7 @@ export function trade(world: World, realm: Realm, resource: string, amount: numb
     realm.stock.coin = (realm.stock.coin ?? 0) + gain;
     noteFlow(realm, resource, 'Sold at market', -qty);
     noteFlow(realm, 'coin', `Sold ${name.toLowerCase()}`, gain);
-    realm.tradedToday[resource] = (realm.tradedToday[resource] ?? 0) - qty;
+    realm.tradedToday[resource] = (realm.tradedToday[resource] ?? 0) + qty; // volume, so buying back after a sale does not reset the daily limit
     world.market.prices[resource] = clampPrice(world, resource, world.market.prices[resource]! * (1 - cfg.market.priceImpactPerUnit * qty));
     log(world, realm.id, 'trade', `Sold ${qty} ${name.toLowerCase()} for ${gain.toFixed(1)} coin.`);
   }

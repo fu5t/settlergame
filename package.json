@@ -23,6 +23,7 @@
     "play": "npm run build -w @game/client && npm start -w @game/server",
     "build:standalone": "npm run build:standalone -w @game/client",
     "perf": "tsx packages/sim/harness/perf.ts",
+    "stress": "tsx packages/sim/harness/stress.ts",
     "docs:dev": "tsx tools/build-dev-docs.ts"
   },
   "devDependencies": {

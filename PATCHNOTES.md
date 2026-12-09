@@ -4,6 +4,31 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Stability: stress-tested and hardened (2026-12-09)
+
+The game was pushed hard by a new stress harness (thousands of random and broken orders, 600-day games, 150-year world maps, 1,500 villagers, 4 villages at war with 480 soldiers, save and load every day). Everything below was found that way and fixed.
+
+### Fixes
+- **Broken orders could crash a command or corrupt a village.** An order naming a resource like "constructor" or "__proto__" (or with text where a number belongs) got halfway through the rules before failing, and could leave a "not a number" amount in the stockpile that then spread into every save. Every order (village and world map) is now checked field by field before any rule reads it: wrong types, fractions where a whole number belongs, amounts over a billion and built-in names are refused with a short error.
+- **The market's daily limit could be dodged** by selling and buying back the same good: sales counted against purchases. The limit now counts every unit traded either way (40 a day per good).
+- **One bug could stop every game on the server.** An error while running a tick crashed the whole server process. Now it is written to the server log (at most once a minute per game) and the other games carry on. A failing autosave no longer stops the other games' saves either.
+- **A broken save file stopped the server from starting.** Each save now keeps the one before it as `world.json.bak`. If the save can't be read, the server loads the backup and says so in the log, and keeps the broken file as `world.json.broken-<time>` (nothing is deleted).
+- **Order floods:** one player can have at most 300 orders waiting for the next tick (a long road drag sends one per tile). Extra orders get "Too many orders at once". Messages over 256 KB are refused before they are read.
+
+### Faster
+- **Online play uses about 10x less bandwidth.** The village picture sent 5 times a second is now compressed: ~300 KB became ~30 KB with 800 villagers. Browsers handle this on their own; nothing to set up.
+- **Battles between villages run about 4x faster** with many squads (96 squads: 1.9 ms per tick before, 0.5 ms now).
+- **Big villages run faster:** finding a villager's workplace no longer scans every building (long games with 400+ villagers: about a third faster).
+
+### How far it goes (one PC core)
+- Village: 200 villagers 0.16 ms per tick; 1,000 villagers 0.8 ms; 1,500 villagers 1.2 ms. At 16x speed the budget is 6 ms, so roughly 5,000+ villagers before the game slows down.
+- War: 4 villages with 120 soldiers each, plus 16 monster dens at full threat: 0.5 ms per tick.
+- World map: 1-2 ms per day, save size steady at ~650 KB over 150 years (no runaway growth).
+- Saves: a 1 MB save writes in ~12 ms and loads in ~17 ms. Saving and loading every day plays out exactly the same as never saving.
+- For developers: `npm run stress` (modes: fuzz, long, save, scale, grand, war, edge).
+
+---
+
 ## Solid buildings, and woods and rocks that matter in a fight (2026-12-09)
 
 Buildings are now solid and the ground under your soldiers changes how they march and fight. Before, soldiers, wolves and raiders walked straight through houses, and a fight in the woods was the same as a fight on open grass.

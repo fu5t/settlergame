@@ -50,9 +50,9 @@ export interface RunningServer {
 }
 
 export function loadOrCreate(opts: ServerOptions, log: (m: string) => void): GameHost {
-  if (!opts.fresh && existsSync(opts.savePath)) {
-    const save = JSON.parse(readFileSync(opts.savePath, 'utf8')) as HostSave;
-    const host = new GameHost({ save }, randomUUID);
+  const loaded = opts.fresh ? null : loadHost(opts.savePath, log);
+  if (loaded) {
+    const host = loaded;
     if (opts.speed !== undefined) host.speed = opts.speed;
     log(`Loaded saved world from ${opts.savePath} (day ${Math.floor(host.world.tick / host.world.config.time.ticksPerDay)}, ${host.players.length} players).`);
     return host;
@@ -62,12 +62,33 @@ export function loadOrCreate(opts: ServerOptions, log: (m: string) => void): Gam
   return new GameHost({ seed, config: defaultConfig(), speed: opts.speed ?? 0 }, randomUUID);
 }
 
-/** Write the save atomically (temp file, then rename) so a crash never leaves half a file. */
+/** Write the save atomically (temp file, then rename) so a crash never leaves half a file. The previous save stays as .bak. */
 export function writeSave(host: GameHost, path: string): void {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.tmp`;
   writeFileSync(tmp, JSON.stringify(host.toSave()));
+  if (existsSync(path)) renameSync(path, `${path}.bak`);
   renameSync(tmp, path);
+}
+
+/**
+ * Load a save; if it is unreadable, try the previous one (.bak). A broken file is moved aside
+ * (never deleted) so the next autosave cannot overwrite it. Null when neither loads.
+ */
+export function loadHost(path: string, log: (m: string) => void): GameHost | null {
+  for (const file of [path, `${path}.bak`]) {
+    if (!existsSync(file)) continue;
+    try {
+      const host = new GameHost({ save: JSON.parse(readFileSync(file, 'utf8')) as HostSave }, randomUUID);
+      if (file !== path) log(`The save ${path} could not be read: loaded the previous one (${file}) instead.`);
+      return host;
+    } catch (e) {
+      const aside = `${file}.broken-${Date.now()}`;
+      renameSync(file, aside);
+      log(`Could not load ${file} (${String(e)}). Kept it as ${aside}.`);
+    }
+  }
+  return null;
 }
 
 const MIME: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
@@ -78,6 +99,8 @@ interface Room {
   host: GameHost;
   savePath: string;
   grandSentDay: number;
+  /** When its last tick error was reported (errors are logged at most once a minute). */
+  lastError?: number;
 }
 
 function roomInfo(room: Room, withCode: boolean): GameInfo {
@@ -171,9 +194,9 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
   if (!opts.fresh && existsSync(gamesDir)) {
     for (const f of readdirSync(gamesDir).filter((x) => x.endsWith('.json'))) {
       try {
-        const save = JSON.parse(readFileSync(join(gamesDir, f), 'utf8')) as HostSave;
+        const host = loadHost(join(gamesDir, f), log);
         const id = f.slice(0, -5);
-        rooms.set(id, { id, host: new GameHost({ save }, randomUUID), savePath: join(gamesDir, f), grandSentDay: -1 });
+        if (host) rooms.set(id, { id, host, savePath: join(gamesDir, f), grandSentDay: -1 });
       } catch (e) {
         log(`Could not load game ${f}: ${String(e)}`);
       }
@@ -304,10 +327,12 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           if (!room?.host.meta.creative) return reply(400, { error: 'Only creative worlds can be deleted here.' });
           rooms.delete(room.id);
           for (const [ws, seat] of sockets) if (seat?.room === room) ws.close();
-          try {
-            unlinkSync(room.savePath);
-          } catch {
-            // already gone
+          for (const file of [room.savePath, `${room.savePath}.bak`]) {
+            try {
+              unlinkSync(file);
+            } catch {
+              // already gone
+            }
           }
           log(`${who.name} deleted the creative world "${room.host.meta.name}".`);
           return reply(200, { ok: true });
@@ -354,7 +379,9 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
     res.end(readFileSync(file));
   });
-  const wss = new WebSocketServer({ server: http, path: '/ws' });
+  // 256 KB per message is far above any real command; bigger ones are refused before they are read.
+  // Compression: village snapshots are ~300 KB of JSON with 800 villagers, ~30 KB compressed (matters for online play).
+  const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 256 * 1024, perMessageDeflate: { zlibDeflateOptions: { level: 1 }, threshold: 1024 } });
 
   const send = (ws: WebSocket, msg: ServerMessage) => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
@@ -455,7 +482,13 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     const now = performance.now();
     for (const room of rooms.values()) {
       if ((room.host.meta.solo || room.host.meta.creative) && room.host.onlineCount() === 0) continue;
-      room.host.advance(now - last);
+      try {
+        room.host.advance(now - last);
+      } catch (e) {
+        // A rule bug must not take every game down with it: report it (once a minute) and carry on.
+        if (now - (room.lastError ?? -Infinity) > 60_000) log(`Error in game "${room.id}" on tick ${room.host.world.tick}: ${(e as Error).stack ?? String(e)}`);
+        room.lastError = now;
+      }
     }
     last = now;
   }, 25);
@@ -473,7 +506,13 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
     }
   }, opts.broadcastMs ?? 200);
   const save = () => {
-    for (const room of rooms.values()) writeSave(room.host, room.savePath);
+    for (const room of rooms.values()) {
+      try {
+        writeSave(room.host, room.savePath);
+      } catch (e) {
+        log(`Could not save game "${room.id}": ${String(e)}`);
+      }
+    }
   };
   const autosave = setInterval(save, opts.autosaveMs ?? 30_000);
 

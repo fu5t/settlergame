@@ -1,5 +1,6 @@
 // Player commands: validate, then apply. The sim never trusts the caller.
 import { allianceAction } from './alliance';
+import { commandShapeProblem } from './commandShape';
 import { hamletAction } from './hamlets';
 import { Terrain, type StewardRules, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
 import { log } from './log';
@@ -31,6 +32,8 @@ function canAct(realm: Realm, actor: string): boolean {
 }
 
 export function applyCommand(world: World, command: Command): CommandResult {
+  const shape = commandShapeProblem(command);
+  if (shape) return fail(shape);
   const realm = getRealm(world, command.realmId);
   if (!realm) return fail('No such realm.');
   if (!canAct(realm, command.actor)) return fail('You cannot act in this realm.');
