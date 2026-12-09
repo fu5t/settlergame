@@ -288,6 +288,8 @@ box.addEventListener('click', (e) => {
     send({ type: 'Troops', realmId, action: 'design', designId: design.id, design: { name, weapon: design.weapon, armour: design.armour, shield: design.shield, tier: design.tier } });
     A.renaming = false;
   } else if (ds.lddel !== undefined && design) send({ type: 'Troops', realmId, action: 'deleteDesign', designId: design.id });
+  else if (ds.repair) send({ type: 'Troops', realmId, action: 'repair', gear: ds.repair });
+  else if (ds.smbuy) send({ type: 'Troops', realmId, action: 'buyItem', itemId: Number(ds.smbuy) });
   else if (ds.smsell) send({ type: 'Troops', realmId, action: 'sell', itemId: Number(ds.smsell) });
   else if (ds.smcancel) send({ type: 'Troops', realmId, action: 'cancelOrder', orderId: Number(ds.smcancel) });
   else if (ds.smorder !== undefined) send({ type: 'Troops', realmId, action: 'order', gear: SM.type, tier: SM.tier, qty: SM.qty });
@@ -313,6 +315,7 @@ box.addEventListener('change', (e) => {
   if (t.dataset.smtype !== undefined) SM.type = t.value;
   else if (t.dataset.smtier !== undefined) SM.tier = Number(t.value);
   else if (t.dataset.smqty !== undefined) SM.qty = Math.max(1, Math.min(world.config.troops.smithing.maxQty, Math.floor(Number(t.value)) || 1));
+  else if (t.dataset.autorepair !== undefined) send({ type: 'Troops', realmId: realm.id, action: 'autoRepair', qty: t.checked ? 1 : 0 });
   else if (t.dataset.dtier !== undefined) {
     const d = (realm.troopDesigns ?? []).find((x) => x.id === A.design);
     if (d) send({ type: 'Troops', realmId: realm.id, action: 'design', designId: d.id, design: { name: d.name, weapon: d.weapon, armour: d.armour, shield: d.shield, tier: Number(t.value) } });

@@ -4,6 +4,7 @@
 // on the drill ground, and can be promoted for coin when they have enough. The forge improves one
 // kind of gear for everyone who carries it.
 import type { Kit, Realm, Squad, Stock, TroopDesign, Villager } from '@game/shared';
+import { autoRepairDay, buyTraderItem, repairCommand } from './gearwear';
 import { SLOTS, STANDARD_TIER, addOrder, armouryItems, cancelOrder, itemCost, itemOf, migrateArmoury, newItem, sellItem, syncItems, takeItem, tierName, wieldMult, type Slot } from './gear';
 import { log } from './log';
 import { buyTraining, drillDay, refreshSquadStats, trainMult } from './training';
@@ -315,6 +316,13 @@ export function troopsAction(world: World, realm: Realm, cmd: { action: string; 
       else return 'Unknown stat.';
       return null;
     }
+    case 'repair':
+      return repairCommand(world, realm, cmd.gear ?? 'all');
+    case 'autoRepair':
+      realm.autoRepair = !!cmd.qty;
+      return null;
+    case 'buyItem':
+      return buyTraderItem(world, realm, cmd.itemId ?? -1);
     case 'train':
       return buyTraining(world, realm, cmd.squadId ?? -1, cmd.stat ?? '');
     default:
@@ -325,6 +333,7 @@ export function troopsAction(world: World, realm: Realm, cmd: { action: string; 
 /** Soldiers resting at their post drill a little each day (a Barracks is needed), up to the drill cap. */
 export function troopsEndOfDay(world: World, realm: Realm): void {
   ensureTroops(world, realm);
+  autoRepairDay(world, realm);
   const cfg = world.config.troops;
   const barracks = buildingsOf(world, realm.id).filter((b) => b.built && b.type === 'barracks');
   if (!barracks.length) {

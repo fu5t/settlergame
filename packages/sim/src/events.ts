@@ -8,6 +8,7 @@ import { addRegard, bookEvent, schemeAction } from './schemes';
 import { warAction } from './villagewar';
 import { isFlammable, type EventDef, type EventEffects } from './config';
 import { addStock, dayNumber, seasonOf } from './economy';
+import { armouryItems, newItem } from './gear';
 import { log } from './log';
 import { damageBuilding, guardsOnDuty } from './monsters';
 import { random } from './rng';
@@ -207,6 +208,13 @@ export function applyEffects(world: World, realm: Realm, def: EventDef, eff: Eve
     for (const r of Object.keys(realm.stock)) {
       const cls = world.config.resources[r]?.storage;
       if (cls === 'food' || cls === 'goods') realm.stock[r] = (realm.stock[r] ?? 0) * (1 - share);
+    }
+  }
+  for (const g of eff.gear ?? []) {
+    for (let i = 0; i < (g.qty ?? 1); i++) {
+      const it = newItem(world, g.type, g.tier);
+      if (g.dur !== undefined) it.dur = g.dur;
+      armouryItems(realm).push(it);
     }
   }
   if (eff.unrest) realm.grievance += eff.unrest;

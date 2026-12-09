@@ -156,6 +156,8 @@ export interface Villager {
   items?: Partial<Record<'weapon' | 'armour' | 'shield', GearItem>>;
   /** Quality tier (config.troops.tiers index) of the tool in hand. */
   toolTier?: number;
+  /** The quality tool in hand (returns worn to the armoury when it gives out). */
+  toolItem?: GearItem;
   /** Soldiers: training points per stat (levels come from config.troops.training.levelPoints). */
   train?: Partial<Record<TrainStat, number>>;
 }
@@ -253,6 +255,10 @@ export interface Realm extends RealmExtensions {
   items?: GearItem[];
   /** Smithy orders, worked first to last. */
   smithOrders?: SmithOrder[];
+  /** Repair worn gear automatically each day (missing = on). */
+  autoRepair?: boolean;
+  /** Gear on the trader's cart while it calls at the market. */
+  traderGear?: GearItem[];
   forge?: Record<string, number>;
   /** Wars with other villages: since which day, soldiers killed and lost, times sacked (by us / them), and a peace offer waiting from them. */
   wars?: VillageWar[];
@@ -870,7 +876,7 @@ export interface TroopsCommand {
   type: 'Troops';
   actor: string;
   realmId: number;
-  action: 'design' | 'deleteDesign' | 'assign' | 'equip' | 'promote' | 'forge' | 'order' | 'cancelOrder' | 'sell' | 'drill' | 'train';
+  action: 'design' | 'deleteDesign' | 'assign' | 'equip' | 'promote' | 'forge' | 'order' | 'cancelOrder' | 'sell' | 'drill' | 'train' | 'repair' | 'autoRepair' | 'buyItem';
   squadId?: number;
   designId?: number;
   /** For 'design': the design to add (no designId) or change (with designId). */

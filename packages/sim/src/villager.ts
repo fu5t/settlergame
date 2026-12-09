@@ -5,6 +5,7 @@ import { flagOutputMultiplier, unrestMultiplier, workHoursMultiplier } from './u
 import { checkUnlocks } from './unlocks';
 import { workerMultiplier } from './workforce';
 import { smithBatchDone } from './gear';
+import { toolWornOut } from './gearwear';
 import { carryCapacityFor, growthMultiplier } from './growth';
 import { log } from './log';
 import { onRoad, routeFor } from './roads';
@@ -249,6 +250,7 @@ function work(world: World, v: Villager): void {
   if (v.tool > 0) {
     rate *= toolBonus(world, v);
     v.tool -= 1;
+    if (v.tool <= 0 && realm) toolWornOut(world, realm, v);
   }
   v.progress += rate / cfg.time.ticksPerDay / unit;
   if (v.progress >= 1) {
