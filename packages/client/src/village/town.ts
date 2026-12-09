@@ -118,7 +118,8 @@ function stewardRulesHtml(realm: Realm): string {
   const build = on('build') ? `<details style="margin-top:4px"><summary class="small">Which buildings it may place</summary>${types.map(([t, d]) => `<button data-srule="only" data-type="${t}" class="${only(t) ? 'on' : ''}" style="margin:1px">${escapeHtml(d.name)}</button>`).join('')}</details>` : '';
   return `<div class="steward-rules" style="margin-top:6px;padding:6px;border:1px solid #3a3226;border-radius:4px"><b class="small">The steward's orders</b> <span class="muted small">(hover for what each means)</span>${rows}${build}<div class="small" style="margin-top:4px">Always keep at least this much coin: ${coin}</div>${on('policy') ? `<div class="small" style="margin-top:4px">Highest tax it may set: ${tax}</div>` : ''}</div>`;
 }
-$('pane-town').addEventListener('click', (e) => {
+// Buttons in the Town and the Research panes (study and spell buttons live in the Research pane).
+function onTownClick(e: MouseEvent): void {
   if (hamletClick(e)) return;
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
   if (!b || !S.welcome) return;
@@ -148,7 +149,9 @@ $('pane-town').addEventListener('click', (e) => {
   if (b.dataset.study) send({ type: 'Growth', realmId, action: 'study', id: b.dataset.study });
   if (b.dataset.cast) send({ type: 'Growth', realmId, action: 'cast', id: b.dataset.cast });
   S.townKey = '';
-});
+}
+$('pane-town').addEventListener('click', onTownClick);
+$('pane-research').addEventListener('click', onTownClick);
 $('selbar').addEventListener('click', (e) => {
   if (hamletClick(e) || formationClick(e)) return;
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-upgrade]');

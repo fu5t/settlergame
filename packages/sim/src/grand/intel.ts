@@ -1,7 +1,10 @@
 // What a player knows of each province on the world map: exact for your own realm, hazier further away,
 // sharper with friends. Pure: the client uses it to hide and blur what lies in the fog.
-import type { Character, GrandWorld, Province } from '@game/shared';
+import type { Character, GrandResult, GrandWorld, Province } from '@game/shared';
 import type { GrandConfig } from './config';
+import { mod, nationMods } from './mods';
+import { relationOf } from './nations';
+import { cfgOf, glog, grandRandom } from './world';
 
 /** Province hops from a set of starting provinces (through land and sea). */
 function hopsFrom(world: GrandWorld, start: number[]): Map<number, number> {
@@ -48,7 +51,9 @@ export function knowledgeMap(world: GrandWorld, me: Character | undefined): numb
       a += Math.max(0, theirs?.opinion ?? 0) * k.perOpinion;
       if (world.wars.some((w) => (w.attackers.includes(nation.id) && w.defenders.includes(p.owner!)) || (w.defenders.includes(nation.id) && w.attackers.includes(p.owner!)))) a += k.war;
     }
-    return Math.max(k.min, Math.min(1, a));
+    // Spies and studies work however far away the land is: they add on top of what you would know anyway.
+    const extra = p.owner !== null && (!nation || p.owner !== nation.id) ? spyBonus(world, me, p.owner) + (nation ? mod(nationMods(world, nation), 'intel') : 0) : 0;
+    return Math.min(1, Math.max(k.min, Math.min(1, a)) + extra);
   });
 }
 
@@ -75,4 +80,42 @@ export function provincesAround(world: GrandWorld, from: Province): { n: Provinc
     out[key] = best?.p ?? null;
   }
   return out;
+}
+
+/** What your own spies add to what you know of a realm's provinces. */
+export function spyBonus(world: GrandWorld, me: Character, nation: number): number {
+  const n = cfgOf(world).intel.network;
+  return n ? Math.min(1, me.spies?.[String(nation)] ?? 0) * n.weight : 0;
+}
+
+/** Pay for spies in another realm, from your own purse. */
+export function sendSpies(world: GrandWorld, me: Character, target: number): GrandResult {
+  const n = cfgOf(world).intel.network;
+  const them = world.nations[target];
+  if (!them || !them.alive) return { ok: false, error: 'No such realm.' };
+  if (me.nation === target) return { ok: false, error: 'That is your own realm.' };
+  if (me.gold < n.gold) return { ok: false, error: `Spies cost ${n.gold} gold (you have ${Math.floor(me.gold)}).` };
+  me.gold -= n.gold;
+  me.spies ??= {};
+  if (grandRandom(world) < n.caught) {
+    if (me.nation !== null) relationOf(them, me.nation).opinion += n.caughtOpinion;
+    glog(world, target, 'diplomacy', `${them.name} caught spies sent by ${me.name}.`);
+    return { ok: true, message: `Your spies were caught in ${them.name}. They think less of your realm now.` };
+  }
+  const key = String(target);
+  me.spies[key] = Math.min(1, (me.spies[key] ?? 0) + n.gain);
+  return { ok: true, message: `Your spies are at work in ${them.name}: network ${Math.round(me.spies[key]! * 100)}%.` };
+}
+
+/** Monthly: every spy network fades a little. */
+export function spiesMonth(world: GrandWorld): void {
+  const d = cfgOf(world).intel.network?.decayPerMonth ?? 0;
+  for (const c of world.characters) {
+    if (!c.spies) continue;
+    for (const [k, v] of Object.entries(c.spies)) {
+      const now = v - d;
+      if (now > 0) c.spies[k] = now;
+      else delete c.spies[k];
+    }
+  }
 }

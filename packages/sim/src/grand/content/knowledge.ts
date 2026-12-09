@@ -54,7 +54,7 @@ export const KNOWLEDGE: KnowledgeConfig = {
       L('Written law', 'Libraries can be built; better tax collection.', { taxEff: 0.05 }),
       L('Royal courts', 'Provinces further from the capital obey better.', { controlRange: 1 }),
       L('Bureaucracy', 'More taxes, more authority.', { taxEff: 0.1, authority: 0.25 }),
-      L('Embassies', 'Better relations; allies stay loyal.', { opinion: 15 }),
+      L('Embassies', 'Better relations; allies stay loyal; your envoys report what they see (+10% knowledge of foreign lands).', { opinion: 15, intel: 0.1 }),
       L('Universities', 'Universities can be built.', { learning: 0.05 }),
       L('Standing ministries', 'More control of distant lands.', { controlRange: 1, taxEff: 0.05 }),
       L('Census', 'Know your people: unrest falls.', { unrest: -1 }),

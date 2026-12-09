@@ -347,6 +347,9 @@ export interface GrandConfig {
     /** War score needed to take the loser's capital as well, or the whole realm when all of it is occupied. */
     capitalScore: number;
     annexScore: number;
+    /** Peace deals: gold you can demand per point of war score, and how far behind the other side may be and still take a white peace. */
+    peaceGoldPerScore: number;
+    peaceWhiteMax: number;
     /** Lairs this strong may pour out a horde (monthly chance); hordes ravage a province, then move on after some months. */
     hordeThreat: number;
     hordeChance: number;
@@ -402,6 +405,8 @@ export interface GrandConfig {
     showProject: number;
     showArmies: number;
     exactAt: number;
+    /** Your own spies: a full network in a realm adds `weight` to what you know of each of its provinces. Each payment of `gold` grows it by `gain` (if not caught: `caught` chance, and they like your realm `caughtOpinion` less); it fades `decayPerMonth`. */
+    network: { weight: number; gold: number; gain: number; caught: number; caughtOpinion: number; decayPerMonth: number };
   };
 }
 
@@ -673,6 +678,8 @@ export const DEFAULT_GRAND: GrandConfig = {
     minLairs: 10,
     capitalScore: 70,
     annexScore: 60,
+    peaceGoldPerScore: 3,
+    peaceWhiteMax: 15,
     hordeThreat: 8,
     hordeChance: 0.15,
     hordeMenPerThreat: 450,
@@ -682,7 +689,7 @@ export const DEFAULT_GRAND: GrandConfig = {
   diplomacy: { tradeOpinion: 20, tradeShare: 0.12, tradeNewGood: 0.5, maxTrade: 4, drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
   ai: { thinkEvery: 10 },
   time: { daysPerVillageDay: 10 },
-  intel: { base: 0.8, lossPerHop: 0.12, min: 0.15, ally: 0.3, trade: 0.1, marriage: 0.1, access: 0.05, perOpinion: 0.001, rival: -0.1, war: -0.15, showLord: 0.3, showBuildings: 0.45, showProject: 0.7, showArmies: 0.35, exactAt: 0.9 },
+  intel: { base: 0.8, lossPerHop: 0.12, min: 0.15, ally: 0.3, trade: 0.1, marriage: 0.1, access: 0.05, perOpinion: 0.001, rival: -0.1, war: -0.15, showLord: 0.3, showBuildings: 0.45, showProject: 0.7, showArmies: 0.35, exactAt: 0.9, network: { weight: 0.45, gold: 20, gain: 0.25, caught: 0.2, caughtOpinion: -20, decayPerMonth: 0.05 } },
 };
 
 export function defaultGrandConfig(): GrandConfig {

@@ -12,7 +12,7 @@ import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { distance, isWalkable } from './map';
 import { denLabel, denName, denStrength, directionFrom, discoverDen, dropsText } from './monsters';
-import { routeFor } from './roads';
+import { openNear, routeFor } from './roads';
 import { randomInt } from './rng';
 import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
 import { efficiency, proficiency, removePeople } from './workforce';
@@ -96,7 +96,7 @@ export function syncSquads(world: World, realm: Realm): void {
 const hours = (world: World, tiles: number) => Math.max(1, Math.round((tiles * world.config.squads.ticksPerTile * 24) / world.config.time.ticksPerDay));
 
 /** Give a squad an order. Returns an error or null. Logs what it will do and marks the target. */
-export function orderSquad(world: World, realm: Realm, squadId: number, order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; battleId?: number; foeId?: number; face?: number }, by: string): string | null {
+export function orderSquad(world: World, realm: Realm, squadId: number, order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number }, by: string): string | null {
   const squad = realm.squads.find((s) => s.id === squadId);
   if (!squad) return 'No such squad.';
   if (squad.state === 'fighting') return `${squad.name} is in a fight and cannot take new orders until it ends.`;
@@ -108,6 +108,7 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
   let denId: number | undefined;
   let hamletId: number | undefined;
   let targetRealm: number | undefined;
+  let buildingId: number | undefined;
   let battleId: number | undefined;
   let foeId: number | undefined;
   const face = typeof order.face === 'number' && Number.isFinite(order.face) ? order.face : undefined;
@@ -128,9 +129,17 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
     const enemy = world.realms.find((r) => r.id === order.targetRealm);
     if (!enemy || enemy.id === realm.id) return 'No such village.';
     if (!atWar(realm, enemy)) return `You are not at war with ${enemy.name}. Declare war in the Diplomacy tab (D) first.`;
-    target = sackSpot(world, enemy);
     targetRealm = enemy.id;
-    what = `march on ${enemy.name}`;
+    const raid = order.buildingId !== undefined ? world.buildings.find((b) => b.id === order.buildingId) : undefined;
+    if (order.buildingId !== undefined && (!raid || raid.realmId !== enemy.id || !raid.built || raid.type === 'road')) return 'There is nothing standing there to raid.';
+    if (raid && raid.id !== enemy.hutId) {
+      target = openNear(world, raid);
+      buildingId = raid.id;
+      what = `raid the ${world.config.buildings[raid.type]?.name.toLowerCase() ?? raid.type} of ${enemy.name}`;
+    } else {
+      target = sackSpot(world, enemy);
+      what = `march on ${enemy.name}`;
+    }
   } else if (order.kind === 'attack' && order.hamletId !== undefined) {
     const h = realm.hamlets.find((x) => x.id === order.hamletId);
     if (!h) return 'No such village.';
@@ -158,7 +167,7 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
   if (!isWalkable(world, target.x, target.y)) return 'Soldiers cannot go there (water).';
   const path = routeFor(world, squad, target);
   if (path === null) return 'Soldiers cannot reach that place.';
-  squad.order = { kind: order.kind, x: target.x, y: target.y, by, tick: world.tick, ...(denId !== undefined ? { denId } : {}), ...(hamletId !== undefined ? { hamletId } : {}), ...(targetRealm !== undefined ? { targetRealm } : {}), ...(battleId !== undefined ? { battleId } : {}), ...(foeId !== undefined ? { foeId } : {}), ...(face !== undefined ? { face } : {}) };
+  squad.order = { kind: order.kind, x: target.x, y: target.y, by, tick: world.tick, ...(denId !== undefined ? { denId } : {}), ...(hamletId !== undefined ? { hamletId } : {}), ...(targetRealm !== undefined ? { targetRealm } : {}), ...(buildingId !== undefined ? { buildingId } : {}), ...(battleId !== undefined ? { battleId } : {}), ...(foeId !== undefined ? { foeId } : {}), ...(face !== undefined ? { face } : {}) };
   if (order.kind === 'engage') path.pop();
   squad.path = path;
   squad.moveTicks = 0;
