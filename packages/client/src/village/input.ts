@@ -16,6 +16,7 @@ import { shows } from './fog';
 import { EDGE_DIRS, edgeAt } from './edges';
 import { closeArmoury, isArmouryOpen, openArmoury } from './armoury';
 import { closeExpedition, isExpeditionOpen } from './expedition';
+import { closeResearch, isResearchOpen, openResearch } from './researchWeb';
 
 // ---- Camera and input ----
 function resize() {
@@ -265,6 +266,8 @@ window.addEventListener('mouseup', (e) => {
   // Your Watchtower or Barracks opens the armoury (gear, loadouts, ranks).
   const selB = S.sel?.kind === 'building' ? S.snap?.buildings.find((x) => x.id === S.sel!.id) : undefined;
   if (selB && selB.built && selB.realmId === S.welcome.realmId && (selB.type === 'watchtower' || selB.type === 'barracks')) openArmoury();
+  // Your School opens the research web.
+  if (selB && selB.built && selB.realmId === S.welcome.realmId && selB.type === 'school') openResearch();
   if (S.sel?.kind === 'hamlet' && S.tab !== 'diplo' && S.tab !== 'security') openTab('diplo');
   else if (S.sel && S.sel.kind !== 'building' && S.sel.kind !== 'villager' && S.sel.kind !== 'hamlet' && S.sel.kind !== 'edge' && S.tab !== 'security') openTab('security');
   S.securityKey = '';
@@ -366,6 +369,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (isArmouryOpen()) return closeArmoury();
     if (isExpeditionOpen()) return closeExpedition();
+    if (isResearchOpen()) return closeResearch();
     S.placing = null;
     S.orderMode = null;
     if (!$('modal').classList.contains('hidden')) $('modal').classList.add('hidden');

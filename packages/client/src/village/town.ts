@@ -7,6 +7,7 @@ import { $ } from './core';
 import { hamletClick } from './diplomacy';
 import { formationClick } from './selection';
 import { myRealm, send } from '../main';
+import { openResearch } from './researchWeb';
 
 // ---- Town tab: hall, research, magic ----
 export const resText = (cost: Record<string, number>) =>
@@ -56,7 +57,7 @@ export function renderTown(world: World, realm: Realm) {
   $('hall').innerHTML = hall;
   // Research.
   const rs = realm.research;
-  let res = '';
+  let res = `<button data-resweb="1" title="The full research web (or click your School on the map).">Open the research web</button>`;
   if (!built('school')) res += `<div class="muted">Build a <b>School</b> (Build tab, Civic; needs a ${escapeHtml(g.hall[1]?.name ?? 'Village hall')}) and put Scholars in it (People tab, Crafting). Scholars make study points every day. Research is done only at the School.</div>`;
   if (rs.current) {
     const r = g.research[rs.current]!;
@@ -124,6 +125,7 @@ function onTownClick(e: MouseEvent): void {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
   if (!b || !S.welcome) return;
   if (b.dataset.short) return toast(b.title);
+  if (b.dataset.resweb) return openResearch();
   const realmId = S.welcome.realmId;
   if (b.dataset.hall) send({ type: 'Growth', realmId, action: 'hall' });
   if (b.dataset.festival) send({ type: 'Growth', realmId, action: 'festival' });
