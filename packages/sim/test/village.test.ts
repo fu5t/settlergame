@@ -156,3 +156,109 @@ describe('dual control (phase 2)', () => {
     expect(v.fear).toBeGreaterThan(10);
   });
 });
+
+import { answerDirective, complianceScore, directiveCommand, sendDirective } from '../src/grand/directives';
+import { villagesMonth } from '../src/grand/village';
+
+describe('directives and pushback (phase 3)', () => {
+  it('a loyal village obeys: tribute moves gold from village to treasury', () => {
+    const { w, n, v, key, p } = setup();
+    p.fort = 0;
+    bumpStanding(w, v, key, { opinion: 100, trust: 100, respect: 100 });
+    v.wealth = 500;
+    n.authority = 100;
+    const gold = n.treasury;
+    const r = sendDirective(w, n, v.id, 'tribute');
+    expect(r.ok && !r.refused).toBe(true);
+    expect(n.treasury).toBeGreaterThan(gold);
+    expect(v.wealth).toBeLessThan(500);
+  });
+
+  it('a hostile village refuses even with a strong garrison', () => {
+    const { w, n, v, key } = setup();
+    bumpStanding(w, v, key, { opinion: -100, trust: -100, respect: -100 });
+    v.defiance = 60;
+    v.garrison[key] = 40;
+    n.authority = 100;
+    const r = sendDirective(w, n, v.id, 'tribute');
+    expect(r.refused).toBe(true);
+    expect(v.pending).not.toBeNull();
+    // Sending a second order before answering is blocked.
+    expect(sendDirective(w, n, v.id, 'levy').ok).toBe(false);
+  });
+
+  it('leader traits and authority change the score', () => {
+    const { w, n, v } = setup();
+    const lead = leaderOf(w, v);
+    lead.traits = [];
+    const plain = complianceScore(w, v, n, 'tribute');
+    lead.traits = ['greedy'];
+    expect(complianceScore(w, v, n, 'tribute')).toBeLessThan(plain);
+    n.authority = 0;
+    const low = complianceScore(w, v, n, 'aid');
+    n.authority = 100;
+    expect(complianceScore(w, v, n, 'aid')).toBeGreaterThan(low);
+  });
+
+  it('letting a small village defy you costs standing there and spreads defiance to neighbours', () => {
+    const { w, n, p, v, key } = setup();
+    // Find a neighbour of the same realm to watch.
+    const nb = p.neighbors.map((i) => w.provinces[i]!).find((q) => !q.sea && q.owner === n.id);
+    expect(nb).toBeDefined();
+    const watcher = w.villages![nb!.id]!;
+    v.pop = 40;
+    v.pending = { owner: key, kind: 'tribute', amount: 0, day: w.day, deadline: w.day + 60 };
+    const respect = (w.villages![v.id]!.standing[key]?.respect ?? 0);
+    const authority = (n.authority = 50);
+    const def = watcher.defiance;
+    expect(answerDirective(w, n, v.id, 'ignore').ok).toBe(true);
+    expect(v.standing[key]!.respect).toBeLessThan(respect);
+    expect(n.authority).toBeLessThan(authority);
+    expect(watcher.defiance).toBeGreaterThan(def);
+    expect(v.pending).toBeNull();
+  });
+
+  it('forcing it works but costs unrest, goodwill, legitimacy and men; needs hard power', () => {
+    const { w, n, p, v, key } = setup();
+    bumpStanding(w, v, key, { opinion: -100, trust: -100, respect: -100 });
+    v.defiance = 60;
+    n.authority = 100;
+    v.wealth = 300;
+    v.pending = { owner: key, kind: 'tribute', amount: 0, day: w.day, deadline: w.day + 60 };
+    v.garrison[key] = 0;
+    p.fort = 0;
+    const rival = nKey(w.nations.find((x) => x.id !== n.id)!.id);
+    v.garrison[rival] = 1000;
+    const weakTry = answerDirective(w, n, v.id, 'enforce');
+    expect(weakTry.ok).toBe(false);
+    expect(weakTry.error).toContain('hard power');
+    delete v.garrison[rival];
+    v.garrison[key] = 60;
+    const unrest = p.unrest;
+    const legit = n.legitimacy;
+    const gold = n.treasury;
+    const op = v.standing[key]!.opinion;
+    expect(answerDirective(w, n, v.id, 'enforce').ok).toBe(true);
+    expect(n.treasury).toBeGreaterThan(gold);
+    expect(p.unrest).toBeGreaterThan(unrest);
+    expect(n.legitimacy).toBeLessThan(legit);
+    expect(v.standing[key]!.opinion).toBeLessThan(op);
+  });
+
+  it('an unanswered refusal counts as let pass at the deadline; only rulers send orders', () => {
+    const { w, n, v, key } = setup();
+    v.pending = { owner: key, kind: 'tribute', amount: 0, day: w.day, deadline: w.day + 30 };
+    runGrandDays(w, 40);
+    expect(v.pending).toBeNull();
+    const lord = w.characters.find((c) => c.alive && c.nation === n.id && c.rank !== 'ruler')!;
+    expect(directiveCommand(w, lord.id, v.id, 'tribute', 'send').ok).toBe(false);
+  });
+
+  it('computer realms send orders on their own and the world still runs', () => {
+    const w = fresh();
+    runGrandDays(w, 360 * 2);
+    villagesMonth(w);
+    expect(w.villages!.every((v) => Number.isFinite(v.defiance) && Number.isFinite(v.fear))).toBe(true);
+    expect(w.log.some((l) => l.kind === 'village') || w.villages!.some((v) => Object.keys(v.standing).length > 0)).toBe(true);
+  });
+});

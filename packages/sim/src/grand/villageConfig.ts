@@ -165,6 +165,10 @@ export interface VillageConfig {
     buildCost: number;
     aidGold: number;
     garrisonMen: number;
+    /** Realm manpower one village fighter counts for (levies add it, garrisons use it). */
+    levyManpower: number;
+    /** Hard power (physical control) needed to enforce a refused order. */
+    forceMinPhysical: number;
     /** Days the owner has to answer a refusal before it counts as ignored. */
     answerDays: number;
     /** A village that refuses may still give in once the holder shows real strength: score needed (0..1) to comply, with a little luck. */
@@ -272,6 +276,8 @@ export const VILLAGES: VillageConfig = {
     buildCost: 40,
     aidGold: 30,
     garrisonMen: 6,
+    levyManpower: 25,
+    forceMinPhysical: 30,
     answerDays: 60,
     needed: 0.45,
     luck: 0.2,

@@ -12,6 +12,7 @@ import { tasksMonth } from './tasks';
 import { spiesMonth } from './intel';
 import { villagesMonth } from './village';
 import { villageMindMonth } from './control';
+import { directivesMonth } from './directives';
 import { nationMonth, provincesYear } from './economy';
 import { factionsMonth, playersMonth } from './player';
 import { cfgOf, DAYS_PER_MONTH, DAYS_PER_YEAR, glog } from './world';
@@ -28,6 +29,7 @@ export function grandTick(world: GrandWorld): void {
   if (world.day % DAYS_PER_MONTH === 0) {
     villagesMonth(world);
     villageMindMonth(world);
+    directivesMonth(world);
     for (const n of world.nations) if (n.alive) nationMonth(world, n);
     playersMonth(world);
     factionsMonth(world);
