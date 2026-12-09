@@ -3,7 +3,7 @@
 //   The town hall (hut): the village ledger, where everyone is and what they do.
 //   A person: name, age, gender, people, job, what they are doing, how they feel.
 import type { Building, Realm, Snapshot, VillagerView } from '@game/shared';
-import { seasonMultiplier, villagerAge, type GameConfig, type World } from '@game/sim';
+import { levelMaintenance, levelOutput, maxLevelOf, seasonMultiplier, villagerAge, type GameConfig, type World } from '@game/sim';
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -81,19 +81,22 @@ export function buildingCard(world: World, snap: Snapshot, c: GameConfig, realm:
   const mine = b.realmId === realm.id;
   const owner = snap.realms.find((r) => r.id === b.realmId);
   const workers = snap.villagers.filter((v) => v.bid === b.id);
-  let html = `<div class="ins-title"><b>${esc(def.name)}</b>${mine ? '' : ` <span class="muted">(${esc(owner?.name ?? '?')})</span>`}${(b.level ?? 1) > 1 ? ` <span class="muted">level ${b.level}</span>` : ''}</div><div class="muted small">${esc(def.desc)}</div>`;
+  let html = `<div class="ins-title"><b>${esc(def.name)}</b>${mine ? '' : ` <span class="muted">(${esc(owner?.name ?? '?')})</span>`}${def.output && def.workers ? ` <span class="muted">level ${b.level ?? 1}/${maxLevelOf(world, b.type)}</span>` : ''}</div><div class="muted small">${esc(def.desc)}</div>`;
   const status = b.damaged ? `<span class="bad">Damaged (${esc(b.damaged)}): builders must repair it</span>` : esc(STATUS_TEXT[b.status] ?? b.status);
   html += `<table><tr><td>Now</td><td>${status}${mine && b.statusReason && !b.damaged ? `<br><span class="muted">${esc(b.statusReason)}</span>` : ''}</td></tr>`;
   if (!b.built) html += `<tr><td>Building</td><td>${pct(b.workDone / Math.max(1, b.workNeeded))} done</td></tr>`;
   if (def.output && def.workers) {
     const s = seasonMultiplier(world, def.output.season);
     const inputs = Object.entries(def.inputs ?? {});
-    html += `<tr><td>Makes</td><td>${def.output.perDay} ${esc(c.resources[def.output.resource]?.name ?? def.output.resource)} per worker a day <span class="muted">(base; season x${Math.round(s * 100) / 100}${(b.level ?? 1) > 1 ? `, level +${Math.round(((b.level ?? 1) - 1) * c.growth.upgrade.outputPerLevel * 100)}%` : ''})</span>${inputs.length ? `<br><span class="muted">uses ${inputs.map(([r, n]) => `${n} ${esc(c.resources[r]?.name.toLowerCase() ?? r)}`).join(' + ')} for each one</span>` : ''}</td></tr>`;
+    const lv = levelOutput(world, b.level ?? 1);
+    const extra = Object.entries(def.byproduct ?? {});
+    html += `<tr><td>Makes</td><td>${Math.round(def.output.perDay * lv * 100) / 100} ${esc(c.resources[def.output.resource]?.name ?? def.output.resource)} per worker a day <span class="muted">(base ${def.output.perDay}; season x${Math.round(s * 100) / 100}${lv > 1 ? `, level ${b.level} +${Math.round((lv - 1) * 100)}%` : ''})</span>${extra.length ? `<br><span class="muted">plus ${extra.map(([r, n]) => `${n} ${esc(c.resources[r]?.name.toLowerCase() ?? r)}`).join(' + ')} for each one</span>` : ''}${inputs.length ? `<br><span class="muted">uses ${inputs.map(([r, n]) => `${n} ${esc(c.resources[r]?.name.toLowerCase() ?? r)}`).join(' + ')} for each one</span>` : ''}</td></tr>`;
   }
   if (def.defence) html += `<tr><td>Defence</td><td>+${def.defence} against raids nearby</td></tr>`;
   const store = Object.entries(def.storage ?? {}).filter(([, n]) => n);
   if (store.length) html += `<tr><td>Storage</td><td>${store.map(([k, n]) => `+${n} ${k}`).join(', ')}</td></tr>`;
-  if (def.upkeep) html += `<tr><td>Upkeep</td><td>${def.upkeep} coin a day</td></tr>`;
+  const upkeep = (def.upkeep ?? 0) + levelMaintenance(world, b.level ?? 1);
+  if (upkeep) html += `<tr><td>Upkeep</td><td>${Math.round(upkeep * 100) / 100} coin a day${(b.level ?? 1) > 1 ? ` <span class="muted">(level ${b.level} maintenance ${levelMaintenance(world, b.level ?? 1)})</span>` : ''}</td></tr>`;
   html += '</table>';
   if (def.workers) {
     html += `<div class="ins-sub">Workers ${workers.length}/${def.workers}</div>`;

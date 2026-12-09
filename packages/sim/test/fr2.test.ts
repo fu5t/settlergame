@@ -47,7 +47,10 @@ describe('building upgrades', () => {
 
 describe('village research', () => {
   it('study points from scholars finish a study and its bonus applies', () => {
-    const { world, realm } = grown();
+    const { world, realm, hut } = grown();
+    addBuilding(world, realm.id, 'farm', hut.x + 3, hut.y, true);
+    addBuilding(world, realm.id, 'woodcutter', hut.x - 4, hut.y, true);
+    addBuilding(world, realm.id, 'school', hut.x, hut.y + 4, true);
     expect(growth(world, realm, 'study', { id: 'rotation' }).ok).toBe(false); // needs a Village hall
     growth(world, realm, 'hall');
     expect(growth(world, realm, 'study', { id: 'masonry' }).ok).toBe(false); // needs Felling saws first
@@ -90,10 +93,12 @@ describe('village magic', () => {
     growth(world, realm, 'hall');
     const farm = addBuilding(world, realm.id, 'farm', hut.x + 3, hut.y, true);
     growth(world, realm, 'upgrade', { buildingId: farm.id });
-    growth(world, realm, 'study', { id: 'nets' });
+    addBuilding(world, realm.id, 'school', hut.x, hut.y + 4, true);
+    expect(growth(world, realm, 'study', { id: 'rotation' }).ok).toBe(true);
     const back = restoreWorld(serializeWorld(world));
     expect(back.realms[0]!.hall).toBe(2);
-    expect(back.realms[0]!.research.current).toBe('nets');
+    expect(back.realms[0]!.research.current).toBe('rotation');
+    expect(back.realms[0]!.research.discovered).toEqual(expect.arrayContaining(['rotation', 'husbandry']));
     expect(back.buildings.find((b) => b.id === farm.id)!.level).toBe(2);
   });
 });

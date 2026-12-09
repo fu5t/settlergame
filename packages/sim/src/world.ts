@@ -151,7 +151,7 @@ export function addRealm(world: World, player: NewRealm): Realm {
     foundersSub: '',
     familiarity: 1,
     hall: 1,
-    research: { done: [], current: null, progress: 0 },
+    research: { done: [], current: null, progress: 0, discovered: [] },
     spells: {},
     magic: { school: '', power: 1 },
     hamlets: [],
@@ -447,7 +447,7 @@ export function migrateWorld(world: World): World {
     for (const r of world.realms) {
       const x = r as Partial<typeof r>;
       x.hall ??= 1;
-      x.research ??= { done: [], current: null, progress: 0 };
+      x.research ??= { done: [], current: null, progress: 0, discovered: [] };
       x.spells ??= {};
       x.magic ??= { school: '', power: 1 };
     }
@@ -456,6 +456,15 @@ export function migrateWorld(world: World): World {
   // The world keeps its own copy of the rules: anything added to the game since is filled in from today's defaults.
   fillMissing(world.config as unknown as Record<string, unknown>, defaultConfig() as unknown as Record<string, unknown>);
   for (const r of world.realms) r.stock = fullStock(world.config, r.stock);
+  // Discovery-based research: studies already learned or under way stay known; the rest are discovered by milestones.
+  for (const r of world.realms) {
+    r.research.discovered ??= [...r.research.done, ...(r.research.current ? [r.research.current] : [])];
+  }
+  // New jobs are added to their workforce group (group job lists are arrays, which fillMissing skips).
+  for (const [g, def] of Object.entries(defaultConfig().workforce.groups)) {
+    const have = world.config.workforce.groups[g];
+    if (have) for (const j of def.jobs) if (!have.jobs.includes(j)) have.jobs.splice(def.jobs.indexOf(j), 0, j);
+  }
   // 0.3: the wolves-in-the-snow event gained "track them with your soldiers" (event options are a list, so fillMissing skips them).
   const wolves = world.config.events.list.hard_winter_wolves;
   const freshWolves = defaultConfig().events.list.hard_winter_wolves;
