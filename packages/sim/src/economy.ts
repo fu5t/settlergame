@@ -4,6 +4,7 @@ import { averageOf } from './peoples';
 import type { Realm, Villager } from '@game/shared';
 import { edibleIds, resourceIds, type SeasonCurve, type StorageClass } from './config';
 import { STANDARD_TIER } from './gear';
+import { soldierUpkeep } from './training';
 import { log } from './log';
 import { random } from './rng';
 import { buildingsOf, getRealm, villagersOf, type World } from './world';
@@ -72,7 +73,8 @@ export function dailyFoodNeed(world: World, people: number, realm?: Realm): numb
   const s = seasonOf(world);
   const rations = realm ? (world.config.policy.rations.eat[realm.policy.rations] ?? 1) : 1;
   const appetite = realm ? averageOf(world, realm, (p) => p.appetite) : 1;
-  return people * appetite * world.config.food.eatPerVillagerPerDay * (world.config.seasons.eatMultiplier[s.index] ?? 1) * rations;
+  const meals = realm ? soldierUpkeep(world, realm.id).meals : 0;
+  return (people + meals) * appetite * world.config.food.eatPerVillagerPerDay * (world.config.seasons.eatMultiplier[s.index] ?? 1) * rations;
 }
 
 /**
@@ -197,6 +199,11 @@ export function economyEndOfDay(world: World, realm: Realm): boolean {
   if (upkeep > 0) {
     realm.stock.coin = (realm.stock.coin ?? 0) - upkeep;
     noteFlow(realm, 'coin', 'Building upkeep', -upkeep);
+  }
+  const keep = soldierUpkeep(world, realm.id);
+  if (keep.coin > 0) {
+    realm.stock.coin = (realm.stock.coin ?? 0) - keep.coin;
+    noteFlow(realm, 'coin', 'Soldiers\' keep', -keep.coin);
   }
   if ((realm.stock.coin ?? 0) < 0 && shouldWarn(world, realm, 'debt', 3)) {
     const pct = Math.round((1 - debtMultiplier(world, realm)) * 100);

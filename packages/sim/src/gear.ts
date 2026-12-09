@@ -9,6 +9,7 @@ import { hasMarket } from './market';
 import { random } from './rng';
 import { buildingsOf, type World } from './world';
 import { proficiency } from './workforce';
+import { trainLevel } from './training';
 
 export type Slot = 'weapon' | 'armour' | 'shield';
 export const SLOTS: readonly Slot[] = ['weapon', 'armour', 'shield'];
@@ -49,7 +50,7 @@ export function itemOf(v: Villager, slot: Slot): GearItem | undefined {
 /** Stat multiplier of one carried item: its tier, less a penalty when the soldier is too junior to use it well. */
 export function wieldMult(world: World, v: Villager, item: GearItem | undefined): number {
   const t = tierDef(world, item?.tier ?? STANDARD_TIER);
-  const missing = Math.max(0, t.minRank - (v.rank ?? 0));
+  const missing = Math.max(0, t.minRank - (v.rank ?? 0) - Math.floor(trainLevel(world, v, 'skill') / 2));
   return t.stat * Math.max(0.5, 1 - world.config.troops.smithing.rankPenalty * missing);
 }
 

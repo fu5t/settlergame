@@ -834,6 +834,7 @@ export const USED_IN: Record<string, string[]> = {
  "defence": [
   "monsters and raids",
   "town hall, research and magic",
+  "training",
   "troops",
   "world map: battle",
   "world map: war"
@@ -1923,6 +1924,7 @@ export const USED_IN: Record<string, string[]> = {
   "sickness",
   "steward and computer players",
   "town hall, research and magic",
+  "training",
   "troops",
   "unrest and policies",
   "village events",
@@ -1943,7 +1945,8 @@ export const USED_IN: Record<string, string[]> = {
  "strength": [
   "caves",
   "monsters and raids",
-  "steward and computer players"
+  "steward and computer players",
+  "training"
  ],
  "strengthPerMonster": [
   "monsters and raids"
@@ -2093,6 +2096,7 @@ export const USED_IN: Record<string, string[]> = {
   "caves",
   "food, storage and coin",
   "gear",
+  "training",
   "troops",
   "world map: player"
  ],
@@ -2153,9 +2157,11 @@ export const USED_IN: Record<string, string[]> = {
  "troops": [
   "battle",
   "caves",
+  "fog",
   "food, storage and coin",
   "gear",
   "soldiers",
+  "training",
   "troops",
   "villagewar"
  ],
@@ -2203,6 +2209,7 @@ export const USED_IN: Record<string, string[]> = {
  "upkeep": [
   "building status",
   "food, storage and coin",
+  "training",
   "world map: food, storage and coin"
  ],
  "values": [

@@ -13,6 +13,7 @@ import { denLabel, denStrength, dropsText } from './monsters';
 import { routeFor } from './roads';
 import { random, randomInt } from './rng';
 import { fallInBattle, freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
+import { squadStat } from './training';
 import { angleTo, formationOf, groundCharge, groundTaken, isRouting, moraleLoss, moraleOf, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { hutOf, type World } from './world';
 import { gainXp, isRangedSquad, squadReach } from './troops';
@@ -190,7 +191,7 @@ function record(world: World, b: Battle, hit: Omit<BattleHit, 'tick'>, every: nu
 /** A squad hurt in a fight loses heart; at the bottom it breaks and runs home. */
 export function shakeSquad(world: World, realm: Realm, s: Squad, share: number, side: Side, died: number): boolean {
   const t = tactics(world);
-  s.morale = Math.max(0, moraleOf(s) - moraleLoss(world, share, side) - died * t.moraleDeath);
+  s.morale = Math.max(0, moraleOf(s) - (moraleLoss(world, share, side) + died * t.moraleDeath) / squadStat(s, 'morale'));
   if (s.morale > t.routAt || isRouting(world, s)) return false;
   s.routUntil = world.tick + t.routTicks;
   log(world, realm.id, 'squad', `${s.name} has lost heart and is running home! They will rally in a while. Fresh squads, a shield wall and not getting hit from behind keep spirits up.`, s);
@@ -332,7 +333,7 @@ export function updateBattles(world: World): void {
       let tag: BattleHit['tag'] = side !== 'front' ? side : ranged ? 'shot' : undefined;
       // Ran into them: a charge lands many blows at once and knocks the monster down.
       if (!ranged && (s.run ?? 0) >= t.chargeTiles && form.charge > 0) {
-        dmg += squadPower(world, s) * hitRate * t.chargeTicks * form.charge * groundCharge(world, s, foe) * sideMult(world, side);
+        dmg += squadPower(world, s) * hitRate * t.chargeTicks * squadStat(s, 'initiative') * form.charge * groundCharge(world, s, foe) * sideMult(world, side);
         foe.stunUntil = world.tick + t.stunTicks;
         tag = 'charge';
         log(world, realm.id, 'squad', `${s.name} charges into the ${world.config.monsters.kinds[foe.kind]?.monsters.toLowerCase() ?? foe.kind}${side !== 'front' ? ` from the ${side === 'rear' ? 'back' : 'side'}` : ''}!`, s);

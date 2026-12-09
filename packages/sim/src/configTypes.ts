@@ -657,6 +657,8 @@ export interface GameConfig {
     drillCap: number;
     tiers: GearTier[];
     smithing: SmithingConfig;
+    training: TrainingConfig;
+    upkeep: SoldierUpkeepConfig;
     forgeLevels: number;
     forgeBonus: number;
     forgeCost: Record<string, number>;
@@ -830,4 +832,34 @@ export interface SmithingConfig {
   maxQty: number;
   /** Selling an item at a Market pays this share of its value. */
   sellShare: number;
+}
+
+/**
+ * Soldier training. stats: each of the seven trainable stats, perLevel = how much one level adds (0.08 = +8%).
+ * strength = hit power; health = wounds taken shrink; initiative = harder charges; morale = squads lose heart slower;
+ * speed = squads march faster; sight = squads see further (sightTilesPerUnit tiles per +100%); skill = gear works better and rank needs for fine gear count less.
+ * levelPoints: points needed for level 1, 2, ... (the last is the top level). drillPoints: points a soldier gains a day drilling
+ * at the post (needs a Barracks; each extra Barracks level adds barracksBonus). coinPerLevel x (level + 1): coin to buy the next level at once.
+ */
+export interface TrainingConfig {
+  stats: Record<'strength' | 'health' | 'initiative' | 'morale' | 'speed' | 'sight' | 'skill', { name: string; perLevel: number; desc: string }>;
+  levelPoints: number[];
+  drillPoints: number;
+  barracksBonus: number;
+  coinPerLevel: number;
+  sightTilesPerUnit: number;
+}
+
+/**
+ * What a soldier costs a day on top of a villager's food: coin = coinBase + coinPerRank x rank + coinPerLoad x loadout weight (attack + defence of the gear carried, times tier quality)
+ * + coinPerTrainLevel x total training levels. meals = extra villager-meals eaten: mealsBase + mealsPerRank x rank + mealsPerLoad x loadout weight.
+ */
+export interface SoldierUpkeepConfig {
+  coinBase: number;
+  coinPerRank: number;
+  coinPerLoad: number;
+  coinPerTrainLevel: number;
+  mealsBase: number;
+  mealsPerRank: number;
+  mealsPerLoad: number;
 }

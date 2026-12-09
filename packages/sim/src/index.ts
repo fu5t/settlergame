@@ -63,3 +63,4 @@ export { intelAccuracy, estimate, networkBonus, sendSpy } from './intel';
 export { FORMATIONS, formationOf, sideOf, angleTo, moraleOf, isRouting, groundOf } from './tactics';
 export { startHunt, findFoe, battleById } from './battle';
 export { sightGrid, seesTile, realmIntel, buildingVisibility, type SightInput } from './fog';
+export { TRAIN_STATS, trainLevel, trainMult, nextLevelPoints, levelPrice, soldierKeep, soldierUpkeep, loadoutWeight, squadSightBonus } from './training';

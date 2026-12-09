@@ -6,6 +6,7 @@
 import type { Kit, Realm, Squad, Stock, TroopDesign, Villager } from '@game/shared';
 import { SLOTS, STANDARD_TIER, addOrder, armouryItems, cancelOrder, itemCost, itemOf, migrateArmoury, newItem, sellItem, syncItems, takeItem, tierName, wieldMult, type Slot } from './gear';
 import { log } from './log';
+import { buyTraining, drillDay, refreshSquadStats, trainMult } from './training';
 import { buildingsOf, villagersOf, type World } from './world';
 
 const NO_KIT: Kit = { weapon: 'club', armour: '', shield: '' };
@@ -44,7 +45,7 @@ export function soldierEdge(world: World, v: Villager): number {
     const g = gearDef(world, k[s]);
     if (g) attack += g.attack * forgeMult(world, realm, k[s]) * wieldMult(world, v, itemOf(v, s));
   }
-  return rank * (1 + attack);
+  return rank * trainMult(world, v, 'strength') * (1 + attack * trainMult(world, v, 'skill'));
 }
 
 /** Share of wounds a soldier's gear turns aside (0..0.75). */
@@ -56,7 +57,7 @@ export function soldierDefence(world: World, v: Villager): number {
     const g = gearDef(world, k[s]);
     if (g) d += g.defence * forgeMult(world, realm, k[s]) * wieldMult(world, v, itemOf(v, s));
   }
-  return Math.min(0.75, d);
+  return Math.min(0.75, d * trainMult(world, v, 'skill'));
 }
 
 export function isRanged(world: World, v: Villager): boolean {
@@ -259,7 +260,7 @@ function cleanDesign(world: World, realm: Realm, d: { name?: unknown; weapon?: u
   return out;
 }
 
-export function troopsAction(world: World, realm: Realm, cmd: { action: string; squadId?: number; designId?: number; design?: { name: string; weapon: string; armour: string; shield: string; tier?: number }; gear?: string; tier?: number; qty?: number; orderId?: number; itemId?: number }): string | null {
+export function troopsAction(world: World, realm: Realm, cmd: { action: string; squadId?: number; designId?: number; design?: { name: string; weapon: string; armour: string; shield: string; tier?: number }; gear?: string; tier?: number; qty?: number; orderId?: number; itemId?: number; stat?: string }): string | null {
   ensureTroops(world, realm);
   const designs = realm.troopDesigns!;
   switch (cmd.action) {
@@ -306,6 +307,16 @@ export function troopsAction(world: World, realm: Realm, cmd: { action: string; 
       return cancelOrder(world, realm, cmd.orderId ?? -1);
     case 'sell':
       return sellItem(world, realm, cmd.itemId ?? -1);
+    case 'drill': {
+      const sq = realm.squads.find((s) => s.id === cmd.squadId);
+      if (!sq) return 'No such squad.';
+      if (!cmd.stat) delete sq.drill;
+      else if (cmd.stat in world.config.troops.training.stats) sq.drill = cmd.stat as never;
+      else return 'Unknown stat.';
+      return null;
+    }
+    case 'train':
+      return buyTraining(world, realm, cmd.squadId ?? -1, cmd.stat ?? '');
     default:
       return 'Unknown action.';
   }
@@ -315,7 +326,12 @@ export function troopsAction(world: World, realm: Realm, cmd: { action: string; 
 export function troopsEndOfDay(world: World, realm: Realm): void {
   ensureTroops(world, realm);
   const cfg = world.config.troops;
-  if (!buildingsOf(world, realm.id).some((b) => b.built && b.type === 'barracks')) return;
+  const barracks = buildingsOf(world, realm.id).filter((b) => b.built && b.type === 'barracks');
+  if (!barracks.length) {
+    for (const s of realm.squads) refreshSquadStats(world, realm, s);
+    return;
+  }
+  drillDay(world, realm, Math.max(...barracks.map((b) => b.level ?? 1)));
   const cap = cfg.ranks[Math.min(cfg.drillCap, cfg.ranks.length - 1)]!.xp;
   for (const s of realm.squads) {
     if (s.order.kind !== 'post' || s.state !== 'holding') continue;

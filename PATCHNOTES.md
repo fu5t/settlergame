@@ -4,6 +4,15 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Soldier training and soldiers' keep (2026-12-09)
+
+- **Seven trainable stats.** Strength (harder blows), Health (fewer wounds), Initiative (harder charges), Morale (squad loses heart slower, rallies sooner), Movement speed (squad marches faster), Viewing range (squad sees further through the fog) and Weapon skill (gear works better, and fine gear needs less rank). Five levels each.
+- **How to train.** In the Armoury pop-up every squad has a Training row. Pick a daily **drill focus**: soldiers resting at their post train that stat a little each day (a Barracks is needed; higher Barracks levels train faster). Or press **+1** next to a stat to pay coin for a whole level at once. Hover a soldier to see their levels and keep.
+- **Soldiers cost more as they grow.** Each soldier now costs coin and extra food a day. It rises with rank, with heavier or higher-tier gear, and with training levels. The Armoury shows each squad's daily keep; the coin shows in the treasury flow as "Soldiers' keep".
+- Old saves load as they are: nobody starts trained.
+
+---
+
 ## Gear items, quality tiers and Smithy orders (2026-12-09)
 
 - **Real gear.** Every weapon, armour piece, shield and quality tool is now an item with a **quality tier** (Crude, Standard, Fine, Masterwork, Relic) and wear. The armoury lists spare items by tier. Old saves turn their spare gear into Standard items.
