@@ -9,6 +9,7 @@ import { hasMarket } from './market';
 import { random } from './rng';
 import { buildingsOf, type World } from './world';
 import { proficiency } from './workforce';
+import { trainLevel } from './training';
 
 export type Slot = 'weapon' | 'armour' | 'shield';
 export const SLOTS: readonly Slot[] = ['weapon', 'armour', 'shield'];
@@ -49,8 +50,13 @@ export function itemOf(v: Villager, slot: Slot): GearItem | undefined {
 /** Stat multiplier of one carried item: its tier, less a penalty when the soldier is too junior to use it well. */
 export function wieldMult(world: World, v: Villager, item: GearItem | undefined): number {
   const t = tierDef(world, item?.tier ?? STANDARD_TIER);
-  const missing = Math.max(0, t.minRank - (v.rank ?? 0));
-  return t.stat * Math.max(0.5, 1 - world.config.troops.smithing.rankPenalty * missing);
+  const missing = Math.max(0, t.minRank - (v.rank ?? 0) - Math.floor(trainLevel(world, v, 'skill') / 2));
+  return t.stat * Math.max(0.5, 1 - world.config.troops.smithing.rankPenalty * missing) * condMult(world, item);
+}
+
+/** How well worn gear still works: 1 when new, less as it wears down (a missing item counts as new). */
+export function condMult(world: World, item: GearItem | undefined): number {
+  return item ? 1 - world.config.troops.wear.conditionPenalty * (1 - item.dur / 100) : 1;
 }
 
 /** Materials for one item of a tier (scaled by the tier's material factor; at least 1 of each). */

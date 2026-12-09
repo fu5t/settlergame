@@ -4,6 +4,25 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Worn gear, repairs, loot and the trader's cart (2026-12-09)
+
+- **Gear wears.** Soldiers' weapons, armour and shields lose condition as they take blows (armour and shields most, weapons about half as much; better tiers last longer). Worn gear works worse, down to 60% of its stat when broken. Quality tools wear out in use and go back to the armoury worn, ready for repair.
+- **Repairs.** In the Smithy part of the Armoury pop-up: *Repair spare* or *Repair all* (also soldiers' kit). Each repair costs a share of the item's materials and coin in proportion to its wear. Needs a Smithy or Rune forge. **Auto** mends badly worn gear (under 50%) every day; untick it to keep the stock.
+- **Looting.** Fallen soldiers drop their real items. In a village war the victor takes most of them (a bit worn); after a monster fight your own survivors carry about half home. Sacks and raids on a smithy or barracks also carry off a share of the armoury, the best items first.
+- **Gear from outside.** The trader's cart at your market brings 2 pieces of gear (Buy in the Smithy panel, about 1.5x value). New events: a wandering smith (a two-step chain that leaves fine and masterwork pieces), an old battlefield find (worn, needs repair), and the wandering merchant sells a fine sword.
+- Old saves load as they are: all gear counts as new.
+
+---
+
+## Soldier training and soldiers' keep (2026-12-09)
+
+- **Seven trainable stats.** Strength (harder blows), Health (fewer wounds), Initiative (harder charges), Morale (squad loses heart slower, rallies sooner), Movement speed (squad marches faster), Viewing range (squad sees further through the fog) and Weapon skill (gear works better, and fine gear needs less rank). Five levels each.
+- **How to train.** In the Armoury pop-up every squad has a Training row. Pick a daily **drill focus**: soldiers resting at their post train that stat a little each day (a Barracks is needed; higher Barracks levels train faster). Or press **+1** next to a stat to pay coin for a whole level at once. Hover a soldier to see their levels and keep.
+- **Soldiers cost more as they grow.** Each soldier now costs coin and extra food a day. It rises with rank, with heavier or higher-tier gear, and with training levels. The Armoury shows each squad's daily keep; the coin shows in the treasury flow as "Soldiers' keep".
+- Old saves load as they are: nobody starts trained.
+
+---
+
 ## Gear items, quality tiers and Smithy orders (2026-12-09)
 
 - **Real gear.** Every weapon, armour piece, shield and quality tool is now an item with a **quality tier** (Crude, Standard, Fine, Masterwork, Relic) and wear. The armoury lists spare items by tier. Old saves turn their spare gear into Standard items.
