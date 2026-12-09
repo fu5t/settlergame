@@ -88,6 +88,7 @@ export function connectLocal(): Connection {
     if (me && host.grand.day !== grandSentDay) {
       grandSentDay = host.grand.day;
       deliver({ t: 'gstate', state: host.grandState() });
+      deliver({ t: 'gvillages', villages: host.villagesFor(me) });
     }
   }, 100);
   const save = () => !resetting && store?.setItem(SAVE_KEY, JSON.stringify(host.toSave()));
@@ -112,7 +113,7 @@ export function connectLocal(): Connection {
         me = r.player.id;
         host.setOnline(me, true);
         const w = host.world;
-        deliver({ t: 'welcome', token: r.player.token, playerId: me, realmId: r.player.realmId, isHost: host.isHost(me), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot(), grand: host.grand, characterId: host.characterOf(me) });
+        deliver({ t: 'welcome', token: r.player.token, playerId: me, realmId: r.player.realmId, isHost: host.isHost(me), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot(), grand: host.grandFor(me), characterId: host.characterOf(me) });
       } else if (!me) {
         deliver({ t: 'error', error: 'Join first.' });
       } else if (msg.t === 'cmd') {

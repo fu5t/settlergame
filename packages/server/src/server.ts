@@ -422,7 +422,7 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         host.setOnline(p.id, true);
         log(`${p.name} (${p.id}) joined ${room.id === 'main' ? 'the main world' : `"${host.meta.name}"`}.`);
         const w = host.world;
-        send(ws, { t: 'welcome', token: p.token, playerId: p.id, realmId: p.realmId, isHost: host.isHost(p.id), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot(), grand: host.grand, characterId: host.characterOf(p.id), game: roomInfo(room, true) });
+        send(ws, { t: 'welcome', token: p.token, playerId: p.id, realmId: p.realmId, isHost: host.isHost(p.id), width: w.width, height: w.height, terrain: w.terrain, config: w.config, snapshot: host.snapshot(), grand: host.grandFor(p.id), characterId: host.characterOf(p.id), game: roomInfo(room, true) });
         if (host.chat.length) send(ws, { t: 'chat', lines: host.chat.slice(-30) });
         return;
       }
@@ -501,7 +501,11 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (room.host.grand.day !== room.grandSentDay) {
         room.grandSentDay = room.host.grand.day;
         const g = JSON.stringify({ t: 'gstate', state: room.host.grandState() } satisfies ServerMessage);
-        for (const ws of members) ws.send(g);
+        for (const ws of members) {
+          ws.send(g);
+          const who = sockets.get(ws);
+          if (who) ws.send(JSON.stringify({ t: 'gvillages', villages: room.host.villagesFor(who.playerId) } satisfies ServerMessage));
+        }
       }
     }
   }, opts.broadcastMs ?? 200);

@@ -127,6 +127,9 @@ conn.onMessage((msg: ServerMessage) => {
     case 'gstate':
       grandView.setState(msg.state);
       break;
+    case 'gvillages':
+      grandView.setVillages(msg.villages);
+      break;
     case 'devresult':
       creative.onResult(msg);
       break;

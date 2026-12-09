@@ -34,6 +34,11 @@ export { buildCost, buildProblem, decisionProblem, decisionCooldown, developCost
 export { nationMods, mod as gmod, type Mods } from './grand/mods';
 export { controlOf, hopsFromCapital, knowledgeCost, knowledgeGain, provinceIncome } from './grand/economy';
 export { eventText, optionsFor as eventOptions, qualifies as eventQualifies } from './grand/events';
+export { villageControl, leadershipProblem } from './grand/control';
+export { directiveProblem, complianceScore } from './grand/directives';
+export { eventOdds } from './grand/villageEvents';
+export { leaderIf, nKey, cKey } from './grand/village';
+export type { VillageConfig } from './grand/villageConfig';
 export { syncVillage, villageOf, ensureVillages, leaderOf } from './grand/village';
 export { acceptance, alliesOf, atWar, atWarWith, baseOpinion, DIPLO_ACTIONS, diplomacy } from './grand/diplomacy';
 export { armiesOf, armyMen, armyPower, controllerOf, retrainCost, retrainOptions, findPath as findArmyPath, forceLimit, nationPower, peaceCost, regimentCount, unitsFor, warGoalFor, warProblem, warsOf, warScore } from './grand/war';

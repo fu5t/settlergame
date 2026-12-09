@@ -78,8 +78,19 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
     case 'LeaveFaction': {
       const f = world.factions.find((x) => x.id === c.faction);
       if (!f) return { ok: false, error: 'You are in no faction.' };
-      if (f.leader === c.id) world.factions = world.factions.filter((x) => x.id !== f.id);
-      else f.members = f.members.filter((id) => id !== c.id);
+      f.members = f.members.filter((id) => id !== c.id);
+      if (f.leader === c.id) {
+        // The most renowned member takes over; with none left, the faction ends (and nobody is left pointing at it).
+        const heir = f.members.map((id) => world.characters.find((x) => x.id === id)).filter((x) => x?.alive).sort((a, b) => b!.prestige - a!.prestige)[0];
+        if (heir) {
+          f.leader = heir.id;
+          f.members = f.members.filter((id) => id !== heir.id);
+          glog(world, f.nation, 'faction', `${heir.name} takes up the faction when ${c.name} walks away.`);
+        } else {
+          for (const o of world.characters) if (o.faction === f.id) o.faction = null;
+          world.factions = world.factions.filter((x) => x.id !== f.id);
+        }
+      }
       c.faction = null;
       return { ok: true, message: 'You left the faction.' };
     }

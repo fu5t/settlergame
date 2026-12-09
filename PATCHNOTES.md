@@ -4,6 +4,20 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Villages first: control, leaders and orders (2026-12-09)
+
+Every province now holds a real **village** with the same state and the same monthly life, whoever owns it. Nations sit on top as strategic control; the world map sits on top of that. This changes how the climb works: you no longer just "own" a province, you hold its villagers in two different ways.
+
+- **Two kinds of control, per owner.** *Physical control* is hard power: garrisons, armies standing in the village, forts, and how far the capital's writ reaches. *Leadership control* is how much the village's leaders like, trust and respect you, plus who the leader is (same people, your sponsor). Orders pass through the leaders, so a hostile leader resists even under a big garrison. Both are shown (0-100) on the province panel under **The village**. Rivals, and your own person's war band, have their own scores in the same village.
+- **Leadership diplomacy** (province panel): **Gift** gold to win the leaders, **Back a local figure**, **Install your figure** as leader (may fail and anger the village), or **Push the leader out** (needs hard power). Costs gold and authority; each village has a cooldown.
+- **Orders to villages** (rulers): **Tribute**, **Levy men**, **Send aid**, **Post garrison** (build orders too). Obedience depends on both controls, fear, defiance, your authority and the leader's traits (a greedy leader balks at tribute, a builder likes building orders). A refusal waits for your answer: **Enforce** it (unrest, ill will, lost legitimacy, men lost, and you need real hard power) or **Let it pass** (you lose standing there and authority, and defiance spreads to nearby villages, more when a small village gets away with it). Unanswered refusals count as let pass. Computer realms send orders too.
+- **Local events by the numbers.** Each month a village may have one event, and the odds come from its stats, not a coin flip: warm, fed villages are likelier to raise a building for you, bring scholars (knowledge), have a fat harvest, hold a festival or send volunteers; hungry, fearful, hostile villages under heavy garrisons are likelier to riot, clash with the garrison, strike over taxes, make a defiant stand, or murder their leader. Plague is likelier where people go hungry. The province panel shows the likeliest events.
+- **Things erode.** A leader who dies (age, plague, assassins) leaves a gap: a backed notable steps up, goodwill to every owner is half forgotten. A village that changes hands remembers being taken. Unrest in a hostile village feeds the province's unrest.
+- **Fixes that came with it:** dens around a conquered village are now the winner's problem (they no longer raid a village that no longer plays); a faction leader who walks away hands the faction to the strongest member instead of stranding the rest; the world state sent to every player no longer includes other realms' village secrets (each player gets their own village, and a ruler gets their realm's).
+- Old saves get villages on load. All numbers are in `packages/sim/src/grand/villageConfig.ts` (creative mode can tune them).
+
+---
+
 ## The research web (2026-12-09)
 
 Research now has its own big screen instead of a list in the side panel. This is the first step toward pop-up screens in place of side tabs.

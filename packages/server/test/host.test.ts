@@ -177,4 +177,20 @@ describe('steward', () => {
     for (let i = 0; i < 20; i++) host.advance(6000);
     expect(sites()).toBeGreaterThan(start);
   });
+
+  it('villages go out per player, never to everyone (own village, and a ruler\'s realm only)', () => {
+    const host = newHost(1);
+    const a = host.join('Ann');
+    const b = host.join('Bob');
+    expect(a.ok && b.ok).toBe(true);
+    expect('villages' in host.grandState()).toBe(false);
+    const mine = host.villagesFor(host.players[0]!.id);
+    const total = host.grand.villages!.length;
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.length).toBeLessThan(total);
+    const homeA = host.grand.characters.find((c) => c.player === host.players[0]!.id)!.village!.province;
+    const homeB = host.grand.characters.find((c) => c.player === host.players[1]!.id)!.village!.province;
+    if (homeA !== homeB) expect(mine.some((v) => v.id === homeB)).toBe(false);
+    expect(host.grandFor(host.players[0]!.id).villages!.length).toBe(mine.length);
+  });
 });
