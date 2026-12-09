@@ -1,4 +1,5 @@
 // Soldiers' progression: designs, gear, ranks, forge.
+import { armouryCount } from '../src/gear';
 import { describe, expect, it } from 'vitest';
 import { applyCommand, runTicks, soldierPower, spawnVillager, villagersOf } from '../src/index';
 import { soldierDefence } from '../src/troops';
@@ -52,15 +53,15 @@ describe('troops: designs and gear', () => {
     expect(troops({ action: 'equip', squadId: squad.id }).ok).toBe(true);
     troops({ action: 'assign', squadId: squad.id, designId: archers.id });
     expect(troops({ action: 'equip', squadId: squad.id }).ok).toBe(true);
-    expect(realm.armoury!.spear).toBe(5);
-    expect(realm.armoury!.buckler).toBe(5);
+    expect(armouryCount(realm, 'spear')).toBe(5);
+    expect(armouryCount(realm, 'buckler')).toBe(5);
     expect(members()[0]!.kit!.weapon).toBe('bow');
     // Back to spearmen: the spears come out of the armoury, nothing new is made.
     troops({ action: 'assign', squadId: squad.id, designId: realm.troopDesigns![0]!.id });
     const metal = realm.stock.metal!;
     expect(troops({ action: 'equip', squadId: squad.id }).ok).toBe(true);
     expect(realm.stock.metal).toBe(metal);
-    expect(realm.armoury!.spear).toBe(0);
+    expect(armouryCount(realm, 'spear')).toBe(0);
   });
 
   it('players design their own troops', () => {
@@ -117,6 +118,6 @@ describe('troops: experience and ranks', () => {
     applyCommand(world, { type: 'SetWorkforce', actor: realm.owner, realmId: realm.id, jobs: { food: 16, guard: 4 } });
     runTicks(world, 30);
     expect(members().length).toBe(4);
-    expect(realm.armoury!.spear).toBe(1);
+    expect(armouryCount(realm, 'spear')).toBe(1);
   });
 });

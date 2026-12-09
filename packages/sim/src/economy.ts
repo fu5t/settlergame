@@ -3,6 +3,8 @@
 import { averageOf } from './peoples';
 import type { Realm, Villager } from '@game/shared';
 import { edibleIds, resourceIds, type SeasonCurve, type StorageClass } from './config';
+import { STANDARD_TIER } from './gear';
+import { soldierUpkeep } from './training';
 import { log } from './log';
 import { random } from './rng';
 import { buildingsOf, getRealm, villagersOf, type World } from './world';
@@ -71,7 +73,8 @@ export function dailyFoodNeed(world: World, people: number, realm?: Realm): numb
   const s = seasonOf(world);
   const rations = realm ? (world.config.policy.rations.eat[realm.policy.rations] ?? 1) : 1;
   const appetite = realm ? averageOf(world, realm, (p) => p.appetite) : 1;
-  return people * appetite * world.config.food.eatPerVillagerPerDay * (world.config.seasons.eatMultiplier[s.index] ?? 1) * rations;
+  const meals = realm ? soldierUpkeep(world, realm.id).meals : 0;
+  return (people + meals) * appetite * world.config.food.eatPerVillagerPerDay * (world.config.seasons.eatMultiplier[s.index] ?? 1) * rations;
 }
 
 /**
@@ -143,16 +146,33 @@ export function toolLifeTicks(world: World): number {
   return world.config.tools.lifeWorkDays * world.config.time.ticksPerDay;
 }
 
-/** Hand out tools from the store to workers without one, biggest jobs first. */
+/** Output multiplier of a worker's tool: the base bonus, stretched by the tool's quality tier. */
+export function toolBonus(world: World, v: Villager): number {
+  const stat = world.config.troops.tiers[v.toolTier ?? STANDARD_TIER]?.stat ?? 1;
+  return 1 + (world.config.tools.bonus - 1) * stat;
+}
+
+/** Hand out tools to workers without one, biggest jobs first. Quality tools from the armoury go first (best tier to the biggest jobs), then plain tools from the store. */
 export function distributeTools(world: World, realm: Realm, people: Villager[]): void {
-  if ((realm.stock.tools ?? 0) < 1) return;
+  const quality = realm.items?.some((i) => i.type === 'tools') ?? false;
+  if (!quality && (realm.stock.tools ?? 0) < 1) return;
   const needy = people
     .filter((v) => v.tool <= 0 && v.job && v.job.kind !== 'build' && !world.config.jobs[v.job.kind]?.duty)
     .sort((a, b) => (realm.workforce.jobs[b.job!.kind] ?? 0) - (realm.workforce.jobs[a.job!.kind] ?? 0) || a.id - b.id);
+  const spare = (realm.items ?? []).filter((i) => i.type === 'tools').sort((a, b) => b.tier - a.tier);
   for (const v of needy) {
+    const item = spare.shift();
+    if (item) {
+      realm.items!.splice(realm.items!.indexOf(item), 1);
+      v.tool = Math.round(toolLifeTicks(world) * (world.config.troops.tiers[item.tier]?.durability ?? 1) * (item.dur / 100));
+      v.toolTier = item.tier;
+      v.toolItem = item;
+      continue;
+    }
     if ((realm.stock.tools ?? 0) < 1) break;
     realm.stock.tools = (realm.stock.tools ?? 0) - 1;
     v.tool = toolLifeTicks(world);
+    v.toolTier = STANDARD_TIER;
   }
 }
 
@@ -180,6 +200,11 @@ export function economyEndOfDay(world: World, realm: Realm): boolean {
   if (upkeep > 0) {
     realm.stock.coin = (realm.stock.coin ?? 0) - upkeep;
     noteFlow(realm, 'coin', 'Building upkeep', -upkeep);
+  }
+  const keep = soldierUpkeep(world, realm.id);
+  if (keep.coin > 0) {
+    realm.stock.coin = (realm.stock.coin ?? 0) - keep.coin;
+    noteFlow(realm, 'coin', 'Soldiers\' keep', -keep.coin);
   }
   if ((realm.stock.coin ?? 0) < 0 && shouldWarn(world, realm, 'debt', 3)) {
     const pct = Math.round((1 - debtMultiplier(world, realm)) * 100);

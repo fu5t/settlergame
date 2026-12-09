@@ -13,6 +13,37 @@ export const VILLAGE_EVENTS: Record<string, EventDef> = {
       { label: 'Buy 4 tools', result: 'You bought 4 tools from the merchant.', cost: { coin: 40 }, effects: { resources: { tools: 4 } } },
       { label: 'Buy spices for a feast', result: 'Spiced stew for everyone. Spirits lift.', cost: { coin: 15 }, effects: { unrest: -8 } },
       { label: 'Send him on his way', result: 'The merchant moved on.', effects: {}, safe: true },
+      { label: 'Buy a fine sword', result: 'The merchant unwrapped a fine blade from his cart. It went into the armoury.', cost: { coin: 60 }, effects: { gear: [{ type: 'sword', tier: 2 }] } },
+    ],
+  },
+  wandering_smith: {
+    title: 'A wandering smith',
+    text: 'A grey-bearded smith with a hammer at his belt asks to use your forge for a season. He promises to leave good work behind.',
+    weight: 2,
+    trigger: { minDay: 20, buildings: ['smithy'], notFlags: ['smith_hired'] },
+    options: [
+      { label: 'Hire him (30 coin)', result: 'The smith set to work: two fine tools hang on the wall already. He says he will have something more before he goes.', cost: { coin: 30 }, effects: { gear: [{ type: 'tools', tier: 2, qty: 2 }], setFlags: { smith_hired: 40 }, followUp: { event: 'smith_parting_gift', inDays: 6 } } },
+      { label: 'Send him on his way', result: 'The smith shouldered his hammer and left.', effects: {}, safe: true },
+    ],
+  },
+  smith_parting_gift: {
+    title: "The smith's parting gift",
+    text: 'The wandering smith has finished. Before he leaves he lays his best pieces on the anvil and says: "For a kind host."',
+    weight: 0,
+    trigger: { chainOnly: true },
+    options: [
+      { label: 'Thank him', result: 'A masterwork tool and a fine spear join the armoury.', effects: { gear: [{ type: 'tools', tier: 3 }, { type: 'spear', tier: 2 }], unrest: -3 }, safe: true },
+      { label: 'Pay him a bonus (20 coin)', result: 'He grinned, and left a fine sword as well.', cost: { coin: 20 }, effects: { gear: [{ type: 'tools', tier: 3 }, { type: 'spear', tier: 2 }, { type: 'sword', tier: 2 }], unrest: -3 } },
+    ],
+  },
+  battlefield_find: {
+    title: 'Old battlefield',
+    text: 'Ploughmen turned up rusted weapons and armour from some forgotten war. Some of it might be mended at the forge.',
+    weight: 1.5,
+    trigger: { minDay: 15, once: true },
+    options: [
+      { label: 'Gather it all', result: 'Crude, worn gear, but the smiths can repair it.', effects: { gear: [{ type: 'spear', tier: 0, qty: 2, dur: 25 }, { type: 'axe', tier: 1, dur: 30 }] } },
+      { label: 'Leave the dead in peace', result: 'The field was left alone.', effects: { unrest: -2 }, safe: true },
     ],
   },
   plague_rumour: {

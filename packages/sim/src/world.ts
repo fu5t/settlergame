@@ -4,6 +4,7 @@ import { goalProgress } from './goals';
 import { createHamlets } from './hamlets';
 import { Terrain, type Building, type BuildingType, type Realm, type Tile, type Villager, type WorldState } from '@game/shared';
 import { defaultConfig, resourceIds, type GameConfig } from './config';
+import { migrateArmoury, syncItems } from './gear';
 import { initialMarket } from './market';
 import { createDens } from './monsters';
 import { jobCapacity } from './assign';
@@ -133,6 +134,8 @@ export function addRealm(world: World, player: NewRealm): Realm {
     stock: fullStock(config, config.start.stock),
     workforce: { jobs: { ...config.workforce.start }, lockedUntil: {}, autoAssign: 'resources' },
     squads: [],
+    items: [],
+    smithOrders: [],
     unlocked: [],
     produced: 0,
     daysWithoutFood: 0,
@@ -468,6 +471,9 @@ export function migrateWorld(world: World): World {
   for (const r of world.realms) {
     r.research.discovered ??= [...r.research.done, ...(r.research.current ? [r.research.current] : [])];
   }
+  // Gear became real items: spare counts turn into items and kits get matching items.
+  for (const r of world.realms) migrateArmoury(world, r);
+  for (const v of world.villagers) syncItems(world, v);
   // New jobs are added to their workforce group (group job lists are arrays, which fillMissing skips).
   for (const [g, def] of Object.entries(defaultConfig().workforce.groups)) {
     const have = world.config.workforce.groups[g];

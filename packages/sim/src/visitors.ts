@@ -1,6 +1,7 @@
 // Visitors you can see: a wandering merchant waits at the hut while you decide, a trader's cart calls at the market.
 import type { Tile, Visitor } from '@game/shared';
 import { isWalkable } from './map';
+import { stockTrader } from './gearwear';
 import { routeFor } from './roads';
 import { hutOf, type World } from './world';
 
@@ -61,7 +62,10 @@ export function updateVisitors(world: World): void {
     // A trader's cart calls at the market every few days.
     if (startOfDay && cfg.traderEveryDays > 0 && (day + realm.id) % cfg.traderEveryDays === 0 && !world.visitors.some((v) => v.realmId === realm.id && v.kind === 'trader')) {
       const market = world.buildings.find((b) => b.realmId === realm.id && b.type === 'market' && b.built);
-      if (market) spawn(world, realm.id, 'trader', standAt(world, market), null, null);
+      if (market) {
+        spawn(world, realm.id, 'trader', standAt(world, market), null, null);
+        stockTrader(world, realm);
+      }
     }
   }
   for (const v of world.visitors) {
@@ -71,6 +75,7 @@ export function updateVisitors(world: World): void {
     const done = !realm || (v.eventUid !== null ? !realm.events.some((e) => e.uid === v.eventUid) : v.until !== null && world.tick >= v.until);
     if (done && !v.leaving) {
       v.leaving = true;
+      if (v.kind === 'trader' && realm) delete realm.traderGear;
       v.path = routeFor(world, v, { x: v.fromX, y: v.fromY }) ?? [];
       v.moveTicks = 0;
     }
