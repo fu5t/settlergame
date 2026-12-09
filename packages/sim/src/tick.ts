@@ -9,6 +9,7 @@ import { log } from './log';
 import { eventsEndOfDay, resolveOverdue } from './events';
 import { caravansEndOfDay, marketEndOfDay } from './market';
 import { schemesEndOfDay } from './schemes';
+import { intelEndOfDay } from './intel';
 import { discoverDens, monstersEndOfDay, updateMonsters } from './monsters';
 import { squadsEndOfDay, syncSquads, updateSquads } from './squads';
 import { sicknessEndOfDay } from './sickness';
@@ -30,6 +31,7 @@ export function tick(world: World): void {
     resolveOverdue(world);
     discoverDens(world);
     for (const realm of world.realms) {
+      if (realm.conqueredBy !== undefined) continue;
       syncSquads(world, realm);
       assignJobs(world, realm);
       updateStatuses(world, realm);
@@ -56,6 +58,7 @@ function endOfDay(world: World): void {
   // Still "today" for the calendar: the day that just ended.
   world.tick -= 1;
   for (const realm of world.realms) {
+    if (realm.conqueredBy !== undefined) continue;
     const cold = economyEndOfDay(world, realm);
     const people = villagersOf(world, realm.id);
     const need = dailyFoodNeed(world, people.length, realm);
@@ -88,6 +91,7 @@ function endOfDay(world: World): void {
     growthEndOfDay(world, realm);
     caravansEndOfDay(world, realm);
     schemesEndOfDay(world, realm);
+    intelEndOfDay(world, realm);
     hamletsEndOfDay(world, realm);
     goalsEndOfDay(world, realm);
     eventsEndOfDay(world, realm);

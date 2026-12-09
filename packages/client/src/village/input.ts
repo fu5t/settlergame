@@ -304,7 +304,7 @@ function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: num
   const eb = S.snap?.buildings.find((x) => x.type !== 'road' && x.realmId !== S.welcome!.realmId && covers(x, t.x, t.y));
   if (eb) {
     const them = S.snap?.realms.find((r) => r.id === eb.realmId);
-    if (me?.wars?.some((w) => w.with === eb.realmId)) return order({ kind: 'attack', targetRealm: eb.realmId });
+    if (me?.wars?.some((w) => w.with === eb.realmId)) return order({ kind: 'attack', targetRealm: eb.realmId, ...(eb.id !== them?.hutId && eb.built ? { buildingId: eb.id } : {}) });
     if (me?.allies?.includes(eb.realmId)) {
       toast(`${them?.name ?? 'They'} are your allies. Break the alliance in the Diplomacy tab (D) before you attack them.`);
       return;

@@ -1,5 +1,8 @@
 // Diplomacy tab and neighbour villages (hamlets): gifts, pacts, takeovers.
-import { estimate, hallName, hamletProblem, intelAccuracy, type World } from '@game/sim';
+import { estimate, hallName, hamletProblem, intelAccuracy, networkBonus, villageWarScore, evaluateVillagePeace, villageDealText, type World } from '@game/sim';
+
+/** Peace terms being drafted, per enemy village. */
+const drafts = new Map<number, { coin: number; takeover: boolean }>();
 import { type Hamlet, type Realm } from '@game/shared';
 import { S } from './state';
 import { myRealm, send } from '../main';
@@ -26,13 +29,28 @@ export function diploClick(e: Event): boolean {
     S.inspectKey = '';
     return true;
   }
+  const pd = t.closest<HTMLElement>('[data-pdeal]');
+  if (pd && S.welcome) {
+    const to = Number(pd.dataset.to);
+    const d = drafts.get(to) ?? { coin: 0, takeover: false };
+    if (pd.dataset.pdeal === 'coin') d.coin = Math.max(0, d.coin + Number(pd.dataset.step ?? 0));
+    else if (pd.dataset.pdeal === 'takeover') d.takeover = !d.takeover;
+    else if (pd.dataset.pdeal === 'send') {
+      send({ type: 'PeaceDeal', realmId: S.welcome.realmId, to, coin: d.takeover ? 0 : d.coin, takeover: d.takeover });
+      drafts.delete(to);
+    }
+    if (pd.dataset.pdeal !== 'send') drafts.set(to, d);
+    diploKey = '';
+    S.inspectKey = '';
+    return true;
+  }
   const a = t.closest<HTMLButtonElement>('button[data-ally]');
   if (a && S.welcome) {
     if (a.dataset.short) {
       toast(a.title);
       return true;
     }
-    send({ type: 'Alliance', realmId: S.welcome.realmId, to: Number(a.dataset.to), action: a.dataset.ally as 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'war' | 'peace' | 'acceptPeace' });
+    send({ type: 'Alliance', realmId: S.welcome.realmId, to: Number(a.dataset.to), action: a.dataset.ally as 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace' });
     diploKey = '';
     S.inspectKey = '';
     return true;
@@ -80,7 +98,8 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   const me = myHutAt();
   const ally = !!realm.allies?.includes(other.id);
   const envoy = (realm.envoys?.[other.id] ?? -1) >= today();
-  const acc = intelAccuracy(S.config!, me, hut, { ally, envoy });
+  const spies = realm.spies?.[other.id] ?? 0;
+  const acc = intelAccuracy(S.config!, me, hut, { ally, envoy, network: networkBonus(S.config!, realm, other.id) });
   const people = S.snap!.villagers.filter((v) => v.realmId === other.id);
   const fighters = people.filter((v) => v.squadId !== null).length;
   const pop = estimate(people.length, acc, other.id * 5 + 1, today());
@@ -92,12 +111,14 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   const war = realm.wars?.find((w) => w.with === other.id);
   if (war) {
     const theirs = other.wars?.find((w) => w.with === realm.id);
-    acts += `<div class="warline"><span class="bad"><b>At war</b></span> <span class="small">since day ${war.since + 1} · killed ${war.kills}, lost ${war.losses} · sacked them ${war.sacked}x, sacked by them ${war.wasSacked}x</span></div>`;
-    acts += `<div class="muted small">Select a squad and right-click their town hall to march on it. Squads at their post or on guard fight raiders who come near.</div>`;
+    acts += `<div class="warline"><span class="bad"><b>At war</b></span> <span class="small">since day ${war.since + 1} · killed ${war.kills}, lost ${war.losses} · sacked them ${war.sacked}x, sacked by them ${war.wasSacked}x · raided ${war.raided ?? 0}, raided by them ${war.wasRaided ?? 0}</span></div>`;
+    const score = villageWarScore(world, realm, other.id);
+    acts += `<div class="small">War score: <b class="${score >= 0 ? 'good' : 'bad'}">${score > 0 ? '+' : ''}${score}</b> <span class="muted">(kills, sacks and raids; -100 to 100)</span></div>`;
+    acts += `<div class="muted small">Select a squad and right-click their town hall to march on it, or any other building of theirs to raid it. A squad standing still makes passing enemies fight it first. Squads at their post or on guard fight raiders who come near.</div>`;
     if (S.sel?.kind === 'squad') acts += `<button data-march="${other.id}" title="March the selected squad to their town hall. If nobody defends it, your soldiers sack it.">March ${escapeHtml(realm.squads.find((q) => q.id === S.sel!.id)?.name ?? 'squad')} on ${escapeHtml(other.name)}</button> `;
-    if (war.peaceOffer) acts += `<span class="good small">They offer peace</span> <button data-ally="acceptPeace" data-to="${other.id}">Accept peace</button>`;
+    if (war.peaceOffer) acts += `<span class="good small">They offer peace${war.peaceDeal ? `: ${escapeHtml(villageDealText(world, war.peaceDeal))}` : ''}</span> <button data-ally="acceptPeace" data-to="${other.id}">Accept peace</button>`;
     else if (theirs?.peaceOffer) acts += '<span class="muted small">Peace offered, waiting for an answer.</span>';
-    else acts += `<button data-ally="peace" data-to="${other.id}" title="Ask for peace. Computer villages agree when the war goes badly for them, or after a while.">Offer peace</button>`;
+    else acts += peaceEditor(world, realm, other);
   } else if (ally) acts += `<span class="good small">Allied</span> <button data-ally="break" data-to="${other.id}" title="End the alliance">Break alliance</button>`;
   else if (realm.allyOffers?.includes(other.id)) acts += `<span class="good small">Offers you an alliance</span> <button data-ally="accept" data-to="${other.id}">Accept</button><button data-ally="decline" data-to="${other.id}">Decline</button>`;
   else if (other.allyOffers?.includes(realm.id)) acts += '<span class="muted small">Alliance offered, waiting for an answer.</span>';
@@ -105,6 +126,8 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   if (!war && !ally) acts += ` <button class="danger" data-ally="war" data-to="${other.id}" title="Declare war: from then on your squads and theirs fight wherever they meet, and you can march on their town hall to sack it.">Declare war</button>`;
   const k = S.config!.intel;
   acts += envoy ? ` <span class="muted small">Your envoy is there until day ${(realm.envoys?.[other.id] ?? 0) + 1}.</span>` : ` <button data-ally="envoy" data-to="${other.id}" title="Your envoy stays ${k.envoyDays} days: you see their numbers much more clearly.">Send an envoy (${Object.entries(k.envoyCost).map(([r, n]) => `${n} ${r}`).join(', ')})</button>`;
+  const net = k.network;
+  acts += ` <button data-ally="spy" data-to="${other.id}" title="${Math.round(Math.max(0.1, net.spyChance - other.squads.length * net.spyPerSquad) * 100)}% chance (less for every squad they keep): your spy network there grows by ${Math.round(net.spyGain * 100)}%. If caught, they like you ${-net.caughtRegard} less. Squads of yours near their hall also watch them. A full network adds +${Math.round(net.weight * 100)}% to what you know.">Send a spy (${Object.entries(net.spyCost).map(([r, n]) => `${n} ${r}`).join(', ')})</button>`;
   acts += schemeButtons(world, realm, other);
   if (full) acts += `<div style="margin-top:3px"><select data-give-res="${other.id}">${GIFT_GOODS.map((g) => `<option value="${g}">${S.config!.resources[g]?.name ?? g}</option>`).join('')}</select> <button data-give="${other.id}" data-n="10">Send 10</button><button data-give="${other.id}" data-n="50">Send 50</button></div>`;
   const on = S.sel?.kind === 'building' && S.sel.id === hut.id;
@@ -113,7 +136,7 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   return `<div class="dcard${on ? ' on' : ''}" data-dcard="r:${other.id}" title="Click to fly there"><div class="top"><span class="dot" style="background:${colorOf(other.id)}"></span><b>${escapeHtml(other.name)}</b><span class="muted small">${!player || player.bot ? 'computer' : player.online ? 'online' : 'away'}</span></div>
     <div class="small">${rangeText(pop)} people · ${rangeText(men)} soldiers · ${escapeHtml(hallName(world, other))}</div>
     <div class="muted small">${where}</div>
-    <div class="kn">What you know: ${Math.round(acc * 100)}%${envoy ? ' (envoy)' : ally ? ' (ally)' : ''}</div><div class="bar"><div style="width:${Math.round(acc * 100)}%"></div></div>${look}
+    <div class="kn">What you know: ${Math.round(acc * 100)}%${envoy ? ' (envoy)' : ally ? ' (ally)' : ''}${spies > 0 ? ` · spy network ${Math.round(spies * 100)}%` : ''}</div><div class="bar"><div style="width:${Math.round(acc * 100)}%"></div></div>${look}
     <div class="acts">${acts}</div></div>`;
 }
 /** Their buildings as far as you can see or know them, and what they are building now. */
@@ -156,9 +179,23 @@ function compass(dx: number, dy: number): string {
   const names = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
   return names[(Math.round(a / 45) + 8) % 8]!;
 }
+/** Peace terms: ask for coin or (computer villages) the whole village, with a live verdict. */
+function peaceEditor(world: World, realm: Realm, other: Realm): string {
+  const d = drafts.get(other.id) ?? { coin: 0, takeover: false };
+  const v = evaluateVillagePeace(world, realm, other, d);
+  const id = other.id;
+  const coinBtns = [-50, -10, 10, 50].map((n) => `<button data-pdeal="coin" data-to="${id}" data-step="${n}"${d.takeover ? ' disabled' : ''}>${n > 0 ? '+' : ''}${n}</button>`).join('');
+  const take = other.computer
+    ? ` <label class="small" title="Their buildings, people and stores become yours, and the village is gone from the map of rivals."><input type="checkbox" data-pdeal="takeover" data-to="${id}"${d.takeover ? ' checked' : ''}> Take over their village</label>`
+    : '';
+  const lines = v.reasons.map((r) => `${escapeHtml(r.text)} <b class="${r.value >= 0 ? 'good' : 'bad'}">${r.value > 0 ? '+' : ''}${r.value}</b>`).join(' · ');
+  const verdict = v.problems.length ? `<span class="bad">${escapeHtml(v.problems.join(' '))}</span>` : v.accept ? '<span class="good">They would sign.</span>' : '<span class="bad">They would refuse.</span>';
+  return `<div class="peacedeal small"><b>Peace terms</b>: ${d.takeover ? 'their whole village' : d.coin ? `${d.coin} coin` : 'white peace'} ${coinBtns}${take}
+    <div class="muted">${lines}</div><div>${verdict} <button data-pdeal="send" data-to="${id}"${v.problems.length ? ' disabled' : ''} title="Computer villages answer at once; a player answers in their Diplomacy tab.">Offer these terms</button></div></div>`;
+}
 export function renderDiplo(world: World, realm: Realm) {
-  const others = S.snap!.realms.filter((r) => r.id !== realm.id);
-  const key = JSON.stringify([others.map((r) => [r.id, r.allyOffers, r.wars, S.snap!.villagers.filter((v) => v.realmId === r.id).length]), realm.wars, realm.allies, realm.allyOffers, realm.envoys, realm.hamlets, realm.regard, realm.schemeDay, today(), S.sel, S.snap!.players.map((p) => p.online), Math.floor((realm.stock.coin ?? 0) / 5)]);
+  const others = S.snap!.realms.filter((r) => r.id !== realm.id && r.conqueredBy === undefined);
+  const key = JSON.stringify([others.map((r) => [r.id, r.allyOffers, r.wars, S.snap!.villagers.filter((v) => v.realmId === r.id).length]), realm.wars, realm.allies, realm.allyOffers, realm.envoys, realm.spies, realm.hamlets, realm.regard, realm.schemeDay, today(), S.sel, S.snap!.players.map((p) => p.online), Math.floor((realm.stock.coin ?? 0) / 5), [...drafts]]);
   if (key === diploKey) return;
   diploKey = key;
   const me = myHutAt();

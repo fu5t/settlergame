@@ -9,6 +9,7 @@ import { diplomacy } from './diplomacy';
 import { chooseEvent } from './events';
 import { declareWar, findPath, offerPeace, recruit, retrain, settle } from './war';
 import { cfgOf, glog } from './world';
+import { sendSpies } from './intel';
 
 export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandResult {
   const c = playerChar(world, cmd.actor);
@@ -29,6 +30,8 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       c.tribute = cmd.pay;
       if (c.nation !== null) glog(world, c.nation, 'player', `${c.name} ${cmd.pay ? 'pays tribute to the crown again' : 'withholds tribute from the crown'}.`);
       return { ok: true, message: cmd.pay ? 'You pay tribute: the crown\'s favour grows.' : 'You keep your gold: the crown\'s favour falls each month.' };
+    case 'Spy':
+      return sendSpies(world, c, cmd.target);
     case 'SendLevy':
       return sendLevy(world, c, cmd.send);
     case 'ChooseEvent':
@@ -99,7 +102,7 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
         if (!t) return { ok: false, error: 'No such realm.' };
         return declareWar(world, n, t, cmd.province ?? undefined);
       }
-      if (cmd.type === 'OfferPeace') return offerPeace(world, n, cmd.war, cmd.terms === 'conquer' || cmd.terms === 'tribute' ? cmd.terms : 'white');
+      if (cmd.type === 'OfferPeace') return offerPeace(world, n, cmd.war, cmd.terms === 'conquer' || cmd.terms === 'tribute' || cmd.terms === 'deal' ? cmd.terms : 'white', { provinces: Array.isArray(cmd.provinces) ? cmd.provinces.filter((x) => Number.isInteger(x)) : [], gold: Number(cmd.gold) || 0 });
       if (cmd.type === 'Settle') return settle(world, n, cmd.province);
       if (cmd.type === 'Recruit') {
         let last: GrandResult = { ok: false, error: 'Nothing raised.' };

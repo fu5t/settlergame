@@ -5,6 +5,7 @@ import { MAP_MODES, provinceAt, type MapMode } from './map';
 import type { GrandView } from './view';
 import { GTab, esc } from './common';
 import { guess, knowOf } from './knowledge';
+import { installPeaceInput } from './peace';
 
 export function wire(gv: GrandView): void {
   const c = gv.canvas;
@@ -69,6 +70,7 @@ export function wire(gv: GrandView): void {
     },
     { passive: false },
   );
+  installPeaceInput(gv);
   gv.panel.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd],[data-goto],[data-tab],[data-army]');
     if (!el || (el as HTMLButtonElement).disabled) return;

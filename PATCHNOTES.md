@@ -4,6 +4,69 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Peace deals: ask for land, coin, or a whole village (2026-12-09)
+
+Ending a war used to be a single take-it-or-leave-it button. Now you write the terms yourself and see, before sending, whether the other side would sign.
+
+### World map: build your own peace deal
+- In the Realm tab's war card, **Peace terms** lists every enemy province you or your allies have taken by siege, plus a gold amount. Tick provinces, add or remove gold, and a line by line breakdown shows what each demand costs in war score and whether they would accept.
+- Each province costs war score by its development; gold costs 1 war score per 3 gold (`war.peaceGoldPerScore`). A white peace (asking nothing) is accepted while they lead by 15 or less (`war.peaceWhiteMax`).
+- You can check a deal at any time in the war, not just at the end, so you know what you are fighting for. The old quick buttons are still there as "Quick: ...".
+
+### Villages: coin, or take the village over
+- At war with another village, its Diplomacy card (D) now has **Peace terms**: ask for coin with the +/- buttons, or tick **Take over their village** (computer-run villages only). The card says right away whether they would sign, and why.
+- Coin costs 1 war score per 2 coin (`villageWar.peaceCoinPerScore`) and they must have the coin. A white peace is taken while they lead by 15 or less (`villageWar.peaceWhiteMax`).
+- **Taking over** needs a war score of 60 (`villageWar.takeoverScore`, about two sacks). Their buildings, people and stores become yours, their soldiers stand down, and the village is gone from the list of rivals. Then march on the next one.
+- Players answer your terms in their own Diplomacy tab ("They offer peace: you pay 40 coin"). Player villages cannot be taken over yet.
+- Every peace brings a **truce of 20 days** (`villageWar.truceDays`): neither side can declare war again until it ends.
+
+---
+
+## Village wars: raids, holding ground and a war score (2026-12-09)
+
+A war between villages used to mean one thing: march on their town hall and sack it. Now you can hurt them where it counts, block their way, and see who is winning.
+
+### Raid single buildings
+- At war, select a squad and **right-click any building of theirs** (not the town hall) to raid it. Right-clicking the town hall still marches on it to sack the village.
+- The raiders walk to the building. If they stand next to it for 90 ticks with no enemy squad within 4 tiles, they carry off **20%** of what it holds (up to 15 per soldier) and set it alight.
+  - A **granary** or a food workplace: food. A **storehouse**: materials and tools. The **market**: coin. A workshop: what it makes.
+- The burnt building has to be rebuilt, the same as after a monster raid.
+- If the building is already gone when they arrive, they come home.
+- Computer villages at war now send a squad to raid one of your buildings from time to time (20% a day, if they are not much weaker than you).
+
+### Hold your ground
+- A squad **standing still** blocks the way. An enemy squad that walks within **3 tiles** of it turns to fight it before it can go on. Use it on bridges, in gaps between buildings and at the edge of the woods (where Phase 1's ground bonuses help too).
+- When the fight is over, the attackers carry on with their orders (to the town hall, the building they were raiding, or where you sent them).
+
+### War score
+- The Diplomacy tab now shows a **war score** from -100 to +100 for every war: +3 for each enemy soldier killed (and -3 for each of yours lost), ±30 for each sack and ±10 for each raid.
+- It also counts raids each way. Peace deals will use the war score soon.
+
+### Settings
+`villageWar.raidTicks`, `raidRange`, `raidGuard`, `raidShare`, `holdRadius`, `scorePerKill`, `scorePerSack`, `scorePerRaid`, `botRaidChance`, `botRaidRatio`.
+
+---
+
+## Spies, and a fix for the Study buttons (2026-12-09)
+
+### Fix: the Study and spell buttons work again
+The **Study** buttons in the Research tab (and the spell buttons under Magic) did nothing when clicked. They now pick the study or cast the spell as they should.
+
+### Your own spy network
+What you know about other villages and realms used to depend only on distance and friendship. Now you can work at it.
+
+**Villages (Diplomacy tab):**
+- **Send a spy** (15 coin) to any village. Base chance 75%, 8% less for each squad they keep. If it works, your **spy network** there grows by 30%. If your spy is caught, they like you 15 less.
+- **Squads watch:** every squad of yours within 10 tiles of their town hall adds 4% a day to your network there. Park a squad near an enemy to keep an eye on them.
+- A full network adds **+40%** to what you know of that village, however far away it is. That means sharper numbers, and you see what they are building.
+- Networks fade by 1% a day, so keep spies going.
+- New study, **Spycraft** (30 study points, needs a Village hall): +15% to what you know of every other village.
+- The village's card shows "spy network N%" next to "What you know".
+
+**World map (realm tab, under "... and you"):**
+- **Send spies** (20 gold from your own purse) into any other realm. +25% network, with a 20% chance they are caught and that realm likes yours 20 less.
+- A full network adds **+45%** to what you know of every province that realm owns, so you see its armies, buildings and wealth even during a war. Networks fade by 5% a month.
+- The **Embassies** knowledge level now also gives +10% knowledge of all foreign lands.
 ## 0.3.3 Building upgrades and discovered research (2026-12-08)
 
 ### Build more, or upgrade?

@@ -5,6 +5,7 @@ import { RACE_COLORS } from './map';
 import type { GrandView } from './view';
 import { esc, num, signed } from './common';
 import { btn, charLine, decisionCard, bar, rulerTodo } from './paneYou';
+import { dealEditor } from './peace';
 import { guess, knowBar, knowOf } from './knowledge';
 
 export function troopsPane(gv: GrandView): string {
@@ -199,7 +200,7 @@ export function warCard(gv: GrandView, war: War): string {
   const n = gv.myNation();
   let peace = '';
   if (me && n && n.ruler === me.id && (war.attackers[0] === n.id || war.defenders[0] === n.id)) {
-    peace = `<div class="row-btns">${btn(gv, 'Offer white peace', { type: 'OfferPeace', war: war.id, terms: 'white', provinces: [] })}${btn(gv, 'Demand land', { type: 'OfferPeace', war: war.id, terms: 'conquer', provinces: [] })}${btn(gv, 'Demand gold', { type: 'OfferPeace', war: war.id, terms: 'tribute', provinces: [] })}</div>`;
+    peace = `<div class="row-btns">${btn(gv, 'Quick: white peace', { type: 'OfferPeace', war: war.id, terms: 'white', provinces: [] })}${btn(gv, 'Quick: demand land', { type: 'OfferPeace', war: war.id, terms: 'conquer', provinces: [] })}${btn(gv, 'Quick: demand gold', { type: 'OfferPeace', war: war.id, terms: 'tribute', provinces: [] })}</div>${dealEditor(gv, war, war.attackers[0] === n.id ? 0 : 1)}`;
   }
   return `<div class="gcard"><b>${esc(war.name)}</b><div class="small">Attackers: ${side(war.attackers)}</div><div class="small">Defenders: ${side(war.defenders)}</div>${goal ? `<div class="small">War goal: <a data-goto="${goal.id}">${esc(goal.name)}</a></div>` : ''}<div class="small">War score ${war.score > 0 ? '+' : ''}${war.score} <span class="muted">(positive favours the attackers)</span></div>${bar(gv, war.score, -100, 100, war.score >= 0 ? 'var(--bad)' : 'var(--good)')}<div class="muted small">Since ${esc(dateOf(gv, war.started))}. Battles won ${war.battles.map((x) => Math.round(x * 10) / 10).join(' to ')}.</div>${peace}</div>`;
 }
@@ -227,6 +228,12 @@ export function relationsSection(gv: GrandView, other: Nation): string {
       .join('');
     const problem = warProblem(w, mine, other);
     actions = `<div class="row-btns">${btns}</div><div style="margin-top:6px">${btn(gv, 'Declare war', { type: 'DeclareWar', target: other.id, goal: 'conquest', province: gv.selected }, problem, 'class="danger"')}</div>`;
+  }
+  const me = gv.me();
+  const net = (w.config as unknown as { intel?: { network?: { gold: number; gain: number; caught: number; weight: number } } }).intel?.network;
+  if (me && net) {
+    const have = me.spies?.[String(other.id)] ?? 0;
+    actions += `<div style="margin-top:6px" class="small">Your spies in ${esc(other.name)}: <b>${Math.round(have * 100)}%</b> ${btn(gv, `Send spies (${net.gold} gold)`, { type: 'Spy', target: other.id }, me.gold < net.gold ? `You have ${Math.floor(me.gold)} gold.` : '', `title="From your own purse. Network +${Math.round(net.gain * 100)}% (fades a little each month); ${Math.round(net.caught * 100)}% chance they are caught and ${esc(other.name)} likes your realm less. A full network adds +${Math.round(net.weight * 100)}% to what you know of their lands: armies, buildings, wealth."`)}</div>`;
   }
   return `<section><h3>${esc(other.name)} and you</h3><div class="small" title="${esc(reasons)}">Their opinion of ${esc(mine.name)}: <b class="${op < 0 ? 'bad' : 'up'}">${Math.round(op)}</b> <span class="muted">(settling toward ${base.value}; hover for why)</span></div>${flags.length ? `<div class="small">${flags.join(' · ')}</div>` : ''}${actions}</section>`;
 }
