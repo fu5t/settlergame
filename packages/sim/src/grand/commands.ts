@@ -1,5 +1,6 @@
 // Players' commands in the grand campaign. The actor is a player id; their
 // character decides what they may do.
+import { dispatchCommand } from './dispatch';
 import { grandShapeProblem } from '../commandShape';
 import { taskCommand } from './tasks';
 import { directiveCommand } from './directives';
@@ -31,6 +32,8 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       return petition(world, c, cmd.rank);
     case 'Leadership':
       return leadershipCommand(world, c.id, cmd.province, cmd.action as LeadershipAction, cmd.gold);
+    case 'Dispatch':
+      return dispatchCommand(world, c.id, cmd.province);
     case 'Directive':
       return directiveCommand(world, c.id, cmd.province, cmd.kind, cmd.action, cmd.building);
     case 'CrownTask':

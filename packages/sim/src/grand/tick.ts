@@ -10,7 +10,7 @@ import { charactersYear } from './characters';
 import { migrationsMonth, migrationsYear } from './migrations';
 import { tasksMonth } from './tasks';
 import { spiesMonth } from './intel';
-import { villagesMonth } from './village';
+import { villagesDay, villagesMonth } from './village';
 import { villageMindMonth } from './control';
 import { directivesMonth } from './directives';
 import { villageEventsMonth } from './villageEvents';
@@ -25,6 +25,7 @@ export function grandTick(world: GrandWorld): void {
   armiesDay(world);
   bandsDay(world);
   eventsDay(world);
+  villagesDay(world);
   // Computer rulers think every few days, spread out so they do not all act at once.
   for (const n of world.nations) if (n.alive && (world.day + n.id) % cfg.ai.thinkEvery === 0) aiThink(world, n);
   if (world.day % DAYS_PER_MONTH === 0) {

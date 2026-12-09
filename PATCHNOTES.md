@@ -11,6 +11,11 @@ Events now often continue as multi-step stories, and what comes next depends on 
 - **Village view.** A choice can queue a follow-up picked from a weighted pool. Each candidate's weight reads lingering unrest, soldiers on guard, stores, the season, your people, and flags that remember earlier choices. Examples: the pilgrim (quarrel, season of devotion, or zealots), the deserter (hunters, his family, or he defends the gate), and new chains: **Hungry strangers** (settle or steal, shaped by your stores and unrest) and **Riders on the ridge** (demand, raid or turn back, shaped by your guards and whether you paid them). A chain can end quietly. Setting: `followUp.pool` on an option (`ChainPick`).
 - **World-map villages.** Grain riots, tax strikes, blood in the square and plague now have a second act a month or two later, weighed by control, opinion, trust, fear, defiance, unrest, hunger, wealth, season, the leader's traits and the earlier steps of the story (a strike after a riot is likelier to turn into revolt). New stories: wanderers (settle or steal) and strangers on the ridge (raid, protection money or driven off). Settings: `next` pool on an event, `chains.maxPending`; old saves load unchanged.
 
+## Look into neighbours, send caravans, background villages (2026-12-09)
+
+- **Look in / send (edge of the village map).** Click the land past any edge, then **Look in / send**. A pop-up draws the neighbouring village (houses by its people, fields by its food, soldiers if you can tell, hazier the less you know it) with what you know of it. From there: **Send envoy** (a 30 gold gift that wins its leaders), **Send caravan** (25 gold: food +12, wealth, goodwill; 45-day wait per village), **Send spies**, and **Muster / March war band** there. Buttons grey out with the reason when you cannot. Esc closes.
+- **Background villages.** Every village in the world now lives every day by a light step (food, people, fighters, wealth), not once a month, and nothing is frozen when you look away. Tile-level pictures are only drawn while you look. Monthly rules (raids, control, events) are unchanged. Settings (`villages` in the world config): `abstract.every` (days per step, 1 = daily) and `dispatch` (caravan cost, food, wealth, goodwill, cooldown). Old saves just get the new keys filled in.
+
 ---
 
 ## Winter pop-up, baskets, neighbour lands fix (2026-12-09)

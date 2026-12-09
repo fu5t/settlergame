@@ -425,6 +425,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "units.*.needs": "Knowledge needed (field: level) and races that can raise it (empty = all).",
  "units.*.wild": "Only for monsters in the wild (not recruitable).",
  "villages": "The village layer: control, leadership standing, directives and local events (see villageConfig.ts).",
+ "villages.abstract": "Villages nobody is playing in simulate in the background by a light step (people, food, wealth, fighters): how many days one step covers (1 = every day). Monthly rules (raids, control, events) still run once a month.",
  "villages.chains": "Event chains: most follow-ups waiting in one village at once.",
  "villages.control.armyScale": "Village-sized fighters one soldier of a realm's army on the map counts for when it stands in a village.",
  "villages.control.contested": "Share of hard power cancelled by rival garrisons there.",
@@ -455,6 +456,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "villages.directives.traits": "Leader traits push compliance by kind (positive helps). Keys are trait ids.",
  "villages.directives.tributePerPop": "What each kind asks: gold per villager for tribute, share of the men for a levy, gold a building order costs the village, gold of aid, men posted.",
  "villages.directives.wLeadership": "Compliance score = leadership x this + physical x this + fear x this + authority (0..100) x this - defiance x this.",
+ "villages.dispatch": "Caravans sent to a neighbouring village: gold cost, food it adds (0..100 scale), wealth per gold, goodwill per gold (opinion and trust), days before the next one, and the biggest village (people) that still needs it.",
  "villages.eventChance": "Local events, chosen by stats.",
  "villages.events.*.base": "Chance a month with every stat at zero.",
  "villages.events.*.chainOnly": "Never starts by itself: only arrives as the follow-up of another event.",
@@ -510,6 +512,9 @@ export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","bui
 export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","villages.directives.cost","villages.directives.traits","villages.directives.traits.*","villages.events","villages.events.*.next.pool","villages.events.*.next.pool.*.after","villages.events.*.next.pool.*.traits","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
+ "abstract": [
+  "world map: village"
+ ],
  "affinityWeight": [
   "world map: food, storage and coin"
  ],
@@ -761,7 +766,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "cooldown": [
-  "world map: control"
+  "world map: control",
+  "world map: dispatch"
  ],
  "costMult": [
   "town hall, research and magic"
@@ -872,6 +878,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "discoverRadius": [
   "monsters and raids"
+ ],
+ "dispatch": [
+  "world map: dispatch"
  ],
  "drift": [
   "neighbour villages",
@@ -1017,6 +1026,7 @@ export const USED_IN: Record<string, string[]> = {
   "villagewar",
   "world map: control",
   "world map: directives",
+  "world map: dispatch",
   "world map: village",
   "world map: villageEvents"
  ],
@@ -1650,7 +1660,8 @@ export const USED_IN: Record<string, string[]> = {
  "reach": [
   "battle",
   "villagewar",
-  "world map: control"
+  "world map: control",
+  "world map: dispatch"
  ],
  "regard": [
   "schemes",
@@ -2225,6 +2236,7 @@ export const USED_IN: Record<string, string[]> = {
  "villages": [
   "world map: control",
   "world map: directives",
+  "world map: dispatch",
   "world map: village",
   "world map: villageEvents"
  ],

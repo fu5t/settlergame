@@ -14,6 +14,7 @@ import { openTab } from './tabs';
 import { engageFoe, foeUnder, formationKey, moveSquads, orderedSquads, toggleGroup } from './tactics';
 import { shows } from './fog';
 import { EDGE_DIRS, edgeAt } from './edges';
+import { closeNeighbour, isNeighbourOpen } from './neighbour';
 import { closeArmoury, isArmouryOpen, openArmoury } from './armoury';
 import { closeExpedition, isExpeditionOpen } from './expedition';
 import { closeResearch, isResearchOpen, openResearch } from './researchWeb';
@@ -370,6 +371,7 @@ window.addEventListener('keydown', (e) => {
     if (isArmouryOpen()) return closeArmoury();
     if (isExpeditionOpen()) return closeExpedition();
     if (isResearchOpen()) return closeResearch();
+    if (isNeighbourOpen()) return closeNeighbour();
     S.placing = null;
     S.orderMode = null;
     if (!$('modal').classList.contains('hidden')) $('modal').classList.add('hidden');
