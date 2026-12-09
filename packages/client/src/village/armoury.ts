@@ -8,6 +8,7 @@ import { send, worldView, myRealm } from '../main';
 import { colorOf, escapeHtml, toast } from './hud';
 import { lookOf } from '../render';
 import { gearIcon, soldierFigure } from './gearArt';
+import { SM, smithyHtml, smithyKey } from './smithyPanel';
 
 type Slot = 'weapon' | 'armour' | 'shield';
 const SLOTS: Slot[] = ['weapon', 'armour', 'shield'];
@@ -87,6 +88,8 @@ style.textContent = `
 #armoury .man img { width: 16px; height: 16px; image-rendering: pixelated; }
 #armoury .xp { width: 30px; height: 4px; background: #5a4e38; display: inline-block; } #armoury .xp i { display: block; height: 100%; background: #e0b040; }
 #armoury .note { font-weight: normal; font-size: 11px; color: #4a3c24; }
+#armoury .smrow { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 2px 0; font-size: 12px; }
+#armoury select, #armoury input[type=number] { font: 12px 'Courier New', monospace; }
 #armoury input { font: bold 12px 'Courier New', monospace; background: var(--hi); color: var(--ink); border: 2px solid; border-color: #7a6440 var(--hi) var(--hi) #7a6440; padding: 2px 4px; width: 140px; }
 #armoury h3 { margin: 10px 0 4px; font: bold 13px Georgia, serif; text-transform: uppercase; letter-spacing: 1px; color: var(--ink); border-bottom: 1px solid var(--edge); }
 `;
@@ -127,7 +130,7 @@ export function renderArmoury(world: World, realm: Realm): void {
   if (!designs.some((d) => d.id === A.design)) A.design = designs[0]?.id ?? null;
   const design = designs.find((d) => d.id === A.design);
   const soldiers = S.snap!.villagers.filter((v) => v.realmId === realm.id && v.role === 'guard');
-  const key = JSON.stringify([A.design, A.slot, A.renaming, designs, realm.armoury, realm.forge, realm.squads.map((s) => [s.id, s.design, s.name]), soldiers.map((v) => [v.id, v.squadId, v.kit, v.rank, Math.floor(v.xp ?? 0)]), ['metal', 'wood', 'planks', 'hide', 'tools', 'coin'].map((r) => Math.floor(realm.stock[r] ?? 0)), S.snap!.buildings.filter((b) => b.realmId === realm.id && b.built).length]);
+  const key = JSON.stringify([A.design, A.slot, A.renaming, designs, smithyKey(realm), realm.forge, realm.squads.map((s) => [s.id, s.design, s.name]), soldiers.map((v) => [v.id, v.squadId, v.kit, v.rank, Math.floor(v.xp ?? 0)]), ['metal', 'wood', 'planks', 'hide', 'tools', 'coin'].map((r) => Math.floor(realm.stock[r] ?? 0)), S.snap!.buildings.filter((b) => b.realmId === realm.id && b.built).length]);
   if (key === A.key) return;
   A.key = key;
   const team = colorOf(realm.id);
@@ -229,7 +232,7 @@ export function renderArmoury(world: World, realm: Realm): void {
         })
         .join('')
     : '<div class="note">No squads yet. Put people into Soldiers (Soldiers tab, S): every 5 form a squad.</div>';
-  const stored = Object.entries(realm.armoury ?? {}).filter(([, n]) => n > 0).map(([g, n]) => `${n} ${gearOf(g)?.name.toLowerCase() ?? g}`).join(', ');
+  const tierSel = design ? `<div class="note">Lowest quality this loadout accepts: <select data-dtier>${c.troops.tiers.map((t, i) => `<option value="${i}"${i === (design.tier ?? 1) ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select> (above Standard comes from Smithy orders)</div>` : '';
   const ranks = c.troops.ranks.map((r, i) => `${'★'.repeat(i) || '–'} ${r.name}${i ? ` (${r.xp} xp, ${r.cost} coin)` : ''}: power x${r.power}`).join(' · ');
 
   box.innerHTML = `<div class="inv">
@@ -238,7 +241,8 @@ export function renderArmoury(world: World, realm: Realm): void {
     <div class="main">${doll}${list}</div>
     <h3>Squads</h3><div class="note">Pick a loadout above, give it to a squad, then press Equip to hand out the gear.</div>
     <div class="squads well">${squads}</div>
-    <div class="note" style="margin-top:6px">In the armoury: ${escapeHtml(stored || 'nothing spare')}.<br>Ranks: ${escapeHtml(ranks)}. Soldiers earn experience fighting and drilling at a Barracks.</div>
+    ${tierSel}${smithyHtml(world, realm)}
+    <div class="note" style="margin-top:6px">Ranks: ${escapeHtml(ranks)}. Soldiers earn experience fighting and drilling at a Barracks.</div>
   </div></div>`;
 }
 
@@ -261,22 +265,40 @@ box.addEventListener('click', (e) => {
   } else if (ds.slot) A.slot = ds.slot as Slot;
   else if (ds.ldnew !== undefined) {
     const base = design ?? { weapon: 'club', armour: '', shield: '' };
-    send({ type: 'Troops', realmId, action: 'design', design: { name: `Loadout ${designs.length + 1}`, weapon: base.weapon, armour: base.armour, shield: base.shield } });
+    send({ type: 'Troops', realmId, action: 'design', design: { name: `Loadout ${designs.length + 1}`, weapon: base.weapon, armour: base.armour, shield: base.shield, tier: 'tier' in base ? base.tier : undefined } });
     A.design = -1; // the newest one is picked once it arrives
   } else if (ds.ldrename !== undefined) A.renaming = true;
   else if (ds.ldsave !== undefined && design) {
     const name = box.querySelector<HTMLInputElement>('[data-ldname]')?.value.trim() || design.name;
-    send({ type: 'Troops', realmId, action: 'design', designId: design.id, design: { name, weapon: design.weapon, armour: design.armour, shield: design.shield } });
+    send({ type: 'Troops', realmId, action: 'design', designId: design.id, design: { name, weapon: design.weapon, armour: design.armour, shield: design.shield, tier: design.tier } });
     A.renaming = false;
   } else if (ds.lddel !== undefined && design) send({ type: 'Troops', realmId, action: 'deleteDesign', designId: design.id });
+  else if (ds.smsell) send({ type: 'Troops', realmId, action: 'sell', itemId: Number(ds.smsell) });
+  else if (ds.smcancel) send({ type: 'Troops', realmId, action: 'cancelOrder', orderId: Number(ds.smcancel) });
+  else if (ds.smorder !== undefined) send({ type: 'Troops', realmId, action: 'order', gear: SM.type, tier: SM.tier, qty: SM.qty });
   else if (ds.forge) send({ type: 'Troops', realmId, action: 'forge', gear: ds.forge });
   else if (ds.assign && design) send({ type: 'Troops', realmId, action: 'assign', squadId: Number(ds.assign), designId: design.id });
   else if (ds.equip) send({ type: 'Troops', realmId, action: 'equip', squadId: Number(ds.equip) });
   else if (ds.promote) send({ type: 'Troops', realmId, action: 'promote', squadId: Number(ds.promote) });
   else if (ds.item !== undefined && design) {
     if (b.classList.contains('locked') || design[A.slot] === ds.item) return;
-    send({ type: 'Troops', realmId, action: 'design', designId: design.id, design: { name: design.name, weapon: design.weapon, armour: design.armour, shield: design.shield, [A.slot]: ds.item } });
+    send({ type: 'Troops', realmId, action: 'design', designId: design.id, design: { name: design.name, weapon: design.weapon, armour: design.armour, shield: design.shield, tier: design.tier, [A.slot]: ds.item } });
   }
+  A.key = '';
+  renderArmoury(world, realm);
+});
+box.addEventListener('change', (e) => {
+  const t = e.target as HTMLInputElement;
+  const world = worldView();
+  const realm = myRealm();
+  if (!world || !realm) return;
+  if (t.dataset.smtype !== undefined) SM.type = t.value;
+  else if (t.dataset.smtier !== undefined) SM.tier = Number(t.value);
+  else if (t.dataset.smqty !== undefined) SM.qty = Math.max(1, Math.min(world.config.troops.smithing.maxQty, Math.floor(Number(t.value)) || 1));
+  else if (t.dataset.dtier !== undefined) {
+    const d = (realm.troopDesigns ?? []).find((x) => x.id === A.design);
+    if (d) send({ type: 'Troops', realmId: realm.id, action: 'design', designId: d.id, design: { name: d.name, weapon: d.weapon, armour: d.armour, shield: d.shield, tier: Number(t.value) } });
+  } else return;
   A.key = '';
   renderArmoury(world, realm);
 });

@@ -268,7 +268,12 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "time.ticksPerSecond": "Simulation ticks per real second at 1x game speed.",
  "tools.bonus": "Output multiplier for a worker with a tool.",
  "tools.lifeWorkDays": "Work days before a tool wears out (roadmap default: about 30).",
- "troops": "Soldiers' gear, ranks and troop designs. gear: every item a soldier can carry. attack adds to a soldier's power (0.3 = +30%), defence takes that share off the wounds they take, ranged weapons strike from rangedReach tiles. cost is paid once per soldier when a squad is equipped; needs = a building that must stand. ranks: experience needed, power multiplier and coin to promote. Soldiers gain xpPerFightTick for every moment in a fight, xpForWin for a fight won, and xpPerDrillDay at their post (Barracks needed) up to the rank drillCap. forge: each level makes one kind of gear forgeBonus better (attack and defence), up to forgeLevels, for forgeCost x the next level.",
+ "troops": "Soldiers' gear, ranks and troop designs. gear: every item a soldier can carry. attack adds to a soldier's power (0.3 = +30%), defence takes that share off the wounds they take, ranged marks bows and the like. reach is the distance in tiles a weapon strikes from (squads fight at their soldiers' average reach). slot 'tool' is the worker tool. cost is paid once per soldier when a squad is equipped; needs = a building that must stand. ranks: experience needed, power multiplier and coin to promote. Soldiers gain xpPerFightTick for every moment in a fight, xpForWin for a fight won, and xpPerDrillDay at their post (Barracks needed) up to the rank drillCap. tiers: quality tiers, Crude to Relic (index = GearItem.tier). stat scales attack, defence and the tool bonus; mat scales the materials of a craft; value scales market price; durability scales how long it lasts; minRank = rank a soldier needs to wield it without penalty (missing ranks cost rankPenalty each, down to 50%); minSmithy = smithy level (a Rune forge counts +1) and minSkill = crafter's smithing proficiency (0-100) needed to make it at that quality; craftable false = found, never forged. smithing: how orders turn out (see SmithingConfig). forge: each level makes one kind of gear forgeBonus better (attack and defence), up to forgeLevels, for forgeCost x the next level.",
+ "troops.smithing.dwarfSkillBonus": "Dwarves count as this many points more skilled, and have a chance to forge one tier better than ordered (never above Masterwork).",
+ "troops.smithing.dwarvenToolMinTier": "Dwarven tools of this tier or better sell for value x mult.",
+ "troops.smithing.maxOrders": "Most smithy orders queued at once, and most items in one order.",
+ "troops.smithing.rankPenalty": "Each missing rank cuts a soldier's gear stats by this share (never below 50%).",
+ "troops.smithing.sellShare": "Selling an item at a Market pays this share of its value.",
  "unrest.approach": "Share of the gap to today's target closed each day (smooths it).",
  "unrest.crowded": "When every bed is taken, and per person without a bed.",
  "unrest.desertAt": "Desertion from this unrest: people leaving per day, plus one more per this many points above.",
@@ -501,7 +506,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "wonders.*.power": "Extra affinity (on top of terrain) for that school, and other effects for the owner."
 };
 /** Paths whose children are entries of a list (any key), so their help is under "path.*". */
-export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.awaken","monsters.kinds","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","unrest.labels","workforce.groups","workforce.start"];
+export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.awaken","monsters.kinds","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","troops.tiers","unrest.labels","workforce.groups","workforce.start"];
 export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","villages.directives.cost","villages.directives.traits","villages.directives.traits.*","villages.events","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
@@ -592,6 +597,7 @@ export const USED_IN: Record<string, string[]> = {
   "sickness"
  ],
  "basePrice": [
+  "gear",
   "market and caravans",
   "steward and computer players",
   "village events"
@@ -612,8 +618,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: battle"
  ],
  "bonus": [
-  "food, storage and coin",
-  "work output"
+  "food, storage and coin"
  ],
  "boss": [
   "battle",
@@ -658,6 +663,7 @@ export const USED_IN: Record<string, string[]> = {
   "discovery",
   "fog",
   "food, storage and coin",
+  "gear",
   "intel",
   "job assignment",
   "jobs and skill",
@@ -880,6 +886,12 @@ export const USED_IN: Record<string, string[]> = {
   "building status",
   "food, storage and coin",
   "work output"
+ ],
+ "dwarfSkillBonus": [
+  "gear"
+ ],
+ "dwarvenToolMinTier": [
+  "gear"
  ],
  "earlyPenalty": [
   "jobs and skill"
@@ -1311,6 +1323,9 @@ export const USED_IN: Record<string, string[]> = {
  "maxLevel": [
   "town hall, research and magic"
  ],
+ "maxOrders": [
+  "gear"
+ ],
  "meanDays": [
   "world map: village events"
  ],
@@ -1357,6 +1372,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: villageEvents"
  ],
  "minRank": [
+  "gear",
   "world map: village events"
  ],
  "minSoldiers": [
@@ -1412,6 +1428,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: directives"
  ],
  "needs": [
+  "gear",
   "troops",
   "world map: actions",
   "world map: village events",
@@ -1479,6 +1496,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "people": [
   "daily cycle",
+  "gear",
   "new villages",
   "peoples",
   "schemes",
@@ -1624,6 +1642,9 @@ export const USED_IN: Record<string, string[]> = {
  "rangedTaken": [
   "tactics"
  ],
+ "rankPenalty": [
+  "gear"
+ ],
  "rations": [
   "food, storage and coin",
   "player orders",
@@ -1633,6 +1654,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "reach": [
   "battle",
+  "troops",
   "villagewar",
   "world map: control",
   "world map: dispatch"
@@ -1740,6 +1762,9 @@ export const USED_IN: Record<string, string[]> = {
   "village events",
   "yearly chronicle"
  ],
+ "sellShare": [
+  "gear"
+ ],
  "setFlags": [
   "steward and computer players",
   "village events"
@@ -1752,6 +1777,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "shift": [
   "battle",
+  "food, storage and coin",
   "jobs and skill",
   "monsters and raids",
   "soldiers",
@@ -1885,6 +1911,7 @@ export const USED_IN: Record<string, string[]> = {
   "caves",
   "daily cycle",
   "food, storage and coin",
+  "gear",
   "goals",
   "intel",
   "market and caravans",
@@ -2041,6 +2068,7 @@ export const USED_IN: Record<string, string[]> = {
  "ticksPerDay": [
   "daily cycle",
   "food, storage and coin",
+  "gear",
   "intel",
   "market and caravans",
   "monsters and raids",
@@ -2063,14 +2091,21 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "tier": [
   "caves",
+  "food, storage and coin",
+  "gear",
+  "troops",
   "world map: player"
  ],
  "tiers": [
-  "caves"
+  "caves",
+  "food, storage and coin",
+  "gear",
+  "troops"
  ],
  "time": [
   "daily cycle",
   "food, storage and coin",
+  "gear",
   "intel",
   "market and caravans",
   "monsters and raids",
@@ -2118,6 +2153,8 @@ export const USED_IN: Record<string, string[]> = {
  "troops": [
   "battle",
   "caves",
+  "food, storage and coin",
+  "gear",
   "soldiers",
   "troops",
   "villagewar"

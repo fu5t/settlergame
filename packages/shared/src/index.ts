@@ -152,6 +152,31 @@ export interface Villager {
   xp?: number;
   rank?: number;
   kit?: Kit;
+  /** The real items behind kit (tier, wear, maker); kit always names the same types. */
+  items?: Partial<Record<'weapon' | 'armour' | 'shield', GearItem>>;
+  /** Quality tier (config.troops.tiers index) of the tool in hand. */
+  toolTier?: number;
+}
+
+/**
+ * One physical piece of gear: a weapon, armour, shield or tool.
+ * tier indexes config.troops.tiers (0 Crude .. 4 Relic); dur is 0..100 wear (100 = new); maker is the people who forged it ('' = unknown).
+ */
+export interface GearItem {
+  id: number;
+  type: string;
+  tier: number;
+  dur: number;
+  maker?: string;
+}
+
+/** A standing Smithy order: make qty of one item type at one quality tier into the armoury, then go back to plain tools. */
+export interface SmithOrder {
+  id: number;
+  type: string;
+  tier: number;
+  qty: number;
+  done: number;
 }
 
 /** The gear one soldier carries (config.troops.gear ids; '' = nothing in that slot). */
@@ -189,6 +214,8 @@ export interface VillagePeaceDeal {
 export interface TroopDesign extends Kit {
   id: number;
   name: string;
+  /** Lowest quality tier the design accepts (default Standard). */
+  tier?: number;
 }
 
 /** Hooks for later systems (factions, agents of the crown). Unused in this slice. */
@@ -215,7 +242,12 @@ export interface Realm extends RealmExtensions {
   squads: Squad[];
   /** Kinds of soldier the player has designed, spare gear in store, and how far each kind of gear has been improved at the forge. */
   troopDesigns?: TroopDesign[];
+  /** Old saves only (counts by type): turned into items on load. */
   armoury?: Record<string, number>;
+  /** The armoury: every spare gear item (and quality tool) the village holds. */
+  items?: GearItem[];
+  /** Smithy orders, worked first to last. */
+  smithOrders?: SmithOrder[];
   forge?: Record<string, number>;
   /** Wars with other villages: since which day, soldiers killed and lost, times sacked (by us / them), and a peace offer waiting from them. */
   wars?: VillageWar[];
@@ -830,13 +862,18 @@ export interface TroopsCommand {
   type: 'Troops';
   actor: string;
   realmId: number;
-  action: 'design' | 'deleteDesign' | 'assign' | 'equip' | 'promote' | 'forge';
+  action: 'design' | 'deleteDesign' | 'assign' | 'equip' | 'promote' | 'forge' | 'order' | 'cancelOrder' | 'sell';
   squadId?: number;
   designId?: number;
   /** For 'design': the design to add (no designId) or change (with designId). */
-  design?: { name: string; weapon: string; armour: string; shield: string };
-  /** For 'forge': which gear to improve. */
+  design?: { name: string; weapon: string; armour: string; shield: string; tier?: number };
+  /** For 'forge': which gear to improve. For 'order': the item type to make. */
   gear?: string;
+  /** For 'order': quality tier and quantity. For 'cancelOrder': orderId. For 'sell': itemId. */
+  tier?: number;
+  qty?: number;
+  orderId?: number;
+  itemId?: number;
 }
 
 export type Command = PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;

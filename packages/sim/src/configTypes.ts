@@ -639,19 +639,24 @@ export interface GameConfig {
   /**
    * Soldiers' gear, ranks and troop designs.
    * gear: every item a soldier can carry. attack adds to a soldier's power (0.3 = +30%), defence takes that share off the wounds they take,
-   * ranged weapons strike from rangedReach tiles. cost is paid once per soldier when a squad is equipped; needs = a building that must stand.
+   * ranged marks bows and the like. reach is the distance in tiles a weapon strikes from (squads fight at their soldiers' average reach). slot 'tool' is the worker tool. cost is paid once per soldier when a squad is equipped; needs = a building that must stand.
    * ranks: experience needed, power multiplier and coin to promote. Soldiers gain xpPerFightTick for every moment in a fight,
    * xpForWin for a fight won, and xpPerDrillDay at their post (Barracks needed) up to the rank drillCap.
+   * tiers: quality tiers, Crude to Relic (index = GearItem.tier). stat scales attack, defence and the tool bonus; mat scales the materials of a craft;
+   * value scales market price; durability scales how long it lasts; minRank = rank a soldier needs to wield it without penalty (missing ranks cost rankPenalty each, down to 50%);
+   * minSmithy = smithy level (a Rune forge counts +1) and minSkill = crafter's smithing proficiency (0-100) needed to make it at that quality; craftable false = found, never forged.
+   * smithing: how orders turn out (see SmithingConfig).
    * forge: each level makes one kind of gear forgeBonus better (attack and defence), up to forgeLevels, for forgeCost x the next level.
    */
   troops: {
-    gear: Record<string, { name: string; slot: 'weapon' | 'armour' | 'shield'; attack: number; defence: number; ranged?: boolean; cost: Record<string, number>; needs?: string; desc: string }>;
+    gear: Record<string, { name: string; slot: 'weapon' | 'armour' | 'shield' | 'tool'; attack: number; defence: number; ranged?: boolean; reach?: number; cost: Record<string, number>; needs?: string; desc: string }>;
     ranks: { name: string; xp: number; power: number; cost: number }[];
     xpPerFightTick: number;
     xpForWin: number;
     xpPerDrillDay: number;
     drillCap: number;
-    rangedReach: number;
+    tiers: GearTier[];
+    smithing: SmithingConfig;
     forgeLevels: number;
     forgeBonus: number;
     forgeCost: Record<string, number>;
@@ -796,4 +801,33 @@ export interface VillageWarMore {
   peaceWhiteMax: number;
   takeoverScore: number;
   truceDays: number;
+}
+
+export interface GearTier {
+  id: string;
+  name: string;
+  stat: number;
+  mat: number;
+  value: number;
+  durability: number;
+  minRank: number;
+  minSmithy: number;
+  minSkill: number;
+  craftable: boolean;
+}
+
+export interface SmithingConfig {
+  /** Each missing rank cuts a soldier's gear stats by this share (never below 50%). */
+  rankPenalty: number;
+  /** Dwarves count as this many points more skilled, and have a chance to forge one tier better than ordered (never above Masterwork). */
+  dwarfSkillBonus: number;
+  dwarfUpgradeChance: number;
+  /** Dwarven tools of this tier or better sell for value x mult. */
+  dwarvenToolMinTier: number;
+  dwarvenToolMult: number;
+  /** Most smithy orders queued at once, and most items in one order. */
+  maxOrders: number;
+  maxQty: number;
+  /** Selling an item at a Market pays this share of its value. */
+  sellShare: number;
 }

@@ -1,9 +1,10 @@
 // The villager state machine: walk to work, work, carry home, rest.
 import type { Villager } from '@game/shared';
-import { addStock, debtMultiplier, noteFlow, seasonMultiplier, storageCap } from './economy';
+import { addStock, debtMultiplier, toolBonus, noteFlow, seasonMultiplier, storageCap } from './economy';
 import { flagOutputMultiplier, unrestMultiplier, workHoursMultiplier } from './unrest';
 import { checkUnlocks } from './unlocks';
 import { workerMultiplier } from './workforce';
+import { smithBatchDone } from './gear';
 import { carryCapacityFor, growthMultiplier } from './growth';
 import { log } from './log';
 import { onRoad, routeFor } from './roads';
@@ -246,13 +247,18 @@ function work(world: World, v: Villager): void {
   }
   let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId) * flagOutputMultiplier(world, realm, job.kind) * workerMultiplier(world, v) * growthMultiplier(world, realm, job.kind, building, res);
   if (v.tool > 0) {
-    rate *= cfg.tools.bonus;
+    rate *= toolBonus(world, v);
     v.tool -= 1;
   }
   v.progress += rate / cfg.time.ticksPerDay / unit;
   if (v.progress >= 1) {
     v.progress = 0;
     v.batchPaid = false;
+    // A Smithy with an order makes that item into the armoury instead of plain tools.
+    if (res === 'tools' && building && job.kind === 'smithing' && smithBatchDone(world, realm, v, building, Object.fromEntries(Object.entries(def?.inputs ?? {}).map(([r, n]) => [r, n * unit])))) {
+      goHome(world, v, 'toStore');
+      return;
+    }
     v.carrying = res;
     v.carryAmount = unit;
     realm.produced += unit;

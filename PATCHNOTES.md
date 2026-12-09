@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Gear items, quality tiers and Smithy orders (2026-12-09)
+
+- **Real gear.** Every weapon, armour piece, shield and quality tool is now an item with a **quality tier** (Crude, Standard, Fine, Masterwork, Relic) and wear. The armoury lists spare items by tier. Old saves turn their spare gear into Standard items.
+- **Smithy orders.** In the Armoury pop-up (Smithy section) order, say, 10 Fine swords. The smiths make them into the armoury; when the order is done, or the materials run short, they go back to plain tools. Better tiers cost more materials, need a better forge (upgrade the Smithy; a Rune forge counts +1) and a skilled smith, otherwise the smith makes a lower tier. Soldiers below the tier's rank use it with a penalty. Loadouts have a "lowest quality" setting; above Standard comes only from orders.
+- **Weapon reach.** Each weapon has its own reach: dagger shortest, then sword, spear, halberd (longest melee); sling, bow, crossbow, longbow for ranged. Squads fight at their soldiers' average reach. New gear: dagger, mace, halberd, sling, longbow, tower shield.
+- **Tiered tools.** Tools have tiers too: better tools speed work more and last longer. Quality tools go to the biggest jobs first.
+- **Dwarves.** Dwarf smiths count as more skilled and sometimes forge a tier above the order. Fine-or-better dwarven tools sell for 50% more.
+- **Selling.** Spare gear can be sold at a Market (value by tier, wear and maker).
+
+---
+
 ## Look into neighbours, send caravans, background villages (2026-12-09)
 
 - **Look in / send (edge of the village map).** Click the land past any edge, then **Look in / send**. A pop-up draws the neighbouring village (houses by its people, fields by its food, soldiers if you can tell, hazier the less you know it) with what you know of it. From there: **Send envoy** (a 30 gold gift that wins its leaders), **Send caravan** (25 gold: food +12, wealth, goodwill; 45-day wait per village), **Send spies**, and **Muster / March war band** there. Buttons grey out with the reason when you cannot. Esc closes.
