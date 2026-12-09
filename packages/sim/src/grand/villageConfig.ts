@@ -197,6 +197,10 @@ export interface VillageConfig {
     /** A computer ruler sends one directive to a village each month with this chance. */
     aiChance: number;
   };
+  /** Villages nobody is playing in simulate in the background by a light step (people, food, wealth, fighters): how many days one step covers (1 = every day). Monthly rules (raids, control, events) still run once a month. */
+  abstract: { every: number };
+  /** Caravans sent to a neighbouring village: gold cost, food it adds (0..100 scale), wealth per gold, goodwill per gold (opinion and trust), days before the next one, and the biggest village (people) that still needs it. */
+  dispatch: { caravanCost: number; caravanFood: number; caravanWealth: number; caravanOpinion: number; caravanTrust: number; cooldown: number };
   /** Local events, chosen by stats. */
   eventChance: { max: number };
   events: Record<string, VillageEventDef>;
@@ -255,6 +259,8 @@ export const VILLAGES: VillageConfig = {
     cooldown: 60,
     reach: 3,
   },
+  abstract: { every: 1 },
+  dispatch: { caravanCost: 25, caravanFood: 12, caravanWealth: 1.5, caravanOpinion: 0.5, caravanTrust: 0.3, cooldown: 45 },
   directives: {
     cost: { tribute: 2, levy: 3, build: 2, aid: 1, garrison: 2 },
     wLeadership: 0.55,

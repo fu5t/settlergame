@@ -187,7 +187,7 @@ export function edgeCard(dir: EdgeDir): string {
   return `<div class="ins-title"><b>${DIR_NAME[dir]} of your village: ${esc(p.sea ? 'the sea' : p.name)}</b></div>
     <div class="dcard">${glimpse(w, me(), p, know)}
     <div class="muted small" style="margin-top:4px">${know >= 1 ? 'Your own realm: you know it well.' : 'To know more: ally with its realm, trade with it, marry into it, or win its people over. Watchtowers and envoys show you more of the villages on your own map.'}</div>
-    <div class="acts" style="margin-top:4px"><button data-edge-map="${p.id}" title="Open the world map on this land">Show on the world map</button></div></div>${extras}`;
+    <div class="acts" style="margin-top:4px"><button data-edge-look="${dir}" title="Look into the village there, or send an envoy, caravan, spies or soldiers">Look in / send</button> <button data-edge-map="${p.id}" title="Open the world map on this land">Show on the world map</button></div></div>${extras}`;
 }
 
 /** The selection bar line for an edge. */

@@ -173,7 +173,7 @@ export function villageMindMonth(world: GrandWorld): void {
 
 export type LeadershipAction = 'gift' | 'sponsor' | 'install' | 'remove';
 
-function ownerOf(world: GrandWorld, actor: number): { key: string; nation: number | null; purse: () => number; pay: (g: number) => void } | null {
+export function ownerOf(world: GrandWorld, actor: number): { key: string; nation: number | null; purse: () => number; pay: (g: number) => void } | null {
   const c = charOf(world, actor);
   if (!c || !c.alive) return null;
   const n = c.nation !== null ? world.nations[c.nation] : undefined;
@@ -181,7 +181,7 @@ function ownerOf(world: GrandWorld, actor: number): { key: string; nation: numbe
   return { key: `c${c.id}`, nation: null, purse: () => c.gold, pay: (g) => void (c.gold -= g) };
 }
 
-function hopsFromOwn(world: GrandWorld, key: string, province: number, actor: number): number {
+export function hopsFromOwn(world: GrandWorld, key: string, province: number, actor: number): number {
   const nation = keyNation(key);
   const starts: number[] = nation !== null ? world.provinces.filter((p) => p.owner === nation).map((p) => p.id) : [];
   const c = charOf(world, actor);

@@ -494,6 +494,8 @@ export type GrandCommand =
   | { type: 'Leadership'; actor: string; province: number; action: 'gift' | 'sponsor' | 'install' | 'remove'; gold?: number }
   /** Orders to a village you hold: send, enforce a refused one, or let it pass. kind: tribute, levy, build, aid, garrison. */
   | { type: 'Directive'; actor: string; province: number; kind: string; amount?: number; building?: string; action: 'send' | 'enforce' | 'ignore' }
+  /** Send a caravan of food and goods to a neighbouring village: goodwill with its leaders and a fuller larder. */
+  | { type: 'Dispatch'; actor: string; province: number; kind: 'caravan' }
   | { type: 'StartFaction'; actor: string; goal: string }
   | { type: 'JoinFaction'; actor: string; faction: number }
   | { type: 'LeaveFaction'; actor: string }

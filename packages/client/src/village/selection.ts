@@ -15,7 +15,8 @@ import { locate } from './tabs';
 import type { Formation } from '@game/shared';
 import { send } from '../main';
 import { centerOn } from './input';
-import { EDGE_DIRS, edgeCard, edgeLine, openEdgeOnMap } from './edges';
+import { EDGE_DIRS, edgeCard, edgeLine, openEdgeOnMap, type EdgeDir } from './edges';
+import { openNeighbour } from './neighbour';
 import { shows } from './fog';
 
 // ---- Selection bar ----
@@ -118,6 +119,8 @@ $('inspect').addEventListener('click', (e) => {
     diploClick(e);
     return;
   }
+  const el = t.closest<HTMLButtonElement>('button[data-edge-look]');
+  if (el) return openNeighbour(el.dataset.edgeLook as EdgeDir);
   const em = t.closest<HTMLButtonElement>('button[data-edge-map]');
   if (em) return openEdgeOnMap(Number(em.dataset.edgeMap));
   if (t.closest('[data-ins-close]')) {

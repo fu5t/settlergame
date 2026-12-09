@@ -35,6 +35,7 @@ export { nationMods, mod as gmod, type Mods } from './grand/mods';
 export { controlOf, hopsFromCapital, knowledgeCost, knowledgeGain, provinceIncome } from './grand/economy';
 export { eventText, optionsFor as eventOptions, qualifies as eventQualifies } from './grand/events';
 export { villageControl, leadershipProblem } from './grand/control';
+export { dispatchProblem } from './grand/dispatch';
 export { directiveProblem, complianceScore } from './grand/directives';
 export { eventOdds } from './grand/villageEvents';
 export { leaderIf, nKey, cKey } from './grand/village';

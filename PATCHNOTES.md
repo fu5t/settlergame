@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Look into neighbours, send caravans, background villages (2026-12-09)
+
+- **Look in / send (edge of the village map).** Click the land past any edge, then **Look in / send**. A pop-up draws the neighbouring village (houses by its people, fields by its food, soldiers if you can tell, hazier the less you know it) with what you know of it. From there: **Send envoy** (a 30 gold gift that wins its leaders), **Send caravan** (25 gold: food +12, wealth, goodwill; 45-day wait per village), **Send spies**, and **Muster / March war band** there. Buttons grey out with the reason when you cannot. Esc closes.
+- **Background villages.** Every village in the world now lives every day by a light step (food, people, fighters, wealth), not once a month, and nothing is frozen when you look away. Tile-level pictures are only drawn while you look. Monthly rules (raids, control, events) are unchanged. Settings (`villages` in the world config): `abstract.every` (days per step, 1 = daily) and `dispatch` (caravan cost, food, wealth, goodwill, cooldown). Old saves just get the new keys filled in.
+
+---
+
 ## Winter pop-up, baskets, neighbour lands fix (2026-12-09)
 
 - **Survived the winter.** When spring arrives a pop-up congratulates the village with the winter's figures: people at the start and end, deaths, food and firewood left, and the change in unrest. One button closes it. (`realm.winterReport`; old saves simply get their first report at the next spring.)
