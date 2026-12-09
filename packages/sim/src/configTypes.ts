@@ -88,6 +88,31 @@ export interface BuildingDef {
   byproduct?: Record<string, number>;
 }
 
+/**
+ * One candidate in a dynamic follow-up pool. When the choice is made, every candidate is weighed against the village
+ * as it is NOW and one is picked in proportion (the story may also end: an empty `event`). Weight = `weight`
+ * + bonuses below, never below zero. Flags are how earlier choices in the chain are remembered.
+ */
+export interface ChainPick {
+  /** Follow-up event id (usually chainOnly). Empty = the story ends here. */
+  event: string;
+  weight: number;
+  /** Not a candidate unless all these flags are set / none of these are set. */
+  flags?: string[];
+  notFlags?: string[];
+  /** Only in these seasons (0 spring .. 3 winter), and a weight bonus per season. */
+  seasons?: number[];
+  seasonBonus?: [number, number, number, number];
+  /** Weight added per point of lingering unrest, per guard on duty, and per 100 of a stock (resource id). */
+  perUnrest?: number;
+  perGuard?: number;
+  perStock?: Record<string, number>;
+  /** Weight multiplier when the village was founded by this people (traits of the folk). */
+  peopleMult?: Record<string, number>;
+  /** Weight added when a flag is set (an earlier choice made this likelier). */
+  flagBonus?: Record<string, number>;
+}
+
 /** What choosing an event option does. Negative resources are losses (never below zero, except coin). */
 export interface EventEffects {
   resources?: Record<string, number>;
@@ -99,7 +124,7 @@ export interface EventEffects {
   setFlags?: Record<string, number>;
   clearFlags?: string[];
   /** Another event that will follow after some days (a chain). With `or`, the other event comes instead with that chance. It keeps the card's village or caravan. */
-  followUp?: { event: string; inDays: number; or?: { event: string; chance: number } };
+  followUp?: { event: string; inDays: number; or?: { event: string; chance: number }; pool?: ChainPick[] };
   /** For cards about another village: an event card that the OTHER village gets (about you), after some days. */
   theirEvent?: { event: string; inDays: number };
   /** For cards about another village: change what they think of you. */
