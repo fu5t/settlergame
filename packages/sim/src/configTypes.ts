@@ -202,6 +202,38 @@ export interface DenKind {
   terrain: TerrainName | 'shore';
   /** Drops per point of raid or den strength. */
   drops: Record<string, number>;
+  /** The master waiting at the bottom of an expedition. */
+  boss: string;
+  /** What the den becomes once cleared for good: a site that yields goods every day (multiplied by the tier's siteMult). */
+  site: { name: string; desc: string; perDay: Record<string, number> };
+}
+
+/** One cave tier (index 0 = tier 1). Expeditions go down `stages` fights in a row; the last holds the boss. */
+export interface CaveTier {
+  name: string;
+  /** Monster strength multiplier for this tier's expedition stages (driving the surface monsters off is the same for every tier). */
+  strength: number;
+  /** Raids from a den of this tier are this many times stronger. */
+  raidMult: number;
+  /** Expeditions count the den's threat as at least this (a calm deep cave is still full of monsters). */
+  minThreat: number;
+  /** Fights in a row down the cave; each deeper one is stageGrowth stronger than the one above. */
+  stages: number;
+  stageGrowth: number;
+  /** Share of the last stage's strength in the boss alone. */
+  bossShare: number;
+  /** Fit soldiers in free squads needed to set out. */
+  minSoldiers: number;
+  /** Paid up front when the expedition sets out (lost if it fails). "food" means any food, by nourishment. */
+  supplies: Record<string, number>;
+  /** Loot on clearing, on top of the monsters' drops. */
+  loot: Record<string, number>;
+  /** The site's daily yield is multiplied by this. */
+  siteMult: number;
+  /** Relics found on clearing (each: +relicPower soldier power for good). */
+  relics: number;
+  /** Monsters retake one cleared stage every this many days (when no expedition is under way). */
+  regrowDays: number;
 }
 
 export interface ResearchDef {
@@ -513,6 +545,18 @@ export interface GameConfig {
     fightTicks: number;
     /** Threat level names by raid strength: below each number. */
     threatLevels: { name: string; below: number }[];
+    /** Tier of each starting den, in order (missing entries = 1). */
+    startTiers: number[];
+    /** Cave tiers 1, 2, 3...: see CaveTier. */
+    tiers: CaveTier[];
+    /** Deeper caves that open up later: on this day of the village a new den of this tier appears, further out than the first ones, and first raids firstRaidAfter days later. */
+    awaken: { day: number; tier: number; firstRaidAfter: number }[];
+    /** A cave boss lands all its blows on one soldier (the most hurt), at this share of what it would spread over the squad: it can kill. */
+    bossFocus: number;
+    /** Extra share of soldier power per relic (0.08 = +8%). */
+    relicPower: number;
+    /** Share of the village's grievance lifted when a cave is cleared for good, per tier. */
+    clearCalm: number;
   };
   growth: GrowthConfig;
   /** Holding a festival (Town tab): cost, calm, and how often. */

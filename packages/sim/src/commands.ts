@@ -1,4 +1,5 @@
 // Player commands: validate, then apply. The sim never trusts the caller.
+import { launchExpedition } from './caves';
 import { allianceAction } from './alliance';
 import { hamletAction } from './hamlets';
 import { Terrain, type StewardRules, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
@@ -145,7 +146,9 @@ export function applyCommand(world: World, command: Command): CommandResult {
       return error ? fail(error) : { ok: true };
     }
     case 'ClearDen': {
-      const error = dealWithDen(world, realm, command.denId, playerName(world, command.actor));
+      if (command.mode !== undefined && command.mode !== 'drive' && command.mode !== 'expedition') return fail('Unknown den order.');
+      const by = playerName(world, command.actor);
+      const error = command.mode === 'expedition' ? launchExpedition(world, realm, command.denId, by) : dealWithDen(world, realm, command.denId, by);
       return error ? fail(error) : { ok: true };
     }
     default:

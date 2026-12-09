@@ -15,6 +15,7 @@ import { engageFoe, foeUnder, formationKey, moveSquads, orderedSquads, toggleGro
 import { shows } from './fog';
 import { EDGE_DIRS, edgeAt } from './edges';
 import { closeArmoury, isArmouryOpen, openArmoury } from './armoury';
+import { closeExpedition, isExpeditionOpen } from './expedition';
 
 // ---- Camera and input ----
 function resize() {
@@ -364,6 +365,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(k);
   if (e.key === 'Escape') {
     if (isArmouryOpen()) return closeArmoury();
+    if (isExpeditionOpen()) return closeExpedition();
     S.placing = null;
     S.orderMode = null;
     if (!$('modal').classList.contains('hidden')) $('modal').classList.add('hidden');

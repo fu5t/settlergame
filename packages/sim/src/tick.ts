@@ -20,6 +20,7 @@ import { updateStatuses } from './status';
 import { updateVillager } from './villager';
 import { updateVisitors } from './visitors';
 import { updateBattles } from './battle';
+import { cavesEndOfDay } from './caves';
 import { troopsEndOfDay } from './troops';
 import { updateClashes } from './villagewar';
 import { housingOf, spawnVillager, villagersOf, type World } from './world';
@@ -119,6 +120,7 @@ function endOfDay(world: World): void {
     realm.dayStartStock = { ...realm.stock };
   }
   monstersEndOfDay(world);
+  cavesEndOfDay(world);
   marketEndOfDay(world);
   world.tick += 1;
 }

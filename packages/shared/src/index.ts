@@ -287,6 +287,10 @@ export interface Realm extends RealmExtensions {
   unrestParts: Record<string, number>;
   /** Lingering anger (or goodwill, when negative) from recent events, deaths and raids. Fades each day. */
   grievance: number;
+  /** Relics brought up from cleared deep caves: each makes every soldier a little stronger (missing = 0). */
+  relics?: number;
+  /** How many of the late-awakening caves (config monsters.awaken) have been placed for this realm (missing = 0). */
+  awakened?: number;
   /** The three policy sliders, each a level from 0 (very low) to 4 (very high). */
   policy: Policy;
   /** Story flags, with the day they run out (0 = never). */
@@ -403,6 +407,8 @@ export interface Foe {
   /** Running away (broken); gone from the fight at fleeUntil. */
   fleeing?: boolean;
   fleeUntil?: number;
+  /** The cave's master, met at the bottom of an expedition: bigger, and never loses heart. */
+  boss?: boolean;
 }
 
 /** One blow in a live fight, kept a short while so the screen can show it (swing, arrow, FLANK!). */
@@ -436,6 +442,9 @@ export interface DenBattle {
   hamletId?: number;
   /** Shown in the fight bar ("the wolf pack", "Elmford"). */
   label?: string;
+  /** Expedition fights: the stage being fought (0-based) and how many stages the cave has. */
+  stage?: number;
+  stages?: number;
   /** Recent blows, for the screen. */
   hits?: BattleHit[];
 }
@@ -566,6 +575,16 @@ export interface Den {
   lastRaidDay: number;
   /** Where the next raid will strike, chosen when the warning is given (null until then). */
   raidAt: { x: number; y: number; what: string } | null;
+  /** Cave tier: 1 lair, 2 cave, 3 deep warren (missing = 1). Deeper tiers have stronger monsters, more stages and better rewards. */
+  tier?: number;
+  /** Stages of the cave an expedition has fought through so far (missing = 0). Monsters retake one stage every few days. */
+  depth?: number;
+  /** Day the monsters retake the next cleared stage. */
+  regrowDay?: number;
+  /** An expedition under way: the realm, and the stage it is fighting (0-based). */
+  expedition?: { realmId: number; stage: number; day: number } | null;
+  /** Cleared for good: it raids no more and became a site that yields every day. */
+  cleared?: { day: number; realmId: number; site: string } | null;
 }
 
 /** A recent raid or fire, for the map. */
@@ -799,6 +818,8 @@ export interface ClearDenCommand {
   actor: string;
   realmId: number;
   denId: number;
+  /** 'drive' (default): send squads to beat the monsters back for a while. 'expedition': pay supplies and send every free squad down the cave to clear it for good. */
+  mode?: 'drive' | 'expedition';
 }
 
 /** Soldiers' gear, ranks and designs (Soldiers tab). */

@@ -1,4 +1,5 @@
 // Soldiers: villagers assigned to Security, grouped in squads that the player
+import { relicMult } from './caves';
 import { assaultHamlet } from './hamlets';
 import { battleAt, battleById, findFoe, startBattle } from './battle';
 import { FORMATIONS, formationOf, groundMove, isRouting, tactics } from './tactics';
@@ -35,9 +36,10 @@ export function isFit(world: World, v: Villager): boolean {
 /** One soldier's fighting power: base, times health, proficiency bonus and retraining. */
 export function soldierPower(world: World, v: Villager): number {
   if (!isFit(world, v)) return 0;
-  const age = world.realms.find((r) => r.id === v.realmId)?.age ?? 0;
+  const realm = world.realms.find((r) => r.id === v.realmId);
+  const age = realm?.age ?? 0;
   const arms = 1 + (world.config.ages?.soldier[age] ?? 0);
-  return world.config.monsters.guardPower * (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v) * peopleMight(world, v) * arms * soldierEdge(world, v);
+  return world.config.monsters.guardPower * (1 + (world.config.workforce.proficiencyBonus * proficiency(world, v)) / 100) * efficiency(world, v) * peopleMight(world, v) * arms * soldierEdge(world, v) * relicMult(world, realm);
 }
 
 export function squadPower(world: World, squad: Squad): number {
@@ -148,7 +150,9 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
   } else if (order.kind === 'attack') {
     const den = world.dens.find((d) => d.id === order.denId);
     if (!den || !den.discoveredBy.includes(realm.id)) return 'You do not know of that den.';
-    if (dayNumber(world) < den.quietUntil) return `The ${denName(world, den)} is empty: it was cleared recently.`;
+    if (den.cleared) return `The ${denName(world, den)} is cleared for good: it is now your ${den.cleared.site}.`;
+    // An expedition goes down into the cave even while its surface is quiet.
+    if (dayNumber(world) < den.quietUntil && den.expedition?.realmId !== realm.id) return `The ${denName(world, den)} is empty: it was cleared recently.`;
     target = { x: den.x, y: den.y };
     denId = den.id;
     what = `attack the ${denName(world, den)} to the ${directionFrom(hutOf(world, realm), den)}`;
@@ -220,7 +224,7 @@ function arrive(world: World, realm: Realm, squad: Squad): void {
   }
   if (o.kind === 'attack' && o.denId !== undefined) {
     const den = world.dens.find((d) => d.id === o.denId);
-    if (!den || dayNumber(world) < den.quietUntil) return sendToPost(world, realm, squad);
+    if (!den || den.cleared || (dayNumber(world) < den.quietUntil && den.expedition?.realmId !== realm.id)) return sendToPost(world, realm, squad);
     // Squads sent at the same den attack together: wait for the others still on the way.
     const team = realm.squads.filter((s) => s.order.kind === 'attack' && s.order.denId === den.id && s.state !== 'fighting');
     // A fight already going on there: just join in.
@@ -299,12 +303,15 @@ export function woundSoldiers(world: World, realm: Realm, members: Villager[], t
   });
   // A whole fight settled at once: the survivors learn from it.
   if (!exact) gainXp(world, fit.filter((v) => v.hp > 0), world.config.troops.xpForWin * 0.6);
-  if (dead.length) {
-    removePeople(world, realm, dead);
-    realm.deaths += dead.length;
-    realm.grievance += world.config.unrest.perDeath * dead.length;
-  }
+  if (dead.length) fallInBattle(world, realm, dead);
   return dead.length;
+}
+
+/** Soldiers killed in a fight: gone from the village, mourned. */
+export function fallInBattle(world: World, realm: Realm, dead: Villager[]): void {
+  removePeople(world, realm, dead);
+  realm.deaths += dead.length;
+  realm.grievance += world.config.unrest.perDeath * dead.length;
 }
 
 function endDenFight(world: World, realm: Realm, fight: Fight): void {

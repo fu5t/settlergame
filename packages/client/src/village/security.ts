@@ -1,8 +1,9 @@
 // Security tab: raising soldiers, squads and their orders, monster dens.
-import { denName, denStrength, designOf, directionFrom, monstersName, raidStrength, rankOf, soldiersNeeded, threatLevel, type World } from '@game/sim';
+import { denName, denStrength, tierOf, tierNumber, designOf, directionFrom, monstersName, raidStrength, rankOf, soldiersNeeded, threatLevel, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { S } from './state';
 import { openArmoury } from './armoury';
+import { openExpedition } from './expedition';
 import { escapeHtml, updateHud } from './hud';
 import { $, jobsNow } from './core';
 import { send } from '../main';
@@ -21,7 +22,7 @@ export function renderSecurity(world: World, realm: Realm) {
   const day = Math.floor(S.snap!.tick / c.time.ticksPerDay);
   const soldiers = S.snap!.villagers.filter((v) => v.realmId === realm.id && v.role === 'guard');
   const dens = S.snap!.dens.filter((d) => d.discoveredBy.includes(realm.id));
-  const key = `${JSON.stringify(realm.squads.map((s) => [s.id, s.x, s.y, s.state, s.order.kind, s.order.x, s.order.y]))}|${soldiers.map((v) => `${v.hp}${v.eff}${v.squadId}${v.xp}${v.rank}${JSON.stringify(v.kit)}`).join('')}|${JSON.stringify([realm.troopDesigns, realm.armoury])}|${dens.map((d) => `${d.id}${d.threat.toFixed(1)}${d.quietUntil}${d.raidAt?.x}`).join(',')}|${S.sel?.kind}${S.sel?.id}|${day}|${S.orderMode}`;
+  const key = `${JSON.stringify(realm.squads.map((s) => [s.id, s.x, s.y, s.state, s.order.kind, s.order.x, s.order.y]))}|${soldiers.map((v) => `${v.hp}${v.eff}${v.squadId}${v.xp}${v.rank}${JSON.stringify(v.kit)}`).join('')}|${JSON.stringify([realm.troopDesigns, realm.armoury])}|${dens.map((d) => `${d.id}${d.threat.toFixed(1)}${d.quietUntil}${d.raidAt?.x}${d.depth}${d.cleared?.day}${d.expedition?.stage}`).join(',')}|${S.sel?.kind}${S.sel?.id}|${day}|${S.orderMode}`;
   if (key === S.securityKey) return;
   S.securityKey = key;
   const open = realm.unlocked.includes('job:guard');
@@ -75,18 +76,26 @@ export function renderSecurity(world: World, realm: Realm) {
           const drops = Object.entries(c.monsters.kinds[d.kind]?.drops ?? {})
             .map(([r, per]) => `${Math.floor(denStrength(world, d) * 1.5 * per)} ${c.resources[r]?.name.toLowerCase() ?? r}`)
             .join(', ');
-          const activity = quiet
+          const tier = tierOf(world, d);
+          const tierTag = `<span class="muted small" title="Cave tier ${tierNumber(d)}: deeper tiers have more stages, a stronger boss and better rewards.">${'▮'.repeat(tierNumber(d))} ${escapeHtml(tier.name)}</span>`;
+          if (d.cleared) {
+            const site = c.monsters.kinds[d.kind]?.site;
+            const yields = Object.entries(site?.perDay ?? {}).map(([r, n]) => `${(n * tier.siteMult).toFixed(1)} ${c.resources[r]?.name.toLowerCase() ?? r}`).join(', ');
+            return `<div class="den quiet" data-den="${d.id}"><div class="top"><span><b>${escapeHtml(d.cleared.site)}</b> ${tierTag} <span class="good">cleared for good</span></span><span><button data-locate="${d.id}" title="Show it on the map">Locate</button></span></div><div class="rows">Once ${escapeHtml(denName(world, d))}. Gives ${yields} every day.</div></div>`;
+          }
+          const going = d.expedition ? `<span class="good">Expedition: stage ${d.expedition.stage + 1} of ${tier.stages}.</span> ` : (d.depth ?? 0) > 0 ? `You hold ${d.depth} of ${tier.stages} stages. ` : '';
+          const activity = going + (quiet
             ? `Cleared: quiet for ${d.quietUntil - day} more days.`
             : d.raidAt
               ? `<span class="bad">Raid coming in about ${Math.max(1, d.nextRaidDay - day)} days, aimed at ${escapeHtml(d.raidAt.what)}.</span>`
               : d.lastRaidDay >= 0
                 ? `Last raid on day ${d.lastRaidDay + 1}. You will be warned about 3 days before the next.`
-                : 'No raids yet. You will be warned about 3 days before one.';
+                : 'No raids yet. You will be warned about 3 days before one.');
           const details = isSel
             ? `<div class="rows">${activity}<br>Inside: about ${Math.max(1, Math.round(raidStrength(world, d) / c.monsters.strengthPerMonster))} ${monstersName(world, d).toLowerCase()} (raid strength ${raidStrength(world, d).toFixed(0)}).<br>To clear it: strength ${denStrength(world, d).toFixed(0)}, about ${soldiersNeeded(world, d)} fully trained soldiers.<br>Reward: ${drops || 'nothing much'}, and no raids from it for ${c.monsters.quietDays} days.</div>`
             : `<div class="rows">${activity}</div>`;
-          const btns = `<span><button data-locate="${d.id}" title="Show it on the map">Locate</button>${quiet || S.sel?.kind !== 'squad' ? '' : ` <button data-deal="${d.id}" title="Order the selected squad to march there and attack. You can also right-click the den on the map.">Attack with ${escapeHtml(realm.squads.find((s) => s.id === S.sel!.id)?.name ?? 'squad')}</button>`}</span>`;
-          return `<div class="den${quiet ? ' quiet' : ''}${isSel ? ' sel' : ''}" data-den="${d.id}"><div class="top"><span><b>${escapeHtml(denName(world, d))}</b> ${meter} ${quiet ? 'cleared' : level}</span>${btns}</div>${details}</div>`;
+          const btns = `<span><button data-locate="${d.id}" title="Show it on the map">Locate</button> <button data-expedition="${d.id}" title="Plan an expedition to clear this ${escapeHtml(tier.name.toLowerCase())} for good: ${tier.stages} stages and a boss.">⚔ Expedition</button>${quiet || S.sel?.kind !== 'squad' ? '' : ` <button data-deal="${d.id}" title="Order the selected squad to march there and attack. You can also right-click the den on the map.">Attack with ${escapeHtml(realm.squads.find((s) => s.id === S.sel!.id)?.name ?? 'squad')}</button>`}</span>`;
+          return `<div class="den${quiet ? ' quiet' : ''}${isSel ? ' sel' : ''}" data-den="${d.id}"><div class="top"><span><b>${escapeHtml(denName(world, d))}</b> ${tierTag} ${meter} ${quiet ? 'cleared' : level}</span>${btns}</div>${details}</div>`;
         })
         .join('')
     : '<div class="muted small">No dens found yet. Villagers find them when they work nearby, a squad on Scout finds them, and the first raid from a den reveals it.</div>';
@@ -128,6 +137,7 @@ $('dens').addEventListener('click', (e) => {
   if (!den) return;
   if (t.closest('button[data-deal]') && S.sel?.kind === 'squad') send({ type: 'SquadOrder', realmId: S.welcome!.realmId, squadId: S.sel.id, order: { kind: 'attack', denId: den.id } });
   else if (t.closest('button[data-locate]')) locate(den.x, den.y, den.id);
+  else if (t.closest('button[data-expedition]')) openExpedition(den.id);
   else S.sel = S.sel?.kind === 'den' && S.sel.id === den.id ? null : { kind: 'den', id: den.id };
   S.securityKey = '';
   updateHud();

@@ -9,6 +9,7 @@
 //            stable never rebalances (only puts idle people to work), thrashing swaps
 //            between two plans every 5 days, adaptive rebalances once, at the start of winter.
 //            Used to check that switching costs reward steady planning.
+import { expeditionPlan } from './caves';
 import { equipPlan, promoteCost, troopsAction } from './troops';
 import type { BuildingType, EventCtx, Headcounts, Realm, StewardRules } from '@game/shared';
 import { fieldPower } from './villagewar';
@@ -358,6 +359,17 @@ function commandSquads(c: Ctx): void {
   const power = free.reduce((a, s) => a + squadPower(c.world, s), 0);
   // Clear a known den when all free squads together clearly beat it and no raid is close.
   const soonest = dens[0] ? dens[0].nextRaidDay - c.day : 99;
+  // Careful players clear a cave for good when their whole force comfortably outweighs every stage left (wounds carry over).
+  if (c.careful && soonest > 3) {
+    for (const d of c.world.dens) {
+      if (d.realmId !== c.realm.id || d.cleared || !d.discoveredBy.includes(c.realm.id)) continue;
+      const plan = expeditionPlan(c.world, c.realm, d);
+      const left = plan.stages.slice(plan.from).reduce((a, st) => a + st.strength, 0);
+      if (plan.error || plan.power < left * 1.3) continue;
+      applyCommand(c.world, { type: 'ClearDen', actor: c.realm.owner, realmId: c.realm.id, denId: d.id, mode: 'expedition' });
+      return;
+    }
+  }
   const target = dens.find((d) => d.discoveredBy.includes(c.realm.id) && power >= denStrength(c.world, d) * 1.15);
   if (target && soonest > 2) {
     applyCommand(c.world, { type: 'ClearDen', actor: c.realm.owner, realmId: c.realm.id, denId: target.id });

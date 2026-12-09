@@ -4,6 +4,43 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Monster caves you can clear for good (2026-12-09)
+
+Monster dens used to be a timer: beat the monsters back, wait 30 days, do it again. Once you had three or four soldiers they stopped mattering. Now every den is a cave with a tier, and you can mount an **expedition** to go all the way down, kill its boss and end it for good.
+
+### Cave tiers
+- Every den now has a tier, shown on its card in the Security tab: **Lair** (tier 1), **Cave** (tier 2) and **Deep warren** (tier 3).
+- Your nearer starting den is a Lair, the other a Cave. Around day 70 of your village a **Deep warren** wakes further out than the first dens (you get a warning in the log). Its monsters first come up about 40 days later, and its raids are 15% stronger.
+- Beating the surface monsters back ("Attack" or right-click the den) works as before for every tier, so the early game is no harder than it was.
+
+### Expeditions
+- Click **⚔ Expedition** on a den card to open the expedition window. It shows each stage of the cave and how strong it is, the boss at the bottom, what you need and what you win.
+- **What it takes:** a minimum number of fit soldiers in free squads (Lair 3, Cave 6, Deep warren 10) and supplies paid when they set out (Lair 12 food; Cave 25 food and 20 coin; Deep warren 40 food, 40 coin and 8 herbs). "Food" means any food you have. If the expedition fails, the supplies are lost.
+- **Launch** sends every free squad. They fight their way down one stage at a time in a normal live fight, so flanks, charges, formations and morale all count. Each stage is 30% stronger than the one above, and wounds carry over from stage to stage.
+- The last stage holds the cave's **boss** (the Grey Matriarch, the Stone-Gut Troll King or the Drowned Mother) with a few of its monsters. The boss is half again as big on the map, has its own gold health bar, **never loses heart**, and goes for your most wounded soldier. **A soldier the boss knocks out of the fight is killed.** The fight bar shows the stage you are on and the boss's health.
+- Deeper caves count as having at least some threat even after you beat them back (Lair 2, Cave 4, Deep warren 8). It is still cheapest to go down soon after beating the surface monsters back.
+- **Pulling back:** call your squads back (Return to post) and the expedition ends. You keep the stages you took, but the monsters take one back every 8 / 10 / 12 days (Lair / Cave / Warren) unless you go down again. The window shows how many stages you still hold.
+- Rough guide with fully trained, unarmoured soldiers and no clever tactics: a Lair takes about 5 soldiers (3 can win the first stage but not the boss), a Cave about 12, and a Deep warren about 24. Good gear, a shield wall and flank attacks need fewer.
+
+### The reward
+- **Loot** on clearing: Lair 25 coin; Cave 60 coin and 6 metal; Deep warren 120 coin, 12 metal and 8 essence. On top of that come the monsters' usual drops for every stage you fought. Your soldiers gain double battle experience and the village's grievance drops (3 per tier).
+- **No more raids** from that den, ever. It cannot be attacked or raided from again.
+- **The den becomes a site** that yields every day, more the deeper the tier (x1 / x1.6 / x2.5):
+  - Wolf den: **Hunting grounds**, 0.6 hide and 0.3 bone a day.
+  - Troll cave: **Troll mine**, 0.8 stone and 0.5 ore a day.
+  - Drowner nest: **Spirit spring**, 0.6 herbs and 0.12 essence a day.
+- A **Deep warren** also gives a **relic**: every soldier in your village fights 8% harder from then on, for good.
+- On the map a cleared cave gets a timber-framed entrance, your green banner (one gold pip per tier) and a pile of what it yields.
+
+### Computer players
+- Careful computer villages now also send expeditions, but only when their whole force is at least 1.3 times the strength of every stage left. In long test games they clear their Lair somewhere between day 85 and day 210.
+
+### Settings
+- All of it is in `monsters` in the village config: `tiers` (per tier: `strength`, `raidMult`, `minThreat`, `stages`, `stageGrowth`, `bossShare`, `minSoldiers`, `supplies`, `loot`, `siteMult`, `relics`, `regrowDays`), `startTiers`, `awaken`, `relicPower`, `bossFocus`, `clearCalm`, and per den kind `boss` and `site`.
+- Old saves load fine: their dens become Lairs, and a village older than 70 days gets its Deep warren on the next day.
+
+---
+
 ## Peace deals: ask for land, coin, or a whole village (2026-12-09)
 
 Ending a war used to be a single take-it-or-leave-it button. Now you write the terms yourself and see, before sending, whether the other side would sign.
