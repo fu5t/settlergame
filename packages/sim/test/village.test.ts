@@ -328,3 +328,51 @@ describe('stat-weighted village events (phase 4)', () => {
     expect(p.building !== null || p.buildings.length > 0).toBe(true);
   });
 });
+
+import { branchWeight, pickBranch, villageEventsMonth, villageStats } from '../src/grand/villageEvents';
+
+describe('dynamic event chains (grand villages)', () => {
+  const weightOf = (s: ReturnType<typeof setup>, from: string, ev: string, path: string[] = [from]) => {
+    const key = s.key;
+    const stats = villageStats(s.w, s.v, s.p, key);
+    const b = (s.w.config as unknown as { villages: { events: Record<string, { next: { pool: Parameters<typeof branchWeight>[2][] } }> } }).villages.events[from]!.next.pool.find((x) => x.event === ev)!;
+    return branchWeight(s.w, s.v, b, stats, path);
+  };
+
+  it('a garrison-heavy village tips a riot toward being crushed, a rich warm one toward relief', () => {
+    const hard = setup();
+    hard.v.garrison[hard.key] = 500;
+    hard.v.fear = 90;
+    const warm = setup();
+    bumpStanding(warm.w, warm.v, warm.key, { opinion: 100, trust: 100, respect: 100 });
+    warm.v.wealth = warm.v.pop * 2;
+    expect(weightOf(hard, 'grain_riot', 'riot_crushed')).toBeGreaterThan(weightOf(warm, 'grain_riot', 'riot_crushed'));
+    expect(weightOf(warm, 'grain_riot', 'riot_relief')).toBeGreaterThan(weightOf(hard, 'grain_riot', 'riot_relief'));
+  });
+
+  it('earlier steps and the season move the odds', () => {
+    const s = setup();
+    expect(weightOf(s, 'tax_strike', 'strike_revolt', ['grain_riot', 'tax_strike'])).toBeGreaterThan(weightOf(s, 'tax_strike', 'strike_revolt', ['tax_strike']));
+    s.w.day = 9 * 30 + 1; // winter
+    const winter = weightOf(s, 'grain_riot', 'riot_spreads');
+    s.w.day = 3 * 30 + 1;
+    expect(winter).toBeGreaterThan(weightOf(s, 'grain_riot', 'riot_spreads'));
+  });
+
+  it('an event queues its next step, which arrives later and is a chain-only event; saves without chains work', () => {
+    const s = setup();
+    s.n.player = null;
+    delete s.v.chains;
+    applyVillageEvent(s.w, s.v, s.p, 'grain_riot');
+    expect(s.v.chains).toHaveLength(1);
+    s.w.day += 31;
+    villageEventsMonth(s.w);
+    expect(s.v.chains).toHaveLength(0);
+    // The pool only ever returns an id from its own list, or ends.
+    for (let d = 0; d < 50; d++) {
+      s.w.day = d;
+      const id = pickBranch(s.w, s.v, s.p, 'plague', ['plague']);
+      if (id) expect(['plague_returns', 'quarantine_thanks']).toContain(id);
+    }
+  });
+});

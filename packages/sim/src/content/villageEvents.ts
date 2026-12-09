@@ -183,7 +183,11 @@ export const VILLAGE_EVENTS: Record<string, EventDef> = {
     weight: 2,
     trigger: { minDay: 15, once: true },
     options: [
-      { label: 'Let her preach', result: 'The Lantern faith spreads. People feel hopeful, for now.', effects: { unrest: -6, setFlags: { new_faith: 0 }, followUp: { event: 'faith_schism', inDays: 20 } } },
+      { label: 'Let her preach', result: 'The Lantern faith spreads. People feel hopeful, for now.', effects: { unrest: -6, setFlags: { new_faith: 0 }, followUp: { event: 'faith_schism', inDays: 20, pool: [
+        { event: 'faith_schism', weight: 0.3, perUnrest: 0.04, peopleMult: { dwarves: 1.4, orcs: 1.2 } },
+        { event: 'faith_revival', weight: 0.3, perUnrest: -0.02, perStock: { grain: 0.3 }, peopleMult: { halflings: 1.3, elves: 1.2 } },
+        { event: 'faith_zealots', weight: 0.1, perUnrest: 0.05, seasonBonus: [0, 0, 0.1, 0.3], peopleMult: { humans: 1.3 } },
+      ] } } },
       { label: 'Give her bread and send her on', result: 'The pilgrim moved on.', effects: {}, safe: true },
       { label: 'Drive her out', result: 'The pilgrim was driven out. Some villagers think that was cruel.', effects: { unrest: 4 } },
     ],
@@ -204,7 +208,12 @@ export const VILLAGE_EVENTS: Record<string, EventDef> = {
     weight: 2,
     trigger: { minDay: 10, once: true },
     options: [
-      { label: 'Take him in', result: 'The deserter joined the village.', effects: { villagers: 1, setFlags: { deserter: 0 }, followUp: { event: 'deserter_hunted', inDays: 10 } } },
+      { label: 'Take him in', result: 'The deserter joined the village.', effects: { villagers: 1, setFlags: { deserter: 0 }, followUp: { event: 'deserter_hunted', inDays: 10, pool: [
+        { event: 'deserter_hunted', weight: 0.4, perUnrest: 0.01 },
+        { event: 'deserter_kin', weight: 0.2, perStock: { grain: 0.4 }, seasonBonus: [0.1, 0.1, 0, -0.1] },
+        { event: 'deserter_hero', weight: 0.05, perGuard: 0.1, perUnrest: 0.02, seasons: [0, 1, 2] },
+        { event: '', weight: 0.1 },
+      ] } } },
       { label: 'Turn him away', result: 'The deserter went on alone.', effects: {}, safe: true },
     ],
   },
@@ -373,6 +382,137 @@ export const VILLAGE_EVENTS: Record<string, EventDef> = {
     options: [
       { label: 'Give the parents a gift of grain', result: 'The parents are grateful. Two new villagers!', cost: { grain: 10 }, effects: { villagers: 2, unrest: -3 } },
       { label: 'Congratulations', result: 'Two new villagers!', effects: { villagers: 2 }, safe: true },
+    ],
+  },
+  faith_revival: {
+    title: 'A season of devotion',
+    text: 'The Lantern faith has settled in. People share their bread more freely and tend each other\'s fields.',
+    weight: 1,
+    trigger: { chainOnly: true, flags: ['new_faith'] },
+    options: [
+      { label: 'Join the feast of lanterns', result: 'A night of lanterns on the water. Spirits are high.', cost: { grain: 10 }, effects: { unrest: -10 } },
+      { label: 'Let them be', result: 'Quiet, steady faith. A little calmer.', effects: { unrest: -3 }, safe: true },
+    ],
+  },
+  faith_zealots: {
+    title: 'The zealots',
+    text: 'A loud few say the Lantern forbids rest, and shame those who stop to eat. Neighbours are afraid to speak against them.',
+    weight: 1,
+    trigger: { chainOnly: true, flags: ['new_faith'] },
+    options: [
+      { label: 'Call the elders to calm them', result: 'The elders made peace. The loudest left in a huff.', effects: { unrest: 2, followUp: { event: 'faith_schism', inDays: 15, pool: [{ event: 'faith_schism', weight: 0.2, perUnrest: 0.05 }, { event: '', weight: 0.3 }] } } },
+      { label: 'Hush them with guards', result: 'The zealots were silenced. Many are bitter.', effects: { unrest: 6, setFlags: { schism: 12 } }, safe: true },
+    ],
+  },
+  deserter_kin: {
+    title: 'The deserter\'s kin',
+    text: 'The deserter\'s wife and two children walk in from the hills, thin and tired. He swears they will earn their keep.',
+    weight: 1,
+    trigger: { chainOnly: true, flags: ['deserter'] },
+    options: [
+      { label: 'Feed and house them', result: 'Three new villagers, glad to be fed.', cost: { grain: 15 }, effects: { villagers: 3, unrest: -3, clearFlags: ['deserter'] } },
+      { label: 'Send them on', result: 'The family left. The deserter is quiet and sullen.', effects: { unrest: 3, villagers: -1, clearFlags: ['deserter'] }, safe: true },
+    ],
+  },
+  deserter_hero: {
+    title: 'The deserter stands firm',
+    text: 'Raiders came at dusk. The deserter, who knows soldiering, rallied the villagers and held the gate.',
+    weight: 1,
+    trigger: { chainOnly: true, flags: ['deserter'] },
+    options: [
+      { label: 'Honour him before everyone', result: 'The village cheers. Never again a "deserter" here.', cost: { grain: 10 }, effects: { unrest: -10, clearFlags: ['deserter'] } },
+      { label: 'Nod and carry on', result: 'He shrugged, and went back to the fields. Still, people talk of it.', effects: { unrest: -4, clearFlags: ['deserter'] }, safe: true },
+    ],
+  },
+  hungry_strangers: {
+    title: 'Hungry strangers at the edge',
+    text: 'A dozen ragged strangers sit at the edge of the fields and watch your smoke. They ask for bread and a place by the fire.',
+    weight: 2,
+    trigger: { minDay: 12, minPop: 12, seasons: [2, 3] },
+    options: [
+      { label: 'Feed them', result: 'The strangers ate in silence, then thanked you.', cost: { grain: 20 }, effects: { unrest: -2, setFlags: { fed_strangers: 20 }, followUp: { event: 'strangers_settle', inDays: 8, pool: [
+        { event: 'strangers_settle', weight: 0.4, perStock: { grain: 0.4 }, perUnrest: -0.03, flagBonus: { fed_strangers: 0.2 } },
+        { event: 'strangers_thieves', weight: 0.1, perUnrest: 0.04, seasonBonus: [0, 0, 0, 0.15] },
+        { event: '', weight: 0.15 },
+      ] } } },
+      { label: 'Send them away', result: 'The strangers trudged off. A few villagers look at their feet.', effects: { unrest: 2, followUp: { event: 'strangers_thieves', inDays: 8, pool: [
+        { event: 'strangers_thieves', weight: 0.25, perUnrest: 0.04, perGuard: -0.08, seasonBonus: [0, 0, 0.1, 0.25] },
+        { event: '', weight: 0.5 },
+      ] } }, safe: true },
+    ],
+  },
+  strangers_settle: {
+    title: 'The strangers offer to stay',
+    text: 'The strangers ask to build huts beyond the last field. They know how to work stone and mend nets.',
+    weight: 1,
+    trigger: { chainOnly: true },
+    options: [
+      { label: 'Welcome them', result: 'Four new villagers join the work.', effects: { villagers: 4, unrest: -2 } },
+      { label: 'Thank them and say no', result: 'They shrugged, and went on.', effects: {}, safe: true },
+    ],
+  },
+  strangers_thieves: {
+    title: 'Things go missing',
+    text: 'Tools and grain have gone missing, and people mutter about the strangers.',
+    weight: 1,
+    trigger: { chainOnly: true },
+    options: [
+      { label: 'Post guards at the stores', result: 'The thefts stop. People sleep lighter.', effects: { unrest: 2, steal: 0.03 } },
+      { label: 'Do nothing', result: 'More goes missing before they leave.', effects: { steal: 0.08, unrest: 3 }, safe: true },
+    ],
+  },
+  raider_scouts: {
+    title: 'Riders on the ridge',
+    text: 'Armed riders sit on the ridge at dawn, counting your roofs. By noon they have gone.',
+    weight: 2,
+    trigger: { minDay: 25, minPop: 15, seasons: [1, 2, 3], notFlags: ['scouted'] },
+    options: [
+      { label: 'Double the watch', result: 'The watch is doubled. Nobody sleeps well.', effects: { unrest: 2, setFlags: { scouted: 0, watch_up: 0 }, followUp: { event: 'raider_demand', inDays: 6, pool: [
+        { event: 'raider_demand', weight: 0.2, perGuard: -0.05, perStock: { coin: 0.3 } },
+        { event: 'raider_repelled', weight: 0.15, perGuard: 0.12, flagBonus: { watch_up: 0.15 } },
+        { event: '', weight: 0.2 },
+      ] } } },
+      { label: 'Hide the grain', result: 'Grain is hidden in pits and hollows.', effects: { unrest: 1, setFlags: { scouted: 0 }, followUp: { event: 'raider_demand', inDays: 6, pool: [
+        { event: 'raider_demand', weight: 0.2, perGuard: -0.05, perStock: { coin: 0.3 } },
+        { event: 'raider_hit', weight: 0.15, perGuard: -0.05, seasonBonus: [0, 0, 0.1, 0.2] },
+        { event: '', weight: 0.25 },
+      ] } }, safe: true },
+    ],
+  },
+  raider_demand: {
+    title: 'The riders send word',
+    text: 'A rider reads out a demand: coin and grain, or they come back with more men.',
+    weight: 1,
+    trigger: { chainOnly: true },
+    options: [
+      { label: 'Pay them', result: 'The riders took the coin and left, laughing.', cost: { coin: 25, grain: 15 }, effects: { unrest: 2, setFlags: { paid_riders: 40 }, followUp: { event: 'raider_hit', inDays: 30, pool: [
+        { event: 'raider_hit', weight: 0.2, perGuard: -0.05, flagBonus: { paid_riders: 0.15 } },
+        { event: '', weight: 0.4 },
+      ] } } },
+      { label: 'Refuse', result: 'The reply went back. Everyone waits for the answer.', effects: { unrest: 4, followUp: { event: 'raider_hit', inDays: 5, pool: [
+        { event: 'raider_hit', weight: 0.3, perGuard: -0.08 },
+        { event: 'raider_repelled', weight: 0.15, perGuard: 0.12 },
+      ] } }, safe: true },
+    ],
+  },
+  raider_hit: {
+    title: 'Raiders at the gate',
+    text: 'The riders have come back, torches in hand.',
+    weight: 1,
+    trigger: { chainOnly: true },
+    options: [
+      { label: 'Hold the line', result: 'The raiders took some stores and a roof burned, but the village stood.', effects: { steal: 0.15, damage: 1, unrest: 3 }, safe: true },
+      { label: 'Pay them to go', result: 'The raiders took coin and left the roofs alone.', cost: { coin: 30 }, effects: { steal: 0.04, unrest: 2 } },
+    ],
+  },
+  raider_repelled: {
+    title: 'The riders turn back',
+    text: 'Seeing a watchful village with spears at the ready, the riders turn their horses away.',
+    weight: 1,
+    trigger: { chainOnly: true },
+    options: [
+      { label: 'Hold a small thanksgiving', result: 'A small thanksgiving. People feel safer.', cost: { grain: 8 }, effects: { unrest: -7 } },
+      { label: 'Stay on guard', result: 'The watch stays up a few more nights.', effects: { unrest: -2 }, safe: true },
     ],
   },
 };

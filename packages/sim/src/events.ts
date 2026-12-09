@@ -1,6 +1,7 @@
 // Events: story cards with two or three choices, all defined as data in the config.
 // Rolled with the world's seeded random numbers. Undecided cards take their safe
 // default after a few game days (counted in ticks, so a paused game waits too).
+import { pickFollowUp } from './chains';
 import { birthPeople, joinBand, nearTerrain } from './peoples';
 import type { Building, EventCtx, Realm } from '@game/shared';
 import { caravanChoice, caravanOf } from './market';
@@ -222,8 +223,8 @@ export function applyEffects(world: World, realm: Realm, def: EventDef, eff: Eve
   for (const f of eff.clearFlags ?? []) delete realm.flags[f];
   if (eff.followUp) {
     const f = eff.followUp;
-    const event = f.or && random(world) < f.or.chance ? f.or.event : f.event;
-    realm.scheduled.push({ event, day: day + f.inDays, ...(ctx ? { ctx } : {}) });
+    const event = f.pool ? pickFollowUp(world, realm, f.pool) : f.or && random(world) < f.or.chance ? f.or.event : f.event;
+    if (event) realm.scheduled.push({ event, day: day + f.inDays, ...(ctx ? { ctx } : {}) });
   }
   applyOtherEffects(world, realm, eff, ctx);
   if (eff.villagers && eff.villagers > 0) for (let i = 0; i < eff.villagers; i++) {
