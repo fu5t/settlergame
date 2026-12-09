@@ -3,7 +3,9 @@
 // All numbers come from config.growth.
 import { allyStudy } from './alliance';
 import type { Building, Realm } from '@game/shared';
+import { buildingsUnlockedBy, checkDiscoveries, isDiscovered } from './discovery';
 import { log } from './log';
+import { checkUnlocks } from './unlocks';
 import { buildingsOf, villagersOf, type World } from './world';
 
 const day = (world: World) => Math.floor(world.tick / world.config.time.ticksPerDay);
@@ -36,12 +38,31 @@ export function upgradeHall(world: World, realm: Realm): string | null {
 
 // ---- Building upgrades ----
 
+/** Highest level this building type can reach. */
+export function maxLevelOf(world: World, type: string): number {
+  return world.config.buildings[type]?.maxLevel ?? world.config.growth.upgrade.maxLevel;
+}
+
+/** Cost of the next upgrade: a share of the building's own cost, plus the level's extra investment. */
 export function upgradeCost(world: World, b: Building): Record<string, number> {
   const def = world.config.buildings[b.type];
-  const mult = world.config.growth.upgrade.costMult[b.level] ?? 0;
+  const u = world.config.growth.upgrade;
+  const mult = u.costMult[b.level] ?? 0;
   const out: Record<string, number> = {};
   for (const [r, n] of Object.entries(def?.cost ?? {})) out[r] = Math.ceil(n * mult);
+  for (const [r, n] of Object.entries(u.extraCost?.[b.level] ?? {})) out[r] = (out[r] ?? 0) + n;
   return out;
+}
+
+/** Output per worker at a level, as a multiplier (1 at level 1). */
+export function levelOutput(world: World, level: number): number {
+  return 1 + (level - 1) * world.config.growth.upgrade.outputPerLevel;
+}
+
+/** Coin a day a building costs because of its level (level 1 is usually free). */
+export function levelMaintenance(world: World, level: number): number {
+  const m = world.config.growth.upgrade.maintenance ?? [];
+  return m[Math.min(level, m.length) - 1] ?? 0;
 }
 
 export function upgradeProblem(world: World, realm: Realm, b: Building | undefined): string | null {
@@ -49,7 +70,7 @@ export function upgradeProblem(world: World, realm: Realm, b: Building | undefin
   const def = world.config.buildings[b.type];
   if (!def || !def.output || !def.workers) return 'Only workplaces can be upgraded.';
   if (!b.built) return 'Finish building it first.';
-  if (b.level >= world.config.growth.upgrade.maxLevel) return 'Already at the highest level.';
+  if (b.level >= maxLevelOf(world, b.type)) return 'Already at the highest level.';
   if (realm.hall < b.level + 1) return `Needs a ${world.config.growth.hall[b.level]?.name ?? 'bigger hall'} first (upgrade your hall).`;
   const missing = Object.entries(upgradeCost(world, b)).filter(([r, n]) => (realm.stock[r] ?? 0) < n);
   if (missing.length) return `Needs ${missing.map(([r, n]) => `${n} ${world.config.resources[r]?.name.toLowerCase() ?? r}`).join(', ')}.`;
@@ -62,7 +83,8 @@ export function upgradeBuilding(world: World, realm: Realm, b: Building | undefi
   for (const [r, n] of Object.entries(upgradeCost(world, b))) realm.stock[r] = (realm.stock[r] ?? 0) - n;
   b.level += 1;
   const def = world.config.buildings[b.type]!;
-  log(world, realm.id, 'built', `${def.name} upgraded to level ${b.level}: it works ${Math.round((b.level - 1) * world.config.growth.upgrade.outputPerLevel * 100)}% faster.`, { x: b.x, y: b.y, buildingId: b.id });
+  log(world, realm.id, 'built', `${def.name} upgraded to level ${b.level}: each worker makes ${Math.round((levelOutput(world, b.level) - 1) * 100)}% more. Upkeep ${levelMaintenance(world, b.level)} coin a day.`, { x: b.x, y: b.y, buildingId: b.id });
+  checkUnlocks(world, realm);
   return null;
 }
 
@@ -72,6 +94,8 @@ export function studyProblem(world: World, realm: Realm, id: string): string | n
   const r = world.config.growth.research[id];
   if (!r) return 'Unknown study.';
   if (realm.research.done.includes(id)) return 'Already learned.';
+  if (!isDiscovered(world, realm, id)) return 'Not discovered yet.';
+  if (!buildingsOf(world, realm.id).some((b) => b.built && world.config.buildings[b.type]?.job === 'scholar')) return 'Build a School first: research is done only there.';
   if (realm.hall < r.hall) return `Needs a ${world.config.growth.hall[r.hall - 1]?.name ?? 'bigger hall'}.`;
   const missing = r.requires.filter((x) => !realm.research.done.includes(x));
   if (missing.length) return `First learn ${missing.map((x) => world.config.growth.research[x]?.name ?? x).join(', ')}.`;
@@ -194,7 +218,7 @@ export function worksEffect(world: World, realm: Realm, key: 'output' | 'defence
 /** Work speed from the building's level, the village's research and spells in effect. */
 export function growthMultiplier(world: World, realm: Realm, job: string, building: Building | undefined, resource?: string): number {
   const g = world.config.growth;
-  let m = 1 + ((building?.level ?? 1) - 1) * g.upgrade.outputPerLevel;
+  let m = levelOutput(world, building?.level ?? 1);
   let extra = 0;
   let mana = 0;
   for (const id of realm.research?.done ?? []) {
@@ -232,6 +256,7 @@ export function growthEndOfDay(world: World, realm: Realm): void {
   const g = world.config.growth;
   const lore = (realm.stock.lore ?? 0) * allyStudy(world, realm);
   realm.stock.lore = 0;
+  checkDiscoveries(world, realm);
   const cur = realm.research.current;
   if (cur && g.research[cur]) {
     realm.research.progress += lore;
@@ -239,7 +264,9 @@ export function growthEndOfDay(world: World, realm: Realm): void {
       realm.research.done.push(cur);
       realm.research.current = null;
       realm.research.progress = 0;
-      log(world, realm.id, 'knowledge', `Your scholars finished ${g.research[cur]!.name}: ${g.research[cur]!.desc} Choose the next study in the Town tab.`);
+      const opens = buildingsUnlockedBy(world, cur).map((t) => world.config.buildings[t]?.name ?? t);
+      log(world, realm.id, 'knowledge', `Your scholars finished ${g.research[cur]!.name}: ${g.research[cur]!.desc}${opens.length ? ` New to build: ${opens.join(', ')}.` : ''} Choose the next study in the Town tab.`);
+      checkUnlocks(world, realm);
     }
   }
   realm.stock.mana = Math.min(g.manaCap, realm.stock.mana ?? 0);
