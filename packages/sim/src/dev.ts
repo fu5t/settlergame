@@ -284,6 +284,7 @@ export function devVillage(world: World, realm: Realm, action: string, args: Rec
       for (const r of ids) {
         if (!c.growth.research[r]) throw new Error(`No such study: ${r}.`);
         if (!realm.research.done.includes(r)) realm.research.done.push(r);
+        if (!realm.research.discovered.includes(r)) realm.research.discovered.push(r);
       }
       if (realm.research.current && realm.research.done.includes(realm.research.current)) {
         realm.research.current = null;
@@ -306,6 +307,7 @@ export function devVillage(world: World, realm: Realm, action: string, args: Rec
     case 'unlockAll': {
       realm.hall = c.growth.hall.length;
       for (const r of Object.keys(c.growth.research)) if (!realm.research.done.includes(r)) realm.research.done.push(r);
+      for (const r of Object.keys(c.growth.research)) if (!realm.research.discovered.includes(r)) realm.research.discovered.push(r);
       for (const [id, w] of Object.entries(c.growth.works)) realm.works = { ...(realm.works ?? {}), [id]: w.levels.length };
       checkUnlocks(world, realm);
       return 'Highest town hall, every study and every town work. (Buildings that need another building built still need it.)';

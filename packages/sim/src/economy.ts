@@ -6,7 +6,7 @@ import { edibleIds, resourceIds, type SeasonCurve, type StorageClass } from './c
 import { log } from './log';
 import { random } from './rng';
 import { buildingsOf, getRealm, villagersOf, type World } from './world';
-import { growthStorage } from './growth';
+import { growthStorage, levelMaintenance } from './growth';
 
 // ---- Calendar ----
 
@@ -127,7 +127,7 @@ export function burnFuel(world: World, realm: Realm, people: number): number {
 export function dailyUpkeep(world: World, realmId: number): number {
   return buildingsOf(world, realmId)
     .filter((b) => b.built)
-    .reduce((s, b) => s + (world.config.buildings[b.type]?.upkeep ?? 0), 0);
+    .reduce((s, b) => s + (world.config.buildings[b.type]?.upkeep ?? 0) + levelMaintenance(world, b.level ?? 1), 0);
 }
 
 /** Work-speed multiplier from debt: 1 when coin >= 0, lower the deeper the debt. */

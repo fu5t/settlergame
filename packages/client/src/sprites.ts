@@ -147,6 +147,35 @@ function draw(g: G, type: string, color: string, hall: number) {
       p(g, 14, 11, 2, 4, '#a8842e');
       break;
     }
+    case 'chickenfarm':
+    case 'cowfarm':
+    case 'horsefarm': {
+      // A fenced pen with a small barn and a few animals (white hens, brown-white cows, dark horses).
+      p(g, 0, 4, 16, 12, '#7aa04a');
+      for (let i = 0; i < 16; i += 3) p(g, i, 4, 1, 12, '#5a3a20');
+      p(g, 0, 5, 16, 1, '#8a6238');
+      p(g, 0, 14, 16, 1, '#8a6238');
+      wall(g, 9, 2, 7, 6, '#9a4a3a', '#7a3a2e');
+      gable(g, 8, -2, 9, 5, '#7a3a2e', '#5a2a22', '#3a1a16');
+      const coat = type === 'chickenfarm' ? ['#f4f0e8', '#e8a030'] : type === 'cowfarm' ? ['#f0ece0', '#5a3a2a'] : ['#6a4428', '#3a2418'];
+      const big = type === 'chickenfarm' ? 1 : 2;
+      for (const [ax, ay] of [[2, 9], [5, 11], [3, 13]] as const) {
+        p(g, ax, ay, 2 * big, big + 1, coat[0]!);
+        p(g, ax + 2 * big - 1, ay - 1, big, big, coat[1]!);
+      }
+      break;
+    }
+    case 'hunterlodge':
+      wall(g, 2, 6, 11, 9, PLANK[0], PLANK[1]);
+      door(g, 6, 10, 3, 5);
+      gable(g, 1, 0, 13, 7, THATCH[0], THATCH[1], THATCH[2]);
+      // Antlers over the door and a hide stretched on a frame.
+      p(g, 6, 7, 3, 1, '#e8e0c8');
+      p(g, 5, 6, 1, 1, '#e8e0c8');
+      p(g, 9, 6, 1, 1, '#e8e0c8');
+      p(g, 13, 8, 3, 7, '#5a3a20');
+      p(g, 13, 9, 3, 5, '#a8784a');
+      break;
     case 'woodcutter':
       wall(g, 1, 6, 9, 8, PLANK[0], PLANK[1]);
       door(g, 4, 10, 3, 4);
