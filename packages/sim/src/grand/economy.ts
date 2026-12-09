@@ -1,6 +1,7 @@
 // The living nation, month by month: taxes and goods, manpower, authority,
 // knowledge, estates, government values drifting, unrest, buildings.
 import type { GrandWorld, Nation, Province } from '@game/shared';
+import { villageUnrest } from './village';
 import { atWarWith } from './diplomacy';
 import { mod, nationMods, skillFor, type Mods } from './mods';
 import { cfgOf, charOf, devOf, glog, grandRandom } from './world';
@@ -71,7 +72,8 @@ export function provinceIncome(world: GrandWorld, nation: Nation, p: Province, m
     mod(mods, 'unrest') +
     (foreign ? mod(mods, 'foreignUnrest') : 0) +
     localMod(world, p, 'localUnrest') +
-    p.devastation / 25;
+    p.devastation / 25 +
+    villageUnrest(world, nation, p);
   return { tax, prod, men, control, unrest, foreign, heretic };
 }
 

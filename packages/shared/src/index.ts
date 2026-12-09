@@ -998,6 +998,8 @@ export type ServerMessage =
   | { t: 'error'; error: string }
   /** The grand campaign's changing parts, sent when a day has passed. */
   | { t: 'gstate'; state: GrandState }
+  /** The villages this player may see (their own, and a ruler's realm), sent with each day's state. */
+  | { t: 'gvillages'; villages: Village[] }
   | { t: 'gresult'; id: number; ok: boolean; error?: string; message?: string }
   | { t: 'chat'; lines: ChatLine[] }
   /** Answer to a creative-mode message. */
@@ -1005,7 +1007,7 @@ export type ServerMessage =
   /** A setting changed in creative mode: the new village and world map settings for this game. */
   | { t: 'config'; config: unknown; grandConfig: unknown };
 export * from './grand';
-import type { GrandCommand, GrandWorld } from './grand';
+import type { GrandCommand, GrandWorld, Village } from './grand';
 
 /** Everything in the grand world except the fixed map and config. */
-export type GrandState = Omit<GrandWorld, 'map' | 'config'>;
+export type GrandState = Omit<GrandWorld, 'map' | 'config' | 'villages'>;

@@ -423,6 +423,67 @@ export const WORLD_DOCS: Record<string, string> = {
  "units.*.melee": "Melee damage, ranged damage (from the back rows), defence (damage taken is divided by it), morale (1 = normal).",
  "units.*.needs": "Knowledge needed (field: level) and races that can raise it (empty = all).",
  "units.*.wild": "Only for monsters in the wild (not recruitable).",
+ "villages": "The village layer: control, leadership standing, directives and local events (see villageConfig.ts).",
+ "villages.control.armyScale": "Village-sized fighters one soldier of a realm's army on the map counts for when it stands in a village.",
+ "villages.control.contested": "Share of hard power cancelled by rival garrisons there.",
+ "villages.control.garrisonPoints": "Points a full garrison gives, and points per fort level.",
+ "villages.control.garrisonRatio": "Men per villager for full strength (garrison / people / this = 1 means full).",
+ "villages.control.occupation": "Bonus for an occupying army in the village.",
+ "villages.control.sponsored": "Points for a leader the owner sponsors, and for a leader that is the owner's own character.",
+ "villages.control.supportShare": "Share of the leader's support that counts: a shaky leader speaks for the village less.",
+ "villages.control.wOpinion": "Leadership control: weight of opinion, trust, respect (they add up to 1) and the pull of the leader's own traits and ties.",
+ "villages.control.writ": "Physical control: what the holder's writ is worth by itself, falling with distance from the capital (messenger delay).",
+ "villages.diplomacy.authority": "Authority needed for install and remove.",
+ "villages.diplomacy.cooldown": "Cooldown (days) per village between leadership moves.",
+ "villages.diplomacy.failOpinion": "Standing change when an install fails, and for the pushed-out leader's friends when it works.",
+ "villages.diplomacy.goldPerPoint": "Gold per point of standing a gift buys, and the cap per gift.",
+ "villages.diplomacy.installCost": "Cost to install your notable; the village resists in proportion to the leader's support.",
+ "villages.diplomacy.reach": "How far from its own lands (hops) a realm or person can work on a village's leaders.",
+ "villages.diplomacy.sponsorCost": "Cost (gold) to sponsor a notable and the support it gives them.",
+ "villages.directives.aiChance": "A computer ruler sends one directive to a village each month with this chance.",
+ "villages.directives.answerDays": "Days the owner has to answer a refusal before it counts as ignored.",
+ "villages.directives.complyOpinion": "Compliance costs the village a little goodwill (tribute, levy) and aid earns some.",
+ "villages.directives.cost": "Authority each kind costs.",
+ "villages.directives.forceMinPhysical": "Hard power (physical control) needed to enforce a refused order.",
+ "villages.directives.forceUnrest": "Forcing it: unrest, opinion and trust lost there, legitimacy lost by the holder, share of the garrison lost, fear gained, and gold the village is made to pay as a share of what was asked.",
+ "villages.directives.ignoreRespect": "Letting a challenge pass: respect and opinion lost there, authority lost, and fear/defiance spread to other villages (more when the challenger is small).",
+ "villages.directives.levyManpower": "Realm manpower one village fighter counts for (levies add it, garrisons use it).",
+ "villages.directives.needed": "A village that refuses may still give in once the holder shows real strength: score needed (0..1) to comply, with a little luck.",
+ "villages.directives.spreadHops": "Spread reaches this many hops from the village, and a small village (under this many people) spreads it half again.",
+ "villages.directives.traits": "Leader traits push compliance by kind (positive helps). Keys are trait ids.",
+ "villages.directives.tributePerPop": "What each kind asks: gold per villager for tribute, share of the men for a levy, gold a building order costs the village, gold of aid, men posted.",
+ "villages.directives.wLeadership": "Compliance score = leadership x this + physical x this + fear x this + authority (0..100) x this - defiance x this.",
+ "villages.eventChance": "Local events, chosen by stats.",
+ "villages.events.*.base": "Chance a month with every stat at zero.",
+ "villages.events.*.effects.authority": "Authority for (+) or taken from (-) the holder.",
+ "villages.events.*.effects.build": "The holder's villagers raise a building for free in this province, if it is free to build.",
+ "villages.events.*.effects.dev": "One development point in this area.",
+ "villages.events.*.effects.food": "Food (0..100 scale).",
+ "villages.events.*.effects.garrisonLoss": "Share of the garrison lost.",
+ "villages.events.*.effects.killLeader": "The village leader dies (assassins, plague or a fall).",
+ "villages.events.*.effects.knowledge": "Knowledge points for the holder.",
+ "villages.events.*.effects.opinion": "Changes to the leadership's attitude to the holder (-100..100 scale).",
+ "villages.events.*.effects.pop": "Share of the people gained (+) or lost (-).",
+ "villages.events.*.effects.spread": "Other villages of the holder hear of it: defiance there.",
+ "villages.events.*.effects.unrest": "Province unrest, village fear and defiance.",
+ "villages.events.*.minPop": "Only in villages with at least this many people.",
+ "villages.events.*.text": "Log text; {village} and {leader} are filled in.",
+ "villages.events.*.weights": "Added to the chance per stat (stat is 0..1): the heart of \"stats decide the odds\".",
+ "villages.foodSpeed": "Monthly food: how fast it moves toward what the land can feed; and how much one garrisoned soldier eats (in villagers).",
+ "villages.growth": "Monthly share of the gap to carrying capacity that people grow or shrink by.",
+ "villages.leader.age": "Age range of a new village leader.",
+ "villages.leader.startSupport": "Support a new leader starts with, and the monthly change toward the village's content (food, calm).",
+ "villages.menShare": "Fighters at home as a share of the people.",
+ "villages.popPerDev": "People a village holds per development point (and its growth toward that).",
+ "villages.pressure": "How the village's mood feeds the province's unrest each month (points): full hunger, a leadership that does not back the holder, defiance, and calm from a leadership that does.",
+ "villages.raid": "Raids from monster lairs next door: monthly chance per threat point, people lost per threat point, and the hard power that turns it away.",
+ "villages.standing.baseSameRace": "Baseline attitude of a village to an owner it has just met: same people, same faith, and being conquered.",
+ "villages.standing.drift": "Monthly share of the gap to baseline closed (people forgive and forget slowly).",
+ "villages.standing.presenceOpinion": "Monthly opinion lost per point of presence (an unfriendly village under a heavy garrison), and gained from a calm, fed village.",
+ "villages.standing.strengthRespect": "Monthly respect gained per point of physical strength above 50 (strength is respected), lost when the realm is at war-weary.",
+ "villages.standing.successorKeeps": "What a new leader brings: share of the old standing kept.",
+ "villages.standing.unrestTrust": "Monthly trust lost per point of unrest above 3, and per legitimacy point under 50 (scaled).",
+ "villages.wealthPerPop": "Monthly wealth earned per villager, and the share of wealth kept (the rest is spent and lost).",
  "war.capitalScore": "War score needed to take the loser's capital as well, or the whole realm when all of it is occupied.",
  "war.goalScore": "Monthly war score for occupying the war goal, and per battle won.",
  "war.hordeThreat": "Lairs this strong may pour out a horde (monthly chance); hordes ravage a province, then move on after some months.",
@@ -438,16 +499,26 @@ export const WORLD_DOCS: Record<string, string> = {
 };
 /** Paths whose children are entries of a list (any key), so their help is under "path.*". */
 export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.awaken","monsters.kinds","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","unrest.labels","workforce.groups","workforce.start"];
-export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","wonders","wonders.*.mods"];
+export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","villages.directives.cost","villages.directives.traits","villages.directives.traits.*","villages.events","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
  "affinityWeight": [
   "world map: food, storage and coin"
  ],
+ "age": [
+  "soldiers",
+  "town hall, research and magic",
+  "village events",
+  "world map: daily cycle",
+  "world map: village"
+ ],
  "ages": [
   "soldiers",
   "town hall, research and magic",
   "world map: daily cycle"
+ ],
+ "aiChance": [
+  "world map: directives"
  ],
  "aid": [
   "neighbour villages"
@@ -461,6 +532,9 @@ export const USED_IN: Record<string, string[]> = {
  "allyOpinion": [
   "world map: diplomacy"
  ],
+ "answerDays": [
+  "world map: directives"
+ ],
  "antiCav": [
   "world map: battle"
  ],
@@ -471,7 +545,22 @@ export const USED_IN: Record<string, string[]> = {
  "approach": [
   "unrest and policies"
  ],
+ "armyScale": [
+  "world map: village"
+ ],
  "attrition": [
+  "world map: war"
+ ],
+ "authority": [
+  "world map: actions",
+  "world map: ai",
+  "world map: control",
+  "world map: diplomacy",
+  "world map: directives",
+  "world map: food, storage and coin",
+  "world map: player",
+  "world map: village events",
+  "world map: villageEvents",
   "world map: war"
  ],
  "authorityBase": [
@@ -482,14 +571,16 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "band": [
   "world map: band",
-  "world map: tasks"
+  "world map: tasks",
+  "world map: village"
  ],
  "base": [
   "food, storage and coin",
   "intel",
   "unrest and policies",
   "world map: food, storage and coin",
-  "world map: intel"
+  "world map: intel",
+  "world map: villageEvents"
  ],
  "baseChance": [
   "sickness"
@@ -498,6 +589,9 @@ export const USED_IN: Record<string, string[]> = {
   "market and caravans",
   "steward and computer players",
   "village events"
+ ],
+ "baseSameRace": [
+  "world map: control"
  ],
  "battle": [
   "battle",
@@ -525,6 +619,16 @@ export const USED_IN: Record<string, string[]> = {
  "bossShare": [
   "caves"
  ],
+ "build": [
+  "building status",
+  "new villages",
+  "player orders",
+  "steward and computer players",
+  "world map: ai",
+  "world map: diplomacy",
+  "world map: villageEvents",
+  "world map: war"
+ ],
  "buildDays": [
   "monsters and raids",
   "new villages"
@@ -535,8 +639,10 @@ export const USED_IN: Record<string, string[]> = {
   "player orders",
   "world map: actions",
   "world map: ai",
+  "world map: directives",
   "world map: player orders",
   "world map: village events",
+  "world map: villageEvents",
   "world map: war"
  ],
  "buildings": [
@@ -567,8 +673,10 @@ export const USED_IN: Record<string, string[]> = {
   "work output",
   "world map: actions",
   "world map: ai",
+  "world map: directives",
   "world map: food, storage and coin",
-  "world map: village events"
+  "world map: village events",
+  "world map: villageEvents"
  ],
  "byproduct": [
   "work output"
@@ -589,6 +697,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "char": [
+  "world map: control",
+  "world map: village",
   "world map: village events"
  ],
  "charge": [
@@ -616,14 +726,24 @@ export const USED_IN: Record<string, string[]> = {
   "sickness",
   "unrest and policies"
  ],
+ "complyOpinion": [
+  "world map: directives"
+ ],
  "concession": [
   "world map: player"
  ],
+ "contested": [
+  "world map: control"
+ ],
  "controlRange": [
+  "world map: control",
   "world map: food, storage and coin"
  ],
  "convert": [
   "world map: village events"
+ ],
+ "cooldown": [
+  "world map: control"
  ],
  "costMult": [
   "town hall, research and magic"
@@ -665,7 +785,9 @@ export const USED_IN: Record<string, string[]> = {
   "sickness",
   "town hall, research and magic",
   "world map: actions",
-  "world map: village events"
+  "world map: directives",
+  "world map: village events",
+  "world map: villageEvents"
  ],
  "daysPerBirth": [
   "daily cycle"
@@ -714,6 +836,19 @@ export const USED_IN: Record<string, string[]> = {
  "desertAt": [
   "unrest and policies"
  ],
+ "dev": [
+  "world map: actions",
+  "world map: ai",
+  "world map: diplomacy",
+  "world map: food, storage and coin",
+  "world map: mapgen",
+  "world map: migrations",
+  "world map: nations",
+  "world map: new villages",
+  "world map: village",
+  "world map: village events",
+  "world map: villageEvents"
+ ],
  "discover": [
   "discovery"
  ],
@@ -722,6 +857,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "drift": [
   "neighbour villages",
+  "world map: control",
   "world map: diplomacy"
  ],
  "drops": [
@@ -770,8 +906,14 @@ export const USED_IN: Record<string, string[]> = {
   "world map: nations",
   "world map: village events"
  ],
+ "eventChance": [
+  "world map: villageEvents"
+ ],
  "extraCost": [
   "town hall, research and magic"
+ ],
+ "failOpinion": [
+  "world map: control"
  ],
  "faiths": [
   "village events"
@@ -836,11 +978,35 @@ export const USED_IN: Record<string, string[]> = {
   "village events",
   "world map: village events"
  ],
+ "food": [
+  "building status",
+  "daily cycle",
+  "food, storage and coin",
+  "jobs and skill",
+  "new villages",
+  "steward and computer players",
+  "town hall, research and magic",
+  "unrest and policies",
+  "villagewar",
+  "world map: control",
+  "world map: directives",
+  "world map: village",
+  "world map: villageEvents"
+ ],
  "foodPerVillagerRequired": [
   "daily cycle"
  ],
+ "foodSpeed": [
+  "world map: village"
+ ],
  "forceLimitBase": [
   "world map: war"
+ ],
+ "forceMinPhysical": [
+  "world map: directives"
+ ],
+ "forceUnrest": [
+  "world map: directives"
  ],
  "foreignRaceTax": [
   "world map: food, storage and coin"
@@ -861,6 +1027,16 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "fuelPerVillager": [
   "food, storage and coin"
+ ],
+ "garrisonLoss": [
+  "world map: villageEvents"
+ ],
+ "garrisonPoints": [
+  "world map: control"
+ ],
+ "garrisonRatio": [
+  "world map: control",
+  "world map: village"
  ],
  "gather": [
   "job assignment",
@@ -886,6 +1062,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: actions",
   "world map: ai",
   "world map: band",
+  "world map: control",
   "world map: food, storage and coin",
   "world map: intel",
   "world map: peace",
@@ -894,6 +1071,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: tasks",
   "world map: village events",
   "world map: war"
+ ],
+ "goldPerPoint": [
+  "world map: control"
  ],
  "groups": [
   "jobs and skill",
@@ -909,6 +1089,7 @@ export const USED_IN: Record<string, string[]> = {
   "steward and computer players",
   "town hall, research and magic",
   "world map: food, storage and coin",
+  "world map: village",
   "world map: war"
  ],
  "guardPower": [
@@ -981,6 +1162,9 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "village events"
  ],
+ "ignoreRespect": [
+  "world map: directives"
+ ],
  "improveAuthority": [
   "world map: diplomacy"
  ],
@@ -989,6 +1173,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "inputs": [
   "work output"
+ ],
+ "installCost": [
+  "world map: control"
  ],
  "intel": [
   "fog",
@@ -1021,8 +1208,16 @@ export const USED_IN: Record<string, string[]> = {
  "joinRevolt": [
   "world map: village events"
  ],
+ "killLeader": [
+  "world map: villageEvents"
+ ],
  "knowBuildingsAt": [
   "fog"
+ ],
+ "knowledge": [
+  "world map: food, storage and coin",
+  "world map: mods",
+  "world map: villageEvents"
  ],
  "knowSitesAt": [
   "fog"
@@ -1033,6 +1228,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: nations",
   "world map: player",
   "world map: tasks",
+  "world map: village",
   "world map: village events",
   "world map: war"
  ],
@@ -1055,6 +1251,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: nations",
   "world map: village events",
   "world map: war"
+ ],
+ "levyManpower": [
+  "world map: directives"
  ],
  "lifeWorkDays": [
   "food, storage and coin"
@@ -1117,7 +1316,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "menShare": [
-  "neighbour villages"
+  "neighbour villages",
+  "world map: village"
  ],
  "might": [
   "peoples"
@@ -1135,6 +1335,12 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "minLairs": [
   "world map: war"
+ ],
+ "minPop": [
+  "steward and computer players",
+  "town hall, research and magic",
+  "village events",
+  "world map: villageEvents"
  ],
  "minRank": [
   "world map: village events"
@@ -1188,6 +1394,9 @@ export const USED_IN: Record<string, string[]> = {
  "nearTerrain": [
   "village events"
  ],
+ "needed": [
+  "world map: directives"
+ ],
  "needs": [
   "troops",
   "world map: actions",
@@ -1207,12 +1416,26 @@ export const USED_IN: Record<string, string[]> = {
  "nourishment": [
   "food, storage and coin"
  ],
+ "occupation": [
+  "world map: control"
+ ],
  "once": [
   "village events",
   "world map: village events"
  ],
  "one": [
   "daily cycle"
+ ],
+ "opinion": [
+  "intel",
+  "neighbour villages",
+  "world map: control",
+  "world map: diplomacy",
+  "world map: intel",
+  "world map: nations",
+  "world map: village",
+  "world map: villageEvents",
+  "world map: war"
  ],
  "otherFaith": [
   "world map: village events"
@@ -1267,10 +1490,13 @@ export const USED_IN: Record<string, string[]> = {
   "world map: ai",
   "world map: characters",
   "world map: diplomacy",
+  "world map: directives",
   "world map: player",
   "world map: player orders",
   "world map: tasks",
+  "world map: village",
   "world map: village events",
+  "world map: villageEvents",
   "world map: war"
  ],
  "policy": [
@@ -1286,6 +1512,23 @@ export const USED_IN: Record<string, string[]> = {
  "policyDrift": [
   "world map: food, storage and coin"
  ],
+ "pop": [
+  "neighbour villages",
+  "soldiers",
+  "steward and computer players",
+  "villagewar",
+  "walking",
+  "world map: control",
+  "world map: directives",
+  "world map: mapgen",
+  "world map: player",
+  "world map: village",
+  "world map: villageEvents",
+  "yearly chronicle"
+ ],
+ "popPerDev": [
+  "world map: village"
+ ],
  "power": [
   "battle",
   "caves",
@@ -1299,10 +1542,17 @@ export const USED_IN: Record<string, string[]> = {
  "preference": [
   "roads"
  ],
+ "presenceOpinion": [
+  "world map: control"
+ ],
+ "pressure": [
+  "world map: village"
+ ],
  "prestige": [
   "world map: actions",
   "world map: band",
   "world map: characters",
+  "world map: control",
   "world map: diplomacy",
   "world map: food, storage and coin",
   "world map: player",
@@ -1338,6 +1588,10 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events",
   "world map: war"
  ],
+ "raid": [
+  "monsters and raids",
+  "world map: village"
+ ],
  "raidBase": [
   "monsters and raids"
  ],
@@ -1362,6 +1616,11 @@ export const USED_IN: Record<string, string[]> = {
   "sickness",
   "steward and computer players",
   "unrest and policies"
+ ],
+ "reach": [
+  "battle",
+  "villagewar",
+  "world map: control"
  ],
  "regard": [
   "schemes",
@@ -1394,6 +1653,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: food, storage and coin",
   "world map: nations",
   "world map: village events",
+  "world map: villageEvents",
   "yearly chronicle"
  ],
  "result": [
@@ -1414,7 +1674,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: actions",
   "world map: ai",
   "world map: characters",
+  "world map: control",
   "world map: diplomacy",
+  "world map: directives",
   "world map: food, storage and coin",
   "world map: mods",
   "world map: nations",
@@ -1560,8 +1822,18 @@ export const USED_IN: Record<string, string[]> = {
  "spoilPerDay": [
   "food, storage and coin"
  ],
+ "sponsorCost": [
+  "world map: control"
+ ],
+ "sponsored": [
+  "world map: control"
+ ],
  "spread": [
-  "market and caravans"
+  "market and caravans",
+  "world map: villageEvents"
+ ],
+ "spreadHops": [
+  "world map: directives"
  ],
  "spyCost": [
   "intel"
@@ -1578,6 +1850,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "startMen": [
   "world map: war"
+ ],
+ "startSupport": [
+  "world map: control",
+  "world map: village"
  ],
  "startTiers": [
   "monsters and raids"
@@ -1630,6 +1906,9 @@ export const USED_IN: Record<string, string[]> = {
  "strengthPerMonster": [
   "monsters and raids"
  ],
+ "strengthRespect": [
+  "world map: control"
+ ],
  "strikeAt": [
   "unrest and policies"
  ],
@@ -1644,8 +1923,14 @@ export const USED_IN: Record<string, string[]> = {
   "world map: migrations",
   "world map: player"
  ],
+ "successorKeeps": [
+  "world map: village"
+ ],
  "supplies": [
   "caves"
+ ],
+ "supportShare": [
+  "world map: control"
  ],
  "switchKeep": [
   "jobs and skill"
@@ -1675,6 +1960,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: food, storage and coin",
   "world map: migrations",
   "world map: new villages",
+  "world map: village",
   "world map: village events"
  ],
  "taxPerDev": [
@@ -1724,6 +2010,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: band",
   "world map: migrations",
   "world map: player",
+  "world map: village",
   "world map: village events",
   "world map: war"
  ],
@@ -1787,6 +2074,13 @@ export const USED_IN: Record<string, string[]> = {
  "traderEveryDays": [
   "visitors"
  ],
+ "traits": [
+  "world map: characters",
+  "world map: directives",
+  "world map: mods",
+  "world map: nations",
+  "world map: village"
+ ],
  "treatedRecovery": [
   "sickness"
  ],
@@ -1796,11 +2090,15 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "tribute": [
   "steward and computer players",
+  "world map: directives",
   "world map: player",
   "world map: player orders"
  ],
  "tributeFavour": [
   "world map: player"
+ ],
+ "tributePerPop": [
+  "world map: directives"
  ],
  "troops": [
   "battle",
@@ -1835,9 +2133,16 @@ export const USED_IN: Record<string, string[]> = {
   "villagewar",
   "world map: actions",
   "world map: ai",
+  "world map: control",
+  "world map: directives",
   "world map: food, storage and coin",
+  "world map: village",
   "world map: village events",
+  "world map: villageEvents",
   "world map: war"
+ ],
+ "unrestTrust": [
+  "world map: control"
  ],
  "upgrade": [
   "town hall, research and magic"
@@ -1881,6 +2186,12 @@ export const USED_IN: Record<string, string[]> = {
   "player orders",
   "roads"
  ],
+ "villages": [
+  "world map: control",
+  "world map: directives",
+  "world map: village",
+  "world map: villageEvents"
+ ],
  "villageWar": [
   "villagewar"
  ],
@@ -1907,6 +2218,9 @@ export const USED_IN: Record<string, string[]> = {
  "watchtower": [
   "fog"
  ],
+ "wealthPerPop": [
+  "world map: village"
+ ],
  "wearinessPerMonth": [
   "world map: food, storage and coin"
  ],
@@ -1917,6 +2231,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "weightMods": [
   "village events"
+ ],
+ "weights": [
+  "world map: villageEvents"
  ],
  "when": [
   "world map: village events"
@@ -1946,6 +2263,12 @@ export const USED_IN: Record<string, string[]> = {
  "winMonths": [
   "world map: war"
  ],
+ "wLeadership": [
+  "world map: directives"
+ ],
+ "wOpinion": [
+  "world map: control"
+ ],
  "work": [
   "daily cycle",
   "job assignment",
@@ -1967,6 +2290,9 @@ export const USED_IN: Record<string, string[]> = {
  "works": [
   "steward and computer players",
   "town hall, research and magic"
+ ],
+ "writ": [
+  "world map: control"
  ],
  "yields": [
   "steward and computer players"

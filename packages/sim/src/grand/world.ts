@@ -1,5 +1,6 @@
 // The grand campaign world: creating it, its random numbers, its log and its calendar.
 import type { Character, GLogEntry, GrandWorld, Nation, Province } from '@game/shared';
+import { ensureVillages, initVillages } from './village';
 import { nextRandom } from '../rng';
 import { defaultGrandConfig, type GrandConfig } from './config';
 import { generateMap } from './mapgen';
@@ -91,6 +92,7 @@ export function createGrandWorld(seed: number, config: GrandConfig): GrandWorld 
     log: [],
   };
   generateNations(world);
+  initVillages(world);
   glog(world, null, 'world', `The year is ${world.startYear}. ${world.nations.length} realms share the continent; the wilds between them belong to monsters.`);
   return world;
 }
@@ -114,6 +116,7 @@ export function restoreGrand(json: string): GrandWorld {
   fillMissing(world.config as unknown as Record<string, unknown>, defaultGrandConfig() as unknown as Record<string, unknown>);
   world.villageTick0 ??= 0;
   world.scheduled ??= [];
+  ensureVillages(world);
   for (const c of world.characters) c.levy ??= null;
   for (const p of world.provinces) p.revolt ??= null;
   for (const e of world.events) e.character ??= null;

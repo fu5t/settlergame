@@ -4,6 +4,7 @@
 // here is original to this game (inspired by how grand strategy games work,
 // not copied from any of them).
 import type { GTerrain } from '@game/shared';
+import { VILLAGES, type VillageConfig } from './villageConfig';
 import { PEOPLES, type PeoplesConfig } from '../content/peoples';
 import { KNOWLEDGE, type KnowledgeConfig } from './content/knowledge';
 import { EVENTS, type GEventDef } from './content/events';
@@ -253,6 +254,8 @@ export interface GrandConfig {
   lairs: Record<string, LairDef>;
   /** Ages of the world: entered when any realm reaches this engineering (tech) level. */
   ages: { name: string; tech: number; desc: string }[];
+  /** The village layer: control, leadership standing, directives and local events (see villageConfig.ts). */
+  villages?: VillageConfig;
   /** Tasks from the crown for village leaders: chance a month, days to do them, favour lost for failing or refusing. */
   tasks?: { monthlyChance: number; lairDays: number; otherDays: number; failFavour: number; refuseFavour: number };
   /** Peoples on the move: chance per year, how war-torn or crowded a land must be, how far they walk, how many go. */
@@ -624,6 +627,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     { name: 'Age of Steam', tech: 8, desc: 'Engines and iron roads: the world speeds up.' },
     { name: 'Age of Industry', tech: 10, desc: 'Factories and mass armies. Magic must find its place in a new world.' },
   ],
+  villages: VILLAGES,
   tasks: { monthlyChance: 0.3, lairDays: 300, otherDays: 150, failFavour: 4, refuseFavour: 2 },
   migration: { yearlyChance: 0.45, devastation: 35, crowded: 16, maxSteps: 9, people: [800, 2600], foundRealm: 1400, welcome: 0.55 },
   knowledge: KNOWLEDGE,

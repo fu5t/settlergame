@@ -107,6 +107,9 @@ export function takeOver(world: World, winner: Realm, loser: Realm): void {
   for (const [r, n] of Object.entries(loser.stock)) winner.stock[r] = (winner.stock[r] ?? 0) + (n ?? 0);
   loser.stock = {};
   loser.squads = [];
+  // The dens around the conquered land are the winner's problem now (they must not keep raiding a village that no longer plays).
+  for (const d of world.dens) if (d.realmId === loser.id) d.realmId = winner.id;
+  for (const b of world.battles ?? []) if (b.realmId === loser.id) b.realmId = winner.id;
   // Every other village forgets its wars, pacts and offers with the conquered one.
   for (const r of world.realms) {
     r.wars = (r.wars ?? []).filter((w) => w.with !== loser.id);

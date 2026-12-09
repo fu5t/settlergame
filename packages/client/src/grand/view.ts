@@ -1,6 +1,6 @@
 // The world map screen: the continent, its realms, and you (a village leader
 // inside one of them). Everything here is display plus requests to the server.
-import type { Character, GrandCommand, GrandState, GrandWorld, Nation } from '@game/shared';
+import type { Character, GrandCommand, GrandState, GrandWorld, Nation, Village } from '@game/shared';
 import { calendar, devOf, type GrandConfig } from '@game/sim';
 import { drawSprite, LAIR_SPRITE } from './sprites';
 import { nationLabels, paintDim, paintHighlight, paintMap, RACE_COLORS, S, shortName, type MapCamera, type MapMode } from './map';
@@ -115,6 +115,11 @@ export class GrandView {
     this.world.config = config as GrandWorld['config'];
     this.cfg = config as GrandConfig;
     this.panelDirty = true;
+  }
+
+  /** The villages this player may see (own village, and a ruler's realm). */
+  setVillages(villages: Village[]): void {
+    if (this.world) this.world.villages = villages;
   }
 
   setState(state: GrandState): void {

@@ -1,8 +1,8 @@
 // The game host: owns the world, the players, the command queue and game speed.
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
-import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { ensureFamily, ticksPerTileFor, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, botWarTurn, botBandTurn, soldierEdge, isRanged, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView, Village } from '@game/shared';
+import { ensureFamily, syncVillage, ticksPerTileFor, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, botWarTurn, botBandTurn, soldierEdge, isRanged, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -138,6 +138,7 @@ export class GameHost {
       c.village.quality = fighters.length ? Math.round((fighters.reduce((a, v) => a + soldierEdge(this.world, v), 0) / fighters.length) * 100) / 100 : 1;
       c.village.ranged = fighters.length ? fighters.filter((v) => isRanged(this.world, v)).length / fighters.length : 0;
       c.village.wealth = Math.max(0, realm.stock.coin ?? 0);
+      syncVillage(this.grand, c, realm.id);
       // The age of the world reaches the village: guns, workshops, fading magic.
       if (realm.age !== (this.grand.age ?? 0)) {
         const ages = (this.grand.config as GrandConfig).ages;
@@ -178,11 +179,29 @@ export class GameHost {
 
   /** The grand campaign without its fixed parts (map, config). */
   grandState(): GrandState {
-    const { map: _map, config: _config, log, ...rest } = this.grand;
+    const { map: _map, config: _config, villages: _villages, log, ...rest } = this.grand;
     void _map;
     void _config;
-    // Only recent news: the full log stays in the save.
+    void _villages;
+    // Only recent news: the full log stays in the save. Villages go out per player (villagesFor), never to everyone.
     return { ...rest, log: log.slice(-200) };
+  }
+
+  /** The villages one player may see: their own, and (for a ruler) every village their realm holds. Control, standing and garrisons stay private to their owner. */
+  villagesFor(playerId: string): Village[] {
+    const c = playerChar(this.grand, playerId);
+    const villages = this.grand.villages;
+    if (!c || !villages) return [];
+    const mine = new Set<number>();
+    if (c.village) mine.add(c.village.province);
+    const nation = c.nation !== null ? this.grand.nations[c.nation] : undefined;
+    if (nation && nation.ruler === c.id) for (const p of this.grand.provinces) if (p.owner === nation.id) mine.add(p.id);
+    return [...mine].map((id) => villages[id]).filter((v): v is Village => !!v);
+  }
+
+  /** The world as one player's welcome shows it: villages limited to what they may see. */
+  grandFor(playerId: string): GrandWorld {
+    return { ...this.grand, villages: this.villagesFor(playerId) };
   }
 
   characterOf(playerId: string): number | null {
