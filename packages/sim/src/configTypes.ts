@@ -116,6 +116,8 @@ export interface ChainPick {
 /** What choosing an event option does. Negative resources are losses (never below zero, except coin). */
 export interface EventEffects {
   resources?: Record<string, number>;
+  /** Gear items put straight into the armoury (type, quality tier, how many, wear left 0..100). */
+  gear?: { type: string; tier: number; qty?: number; dur?: number }[];
   /** Lose this share of each resource. Keys '*food' and '*goods' mean every resource of that storage class. */
   loseShare?: Record<string, number>;
   /** Added to lingering unrest (negative calms people). */
@@ -682,6 +684,9 @@ export interface GameConfig {
     drillCap: number;
     tiers: GearTier[];
     smithing: SmithingConfig;
+    wear: GearWearConfig;
+    training: TrainingConfig;
+    upkeep: SoldierUpkeepConfig;
     forgeLevels: number;
     forgeBonus: number;
     forgeCost: Record<string, number>;
@@ -841,6 +846,27 @@ export interface GearTier {
   craftable: boolean;
 }
 
+/**
+ * Gear wear, repair, loot and trade. Wear is 0..100 per item (100 = new).
+ * perHp: wear per point of health a soldier loses (shields and armour take it all, weapons weaponShare of it; better tiers last longer).
+ * conditionPenalty: a broken (0) item gives (1 - penalty) of its stat. toolWornDur: wear left on a quality tool that gives out.
+ * repairMat: share of the item's materials for a repair from 0 to 100; repairCoin: share of its value in coin. autoBelow: daily auto-repair threshold.
+ * loot: winnerShare = chance a victor takes each fallen foe's item, recoverShare = chance the village recovers its own fallen's items from a monster fight,
+ * lootWear = wear taken off looted items, sackShare / raidShare = share of the armoury carried off in a sack / raid (most valuable first).
+ * trade: items on a trader's cart (count, top tier), the cart sells at buyMult x value.
+ */
+export interface GearWearConfig {
+  perHp: number;
+  weaponShare: number;
+  conditionPenalty: number;
+  toolWornDur: number;
+  repairMat: number;
+  repairCoin: number;
+  autoBelow: number;
+  loot: { winnerShare: number; recoverShare: number; lootWear: number; sackShare: number; raidShare: number };
+  trade: { stock: number; maxTier: number; buyMult: number };
+}
+
 export interface SmithingConfig {
   /** Each missing rank cuts a soldier's gear stats by this share (never below 50%). */
   rankPenalty: number;
@@ -855,4 +881,34 @@ export interface SmithingConfig {
   maxQty: number;
   /** Selling an item at a Market pays this share of its value. */
   sellShare: number;
+}
+
+/**
+ * Soldier training. stats: each of the seven trainable stats, perLevel = how much one level adds (0.08 = +8%).
+ * strength = hit power; health = wounds taken shrink; initiative = harder charges; morale = squads lose heart slower;
+ * speed = squads march faster; sight = squads see further (sightTilesPerUnit tiles per +100%); skill = gear works better and rank needs for fine gear count less.
+ * levelPoints: points needed for level 1, 2, ... (the last is the top level). drillPoints: points a soldier gains a day drilling
+ * at the post (needs a Barracks; each extra Barracks level adds barracksBonus). coinPerLevel x (level + 1): coin to buy the next level at once.
+ */
+export interface TrainingConfig {
+  stats: Record<'strength' | 'health' | 'initiative' | 'morale' | 'speed' | 'sight' | 'skill', { name: string; perLevel: number; desc: string }>;
+  levelPoints: number[];
+  drillPoints: number;
+  barracksBonus: number;
+  coinPerLevel: number;
+  sightTilesPerUnit: number;
+}
+
+/**
+ * What a soldier costs a day on top of a villager's food: coin = coinBase + coinPerRank x rank + coinPerLoad x loadout weight (attack + defence of the gear carried, times tier quality)
+ * + coinPerTrainLevel x total training levels. meals = extra villager-meals eaten: mealsBase + mealsPerRank x rank + mealsPerLoad x loadout weight.
+ */
+export interface SoldierUpkeepConfig {
+  coinBase: number;
+  coinPerRank: number;
+  coinPerLoad: number;
+  coinPerTrainLevel: number;
+  mealsBase: number;
+  mealsPerRank: number;
+  mealsPerLoad: number;
 }

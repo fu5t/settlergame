@@ -27,7 +27,7 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
 - **Village sim:** workforce/assign (jobs), villager (walking/working), economy, market, growth (hall, research,
   magic), unrest, sickness, events, goals, unlocks, monsters + battle (dens, fights), caves (tiers, expeditions,
   clearing dens for good, sites, relics), squads + troops (soldiers,
-  gear), gear (items, quality tiers, Smithy orders, selling), tactics (facing, flanks, formations, morale), villagewar, hamlets/alliance/intel/schemes (neighbours),
+  gear), gear (items, quality tiers, Smithy orders, selling), gearwear (wear, repairs, loot, trader cart), tactics (facing, flanks, formations, morale), villagewar, hamlets/alliance/intel/schemes (neighbours),
   fog (fog of war), roads/path/map, visitors, world (create, save/restore), tick (one tick), commands
   (validated player commands), bot (computer players), dev (creative mode), rng (seeded random).
 - **Village layer on the world map** (`sim/src/grand/`): `village.ts` (one Village per province, monthly life, leaders, owner keys `n<id>`/`c<id>`), `control.ts` (physical + leadership control, standing, leadership diplomacy), `directives.ts` (orders, pushback, enforce/ignore, spread), `villageEvents.ts` (stat-weighted events), numbers in `villageConfig.ts`. The layer uses a hash random (`vrand`), never the world's stream. Client: `client/src/grand/paneVillages.ts`.

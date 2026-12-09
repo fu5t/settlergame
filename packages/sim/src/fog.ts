@@ -45,7 +45,7 @@ export function sightGrid(c: GameConfig, s: SightInput, realmId: number, day: nu
   for (const v of s.villagers) if (eyes.has(v.realmId)) reveal(v.x, v.y, f.person);
   for (const r of s.realms) {
     if (!eyes.has(r.id)) continue;
-    for (const sq of r.squads ?? []) reveal(sq.x, sq.y, sq.order?.kind === 'scout' ? f.scout : f.squad);
+    for (const sq of r.squads ?? []) reveal(sq.x, sq.y, (sq.order?.kind === 'scout' ? f.scout : f.squad) + (((sq.stats?.sight ?? 1) - 1) * (c.troops?.training?.sightTilesPerUnit ?? 0)));
   }
   if (me) {
     for (const h of me.hamlets ?? []) {

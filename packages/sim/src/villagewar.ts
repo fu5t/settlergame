@@ -20,6 +20,7 @@ import { shakeSquad } from './battle';
 import { buildingsOf, hutOf, type World } from './world';
 import { removePeople } from './workforce';
 import { signVillagePeace } from './villagepeace';
+import { lootFallen, stealGear } from './gearwear';
 
 const DEFAULTS = { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35, raidTicks: 90, raidRange: 2.5, raidGuard: 4, raidShare: 0.2, holdRadius: 3, scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10, botRaidChance: 0.2, botRaidRatio: 0.9, peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20 };
 
@@ -212,12 +213,13 @@ export function updateClashes(world: World): void {
   for (const h of hits) {
     const members = squadMembers(world, h.squad);
     const standing = members.filter((v) => isFit(world, v));
-    let died = woundSoldiers(world, h.realm, members, h.loss, true);
+    let died = woundSoldiers(world, h.realm, members, h.loss, true, h.by);
     if (standing.length) shakeSquad(world, h.realm, h.squad, h.loss / standing.length, h.side, died);
     // Struck down: some die of their wounds, the rest are carried back to rest.
     const fallen = standing.filter((v) => v.hp > 0 && v.hp < fitHp && world.villagers.includes(v));
     const dying = fallen.filter(() => random(world) < wc.deathShare);
     if (dying.length) {
+      lootFallen(world, h.realm, dying, h.by);
       removePeople(world, h.realm, dying);
       h.realm.deaths += dying.length;
       h.realm.grievance += world.config.unrest.perDeath * dying.length;
@@ -337,6 +339,8 @@ function raidStep(world: World, realm: Realm, target: Realm, s: Squad, buildingI
     room -= n;
     took.push(`${n} ${r === 'coin' ? 'coin' : (world.config.resources[r]?.name.toLowerCase() ?? r)}`);
   }
+  const gearTaken = b.type === 'armoury' || b.type === 'smithy' || b.type === 'barracks' ? stealGear(world, target, realm, wc2(world).raidShare) : '';
+  if (gearTaken) took.push(gearTaken);
   damageBuilding(world, b, `${realm.name}'s raiders`);
   const mine = warWith(realm, target.id);
   const theirs = warWith(target, realm.id);
@@ -393,6 +397,8 @@ function sack(world: World, realm: Realm, target: Realm): void {
   const burnable = buildingsOf(world, target.id).filter((b) => b.built && b.type !== 'hut' && b.type !== 'road');
   const burnt = burnable.length ? burnable[randomInt(world, 0, burnable.length - 1)]! : null;
   if (burnt) damageBuilding(world, burnt, `${realm.name}'s soldiers`);
+  const gearTaken = stealGear(world, target, realm, wc2(world).sackShare);
+  if (gearTaken) took.push(gearTaken);
   war.sacked += 1;
   war.lastSack = day;
   const theirs = warWith(target, realm.id);
@@ -463,3 +469,5 @@ export function botWarTurn(world: World, realm: Realm): void {
   const weak = world.realms.filter((r) => r.id !== realm.id && !(realm.allies ?? []).includes(r.id) && fieldPower(world, r) * wc.botDeclareRatio < mine && mine > 20);
   if (weak.length) warAction(world, realm, weak[randomInt(world, 0, weak.length - 1)]!.id, 'war');
 }
+
+const wc2 = (world: World) => world.config.troops.wear.loot;

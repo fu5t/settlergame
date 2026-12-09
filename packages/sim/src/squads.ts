@@ -18,6 +18,8 @@ import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
 import { efficiency, proficiency, removePeople } from './workforce';
 import { atWar, isEngaged, sackSpot } from './villagewar';
 import { ensureTroops, gainXp, returnKit, soldierDefence, soldierEdge } from './troops';
+import { squadStat, trainMult } from './training';
+import { lootFallen, wearGear } from './gearwear';
 
 export function isSoldier(world: World, v: Villager): boolean {
   return !!v.role && !!world.config.jobs[v.role]?.soldier;
@@ -291,24 +293,26 @@ function startDenFight(world: World, realm: Realm, team: Squad[], denId: number)
 }
 
 /** Spread health loss over a squad's fit members; those at 0 die. Returns how many died. */
-export function woundSoldiers(world: World, realm: Realm, members: Villager[], totalLoss: number, exact = false): number {
+export function woundSoldiers(world: World, realm: Realm, members: Villager[], totalLoss: number, exact = false, killer?: Realm): number {
   const fit = members.filter((v) => isFit(world, v));
   if (fit.length === 0) return 0;
   const each = totalLoss / fit.length;
   const dead = fit.filter((v) => {
     // Armour and shields turn some of it aside. Live fights take tiny bites every tick, so they are not rounded.
-    const hit = each * (1 - soldierDefence(world, v));
+    const hit = (each * (1 - soldierDefence(world, v))) / trainMult(world, v, 'health');
     v.hp = exact ? v.hp - hit : Math.round((v.hp - hit) * 100) / 100;
+    wearGear(world, v, each);
     return v.hp <= 0;
   });
   // A whole fight settled at once: the survivors learn from it.
   if (!exact) gainXp(world, fit.filter((v) => v.hp > 0), world.config.troops.xpForWin * 0.6);
-  if (dead.length) fallInBattle(world, realm, dead);
+  if (dead.length) fallInBattle(world, realm, dead, killer);
   return dead.length;
 }
 
 /** Soldiers killed in a fight: gone from the village, mourned. */
-export function fallInBattle(world: World, realm: Realm, dead: Villager[]): void {
+export function fallInBattle(world: World, realm: Realm, dead: Villager[], killer?: Realm): void {
+  lootFallen(world, realm, dead, killer);
   removePeople(world, realm, dead);
   realm.deaths += dead.length;
   realm.grievance += world.config.unrest.perDeath * dead.length;
@@ -359,7 +363,7 @@ export function updateSquads(world: World): void {
       if (isEngaged(world, squad) && squad.order.kind !== 'move' && !(squad.order.kind === 'post' && squad.order.by)) continue;
       squad.moveTicks += 1;
       const slow = (isRouting(world, squad) ? 1 : formationOf(world, squad).speed) * (squad.path[0] ? groundMove(world, squad.path[0]) : 1);
-      if (squad.moveTicks < world.config.squads.ticksPerTile * slow) continue;
+      if (squad.moveTicks < (world.config.squads.ticksPerTile * slow) / squadStat(squad, 'speed')) continue;
       const next = squad.path.shift();
       squad.moveTicks = 0;
       if (next) {
@@ -385,7 +389,7 @@ export function updateSquads(world: World): void {
         log(world, realm.id, 'squad', `${squad.name} has rallied and takes orders again.`, squad);
       }
       if ((squad.morale ?? 1) < 1 && !isRouting(world, squad) && !(world.battles ?? []).some((b) => b.foes.some((f) => distance(f, squad) <= world.config.squads.battle.aggro))) {
-        squad.morale = Math.min(1, (squad.morale ?? 1) + t.rallyPerTick);
+        squad.morale = Math.min(1, (squad.morale ?? 1) + t.rallyPerTick * squadStat(squad, 'morale'));
       }
     }
   }

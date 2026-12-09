@@ -156,7 +156,14 @@ export interface Villager {
   items?: Partial<Record<'weapon' | 'armour' | 'shield', GearItem>>;
   /** Quality tier (config.troops.tiers index) of the tool in hand. */
   toolTier?: number;
+  /** The quality tool in hand (returns worn to the armoury when it gives out). */
+  toolItem?: GearItem;
+  /** Soldiers: training points per stat (levels come from config.troops.training.levelPoints). */
+  train?: Partial<Record<TrainStat, number>>;
 }
+
+/** The stats a soldier can be trained in. */
+export type TrainStat = 'strength' | 'health' | 'initiative' | 'morale' | 'speed' | 'sight' | 'skill';
 
 /**
  * One physical piece of gear: a weapon, armour, shield or tool.
@@ -248,6 +255,10 @@ export interface Realm extends RealmExtensions {
   items?: GearItem[];
   /** Smithy orders, worked first to last. */
   smithOrders?: SmithOrder[];
+  /** Repair worn gear automatically each day (missing = on). */
+  autoRepair?: boolean;
+  /** Gear on the trader's cart while it calls at the market. */
+  traderGear?: GearItem[];
   forge?: Record<string, number>;
   /** Wars with other villages: since which day, soldiers killed and lost, times sacked (by us / them), and a peace offer waiting from them. */
   wars?: VillageWar[];
@@ -393,6 +404,9 @@ export interface Squad {
   facing?: number;
   /** Fighting spirit 0..1 (missing = 1). At the bottom the squad breaks and runs. */
   morale?: number;
+  /** Daily drill focus at the post (a TrainStat), and the squad's cached average training multipliers. */
+  drill?: TrainStat;
+  stats?: { speed: number; sight: number; initiative: number; morale: number };
   /** Running away until this tick: no orders until they rally. */
   routUntil?: number;
   /** Tiles walked since it last fought: a squad that runs into the enemy charges. */
@@ -862,7 +876,7 @@ export interface TroopsCommand {
   type: 'Troops';
   actor: string;
   realmId: number;
-  action: 'design' | 'deleteDesign' | 'assign' | 'equip' | 'promote' | 'forge' | 'order' | 'cancelOrder' | 'sell';
+  action: 'design' | 'deleteDesign' | 'assign' | 'equip' | 'promote' | 'forge' | 'order' | 'cancelOrder' | 'sell' | 'drill' | 'train' | 'repair' | 'autoRepair' | 'buyItem';
   squadId?: number;
   designId?: number;
   /** For 'design': the design to add (no designId) or change (with designId). */
@@ -874,6 +888,8 @@ export interface TroopsCommand {
   qty?: number;
   orderId?: number;
   itemId?: number;
+  /** For 'drill' (squad's daily focus; empty = none) and 'train' (buy a level for the squad): the stat. */
+  stat?: string;
 }
 
 export type Command = PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
@@ -958,6 +974,7 @@ export interface VillagerView {
   xp?: number;
   rank?: number;
   kit?: Kit;
+  train?: Partial<Record<TrainStat, number>>;
   energy?: number;
 }
 
