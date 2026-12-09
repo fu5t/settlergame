@@ -166,6 +166,7 @@ export function distributeTools(world: World, realm: Realm, people: Villager[]):
       realm.items!.splice(realm.items!.indexOf(item), 1);
       v.tool = Math.round(toolLifeTicks(world) * (world.config.troops.tiers[item.tier]?.durability ?? 1) * (item.dur / 100));
       v.toolTier = item.tier;
+      v.toolItem = item;
       continue;
     }
     if ((realm.stock.tools ?? 0) < 1) break;

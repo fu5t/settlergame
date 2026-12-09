@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Worn gear, repairs, loot and the trader's cart (2026-12-09)
+
+- **Gear wears.** Soldiers' weapons, armour and shields lose condition as they take blows (armour and shields most, weapons about half as much; better tiers last longer). Worn gear works worse, down to 60% of its stat when broken. Quality tools wear out in use and go back to the armoury worn, ready for repair.
+- **Repairs.** In the Smithy part of the Armoury pop-up: *Repair spare* or *Repair all* (also soldiers' kit). Each repair costs a share of the item's materials and coin in proportion to its wear. Needs a Smithy or Rune forge. **Auto** mends badly worn gear (under 50%) every day; untick it to keep the stock.
+- **Looting.** Fallen soldiers drop their real items. In a village war the victor takes most of them (a bit worn); after a monster fight your own survivors carry about half home. Sacks and raids on a smithy or barracks also carry off a share of the armoury, the best items first.
+- **Gear from outside.** The trader's cart at your market brings 2 pieces of gear (Buy in the Smithy panel, about 1.5x value). New events: a wandering smith (a two-step chain that leaves fine and masterwork pieces), an old battlefield find (worn, needs repair), and the wandering merchant sells a fine sword.
+- Old saves load as they are: all gear counts as new.
+
+---
+
 ## Soldier training and soldiers' keep (2026-12-09)
 
 - **Seven trainable stats.** Strength (harder blows), Health (fewer wounds), Initiative (harder charges), Morale (squad loses heart slower, rallies sooner), Movement speed (squad marches faster), Viewing range (squad sees further through the fog) and Weapon skill (gear works better, and fine gear needs less rank). Five levels each.

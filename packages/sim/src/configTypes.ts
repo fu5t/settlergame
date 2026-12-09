@@ -91,6 +91,8 @@ export interface BuildingDef {
 /** What choosing an event option does. Negative resources are losses (never below zero, except coin). */
 export interface EventEffects {
   resources?: Record<string, number>;
+  /** Gear items put straight into the armoury (type, quality tier, how many, wear left 0..100). */
+  gear?: { type: string; tier: number; qty?: number; dur?: number }[];
   /** Lose this share of each resource. Keys '*food' and '*goods' mean every resource of that storage class. */
   loseShare?: Record<string, number>;
   /** Added to lingering unrest (negative calms people). */
@@ -657,6 +659,7 @@ export interface GameConfig {
     drillCap: number;
     tiers: GearTier[];
     smithing: SmithingConfig;
+    wear: GearWearConfig;
     training: TrainingConfig;
     upkeep: SoldierUpkeepConfig;
     forgeLevels: number;
@@ -816,6 +819,27 @@ export interface GearTier {
   minSmithy: number;
   minSkill: number;
   craftable: boolean;
+}
+
+/**
+ * Gear wear, repair, loot and trade. Wear is 0..100 per item (100 = new).
+ * perHp: wear per point of health a soldier loses (shields and armour take it all, weapons weaponShare of it; better tiers last longer).
+ * conditionPenalty: a broken (0) item gives (1 - penalty) of its stat. toolWornDur: wear left on a quality tool that gives out.
+ * repairMat: share of the item's materials for a repair from 0 to 100; repairCoin: share of its value in coin. autoBelow: daily auto-repair threshold.
+ * loot: winnerShare = chance a victor takes each fallen foe's item, recoverShare = chance the village recovers its own fallen's items from a monster fight,
+ * lootWear = wear taken off looted items, sackShare / raidShare = share of the armoury carried off in a sack / raid (most valuable first).
+ * trade: items on a trader's cart (count, top tier), the cart sells at buyMult x value.
+ */
+export interface GearWearConfig {
+  perHp: number;
+  weaponShare: number;
+  conditionPenalty: number;
+  toolWornDur: number;
+  repairMat: number;
+  repairCoin: number;
+  autoBelow: number;
+  loot: { winnerShare: number; recoverShare: number; lootWear: number; sackShare: number; raidShare: number };
+  trade: { stock: number; maxTier: number; buyMult: number };
 }
 
 export interface SmithingConfig {

@@ -21,6 +21,7 @@ export { isSoldier, squadMembers, squadPower, soldierPower, isFit, postOf, syncS
 export { atWar as villagesAtWar, warWith, enemiesOf, warAction, warProblem as villageWarProblem, botWarTurn, fieldPower, sackSpot, makePeace, warScore as villageWarScore } from './villagewar';
 export { evaluateVillagePeace, proposeVillagePeace, signVillagePeace, takeOver, dealText as villageDealText } from './villagepeace';
 export { ensureTroops, kitOf, rankOf, rankName, soldierEdge, soldierDefence, isRanged, isRangedSquad, readyToPromote, designOf, gearProblem, equipPlan, costLabel, promoteCost, forgeCost, troopsAction, weaponReach } from './troops';
+export { autoRepairOn, repairQuote, traderPrice } from './gearwear';
 export { armouryItems, armouryCount, itemValue, itemCost, tierDef, tierName, orderProblem, craftTier } from './gear';
 export { groupOfJob, groupName, proficiency, efficiency, currentCounts, groupTotal, lockDaysLeft, moveCost, validateJobs, sharesToHeadcounts, pickLeast, stuckWorkers, groupIds, nextFromIdle, lastJob } from './workforce';
 export { isUnlocked, unlockedBuildings, unlockedGroups, unlockedJobs, unlockedAll } from './unlocks';

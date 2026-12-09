@@ -604,6 +604,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       { id: 'relic', name: 'Relic', stat: 2.2, mat: 4, value: 10, durability: 2.5, minRank: 3, minSmithy: 3, minSkill: 100, craftable: false },
     ],
     smithing: { rankPenalty: 0.2, dwarfSkillBonus: 25, dwarfUpgradeChance: 0.15, dwarvenToolMinTier: 2, dwarvenToolMult: 1.5, maxOrders: 5, maxQty: 50, sellShare: 0.8 },
+    wear: { perHp: 30, weaponShare: 0.5, conditionPenalty: 0.4, toolWornDur: 20, repairMat: 0.5, repairCoin: 0.2, autoBelow: 50, loot: { winnerShare: 0.7, recoverShare: 0.5, lootWear: 25, sackShare: 0.25, raidShare: 0.1 }, trade: { stock: 2, maxTier: 3, buyMult: 1.5 } },
     training: {
       stats: {
         strength: { name: 'Strength', perLevel: 0.06, desc: 'Harder blows in every fight.' },
