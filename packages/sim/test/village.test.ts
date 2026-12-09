@@ -262,3 +262,69 @@ describe('directives and pushback (phase 3)', () => {
     expect(w.log.some((l) => l.kind === 'village') || w.villages!.some((v) => Object.keys(v.standing).length > 0)).toBe(true);
   });
 });
+
+import { applyVillageEvent, eventOdds, pickVillageEvent } from '../src/grand/villageEvents';
+
+describe('stat-weighted village events (phase 4)', () => {
+  const chanceOf = (w: ReturnType<typeof fresh>, id: number, ev: string) => eventOdds(w, w.villages![id]!).find((o) => o.id === ev)!.chance;
+
+  it('warm, fed villages get helpful odds; fearful hostile garrisoned ones get trouble odds', () => {
+    const warm = setup();
+    const cold = setup();
+    bumpStanding(warm.w, warm.v, warm.key, { opinion: 100, trust: 100, respect: 100 });
+    warm.v.food = 100;
+    bumpStanding(cold.w, cold.v, cold.key, { opinion: -100, trust: -100, respect: -100 });
+    cold.v.garrison[cold.key] = 500;
+    cold.v.fear = 80;
+    cold.v.defiance = 70;
+    cold.v.food = 20;
+    for (const ev of ['barn_raising', 'scholars_visit', 'festival', 'volunteers']) expect(chanceOf(warm.w, warm.v.id, ev), ev).toBeGreaterThan(chanceOf(cold.w, cold.v.id, ev));
+    for (const ev of ['garrison_clash', 'defiant_stand', 'tax_strike', 'grain_riot', 'assassination']) expect(chanceOf(cold.w, cold.v.id, ev), ev).toBeGreaterThan(chanceOf(warm.w, warm.v.id, ev));
+    expect(chanceOf(warm.w, warm.v.id, 'garrison_clash')).toBeLessThan(0.01);
+  });
+
+  it('over many months a warm village mostly sees good events and a cold one bad ones', () => {
+    const warm = setup();
+    const cold = setup();
+    bumpStanding(warm.w, warm.v, warm.key, { opinion: 100, trust: 100, respect: 100 });
+    bumpStanding(cold.w, cold.v, cold.key, { opinion: -100, trust: -100, respect: -100 });
+    cold.v.garrison[cold.key] = 500;
+    cold.v.fear = 80;
+    cold.v.defiance = 70;
+    cold.v.food = 15;
+    const tally = (s: ReturnType<typeof setup>) => {
+      let good = 0;
+      let bad = 0;
+      for (let d = 0; d < 3000; d++) {
+        s.w.day = d;
+        const id = pickVillageEvent(s.w, s.v, s.p);
+        if (!id) continue;
+        if (s.w.config && (s.w.config as { villages: { events: Record<string, { tone: string }> } }).villages.events[id]!.tone === 'good') good++;
+        else bad++;
+      }
+      return { good, bad };
+    };
+    const a = tally(warm);
+    const b = tally(cold);
+    expect(a.good).toBeGreaterThan(a.bad);
+    expect(b.bad).toBeGreaterThan(b.good);
+    expect(a.good + a.bad).toBeGreaterThan(0);
+  });
+
+  it('events change the village: assassination kills the leader, plague thins the people, barn raising builds', () => {
+    const { w, n, p, v } = setup();
+    n.player = null;
+    const lead = leaderOf(w, v);
+    applyVillageEvent(w, v, p, 'assassination');
+    expect(lead.alive).toBe(false);
+    runGrandDays(w, 30);
+    expect(v.leader).not.toBe(lead.id);
+    const pop = v.pop;
+    applyVillageEvent(w, v, p, 'plague');
+    expect(v.pop).toBeLessThan(pop);
+    p.building = null;
+    n.levels = { ...n.levels };
+    applyVillageEvent(w, v, p, 'barn_raising');
+    expect(p.building !== null || p.buildings.length > 0).toBe(true);
+  });
+});

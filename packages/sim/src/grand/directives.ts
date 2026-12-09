@@ -87,7 +87,7 @@ function carryOut(world: GrandWorld, v: Village, p: Province, nation: Nation, d:
 }
 
 /** Defiance and lost fear travel to the realm's other villages nearby (more when the challenger is small and gets away with it). */
-function spread(world: GrandWorld, v: Village, nation: Nation, weight: number): void {
+export function spread(world: GrandWorld, v: Village, nation: Nation, weight: number): void {
   const k = vcfg(world).directives;
   const seen = new Map<number, number>([[v.id, 0]]);
   const q = [v.id];
