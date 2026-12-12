@@ -435,6 +435,8 @@ export interface GrandWorld {
   villages?: Village[];
   /** Peoples on the move: bands that left a war-torn or crowded land looking for a new home. */
   migrations?: Migration[];
+  /** Peace terms that run on after the war (reparations, tolls). Missing in old saves = none. */
+  treaties?: Treaty[];
 }
 
 export interface Migration {
@@ -470,7 +472,7 @@ export type GrandCommand =
   | { type: 'Retrain'; actor: string; army: number; regiment: number; unit: string }
   | { type: 'DeclareWar'; actor: string; target: number; goal: string; province: number | null }
   /** terms 'deal': your own peace deal (provinces you hold of theirs, and gold). */
-  | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[]; gold?: number }
+  | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[]; gold?: number; returns?: number[]; liberate?: number[]; clauses?: string[] }
   | { type: 'EstateAction'; actor: string; estate: string; action: string; privilege?: string }
   | { type: 'ChooseEvent'; actor: string; uid: number; option: number }
   | { type: 'Decision'; actor: string; decision: string }
@@ -510,8 +512,26 @@ export interface GrandResult {
   message?: string;
 }
 
-/** A peace deal one side puts to the other: land it holds of theirs, and gold. Empty = white peace. */
+/** A peace deal one side puts to the other: land it holds of theirs, gold and other terms. Empty = white peace. */
 export interface PeaceDeal {
+  /** Provinces the loser cedes to the winner. */
   provinces: number[];
+  /** Lump sum of gold paid at once. */
   gold: number;
+  /** Provinces handed back to a realm of the winner's side that has a core there. */
+  returns?: number[];
+  /** Provinces set free: their people rule themselves. */
+  liberate?: number[];
+  /** Other terms (GrandConfig.peace.clauses keys): reparations, tolls, annul, humiliate. Later systems add more (subjects). */
+  clauses?: string[];
+}
+
+/** A term of a past peace that runs on: the payer sends a share of its income every month until `until`. */
+export interface Treaty {
+  /** PeaceDeal clause that made it: 'reparations' (share of all income) or 'tolls' (share of goods and trade). */
+  kind: string;
+  from: number;
+  to: number;
+  share: number;
+  until: number;
 }
