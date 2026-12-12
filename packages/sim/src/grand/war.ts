@@ -2,7 +2,7 @@
 // sieges, occupation, war score and peace. Computer rulers plan wars, hunt
 // monster lairs at peace and settle the land they clear.
 import type { Army, Battle, Character, GrandResult, GrandWorld, Nation, PeaceDeal, Province, Regiment, War } from '@game/shared';
-import { evaluatePeaceDeal } from './peace';
+import { applyPeaceTerms, cleanDeal, evaluatePeaceDeal } from './peace';
 import { fightOut, fightRound, pursue, sideMen, type BattleSide } from './battle';
 import type { UnitDef } from './content/units';
 import { alliesOf, atWar, atWarWith } from './diplomacy';
@@ -384,8 +384,9 @@ export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, ter
     const gold = Math.min(Math.max(0, Math.floor(terms.gold)), Math.max(0, Math.floor(l.treasury)));
     l.treasury -= gold;
     w.treasury += gold;
-    const parts = [take.length ? `cedes ${take.map((p) => p.name).join(', ')}` : '', gold ? `pays ${gold} gold` : ''].filter(Boolean);
-    text = parts.length ? `${l.name} ${parts.join(' and ')} to ${w.name}` : 'white peace';
+    const parts = [take.length ? `cedes ${take.map((p) => p.name).join(', ')} to ${w.name}` : '', gold ? `pays ${gold} gold to ${w.name}` : ''].filter(Boolean);
+    parts.push(...applyPeaceTerms(world, war, winner, terms, cede));
+    text = parts.length ? `${l.name} ${parts.join(', ')}` : 'white peace';
     if (parts.length) {
       w.prestige = Math.min(100, w.prestige + 10);
       l.prestige = Math.max(0, l.prestige - 10);
@@ -472,7 +473,7 @@ export function offerPeace(world: GrandWorld, n: Nation, warId: number, terms: '
   const side = sideIn(war, n.id);
   if (side === null || (side === 0 ? war.attackers[0] : war.defenders[0]) !== n.id) return { ok: false, error: 'Only the leader of a side can make peace.' };
   if (terms === 'deal') {
-    const d = deal ?? { provinces: [], gold: 0 };
+    const d = cleanDeal(deal ?? {});
     const v = evaluatePeaceDeal(world, war, side, d);
     if (v.problems.length) return { ok: false, error: v.problems.join(' ') };
     if (!v.accept) return { ok: true, message: `They refuse: ${v.reasons.filter((r) => r.value < 0).map((r) => r.text).join('; ') || 'not enough war score'}.` };

@@ -564,7 +564,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10,
     botRaidChance: 0.2, botRaidRatio: 0.9,
     /** Peace deals (Diplomacy tab): 2 coin per point of war score; a white peace only if they lead by 15 or less; a war score of 60 to take over a computer village whole; 20 days of truce after any peace. */
-    peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20 },
+    peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20, reparationsPerDay: 3, reparationsScore: 15, humiliateGrievance: 10, humiliateScore: 10 },
   troops: {
     gear: {
       club: { name: 'Club', slot: 'weapon', attack: 0, defence: 0, reach: 1.5, cost: {}, desc: 'A stout stick. Free, and every soldier has one.' },

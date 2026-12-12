@@ -24,7 +24,7 @@ const VILLAGE: Record<string, Record<string, Field>> = {
   Scheme: { to: 'int', kind: 'str' },
   Alliance: { to: 'int', action: 'str' },
   Hamlet: { hamletId: 'int', action: 'str' },
-  PeaceDeal: { to: 'int', coin: 'num', takeover: 'bool' },
+  PeaceDeal: { to: 'int', coin: 'num', takeover: 'bool', reparations: 'bool?', humiliate: 'bool?' },
 };
 const ORDER: Record<string, Field> = { kind: 'str', x: 'num?', y: 'num?', denId: 'int?', hamletId: 'int?', targetRealm: 'int?', battleId: 'int?', foeId: 'int?', face: 'num?' };
 const POLICY: Record<string, Field> = { tax: 'int', rations: 'int', workHours: 'int' };
@@ -43,7 +43,7 @@ const GRAND: Record<string, Record<string, Field>> = {
   Diplomacy: { action: 'str', target: 'int' },
   Retrain: { army: 'int', regiment: 'int', unit: 'str' },
   DeclareWar: { target: 'int', goal: 'str', province: 'int|null' },
-  OfferPeace: { war: 'int', terms: 'str', provinces: 'arr' },
+  OfferPeace: { war: 'int', terms: 'str', provinces: 'arr', gold: 'num?', returns: 'arr?', liberate: 'arr?', clauses: 'arr?' },
   EstateAction: { estate: 'str', action: 'str', privilege: 'str?' },
   ChooseEvent: { uid: 'int', option: 'int' },
   Decision: { decision: 'str' },
@@ -124,6 +124,7 @@ export function grandShapeProblem(c: GrandCommand): string | null {
   const bad = fields(o, GRAND[o.type]!, '');
   if (bad) return bad;
   if (c.type === 'MergeArmies' && !c.armies.every((a) => ok(a, 'int'))) return 'Bad armies.';
-  if (c.type === 'OfferPeace' && !c.provinces.every((p) => ok(p, 'int'))) return 'Bad provinces.';
+  if (c.type === 'OfferPeace' && ![c.provinces, c.returns ?? [], c.liberate ?? []].every((l) => l.every((p) => ok(p, 'int')))) return 'Bad provinces.';
+  if (c.type === 'OfferPeace' && !(c.clauses ?? []).every((x) => ok(x, 'str'))) return 'Bad terms.';
   return null;
 }
