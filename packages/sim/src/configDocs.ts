@@ -377,6 +377,14 @@ export const WORLD_DOCS: Record<string, string> = {
  "map.provinceSpacing": "Cells between province seeds (land) and sea-zone seeds.",
  "migration": "Peoples on the move: chance per year, how war-torn or crowded a land must be, how far they walk, how many go.",
  "nations.count": "Target number of nations, their size range in provinces, and share of land left wild.",
+ "occupation": "Occupation: provinces your side holds in a war pay you a share of their usual taxes each month.",
+ "peace": "Peace deal terms beyond land and gold: what each costs in war score and what it does.",
+ "peace.annulScore": "Annul alliances and end rivalries: base war score cost, plus this much per alliance and rivalry broken.",
+ "peace.humiliateScore": "Humiliate: war score cost; prestige the winner gains and the loser loses; war weariness and unrest added to the loser.",
+ "peace.reparationsShare": "Reparations: share of all the loser's monthly income paid to the winner until the truce ends, and its war score cost.",
+ "peace.returnCost": "Handing a province back to an ally with a core there, or setting it free, costs this share of what taking it yourself would.",
+ "peace.tollsShare": "Trade and toll rights: share of the loser's goods and trade income paid each month until the truce ends, plus a forced trade pact; war score cost.",
+ "peace.wearinessGive": "A war-weary loser gives way: each point of their weariness (0..20) lets you ask this much more than your war score.",
  "peoples.cohesionLearning": "Research bonus at a single-people village (falls to 0 as it mixes). Diverse villages get breadth instead: every people's learning counts by its share.",
  "peoples.default": "Founding race when none is chosen.",
  "peoples.familiarityPerDay": "Familiarity gained per day (0..1). A newcomer band lowers it by twice its share of the village.",
@@ -418,6 +426,8 @@ export const WORLD_DOCS: Record<string, string> = {
  "policies.*.mods": "Effects at +100 (scaled linearly; at -100 the opposite sign).",
  "policies.*.raceLean": "Starting lean by race (slight), added to a small random start.",
  "policyDrift": "How government values move on their own: share of the gap to the nation's lean closed per year.",
+ "pressure": "Pressure on other realms without war.",
+ "pressure.authority": "Demand tribute: authority it costs; they pay `share` of their treasury if your realm is at least `size` times theirs and their opinion of you is above `minOpinion`. Refused: their opinion falls `refuseOpinion` and you gain a claim on a border province. Once per `days`.",
  "raceGovernment": "Default government by race.",
  "ranks.*.prestige": "Needed to be granted this rank by petition: prestige and favour with the ruler.",
  "ranks.*.taxShare": "Monthly influence and the share of their province's taxes they keep.",
@@ -428,7 +438,24 @@ export const WORLD_DOCS: Record<string, string> = {
  "revolt.startMen": "Rebels at the start: a base plus men per point of development; monthly growth.",
  "revolt.threshold": "Unrest at which rebels may rise, and the monthly chance per point above it.",
  "revolt.winMonths": "Months until unchecked rebels get what they want.",
+ "schemes": "Schemes: spend part of your spy network in a realm. Each needs `need` network, uses `use` of it and costs `gold` from your purse; `caught` chance they find out (opinion `caughtOpinion`).",
+ "schemes.claim": "Forge a claim: your realm gains a claim on one of their provinces next to yours.",
+ "schemes.discord": "Sow discord: unrest added to up to `provinces` of their provinces, and a chance of losing 1 stability.",
+ "schemes.stir": "Stir a subject: the loyalty of their subject (the target) to its overlord falls.",
  "schools.*.kind": "'tech' fields and 'magic' schools both are learned like knowledge.",
+ "subjects": "Subject realms (vassals): won by a peace term or offered in peace, then managed by the overlord.",
+ "subjects.aiChance": "Computer winners take a subject instead of land with this chance when they could.",
+ "subjects.breakLoyalty": "Below this loyalty a subject at least `breakSize` of its overlord's size may break free each month with `breakChance`.",
+ "subjects.integrateLoyalty": "Integration: loyalty needed to start, years it takes per 10 development of the subject, authority it costs each month.",
+ "subjects.levyShare": "Calling levies: share of the subject's manpower sent to the overlord, loyalty it costs, days before it can be done again.",
+ "subjects.loyaltyPerTribute": "What pulls the settling point down: per point of tribute share (0.1 = 10%), per share of the overlord's size the subject has, while being integrated. Prestige of the overlord (0..100) adds this much per point.",
+ "subjects.loyaltyStart": "Loyalty 0..100: where a new subject starts, what it settles toward, and how fast (share per month).",
+ "subjects.maxSize": "A realm bigger than this share of yours cannot be made a subject.",
+ "subjects.offerSize": "Offer vassalage in peace: they accept if your realm is at least `offerSize` times theirs and they like you at least `offerOpinion`, or fear a bigger neighbour. Costs `offerAuthority`.",
+ "subjects.releaseOpinion": "Releasing a subject: opinion it gains of you.",
+ "subjects.score": "Subjugate peace term: base war score cost, plus this much times their size as a share of yours (a realm half your size adds half of it).",
+ "subjects.tribute": "Tribute share of the subject's monthly income it starts at, the lowest and highest you may set, and the step of each change.",
+ "subjects.tributeLoyalty": "Changing tribute costs or gives this much loyalty per step (raising costs, lowering gives).",
  "tasks": "Tasks from the crown for village leaders: chance a month, days to do them, favour lost for failing or refusing.",
  "time": "How fast the world map's calendar runs against the village: grand days per village day.",
  "units.*.antiCav": "Bonus damage against cavalry (spears) or against infantry in the flank (cavalry).",
@@ -557,7 +584,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: daily cycle"
  ],
  "aiChance": [
-  "world map: directives"
+  "world map: directives",
+  "world map: war"
  ],
  "aid": [
   "neighbour villages"
@@ -566,10 +594,15 @@ export const USED_IN: Record<string, string[]> = {
   "alliances",
   "world map: diplomacy",
   "world map: intel",
+  "world map: peace",
+  "world map: subjects",
   "world map: war"
  ],
  "allyOpinion": [
   "world map: diplomacy"
+ ],
+ "annulScore": [
+  "world map: peace"
  ],
  "answerDays": [
   "world map: directives"
@@ -598,6 +631,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: directives",
   "world map: food, storage and coin",
   "world map: player",
+  "world map: subjects",
   "world map: village events",
   "world map: villageEvents",
   "world map: war"
@@ -658,6 +692,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "bossShare": [
   "caves"
+ ],
+ "breakLoyalty": [
+  "world map: subjects"
  ],
  "build": [
   "building status",
@@ -767,6 +804,9 @@ export const USED_IN: Record<string, string[]> = {
   "battle",
   "villagewar"
  ],
+ "claim": [
+  "world map: intel"
+ ],
  "clearCalm": [
   "caves"
  ],
@@ -840,6 +880,7 @@ export const USED_IN: Record<string, string[]> = {
   "town hall, research and magic",
   "world map: actions",
   "world map: directives",
+  "world map: subjects",
   "world map: village events",
   "world map: villageEvents"
  ],
@@ -901,9 +942,13 @@ export const USED_IN: Record<string, string[]> = {
   "world map: migrations",
   "world map: nations",
   "world map: new villages",
+  "world map: subjects",
   "world map: village",
   "world map: village events",
   "world map: villageEvents"
+ ],
+ "discord": [
+  "world map: intel"
  ],
  "discover": [
   "discovery"
@@ -1030,6 +1075,7 @@ export const USED_IN: Record<string, string[]> = {
   "town hall, research and magic",
   "unrest and policies",
   "village events",
+  "world map: subjects",
   "world map: village events",
   "world map: war"
  ],
@@ -1101,6 +1147,7 @@ export const USED_IN: Record<string, string[]> = {
   "steward and computer players",
   "world map: mapgen",
   "world map: migrations",
+  "world map: peace",
   "world map: war"
  ],
  "fuelPerVillager": [
@@ -1245,6 +1292,10 @@ export const USED_IN: Record<string, string[]> = {
  "hordeThreat": [
   "world map: war"
  ],
+ "humiliateScore": [
+  "villagepeace",
+  "world map: peace"
+ ],
  "hunt": [
   "new villages",
   "village events"
@@ -1263,6 +1314,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "installCost": [
   "world map: control"
+ ],
+ "integrateLoyalty": [
+  "world map: subjects"
  ],
  "intel": [
   "fog",
@@ -1347,6 +1401,10 @@ export const USED_IN: Record<string, string[]> = {
  "levyManpower": [
   "world map: directives"
  ],
+ "levyShare": [
+  "world map: directives",
+  "world map: subjects"
+ ],
  "lifeWorkDays": [
   "food, storage and coin"
  ],
@@ -1369,6 +1427,12 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "loyalMods": [
   "world map: mods"
+ ],
+ "loyaltyPerTribute": [
+  "world map: subjects"
+ ],
+ "loyaltyStart": [
+  "world map: subjects"
  ],
  "magic": [
   "new villages",
@@ -1402,6 +1466,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "maxOrders": [
   "gear"
+ ],
+ "maxSize": [
+  "world map: subjects"
  ],
  "maxTicks": [
   "raids"
@@ -1536,7 +1603,11 @@ export const USED_IN: Record<string, string[]> = {
   "world map: hydrate"
  ],
  "occupation": [
-  "world map: control"
+  "world map: control",
+  "world map: subjects"
+ ],
+ "offerSize": [
+  "world map: subjects"
  ],
  "once": [
   "village events",
@@ -1552,6 +1623,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: diplomacy",
   "world map: intel",
   "world map: nations",
+  "world map: subjects",
   "world map: village",
   "world map: villageEvents",
   "world map: war"
@@ -1570,6 +1642,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "pactOpinion": [
   "neighbour villages"
+ ],
+ "peace": [
+  "world map: peace"
  ],
  "peaceCoinPerScore": [
   "villagepeace"
@@ -1611,8 +1686,10 @@ export const USED_IN: Record<string, string[]> = {
   "world map: characters",
   "world map: diplomacy",
   "world map: directives",
+  "world map: peace",
   "world map: player",
   "world map: player orders",
+  "world map: subjects",
   "world map: tasks",
   "world map: village",
   "world map: village events",
@@ -1673,6 +1750,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: control"
  ],
  "pressure": [
+  "world map: subjects",
   "world map: village"
  ],
  "prestige": [
@@ -1682,8 +1760,10 @@ export const USED_IN: Record<string, string[]> = {
   "world map: control",
   "world map: diplomacy",
   "world map: food, storage and coin",
+  "world map: peace",
   "world map: player",
   "world map: player orders",
+  "world map: subjects",
   "world map: tasks",
   "world map: village events",
   "world map: war"
@@ -1766,6 +1846,9 @@ export const USED_IN: Record<string, string[]> = {
  "regrowDays": [
   "caves"
  ],
+ "releaseOpinion": [
+  "world map: subjects"
+ ],
  "relicPower": [
   "caves"
  ],
@@ -1774,6 +1857,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "repairShare": [
   "monsters and raids"
+ ],
+ "reparationsShare": [
+  "world map: peace"
  ],
  "research": [
   "discovery",
@@ -1801,6 +1887,9 @@ export const USED_IN: Record<string, string[]> = {
  "retargetTicks": [
   "raids"
  ],
+ "returnCost": [
+  "world map: peace"
+ ],
  "roads": [
   "player orders",
   "roads",
@@ -1821,6 +1910,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: nations",
   "world map: player",
   "world map: player orders",
+  "world map: subjects",
   "world map: tasks",
   "world map: village events",
   "world map: war"
@@ -1830,15 +1920,24 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "scheme": [
-  "village events"
+  "village events",
+  "world map: player orders"
  ],
  "schemes": [
   "schemes",
-  "steward and computer players"
+  "steward and computer players",
+  "world map: intel"
  ],
  "school": [
   "town hall, research and magic",
   "world map: mapgen"
+ ],
+ "score": [
+  "world map: ai",
+  "world map: intel",
+  "world map: peace",
+  "world map: subjects",
+  "world map: war"
  ],
  "scorePerKill": [
   "villagewar"
@@ -1948,7 +2047,9 @@ export const USED_IN: Record<string, string[]> = {
   "soldiers",
   "world map: mapgen",
   "world map: names",
-  "world map: nations"
+  "world map: nations",
+  "world map: peace",
+  "world map: subjects"
  ],
  "smite": [
   "town hall, research and magic"
@@ -2017,6 +2118,9 @@ export const USED_IN: Record<string, string[]> = {
  "stealPerPoint": [
   "monsters and raids"
  ],
+ "stir": [
+  "world map: intel"
+ ],
  "stock": [
   "caves",
   "chains",
@@ -2073,6 +2177,13 @@ export const USED_IN: Record<string, string[]> = {
  "stunTicks": [
   "battle"
  ],
+ "subjects": [
+  "world map: diplomacy",
+  "world map: intel",
+  "world map: peace",
+  "world map: subjects",
+  "world map: war"
+ ],
  "subraces": [
   "new villages",
   "peoples",
@@ -2118,14 +2229,17 @@ export const USED_IN: Record<string, string[]> = {
   "world map: food, storage and coin",
   "world map: migrations",
   "world map: new villages",
+  "world map: subjects",
   "world map: village",
   "world map: village events"
  ],
  "taxPerDev": [
-  "world map: food, storage and coin"
+  "world map: food, storage and coin",
+  "world map: subjects"
  ],
  "taxShare": [
-  "world map: food, storage and coin"
+  "world map: food, storage and coin",
+  "world map: subjects"
  ],
  "terrain": [
   "caves",
@@ -2239,6 +2353,9 @@ export const USED_IN: Record<string, string[]> = {
   "visitors",
   "work output"
  ],
+ "tollsShare": [
+  "world map: peace"
+ ],
  "tradeOpinion": [
   "world map: diplomacy"
  ],
@@ -2263,11 +2380,16 @@ export const USED_IN: Record<string, string[]> = {
  "tribute": [
   "steward and computer players",
   "world map: directives",
+  "world map: peace",
   "world map: player",
-  "world map: player orders"
+  "world map: player orders",
+  "world map: subjects"
  ],
  "tributeFavour": [
   "world map: player"
+ ],
+ "tributeLoyalty": [
+  "world map: subjects"
  ],
  "tributePerPop": [
   "world map: directives"
@@ -2287,6 +2409,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "truceDays": [
   "villagepeace",
+  "world map: peace",
   "world map: war"
  ],
  "turnRate": [
@@ -2315,6 +2438,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: control",
   "world map: directives",
   "world map: food, storage and coin",
+  "world map: intel",
+  "world map: peace",
   "world map: village",
   "world map: village events",
   "world map: villageEvents",
@@ -2408,6 +2533,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "wealthPerPop": [
   "world map: village"
+ ],
+ "wearinessGive": [
+  "world map: peace"
  ],
  "wearinessPerMonth": [
   "world map: food, storage and coin"

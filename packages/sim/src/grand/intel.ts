@@ -4,7 +4,7 @@ import type { Character, GrandResult, GrandWorld, Province } from '@game/shared'
 import type { GrandConfig } from './config';
 import { mod, nationMods } from './mods';
 import { relationOf } from './nations';
-import { cfgOf, glog, grandRandom } from './world';
+import { cfgOf, devOf, glog, grandRandom } from './world';
 
 /** Province hops from a set of starting provinces (through land and sea). */
 function hopsFrom(world: GrandWorld, start: number[]): Map<number, number> {
@@ -118,4 +118,75 @@ export function spiesMonth(world: GrandWorld): void {
       else delete c.spies[k];
     }
   }
+}
+
+/** Schemes that spend part of your spy network in a realm (see GrandConfig.schemes). */
+export const SCHEMES: Record<string, { name: string; desc: string }> = {
+  discord: { name: 'Sow discord', desc: 'Stir unrest in their provinces; their realm may lose stability.' },
+  claim: { name: 'Forge a claim', desc: 'Your realm gains a claim on one of their provinces next to yours: a just cause for war.' },
+  stir: { name: 'Stir them against their overlord', desc: 'This realm is a subject: its loyalty to its overlord falls, and a disloyal subject may break free.' },
+};
+
+/** Why a scheme cannot be run now, or ''. */
+export function schemeProblem(world: GrandWorld, me: Character, target: number, scheme: string): string {
+  const sc = cfgOf(world).schemes;
+  const def = (sc as unknown as Record<string, { need: number; gold: number } | undefined>)[scheme];
+  if (!SCHEMES[scheme] || !def || typeof def !== 'object') return 'Unknown scheme.';
+  const them = world.nations[target];
+  if (!them?.alive) return 'No such realm.';
+  if (me.nation === target) return 'That is your own realm.';
+  const have = me.spies?.[String(target)] ?? 0;
+  if (have < def.need) return `Needs a spy network of ${Math.round(def.need * 100)}% (you have ${Math.round(have * 100)}%).`;
+  if (me.gold < def.gold) return `Costs ${def.gold} gold (you have ${Math.floor(me.gold)}).`;
+  if (scheme === 'claim') {
+    if (me.nation === null) return 'You need a realm to claim land for.';
+    if (!world.provinces.some((p) => p.owner === target && !p.claims.includes(me.nation!) && p.neighbors.some((id) => world.provinces[id]!.owner === me.nation))) return 'None of their provinces borders your realm (or you claim them all).';
+  }
+  if (scheme === 'stir' && !world.subjects?.some((s) => s.subject === target)) return 'They are not anyone\'s subject.';
+  return '';
+}
+
+/** Run a scheme with your spies in another realm. */
+export function runScheme(world: GrandWorld, me: Character, target: number, scheme: string): GrandResult {
+  const why = schemeProblem(world, me, target, scheme);
+  if (why) return { ok: false, error: why };
+  const sc = cfgOf(world).schemes;
+  const them = world.nations[target]!;
+  const key = String(target);
+  if (scheme === 'discord') {
+    const d = sc.discord;
+    me.gold -= d.gold;
+    me.spies![key] = me.spies![key]! - d.use;
+  } else if (scheme === 'claim') {
+    me.gold -= sc.claim.gold;
+    me.spies![key] = me.spies![key]! - sc.claim.use;
+  } else {
+    me.gold -= sc.stir.gold;
+    me.spies![key] = me.spies![key]! - sc.stir.use;
+  }
+  if (me.spies![key]! <= 0) delete me.spies![key];
+  if (grandRandom(world) < sc.caught) {
+    if (me.nation !== null) relationOf(them, me.nation).opinion += sc.caughtOpinion;
+    glog(world, target, 'diplomacy', `${them.name} uncovers a plot by ${me.name}.`);
+    return { ok: true, message: `Your agents were caught in ${them.name}. The plot failed and they think less of your realm.` };
+  }
+  if (scheme === 'discord') {
+    const d = sc.discord;
+    const lands = world.provinces.filter((p) => p.owner === target).sort((a, b) => devOf(b) - devOf(a)).slice(0, d.provinces);
+    for (const p of lands) p.unrest += d.unrest;
+    const shaken = grandRandom(world) < d.stabilityChance;
+    if (shaken) them.stability = Math.max(-3, them.stability - 1);
+    glog(world, target, 'diplomacy', `Whispers and pamphlets stir unrest in ${them.name}.`);
+    return { ok: true, message: `Discord spreads in ${lands.map((p) => p.name).join(', ')}${shaken ? `; ${them.name} loses stability` : ''}.` };
+  }
+  if (scheme === 'claim') {
+    const p = world.provinces
+      .filter((q) => q.owner === target && !q.claims.includes(me.nation!) && q.neighbors.some((id) => world.provinces[id]!.owner === me.nation))
+      .sort((a, b) => devOf(b) - devOf(a))[0]!;
+    p.claims.push(me.nation!);
+    return { ok: true, message: `Old charters are "found": ${world.nations[me.nation!]!.name} now claims ${p.name}.` };
+  }
+  const s = world.subjects!.find((x) => x.subject === target)!;
+  s.loyalty = Math.max(0, s.loyalty - sc.stir.loyalty);
+  return { ok: true, message: `${them.name}'s loyalty to ${world.nations[s.overlord]?.name} falls to ${Math.round(s.loyalty)}.` };
 }

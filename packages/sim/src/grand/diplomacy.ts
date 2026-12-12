@@ -88,6 +88,7 @@ export function acceptance(world: GrandWorld, from: Nation, to: Nation, action: 
     if (alliesOf(world, to).length >= cfg.maxAllies) reasons.push('They have as many allies as they want.');
     if (relationOf(to, from.id).rival) reasons.push('You are their rival.');
     if (atWar(world, from.id) && !atWar(world, to.id)) reasons.push('They will not join a realm at war.');
+    if (world.subjects?.some((s) => s.subject === to.id || s.subject === from.id)) reasons.push('A subject makes no alliances of its own.');
   } else if (action === 'marry') {
     if (op < cfg.marryOpinion) reasons.push(`Their opinion of you is ${Math.round(op)} (needs ${cfg.marryOpinion}).`);
     if (from.religion !== to.religion && op < 60) reasons.push('Different faiths: they need a very good opinion of you.');

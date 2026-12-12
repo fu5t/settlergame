@@ -834,6 +834,12 @@ export interface VillageWarMore {
   peaceWhiteMax: number;
   takeoverScore: number;
   truceDays: number;
+  /** War reparations in a village peace: coin a day the loser pays until the truce ends, and the war score it costs. */
+  reparationsPerDay: number;
+  reparationsScore: number;
+  /** Humiliating the loser: anger (grievance) added to its people, and the war score it costs. */
+  humiliateGrievance: number;
+  humiliateScore: number;
 }
 
 export interface GearTier {
