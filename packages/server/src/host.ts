@@ -1,8 +1,10 @@
 // The game host: owns the world, the players, the command queue and game speed.
 // No Node.js or browser APIs here, so the same code runs the real server and the
 // in-browser "play now" version. Real time comes in through advance(ms).
-import type { ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, VillagerView, Village } from '@game/shared';
-import { ensureFamily, syncVillage, ticksPerTileFor, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, botWarTurn, botBandTurn, soldierEdge, isRanged, createGrandWorld, createWorld, defaultGrandConfig, efficiency, grandTick, playerChar, proficiency, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
+import type { ServerMessage, ChatLine, ClientCommand, Command, GrandCommand, GrandResult, GrandState, GrandWorld, PlayerView, Snapshot, Village } from '@game/shared';
+import { worldSnapshot } from './snapshot';
+import { Visits } from './visits';
+import { ensureFamily, syncVillage, devGrand, devLog, devStats, devVillage, grandStats, setConfigValue, defaultConfig, hamletPeople, log, addRealm, applyCommand, applyGrandCommand, botTurn, botWarTurn, botBandTurn, soldierEdge, isRanged, createGrandWorld, createWorld, defaultGrandConfig, grandTick, playerChar, restoreGrand, restoreWorld, serializeGrand, serializeWorld, spawnPlayer, tick, villagersOf, worksEffect, type GameConfig, type GrandConfig, type World } from '@game/sim';
 
 export interface Player {
   id: string;
@@ -79,6 +81,8 @@ export class GameHost {
   private online = new Set<string>();
   private queue: Queued[] = [];
   private tickDebt = 0;
+  /** Provinces players are looking inside (tile villages built while someone watches). */
+  readonly visits = new Visits(this);
 
   constructor(
     init: { seed: number; config: GameConfig; speed?: number } | { save: HostSave },
@@ -204,6 +208,18 @@ export class GameHost {
     return { ...this.grand, villages: this.villagesFor(playerId) };
   }
 
+  /** Look inside a province from the world map (null stops looking). */
+  visit(playerId: string, province: number | null): ServerMessage {
+    const r = this.visits.start(playerId, province);
+    return { t: 'visit', view: r.view, ...(r.error ? { error: r.error } : {}) };
+  }
+
+  /** The province village this player is looking inside, as it is now (null when none). */
+  visitState(playerId: string): ServerMessage | null {
+    const v = this.visits.stateFor(playerId, this.speed);
+    return v ? { t: 'vstate', ...v } : null;
+  }
+
   characterOf(playerId: string): number | null {
     return playerChar(this.grand, playerId)?.id ?? null;
   }
@@ -242,7 +258,10 @@ export class GameHost {
 
   setOnline(playerId: string, online: boolean): void {
     if (online) this.online.add(playerId);
-    else this.online.delete(playerId);
+    else {
+      this.online.delete(playerId);
+      this.visits.stop(playerId);
+    }
   }
 
   isHost(playerId: string): boolean {
@@ -302,6 +321,7 @@ export class GameHost {
       }
     }
     tick(this.world);
+    this.visits.step();
     this.grandCatchUp();
   }
 
@@ -559,52 +579,8 @@ export class GameHost {
   }
 
   snapshot(): Snapshot {
-    const villagers: VillagerView[] = this.world.villagers.map((v) => {
-      return {
-        id: v.id,
-        realmId: v.realmId,
-        x: v.x,
-        y: v.y,
-        path: v.path.slice(0, 12).flatMap((t) => [t.x, t.y]),
-        mt: v.moveTicks,
-        tpt: ticksPerTileFor(this.world, v),
-        state: v.state,
-        job: v.job?.kind ?? null,
-        carrying: v.carryAmount > 0 ? v.carrying : null,
-        hasTool: v.tool > 0,
-        sick: v.sick > 0,
-        striking: v.striking,
-        role: v.role,
-        skill: Math.round(proficiency(this.world, v)),
-        eff: Math.round(efficiency(this.world, v) * 100) / 100,
-        squadId: v.squadId,
-        hp: v.hp,
-        prevRole: v.prevRole,
-        people: v.people,
-        sub: v.sub,
-        looks: v.looks,
-        name: v.name,
-        female: v.female,
-        born: v.born,
-        bid: v.job?.buildingId ?? null,
-        energy: Math.round(v.energy * 100) / 100,
-        ...(v.squadId !== null ? { xp: Math.floor(v.xp ?? 0), rank: v.rank ?? 0, kit: v.kit, train: v.train } : {}),
-      };
-    });
     const players: PlayerView[] = this.players.map((p) => ({ playerId: p.id, name: p.name, realmId: p.realmId, online: p.bot ? true : this.online.has(p.id), ...(p.bot ? { bot: true } : {}) }));
-    // Newest log lines per realm (plus lines for everyone), oldest first.
-    const perRealm = this.world.config.log.perRealmInSnapshot;
-    const counts = new Map<number | null, number>();
-    const log = [];
-    for (let i = this.world.log.length - 1; i >= 0; i--) {
-      const e = this.world.log[i]!;
-      const n = counts.get(e.realmId) ?? 0;
-      if (n >= perRealm) continue;
-      counts.set(e.realmId, n + 1);
-      log.push(e);
-    }
-    log.reverse();
-    return { tick: this.world.tick, speed: this.speed, realms: this.world.realms, buildings: this.world.buildings, villagers, players, log, market: this.world.market, harvestQuality: this.world.harvestHinted ? this.world.harvestQuality : null, dens: this.world.dens, incidents: this.world.incidents, monsters: this.world.monsters.map((m) => ({ ...m, path: m.path.slice(0, 8) })), fights: this.world.fights, visitors: (this.world.visitors ?? []).map((v) => ({ ...v, path: v.path.slice(0, 8) })), battles: (this.world.battles ?? []).map((b) => ({ ...b, foes: b.foes.map((f) => ({ ...f, path: f.path.slice(0, 4) })) })) };
+    return worldSnapshot(this.world, this.speed, players);
   }
 
   toSave(): HostSave {

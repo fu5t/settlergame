@@ -47,6 +47,54 @@ export interface VillageEventEffects {
   spread?: number;
 }
 
+/** How a province's tile village is built when someone looks inside it. */
+export interface VisitConfig {
+  /** Side of the tile map, in tiles (the home village map is 96). */
+  mapSize: number;
+  /** Village people per villager shown (a village of 140 people with 7 shows 20 villagers). */
+  popPerVillager: number;
+  /** Fewest and most villagers shown. */
+  minVillagers: number;
+  maxVillagers: number;
+  /** Buildings raised per villager shown, and extra per point of village wealth (workshops, stores). */
+  buildsPerVillager: number;
+  buildsPerWealth: number;
+  /** Most buildings raised while building the picture (keeps it quick). */
+  maxBuilds: number;
+  /** Knowledge (0..1) needed to see the people walking about; below it you only see the buildings, hazed. */
+  seeAt: number;
+  /** Knowledge (0..1) below which the whole view is hazed; at or above it the view is clear. */
+  clearAt: number;
+  /** Most provinces open at once in one game (each costs a little server time while someone looks). */
+  maxOpen: number;
+  /** Land by world-map terrain: share of water, forest and rock on the tile map. */
+  land: Record<string, { water: number; forest: number; rock: number }>;
+}
+
+export const VISIT_DEFAULTS: VisitConfig = {
+  mapSize: 56,
+  popPerVillager: 7,
+  minVillagers: 6,
+  maxVillagers: 60,
+  buildsPerVillager: 0.6,
+  buildsPerWealth: 0.05,
+  maxBuilds: 50,
+  seeAt: 0.5,
+  clearAt: 0.9,
+  maxOpen: 12,
+  land: {
+    plains: { water: 0.08, forest: 0.15, rock: 0.05 },
+    farmland: { water: 0.08, forest: 0.08, rock: 0.03 },
+    forest: { water: 0.08, forest: 0.42, rock: 0.05 },
+    hills: { water: 0.06, forest: 0.2, rock: 0.16 },
+    mountains: { water: 0.05, forest: 0.12, rock: 0.3 },
+    marsh: { water: 0.28, forest: 0.22, rock: 0.02 },
+    desert: { water: 0.03, forest: 0.02, rock: 0.14 },
+    steppe: { water: 0.05, forest: 0.05, rock: 0.07 },
+    tundra: { water: 0.12, forest: 0.12, rock: 0.12 },
+  },
+};
+
 /** One possible next step of an event chain. Its weight is `base` plus the stat weights (like an event's odds), plus bonuses from the season, earlier steps and the leader's traits. */
 export interface ChainBranch {
   /** The follow-up event id (a `chainOnly` event). An empty id means "the story ends here". */
@@ -226,6 +274,8 @@ export interface VillageConfig {
   abstract: { every: number };
   /** Caravans sent to a neighbouring village: gold cost, food it adds (0..100 scale), wealth per gold, goodwill per gold (opinion and trust), days before the next one, and the biggest village (people) that still needs it. */
   dispatch: { caravanCost: number; caravanFood: number; caravanWealth: number; caravanOpinion: number; caravanTrust: number; cooldown: number };
+  /** Looking inside any province (double-click it on the world map): a real tile village is built from its numbers while you look, and runs live. Missing on old saves (defaults are used). */
+  visit?: VisitConfig;
   /** Local events, chosen by stats. */
   eventChance: { max: number };
   /** Event chains: most follow-ups waiting in one village at once. */
@@ -288,6 +338,7 @@ export const VILLAGES: VillageConfig = {
   },
   abstract: { every: 1 },
   dispatch: { caravanCost: 25, caravanFood: 12, caravanWealth: 1.5, caravanOpinion: 0.5, caravanTrust: 0.3, cooldown: 45 },
+  visit: VISIT_DEFAULTS,
   directives: {
     cost: { tribute: 2, levy: 3, build: 2, aid: 1, garrison: 2 },
     wLeadership: 0.55,

@@ -441,6 +441,8 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
           const out = JSON.stringify({ t: 'chat', lines: [line] } satisfies ServerMessage);
           for (const [other, s] of sockets) if (s?.room === room && other.readyState === other.OPEN) other.send(out);
         }
+      } else if (msg.t === 'visit') {
+        send(ws, host.visit(playerId, typeof msg.province === 'number' ? msg.province : null));
       } else if (msg.t === 'setSpeed') {
         const r = host.setSpeed(playerId, msg.speed);
         // Always answer, so the button can confirm or undo its instant highlight.
@@ -497,7 +499,12 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
       const members = [...sockets].filter(([ws, s]) => s?.room === room && ws.readyState === ws.OPEN).map(([ws]) => ws);
       if (!members.length) continue;
       const msg = JSON.stringify({ t: 'state', snapshot: room.host.snapshot() } satisfies ServerMessage);
-      for (const ws of members) ws.send(msg);
+      for (const ws of members) {
+        ws.send(msg);
+        const who = sockets.get(ws);
+        const vs = who ? room.host.visitState(who.playerId) : null;
+        if (vs) ws.send(JSON.stringify(vs));
+      }
       if (room.host.grand.day !== room.grandSentDay) {
         room.grandSentDay = room.host.grand.day;
         const g = JSON.stringify({ t: 'gstate', state: room.host.grandState() } satisfies ServerMessage);
