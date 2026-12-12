@@ -10,6 +10,7 @@ import { type ClientCommand, type GameInfo, type Realm, type ServerMessage, type
 import { drawWorld, type Ghost, paintTerrain, RESOURCE_COLORS, setEra, setPeopleLooks } from './render';
 import { musicOn, play, setMusic, setSound, soundOn, unlockSound } from './sound';
 import { S } from './village/state';
+import { isVisitOpen, onVisitMessage, visitFrame } from './village/visit';
 import { $, cam, conn, ctx, gameId, inviteCode, speed, standalone, store, terrainFor, tokenKey } from './village/core';
 import { addChat, colorOf, escapeHtml, speedControls, toast, updateHud, updateSpeedButtons } from './village/hud';
 import { newLogLines, tabControls } from './village/tabs';
@@ -125,6 +126,10 @@ conn.onMessage((msg: ServerMessage) => {
       $('menu').onclick = showMenu;
       if (!standalone && !creative.enabled) void creative.init();
       break;
+    case 'visit':
+    case 'vstate':
+      onVisitMessage(msg);
+      break;
     case 'gstate':
       grandView.setState(msg.state);
       break;
@@ -234,6 +239,11 @@ let lastFrame = performance.now();
 function frame(now: number) {
   const dt = (now - lastFrame) / 1000;
   lastFrame = now;
+  if (isVisitOpen()) {
+    visitFrame(now);
+    requestAnimationFrame(frame);
+    return;
+  }
   if (grandView.visible) {
     grandView.frame(now);
     requestAnimationFrame(frame);

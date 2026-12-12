@@ -37,7 +37,7 @@ export class Visits {
     const leader = grand.characters.find((x) => x.alive && x.village?.province === province && x.village.realmId != null);
     const realmId = village?.realmId ?? leader?.village?.realmId ?? null;
     const shared = realmId !== null ? world.realms.find((r) => r.id === realmId) : undefined;
-    if (shared) return { view: { ...base, mode: 'live', realmId: shared.id } };
+    if (shared) return { view: { ...base, name: shared.name, mode: 'live', realmId: shared.id } };
     let o = this.open.get(province);
     if (!o) {
       if (this.open.size >= c.maxOpen) return { view: null, error: 'Too many villages are being looked at in this game right now. Try again in a moment.' };

@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Look inside any province: real tile villages everywhere (2026-12-12)
+
+- **Every province has a real village now.** Double-click any land province on the world map (or press *Look inside the village* in its card) and you see its village on the tile map, live: the same ground, buildings and villagers as your own village, at the game's speed. Its size follows the world map's numbers: more people means more villagers, houses and workshops; a forest province is wooded, hills are rocky, marsh is wet.
+- **Watch your friends.** If a friend (or a computer neighbour) has their village in a province, looking inside shows *their* real village on the shared map, with what they are doing right now, through their eyes when you know the land well.
+- **Fog of war still counts.** How well you know a province decides what you see: well known shows everything clearly; partly known is hazed; *rumours only* shows the buildings by report, without its people.
+- **Getting back.** *Back to the world map*, *Your village*, Esc or M. From your village's map edge, a neighbour's pop-up now has *Walk over and look*, which brings you back to your village afterwards.
+- Looking is read-only for now (acting inside other villages comes later). Nothing is added to saves: a province's village is rebuilt the same way each time you look. Settings: `villages.visit` in the world map config (map size, people per villager, knowledge needed to see people or a clear view, most villages open at once).
+
+---
+
 ## Worn gear, repairs, loot and the trader's cart (2026-12-09)
 
 - **Gear wears.** Soldiers' weapons, armour and shields lose condition as they take blows (armour and shields most, weapons about half as much; better tiers last longer). Worn gear works worse, down to 60% of its stat when broken. Quality tools wear out in use and go back to the armoury worn, ready for repair.

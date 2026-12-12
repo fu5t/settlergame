@@ -31,6 +31,7 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
   fog (fog of war), roads/path/map, visitors, world (create, save/restore), tick (one tick), commands
   (validated player commands), bot (computer players), dev (creative mode), rng (seeded random).
 - **Village layer on the world map** (`sim/src/grand/`): `village.ts` (one Village per province, monthly life, leaders, owner keys `n<id>`/`c<id>`), `control.ts` (physical + leadership control, standing, leadership diplomacy), `directives.ts` (orders, pushback, enforce/ignore, spread), `villageEvents.ts` (stat-weighted events), numbers in `villageConfig.ts`. The layer uses a hash random (`vrand`), never the world's stream. Client: `client/src/grand/paneVillages.ts`.
+- **Looking inside any province:** `sim/src/grand/hydrate.ts` builds a live tile World from a province's numbers; `server/src/visits.ts` opens/ticks/drops them (or points at a friend's realm on the shared map); client overlay `client/src/village/visit.ts` (double-click on the world map).
 - **Grand sim:** mapgen, nations, economy, characters, player (rank climb), actions, diplomacy, war (armies,
   sieges, rebels), battle, band (player war band), events, tasks, intel, migrations (old saves), ai, mods, tick, world.
 - **Client village:** `main.ts` is only the entry (join, server messages, frame loop). Panels in `client/src/village/`:

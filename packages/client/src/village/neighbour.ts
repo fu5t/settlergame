@@ -7,6 +7,7 @@ import { grandView } from '../main';
 import { esc } from '../grand/common';
 import { glimpse, guess, knowOf } from '../grand/knowledge';
 import { toast } from './hud';
+import { openVisit } from './visit';
 import { edgeProvinces, EDGE_DIRS, type EdgeDir } from './edges';
 
 const R = { open: false, dir: null as EdgeDir | null };
@@ -154,7 +155,7 @@ function render(): void {
     <div class="parch">${people}${glimpse(w, me, p, know)}
       <div class="muted small" style="margin-top:4px">The village is simulated as numbers while you are away; this picture is drawn from them when you look.</div>
       <div class="acts">${acts}</div>
-      <div class="acts"><button data-nbmap="${p.id}">Show on the world map</button>${tabs}</div></div></div>`;
+      <div class="acts"><button data-nbvisit="${p.id}">Walk over and look</button><button data-nbmap="${p.id}">Show on the world map</button>${tabs}</div></div></div>`;
   paint(box.querySelector<HTMLCanvasElement>('#nbpic')!, p, know);
 }
 
@@ -163,6 +164,11 @@ box.addEventListener('click', (e) => {
   if (t === box || t.closest('[data-nbclose]')) return closeNeighbour();
   const dir = t.closest<HTMLElement>('[data-nbdir]')?.dataset.nbdir as EdgeDir | undefined;
   if (dir) return openNeighbour(dir);
+  const look = t.closest<HTMLElement>('[data-nbvisit]');
+  if (look) {
+    closeNeighbour();
+    return openVisit(Number(look.dataset.nbvisit), 'village');
+  }
   const m = t.closest<HTMLElement>('[data-nbmap]');
   if (m) {
     closeNeighbour();
