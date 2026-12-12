@@ -507,6 +507,16 @@ export const WORLD_DOCS: Record<string, string> = {
  "villages.standing.strengthRespect": "Monthly respect gained per point of physical strength above 50 (strength is respected), lost when the realm is at war-weary.",
  "villages.standing.successorKeeps": "What a new leader brings: share of the old standing kept.",
  "villages.standing.unrestTrust": "Monthly trust lost per point of unrest above 3, and per legitimacy point under 50 (scaled).",
+ "villages.visit": "Looking inside any province (double-click it on the world map): a real tile village is built from its numbers while you look, and runs live. Missing on old saves (defaults are used).",
+ "villages.visit.buildsPerVillager": "Buildings raised per villager shown, and extra per point of village wealth (workshops, stores).",
+ "villages.visit.clearAt": "Knowledge (0..1) below which the whole view is hazed; at or above it the view is clear.",
+ "villages.visit.land": "Land by world-map terrain: share of water, forest and rock on the tile map.",
+ "villages.visit.mapSize": "Side of the tile map, in tiles (the home village map is 96).",
+ "villages.visit.maxBuilds": "Most buildings raised while building the picture (keeps it quick).",
+ "villages.visit.maxOpen": "Most provinces open at once in one game (each costs a little server time while someone looks).",
+ "villages.visit.minVillagers": "Fewest and most villagers shown.",
+ "villages.visit.popPerVillager": "Village people per villager shown (a village of 140 people with 7 shows 20 villagers).",
+ "villages.visit.seeAt": "Knowledge (0..1) needed to see the people walking about; below it you only see the buildings, hazed.",
  "villages.wealthPerPop": "Monthly wealth earned per villager, and the share of wealth kept (the rest is spent and lost).",
  "war.capitalScore": "War score needed to take the loser's capital as well, or the whole realm when all of it is occupied.",
  "war.goalScore": "Monthly war score for occupying the war goal, and per battle won.",
@@ -523,7 +533,7 @@ export const WORLD_DOCS: Record<string, string> = {
 };
 /** Paths whose children are entries of a list (any key), so their help is under "path.*". */
 export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.gear","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","monsters.awaken","monsters.kinds","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","troops.tiers","unrest.labels","workforce.groups","workforce.start"];
-export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","villages.directives.cost","villages.directives.traits","villages.directives.traits.*","villages.events","villages.events.*.next.pool","villages.events.*.next.pool.*.after","villages.events.*.next.pool.*.traits","wonders","wonders.*.mods"];
+export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","villages.directives.cost","villages.directives.traits","villages.directives.traits.*","villages.events","villages.events.*.next.pool","villages.events.*.next.pool.*.after","villages.events.*.next.pool.*.traits","villages.visit.land","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
  "abstract": [
@@ -708,8 +718,12 @@ export const USED_IN: Record<string, string[]> = {
   "world map: ai",
   "world map: directives",
   "world map: food, storage and coin",
+  "world map: hydrate",
   "world map: village events",
   "world map: villageEvents"
+ ],
+ "buildsPerVillager": [
+  "world map: hydrate"
  ],
  "byproduct": [
   "work output"
@@ -1053,6 +1067,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: control",
   "world map: directives",
   "world map: dispatch",
+  "world map: hydrate",
   "world map: village",
   "world map: villageEvents"
  ],
@@ -1192,6 +1207,7 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "soldiers",
   "steward and computer players",
+  "world map: hydrate",
   "yearly chronicle"
  ],
  "harvestHintDays": [
@@ -1312,6 +1328,10 @@ export const USED_IN: Record<string, string[]> = {
  "lairRaid": [
   "world map: war"
  ],
+ "land": [
+  "world map: hydrate",
+  "world map: nations"
+ ],
  "learning": [
   "peoples",
   "world map: food, storage and coin"
@@ -1369,6 +1389,12 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "manaByPower": [
   "town hall, research and magic"
+ ],
+ "mapSize": [
+  "world map: hydrate"
+ ],
+ "maxBuilds": [
+  "world map: hydrate"
  ],
  "maxDeathShare": [
   "monsters and raids"
@@ -1440,6 +1466,9 @@ export const USED_IN: Record<string, string[]> = {
  "minThreat": [
   "caves"
  ],
+ "minVillagers": [
+  "world map: hydrate"
+ ],
  "mixUnrest": [
   "peoples"
  ],
@@ -1508,7 +1537,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "nourishment": [
-  "food, storage and coin"
+  "food, storage and coin",
+  "world map: hydrate"
  ],
  "occupation": [
   "world map: control"
@@ -1618,6 +1648,7 @@ export const USED_IN: Record<string, string[]> = {
   "walking",
   "world map: control",
   "world map: directives",
+  "world map: hydrate",
   "world map: mapgen",
   "world map: player",
   "world map: village",
@@ -1626,6 +1657,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "popPerDev": [
   "world map: village"
+ ],
+ "popPerVillager": [
+  "world map: hydrate"
  ],
  "power": [
   "battle",
@@ -1967,6 +2001,7 @@ export const USED_IN: Record<string, string[]> = {
   "market and caravans",
   "new villages",
   "raids",
+  "world map: hydrate",
   "world map: names"
  ],
  "startMen": [
@@ -2012,6 +2047,7 @@ export const USED_IN: Record<string, string[]> = {
   "villagepeace",
   "villagewar",
   "work output",
+  "world map: hydrate",
   "yearly chronicle"
  ],
  "storage": [
@@ -2106,6 +2142,7 @@ export const USED_IN: Record<string, string[]> = {
   "tactics",
   "world map: actions",
   "world map: band",
+  "world map: hydrate",
   "world map: mapgen",
   "world map: nations",
   "world map: village events",
@@ -2330,7 +2367,8 @@ export const USED_IN: Record<string, string[]> = {
   "steward and computer players",
   "troops",
   "village events",
-  "villagewar"
+  "villagewar",
+  "world map: hydrate"
  ],
  "villagersCutThrough": [
   "player orders",
@@ -2340,11 +2378,15 @@ export const USED_IN: Record<string, string[]> = {
   "world map: control",
   "world map: directives",
   "world map: dispatch",
+  "world map: hydrate",
   "world map: village",
   "world map: villageEvents"
  ],
  "villageWar": [
   "villagewar"
+ ],
+ "visit": [
+  "world map: hydrate"
  ],
  "visitors": [
   "visitors"
@@ -2431,7 +2473,8 @@ export const USED_IN: Record<string, string[]> = {
   "job assignment",
   "jobs and skill",
   "new villages",
-  "town hall, research and magic"
+  "town hall, research and magic",
+  "world map: hydrate"
  ],
  "workHours": [
   "player orders",
