@@ -4,6 +4,11 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## House upgrades (2026-12-12)
+
+- **Houses can be upgraded** to level 2 and 3, like workplaces: select a house and press *Upgrade*. A house holds 6 people, then 10, then 15 on the same tile. Cost is a share of the house cost plus coin, stone and planks, and the hall must be big enough. The trade-off: upkeep of 0.5 then 1.5 coin a day, so a new house is cheaper but needs more land.
+- Tuning: `housingLevels` on the House in `config.ts`.
+
 ## Look inside any province: real tile villages everywhere (2026-12-12)
 
 - **Every province has a real village now.** Double-click any land province on the world map (or press *Look inside the village* in its card) and you see its village on the tile map, live: the same ground, buildings and villagers as your own village, at the game's speed. Its size follows the world map's numbers: more people means more villagers, houses and workshops; a forest province is wooded, hills are rocky, marsh is wet.
