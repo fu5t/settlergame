@@ -16,6 +16,8 @@ import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
 import { removePeople } from './workforce';
 import { growthDefence } from './growth';
 import { tierOf } from './caves';
+import { raidMeeters, startLiveRaid } from './raids';
+import { tick as liveStep } from './tick';
 
 const TERRAIN = { grass: Terrain.Grass, forest: Terrain.Forest, rock: Terrain.Rock, water: Terrain.Water } as const;
 
@@ -160,7 +162,7 @@ export function dropsText(world: World, realm: Realm, den: Den, points: number):
 }
 
 /** Send villagers near the trouble running home (they go back to work afterwards). Soldiers stand. */
-function flee(world: World, realm: Realm, at: Tile): void {
+export function flee(world: World, realm: Realm, at: Tile): void {
   const r = world.config.monsters.fleeRadius;
   const home = hutOf(world, realm);
   for (const v of villagersOf(world, realm.id)) {
@@ -263,8 +265,15 @@ export function launchRaid(world: World, den: Den): void {
   const target = den.raidAt ? { at: { x: den.raidAt.x, y: den.raidAt.y }, what: den.raidAt.what } : raidTarget(world, den, realm);
   den.raidAt = null;
   world.incidents = world.incidents.filter((i) => !(i.kind === 'warning' && i.denId === den.id));
-  const raidId = world.nextId++;
   const count = Math.max(1, Math.min(8, Math.round(strength / cfg.monsters.strengthPerMonster)));
+  if (cfg.monsters.raid.live) {
+    startLiveRaid(world, realm, den, target, strength, count);
+    const meet = raidMeeters(world, realm, target.at);
+    const eta = Math.max(1, Math.round((distance(den, target.at) * cfg.squads.battle.foeTicksPerTile * 24) / cfg.time.ticksPerDay));
+    log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} ${eta === 1 ? 'hour' : 'hours'}).${meet.length ? ` ${meet.map((s) => s.name).join(' and ')} will go out to meet them.` : ' No squad is near enough to meet them: right-click the raiders with a squad selected.'}`, { x: den.x, y: den.y, denId: den.id });
+    return;
+  }
+  const raidId = world.nextId++;
   const path = routeFor(world, den, target.at) ?? [];
   for (let i = 0; i < count; i++) {
     const m: Monster = { id: world.nextId++, kind: den.kind, denId: den.id, realmId: realm.id, x: den.x, y: den.y, path: path.map((t) => ({ ...t })), moveTicks: -i * 2, state: 'marching', raidId };
@@ -314,7 +323,6 @@ function startRaidFight(world: World, realm: Realm, den: Den, raidId: number, at
 }
 
 function endRaidFight(world: World, realm: Realm, fight: Fight): void {
-  const cfg = world.config.monsters;
   const r = fight.raid!;
   const den = world.dens.find((x) => x.id === fight.denId);
   const target: Tile = { x: r.tx, y: r.ty };
@@ -333,30 +341,9 @@ function endRaidFight(world: World, realm: Realm, fight: Fight): void {
     text = `${kindName}${from} were driven off: ${vs}.${fell ? ` ${fell} soldier${fell === 1 ? '' : 's'} fell.` : ''}${got.text}`;
   } else {
     const margin = r.strength - r.defence;
-    const warnFactor = r.warned ? cfg.warnedLossFactor : 1;
-    // Stolen and spoiled stores
-    const share = Math.min(cfg.maxSteal, margin * cfg.stealPerPoint) * warnFactor;
-    for (const res of Object.keys(realm.stock)) {
-      const cls = world.config.resources[res]?.storage;
-      if (cls === 'food' || cls === 'goods') realm.stock[res] = (realm.stock[res] ?? 0) * (1 - share);
-    }
-    // Damaged buildings nearest the attack
-    const nDamage = Math.min(cfg.maxDamage, Math.floor(margin / cfg.damagePerPoints));
-    const damaged = buildingsOf(world, realm.id)
-      .filter((b) => b.built && b.type !== 'hut' && b.type !== 'road')
-      .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
-      .slice(0, nDamage);
-    for (const b of damaged) damageBuilding(world, b, 'a monster raid');
-    // Deaths: those caught nearest the attack.
     woundSoldiers(world, realm, defenders, world.config.squads.loseHpLoss * Math.min(2, r.strength / Math.max(1, r.defence)) * defenders.length);
-    const people = villagersOf(world, realm.id);
-    const nDeaths = Math.min(cfg.maxDeaths, Math.floor(people.length * cfg.maxDeathShare), Math.floor((margin / cfg.deathPerPoints) * warnFactor));
-    const victims = people.sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id).slice(0, Math.max(0, nDeaths));
-    const who = removePeople(world, realm, victims);
-    realm.deaths += victims.length;
-    realm.grievance += world.config.unrest.perDeath * victims.length + 3;
     const got = den && r.defence > 0 ? dropsText(world, realm, den, r.defence / 2) : { text: '', short: '' };
-    const losses = [`${Math.round(share * 100)}% of stores lost`, damaged.length ? `${damaged.map((b) => buildingName(world, b.type)).join(' and ')} damaged` : '', victims.length ? `${victims.length} killed (${who})` : 'nobody killed'].filter(Boolean).join(', ');
+    const losses = plunder(world, realm, target, margin, r.warned);
     const advice = r.guards === 0 ? 'No soldiers were there: put a squad on Guard near your outer buildings, or clear the den.' : 'Send a bigger squad, or clear the den to stop the raids.';
     text = `${kindName}${from} raided! ${vs[0]!.toUpperCase()}${vs.slice(1)}: ${losses}.${got.text} ${advice}`;
     // Survivors go home to the den.
@@ -375,6 +362,33 @@ function endRaidFight(world: World, realm: Realm, fight: Fight): void {
     const back = s.order.kind === 'post' ? postOf(world, realm) : { x: s.order.x, y: s.order.y };
     redirect(world, s, back);
   }
+}
+
+/** What a raid that got through costs: stores, the buildings nearest the attack and the people caught there. Returns the summary. */
+export function plunder(world: World, realm: Realm, target: Tile, margin: number, warned: boolean): string {
+  const cfg = world.config.monsters;
+  const warnFactor = warned ? cfg.warnedLossFactor : 1;
+  // Stolen and spoiled stores
+  const share = Math.min(cfg.maxSteal, margin * cfg.stealPerPoint) * warnFactor;
+  for (const res of Object.keys(realm.stock)) {
+    const cls = world.config.resources[res]?.storage;
+    if (cls === 'food' || cls === 'goods') realm.stock[res] = (realm.stock[res] ?? 0) * (1 - share);
+  }
+  // Damaged buildings nearest the attack
+  const nDamage = Math.min(cfg.maxDamage, Math.floor(margin / cfg.damagePerPoints));
+  const damaged = buildingsOf(world, realm.id)
+    .filter((b) => b.built && b.type !== 'hut' && b.type !== 'road')
+    .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
+    .slice(0, nDamage);
+  for (const b of damaged) damageBuilding(world, b, 'a monster raid');
+  // Deaths: those caught nearest the attack.
+  const people = villagersOf(world, realm.id);
+  const nDeaths = Math.min(cfg.maxDeaths, Math.floor(people.length * cfg.maxDeathShare), Math.floor((margin / cfg.deathPerPoints) * warnFactor));
+  const victims = people.sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id).slice(0, Math.max(0, nDeaths));
+  const who = removePeople(world, realm, victims);
+  realm.deaths += victims.length;
+  realm.grievance += world.config.unrest.perDeath * victims.length + 3;
+  return [`${Math.round(share * 100)}% of stores lost`, damaged.length ? `${damaged.map((b) => buildingName(world, b.type)).join(' and ')} damaged` : '', victims.length ? `${victims.length} killed (${who})` : 'nobody killed'].filter(Boolean).join(', ');
 }
 
 /** Every tick: raiders walk; raid fights that are over are settled. */
@@ -414,8 +428,13 @@ export function updateMonsters(world: World): void {
   world.fights = world.fights.filter((f) => f.kind !== 'raid' || f.end > world.tick);
 }
 
-/** Old instant raid, kept for tests and tools: launch and resolve at once. */
+/** Instant raid, kept for tests and tools: launch and play it out at once (liveStep runs one whole game tick). */
 export function raid(world: World, den: Den): void {
+  if (world.config.monsters.raid.live) {
+    launchRaid(world, den);
+    for (let i = 0; i < 4000 && (world.battles ?? []).some((b) => b.kind === 'raid' && b.denId === den.id); i++) liveStep(world);
+    return;
+  }
   launchRaid(world, den);
   const raidId = world.monsters[world.monsters.length - 1]?.raidId;
   for (let i = 0; i < 2000 && world.monsters.some((m) => m.raidId === raidId && m.state !== 'returning'); i++) {

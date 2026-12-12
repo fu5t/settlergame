@@ -415,6 +415,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     strengthPerMonster: 3,
     monsterTicksPerTile: 3,
     fightTicks: 90,
+    /** Raids are live fights: raiders go for squads within 5 tiles, squads at their post or on guard meet raiders within 10. */
+    raid: { live: true, sight: 5, respond: 10, retargetTicks: 30, plunderTicks: 60, maxTicks: 1500 },
     threatLevels: [
       { name: 'Low', below: 9 },
       { name: 'Medium', below: 14 },
@@ -643,7 +645,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     fitHp: 0.3,
     winHpLoss: 0.2,
     loseHpLoss: 0.4,
-    battle: { foePower: 4, maxFoes: 8, reach: 1.5, aggro: 6, foeTicksPerTile: 4, evenFightTicks: 360, woundShare: 0.55, giveUpTicks: 600 },
+    battle: { foePower: 4, maxFoes: 8, reach: 1.5, aggro: 6, leash: 10, foeTicksPerTile: 4, evenFightTicks: 360, woundShare: 0.55, giveUpTicks: 600 },
     /** Positioning in live fights: where you stand and which way you face matter. */
     tactics: {
       /** Blows from the side do 1.5x, from behind 2x: pin the enemy with one squad, hit it from the side with another. */

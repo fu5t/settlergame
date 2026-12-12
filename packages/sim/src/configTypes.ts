@@ -570,8 +570,10 @@ export interface GameConfig {
     /** Raid strength per monster sprite, and monsters' walking speed. */
     strengthPerMonster: number;
     monsterTicksPerTile: number;
-    /** Length of a fight on screen. */
+    /** Length of a fight on screen (old numbers-only raids). */
     fightTicks: number;
+    /** Live raids: the raiders walk out as a real fight your squads can meet. */
+    raid: RaidConfig;
     /** Threat level names by raid strength: below each number. */
     threatLevels: { name: string; below: number }[];
     /** Tier of each starting den, in order (missing entries = 1). */
@@ -715,8 +717,9 @@ export interface GameConfig {
      * maxFoes: most defenders that come out. reach: tiles at which squads and monsters hit each other.
      * aggro: monsters go for squads this close to their den. evenFightTicks: how long an even fight takes.
      * woundShare: health a squad loses over an even fight (share of its soldiers' total). giveUpTicks: monsters go back in when nobody has come near for this long.
+     * leash: den monsters never chase further than this many tiles from their den; past it they let go and walk home.
      */
-    battle: { foePower: number; maxFoes: number; reach: number; aggro: number; foeTicksPerTile: number; evenFightTicks: number; woundShare: number; giveUpTicks: number };
+    battle: { foePower: number; maxFoes: number; reach: number; aggro: number; leash: number; foeTicksPerTile: number; evenFightTicks: number; woundShare: number; giveUpTicks: number };
     tactics: TacticsConfig;
   };
 }
@@ -917,4 +920,20 @@ export interface SoldierUpkeepConfig {
   mealsBase: number;
   mealsPerRank: number;
   mealsPerLoad: number;
+}
+
+/** Live monster raids (config.monsters.raid). */
+export interface RaidConfig {
+  /** true: raiders are a live fight on the map. false: the old raid, settled by numbers when the first raider arrives. */
+  live: boolean;
+  /** Raiders turn on a squad this many tiles from them (and chase it up to twice as far). */
+  sight: number;
+  /** Your squads at their post or on guard go out to meet raiders this many tiles from them. */
+  respond: number;
+  /** Every this many ticks, raiders whose target is gone (building removed, workers gone home) pick a new one. */
+  retargetTicks: number;
+  /** Raiders who reach their target plunder for this many ticks; then the damage is done and they go home. */
+  plunderTicks: number;
+  /** A raid ends after this many ticks whatever happens (they go home with what they have). */
+  maxTicks: number;
 }

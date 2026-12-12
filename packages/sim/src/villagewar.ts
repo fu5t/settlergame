@@ -13,7 +13,7 @@ import { distance, isWalkable } from './map';
 import { damageBuilding } from './monsters';
 import { openNear, routeFor } from './roads';
 import { randomInt, random } from './rng';
-import { isFit, orderSquad, postOf, soldierPower, squadMembers, squadPower, woundSoldiers } from './squads';
+import { chaseTo, isFit, orderSquad, postOf, soldierPower, squadMembers, squadPower, woundSoldiers } from './squads';
 import { gainXp, isRangedSquad, squadReach } from './troops';
 import { angleTo, formationOf, groundCharge, isRouting, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { shakeSquad } from './battle';
@@ -193,17 +193,10 @@ export function updateClashes(world: World): void {
         const home = s.order.kind === 'post' ? hutOf(world, realm) : { x: s.order.x, y: s.order.y };
         const raider = foes.filter((f) => distance(f.squad, home) <= wc.chaseRadius + 4 && distance(f.squad, s) <= wc.chaseRadius * 2).sort((p, q) => distance(p.squad, s) - distance(q.squad, s))[0];
         if (raider) {
-          const path = routeFor(world, s, { x: raider.squad.x, y: raider.squad.y });
-          if (path) {
-            s.path = path.slice(0, Math.max(0, path.length - 1));
-            s.moveTicks = 0;
-            s.state = s.path.length ? 'marching' : 'holding';
-          }
+          chaseTo(world, s, raider.squad);
         } else if (s.state === 'holding' && distance(s, { x: s.order.x, y: s.order.y }) > 1.5) {
           // Raiders gone: back to the post or guard spot.
-          s.path = routeFor(world, s, { x: s.order.x, y: s.order.y }) ?? [];
-          s.moveTicks = 0;
-          s.state = s.path.length ? 'marching' : 'holding';
+          chaseTo(world, s, { x: s.order.x, y: s.order.y }, false);
         }
       }
     }

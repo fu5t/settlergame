@@ -305,9 +305,9 @@ describe('squads', () => {
     runTicks(w, 60);
     den.raidAt = { x: target.x, y: target.y, what: 'the test spot' };
     launchRaid(w, den);
-    expect(w.monsters.length).toBeGreaterThan(0);
-    runTicks(w, 400);
-    expect(w.log.some((e) => /driven off/.test(e.message) && /5 soldiers there/.test(e.message))).toBe(true);
+    expect((w.battles ?? []).some((b) => b.kind === 'raid')).toBe(true);
+    runTicks(w, 1500);
+    expect(w.log.some((e) => /driven off/.test(e.message) && /Squad 1/.test(e.message))).toBe(true);
   });
 
   it('is deterministic', () => {
@@ -343,7 +343,7 @@ describe('visible monsters', () => {
       for (let t = 0; t < DAY; t += 10) {
         runTicks(w, 10);
         if (warnedOn < 0 && w.log.some((e) => /^Warning: Dire wolves gathering/.test(e.message))) warnedOn = dayNumber(w);
-        if (w.monsters.some((m) => m.state === 'marching')) sawMonsters = true;
+        if ((w.battles ?? []).some((b) => b.kind === 'raid' && b.foes.length > 0)) sawMonsters = true;
       }
     }
     expect(5 - warnedOn).toBeGreaterThanOrEqual(2);
@@ -385,7 +385,7 @@ describe('visible monsters', () => {
     for (let t = 0; t < 60 * DAY; t += 10) {
       if (t % 60 === 0) botTurn(w, realmOf(w), 'good');
       runTicks(w, 10);
-      monstersSeen = Math.max(monstersSeen, w.monsters.filter((m) => m.state === 'marching').length);
+      monstersSeen = Math.max(monstersSeen, ...(w.battles ?? []).filter((b) => b.kind === 'raid').map((b) => b.foes.length), 0);
     }
     const lines = w.log.map((e) => e.message);
     const warn = lines.findIndex((m) => /^Warning: .* gathering/.test(m));

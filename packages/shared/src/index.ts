@@ -464,6 +464,24 @@ export interface Foe {
   fleeUntil?: number;
   /** The cave's master, met at the bottom of an expedition: bigger, and never loses heart. */
   boss?: boolean;
+  /** Where its current path leads (so it re-routes as soon as its goal moves). */
+  goal?: Tile;
+}
+
+/** A live raid: its target and how it is going. */
+export interface RaidInfo {
+  /** Target tile and what it is ("the Farm"). */
+  tx: number;
+  ty: number;
+  what: string;
+  /** Strength when it set out. */
+  strength: number;
+  /** The village had early warning (a Watchtower). */
+  warned: boolean;
+  /** Tick the first raider reached the target (plundering since then). */
+  at?: number;
+  /** Squads that went out to meet it. */
+  met?: number[];
 }
 
 /** One blow in a live fight, kept a short while so the screen can show it (swing, arrow, FLANK!). */
@@ -492,7 +510,9 @@ export interface DenBattle {
   /** Last tick any of your squads was close: after a while with nobody near, the monsters go back in. */
   lastContact: number;
   /** What the fight is about: a den (default), taking a neighbour village by force, or a pack being hunted. */
-  kind?: 'den' | 'hamlet' | 'pack';
+  kind?: 'den' | 'hamlet' | 'pack' | 'raid';
+  /** A monster raid on the village (kind 'raid'): where it is going and how it stands. */
+  raid?: RaidInfo;
   /** The neighbour village being taken (kind 'hamlet'). */
   hamletId?: number;
   /** Shown in the fight bar ("the wolf pack", "Elmford"). */
