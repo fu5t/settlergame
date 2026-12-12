@@ -1,9 +1,9 @@
 // Diplomacy tab and neighbour villages (hamlets): gifts, pacts, takeovers.
-import { estimate, hallName, hamletProblem, intelAccuracy, networkBonus, villageWarScore, evaluateVillagePeace, villageDealText, type World } from '@game/sim';
+import { estimate, hallName, hamletProblem, intelAccuracy, networkBonus, villageWarScore, evaluateVillagePeace, villageDealText, villageWarCfg, type World } from '@game/sim';
 
 /** Peace terms being drafted, per enemy village. */
-const drafts = new Map<number, { coin: number; takeover: boolean }>();
-import { type Hamlet, type Realm } from '@game/shared';
+const drafts = new Map<number, VillagePeaceDeal>();
+import { type Hamlet, type Realm, type VillagePeaceDeal } from '@game/shared';
 import { S } from './state';
 import { myRealm, send } from '../main';
 import { colorOf, escapeHtml, toast, updateHud } from './hud';
@@ -35,8 +35,10 @@ export function diploClick(e: Event): boolean {
     const d = drafts.get(to) ?? { coin: 0, takeover: false };
     if (pd.dataset.pdeal === 'coin') d.coin = Math.max(0, d.coin + Number(pd.dataset.step ?? 0));
     else if (pd.dataset.pdeal === 'takeover') d.takeover = !d.takeover;
+    else if (pd.dataset.pdeal === 'reparations') d.reparations = !d.reparations;
+    else if (pd.dataset.pdeal === 'humiliate') d.humiliate = !d.humiliate;
     else if (pd.dataset.pdeal === 'send') {
-      send({ type: 'PeaceDeal', realmId: S.welcome.realmId, to, coin: d.takeover ? 0 : d.coin, takeover: d.takeover });
+      send({ type: 'PeaceDeal', realmId: S.welcome.realmId, to, coin: d.takeover ? 0 : d.coin, takeover: d.takeover, reparations: !d.takeover && !!d.reparations, humiliate: !d.takeover && !!d.humiliate });
       drafts.delete(to);
     }
     if (pd.dataset.pdeal !== 'send') drafts.set(to, d);
@@ -188,9 +190,11 @@ function peaceEditor(world: World, realm: Realm, other: Realm): string {
   const take = other.computer
     ? ` <label class="small" title="Their buildings, people and stores become yours, and the village is gone from the map of rivals."><input type="checkbox" data-pdeal="takeover" data-to="${id}"${d.takeover ? ' checked' : ''}> Take over their village</label>`
     : '';
+  const wc = villageWarCfg(world);
+  const extras = `<label class="small" title="They pay you ${wc.reparationsPerDay} coin a day until the truce ends."><input type="checkbox" data-pdeal="reparations" data-to="${id}"${d.reparations ? ' checked' : ''}${d.takeover ? ' disabled' : ''}> Reparations</label> <label class="small" title="Their people are shamed and grow angry."><input type="checkbox" data-pdeal="humiliate" data-to="${id}"${d.humiliate ? ' checked' : ''}${d.takeover ? ' disabled' : ''}> Humiliate</label>`;
   const lines = v.reasons.map((r) => `${escapeHtml(r.text)} <b class="${r.value >= 0 ? 'good' : 'bad'}">${r.value > 0 ? '+' : ''}${r.value}</b>`).join(' · ');
   const verdict = v.problems.length ? `<span class="bad">${escapeHtml(v.problems.join(' '))}</span>` : v.accept ? '<span class="good">They would sign.</span>' : '<span class="bad">They would refuse.</span>';
-  return `<div class="peacedeal small"><b>Peace terms</b>: ${d.takeover ? 'their whole village' : d.coin ? `${d.coin} coin` : 'white peace'} ${coinBtns}${take}
+  return `<div class="peacedeal small"><b>Peace terms</b>: ${d.takeover ? 'their whole village' : d.coin ? `${d.coin} coin` : 'white peace'} ${coinBtns}${take} ${extras}
     <div class="muted">${lines}</div><div>${verdict} <button data-pdeal="send" data-to="${id}"${v.problems.length ? ' disabled' : ''} title="Computer villages answer at once; a player answers in their Diplomacy tab.">Offer these terms</button></div></div>`;
 }
 export function renderDiplo(world: World, realm: Realm) {

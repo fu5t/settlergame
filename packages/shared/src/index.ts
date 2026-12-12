@@ -215,6 +215,10 @@ export interface VillageWar {
 export interface VillagePeaceDeal {
   coin: number;
   takeover: boolean;
+  /** The loser pays coin every day until the truce ends. */
+  reparations?: boolean;
+  /** The loser is shamed: its people grow angry (grievance). */
+  humiliate?: boolean;
 }
 
 /** A kind of soldier the player designs: a name and the gear its soldiers should carry. */
@@ -242,6 +246,8 @@ export interface Realm extends RealmExtensions {
   conqueredBy?: number;
   /** No new war with these villages before this day (village id -> day). */
   truceUntil?: Record<number, number>;
+  /** War reparations this village owes: coin a day to village `to` until day `until`. */
+  reparations?: { to: number; perDay: number; until: number }[];
   hutId: number;
   stock: Stock;
   workforce: Workforce;
@@ -824,6 +830,8 @@ export interface PeaceDealCommand {
   to: number;
   coin: number;
   takeover: boolean;
+  reparations?: boolean;
+  humiliate?: boolean;
 }
 export interface SchemeCommand {
   type: 'Scheme';

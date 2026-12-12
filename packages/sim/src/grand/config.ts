@@ -360,6 +360,28 @@ export interface GrandConfig {
     hordeMonths: number;
     hordeLoot: number;
   };
+  /** Peace deal terms beyond land and gold: what each costs in war score and what it does. */
+  peace: {
+    /** Handing a province back to an ally with a core there, or setting it free, costs this share of what taking it yourself would. */
+    returnCost: number;
+    liberateCost: number;
+    /** Reparations: share of all the loser's monthly income paid to the winner until the truce ends, and its war score cost. */
+    reparationsShare: number;
+    reparationsScore: number;
+    /** Trade and toll rights: share of the loser's goods and trade income paid each month until the truce ends, plus a forced trade pact; war score cost. */
+    tollsShare: number;
+    tollsScore: number;
+    /** Annul alliances and end rivalries: base war score cost, plus this much per alliance and rivalry broken. */
+    annulScore: number;
+    annulPerTie: number;
+    /** Humiliate: war score cost; prestige the winner gains and the loser loses; war weariness and unrest added to the loser. */
+    humiliateScore: number;
+    humiliatePrestige: number;
+    humiliateWeariness: number;
+    humiliateUnrest: number;
+    /** A war-weary loser gives way: each point of their weariness (0..20) lets you ask this much more than your war score. */
+    wearinessGive: number;
+  };
   diplomacy: {
     /** Trade pacts: opinion needed, share of the smaller partner's goods income each earns, bonus for goods you lack, most pacts. */
     tradeOpinion: number;
@@ -669,6 +691,21 @@ export const DEFAULT_GRAND: GrandConfig = {
     settleCost: 40,
   },
   revolt: { threshold: 5, chancePerUnrest: 0.02, startMen: 600, menPerDev: 90, growth: 0.04, winMonths: 18, calmDays: 720 },
+  peace: {
+    returnCost: 0.6,
+    liberateCost: 0.5,
+    reparationsShare: 0.15,
+    reparationsScore: 15,
+    tollsShare: 0.3,
+    tollsScore: 10,
+    annulScore: 5,
+    annulPerTie: 5,
+    humiliateScore: 10,
+    humiliatePrestige: 15,
+    humiliateWeariness: 3,
+    humiliateUnrest: 4,
+    wearinessGive: 1,
+  },
   war: {
     goalScore: 2,
     battleScore: 5,
