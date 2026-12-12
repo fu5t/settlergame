@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## House upgrades (2026-12-12)
+
+- **Houses can be upgraded** to level 2 and 3, like workplaces: select a house and press *Upgrade*. A house holds 6 people, then 10, then 15 on the same tile. Cost is a share of the house cost plus coin, stone and planks, and the hall must be big enough. The trade-off: upkeep of 0.5 then 1.5 coin a day, so a new house is cheaper but needs more land.
+- Tuning: `housingLevels` on the House in `config.ts`.
+
+---
+
 ## Worn gear, repairs, loot and the trader's cart (2026-12-09)
 
 - **Gear wears.** Soldiers' weapons, armour and shields lose condition as they take blows (armour and shields most, weapons about half as much; better tiers last longer). Worn gear works worse, down to 60% of its stat when broken. Quality tools wear out in use and go back to the armoury worn, ready for repair.

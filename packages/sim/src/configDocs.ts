@@ -13,6 +13,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "buildings.*.earlyWarning": "Warns of raids early: fewer people are caught outside.",
  "buildings.*.fireRisk": "Multiplies the chance of fire in the village while built (a Well lowers it).",
  "buildings.*.hall": "Town hall level needed to build it (1 = from the start).",
+ "buildings.*.housingLevels": "Total housing at level 1, 2, 3... for homes that can be upgraded (a denser home on the same tile; upkeep per level is in growth.upgrade.maintenance).",
  "buildings.*.inputs": "Ingredients used per unit of output.",
  "buildings.*.job": "Job its workers count as.",
  "buildings.*.maxLevel": "Highest upgrade level for this building (default growth.upgrade.maxLevel).",
@@ -1215,6 +1216,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "hordeThreat": [
   "world map: war"
+ ],
+ "housingLevels": [
+  "new villages",
+  "town hall, research and magic"
  ],
  "hunt": [
   "new villages",

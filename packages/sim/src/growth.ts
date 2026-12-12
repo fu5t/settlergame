@@ -6,7 +6,7 @@ import type { Building, Realm } from '@game/shared';
 import { buildingsUnlockedBy, checkDiscoveries, isDiscovered } from './discovery';
 import { log } from './log';
 import { checkUnlocks } from './unlocks';
-import { buildingsOf, villagersOf, type World } from './world';
+import { buildingHousing, buildingsOf, villagersOf, type World } from './world';
 
 const day = (world: World) => Math.floor(world.tick / world.config.time.ticksPerDay);
 
@@ -68,7 +68,7 @@ export function levelMaintenance(world: World, level: number): number {
 export function upgradeProblem(world: World, realm: Realm, b: Building | undefined): string | null {
   if (!b || b.realmId !== realm.id) return 'No such building.';
   const def = world.config.buildings[b.type];
-  if (!def || !def.output || !def.workers) return 'Only workplaces can be upgraded.';
+  if (!def || (!(def.output && def.workers) && !def.housingLevels)) return 'This building cannot be upgraded.';
   if (!b.built) return 'Finish building it first.';
   if (b.level >= maxLevelOf(world, b.type)) return 'Already at the highest level.';
   if (realm.hall < b.level + 1) return `Needs a ${world.config.growth.hall[b.level]?.name ?? 'bigger hall'} first (upgrade your hall).`;
@@ -83,7 +83,7 @@ export function upgradeBuilding(world: World, realm: Realm, b: Building | undefi
   for (const [r, n] of Object.entries(upgradeCost(world, b))) realm.stock[r] = (realm.stock[r] ?? 0) - n;
   b.level += 1;
   const def = world.config.buildings[b.type]!;
-  log(world, realm.id, 'built', `${def.name} upgraded to level ${b.level}: each worker makes ${Math.round((levelOutput(world, b.level) - 1) * 100)}% more. Upkeep ${levelMaintenance(world, b.level)} coin a day.`, { x: b.x, y: b.y, buildingId: b.id });
+  log(world, realm.id, 'built', `${def.name} upgraded to level ${b.level}: ${def.housingLevels ? `now houses ${buildingHousing(world.config, b)} people` : `each worker makes ${Math.round((levelOutput(world, b.level) - 1) * 100)}% more`}. Upkeep ${levelMaintenance(world, b.level)} coin a day.`, { x: b.x, y: b.y, buildingId: b.id });
   checkUnlocks(world, realm);
   return null;
 }

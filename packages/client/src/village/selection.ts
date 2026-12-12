@@ -1,5 +1,5 @@
 // Selection bar, inspector card (building, person, town hall ledger), and the live den-fight bar.
-import { denLabel, groundOf, levelMaintenance, levelOutput, maxLevelOf, threatLevel, upgradeCost, upgradeProblem, type World } from '@game/sim';
+import { buildingHousing, denLabel, groundOf, levelMaintenance, levelOutput, maxLevelOf, threatLevel, upgradeCost, upgradeProblem, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { footprint } from '../render';
 import { buildingCard, ledgerCard, personCard } from '../inspect';
@@ -31,7 +31,7 @@ export function renderSelection(world: World, realm: Realm) {
       const owner = S.snap!.realms.find((r) => r.id === b.realmId);
       html = `<b>${escapeHtml(S.config!.buildings[b.type]?.name ?? b.type)}</b>${b.realmId === realm.id ? '' : ` <span class="muted">(${escapeHtml(owner?.name ?? '?')})</span>`} <span>${b.damaged ? STATUS_LABEL.damaged : (STATUS_LABEL[b.status] ?? b.status)}</span>${b.realmId === realm.id && b.statusReason ? ` <span class="muted">${escapeHtml(b.statusReason)}</span>` : ''}`;
       const bdef = S.config!.buildings[b.type];
-      if (b.realmId === realm.id && b.built && bdef?.output && bdef.workers) {
+      if (b.realmId === realm.id && b.built && ((bdef?.output && bdef.workers) || bdef?.housingLevels)) {
         html += ` ${levelText(world, b)} ${upgradeButton(world, realm, b)}`;
       }
     }
@@ -87,12 +87,12 @@ function renderInspector(world: World, realm: Realm): void {
       html = `<div class="ins-title"><b>${escapeHtml(otherRealm.name)}</b>: ${what}</div>${realmCard(world, realm, otherRealm, true)}`;
     } else if (b && b.type === 'hut' && b.realmId === realm.id) {
       const people = S.snap!.villagers.filter((v) => v.realmId === realm.id);
-      const housing = S.snap!.buildings.filter((x) => x.realmId === realm.id && x.built).reduce((n, x) => n + (S.config!.buildings[x.type]?.housing ?? 0), 0);
+      const housing = S.snap!.buildings.filter((x) => x.realmId === realm.id && x.built).reduce((n, x) => n + buildingHousing(S.config!, x), 0);
       html = ledgerCard(S.snap!, S.config!, realm, people, housing, ledgerSort);
     } else if (b) {
       let up = '';
       const bdef = S.config!.buildings[b.type];
-      if (b.realmId === realm.id && b.built && bdef?.output && bdef.workers) up = upgradeButton(world, realm, b);
+      if (b.realmId === realm.id && b.built && ((bdef?.output && bdef.workers) || bdef?.housingLevels)) up = upgradeButton(world, realm, b);
       if (b.realmId === realm.id && b.type !== 'hut') up += ` <button data-demolish="${b.id}" title="${b.type === 'road' ? 'Remove this road tile.' : 'Pull it down for good. Nothing is paid back.'}">${b.type === 'road' ? 'Remove road' : 'Pull down'}</button>`;
       html = buildingCard(world, S.snap!, S.config!, realm, b, up);
     }
@@ -101,7 +101,7 @@ function renderInspector(world: World, realm: Realm): void {
   } else if (S.sel?.kind === 'villager') {
     const v = S.snap!.villagers.find((x) => x.id === S.sel!.id);
     const pop = S.snap!.villagers.filter((x) => x.realmId === realm.id).length;
-    const housing = S.snap!.buildings.filter((x) => x.realmId === realm.id && x.built).reduce((n, x) => n + (S.config!.buildings[x.type]?.housing ?? 0), 0);
+    const housing = S.snap!.buildings.filter((x) => x.realmId === realm.id && x.built).reduce((n, x) => n + buildingHousing(S.config!, x), 0);
     if (v) html = personCard(S.snap!, S.config!, realm, v, pop >= housing);
   }
   if (html) html = `<button class="ins-x" data-ins-close="1" title="Close (Esc)">×</button>${html}`;
@@ -243,7 +243,7 @@ const pctUp = (world: World, lvl: number) => Math.round((levelOutput(world, lvl)
 /** "Level 2/3: +40% per worker, 0.5 coin a day". */
 function levelText(world: World, b: B): string {
   const lvl = b.level ?? 1;
-  const up = lvl > 1 ? `: +${pctUp(world, lvl)}% per worker, ${levelMaintenance(world, lvl)} coin a day` : '';
+  const up = lvl > 1 ? `: ${S.config!.buildings[b.type]?.housingLevels ? `houses ${buildingHousing(S.config!, b)}` : `+${pctUp(world, lvl)}% per worker`}, ${levelMaintenance(world, lvl)} coin a day` : '';
   return `<span class="muted">level ${lvl}/${maxLevelOf(world, b.type)}${up}</span>`;
 }
 
@@ -252,7 +252,7 @@ function upgradeButton(world: World, realm: World['realms'][number], b: B): stri
   const lvl = b.level ?? 1;
   if (lvl >= maxLevelOf(world, b.type)) return '';
   const p = upgradeProblem(world, realm, b);
-  const gain = `+${pctUp(world, lvl + 1)}% per worker, upkeep ${levelMaintenance(world, lvl + 1)} coin a day`;
+  const gain = `${S.config!.buildings[b.type]?.housingLevels ? `houses ${buildingHousing(S.config!, { type: b.type, level: lvl + 1 })} people` : `+${pctUp(world, lvl + 1)}% per worker`}, upkeep ${levelMaintenance(world, lvl + 1)} coin a day`;
   return `<button data-upgrade="${b.id}"${p ? ` data-short="1"` : ''} title="${escapeHtml(p ?? `Level ${lvl + 1}: ${gain}. A new level-1 building is cheaper but needs more workers and land.`)}">Upgrade to level ${lvl + 1} (${resText(upgradeCost(world, b))})</button> <span class="muted small">${escapeHtml(p ?? gain)}</span>`;
 }
 
