@@ -4,6 +4,19 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Monster raids are real fights (2026-12-12)
+
+- **Raids play out live.** Raiders now walk out of their den as a real fight on the map, like a den fight or a wolf hunt, instead of being settled by a sum the moment the first one arrived. Facing, flanks, charges and morale all work against them. The fight bar shows where they are heading and when they start plundering.
+- **Your squads go out to meet them.** Squads at their **post** or on **Guard** now go for any raider within 10 tiles (before, only squads on Guard near the target counted, and squads at their post did nothing). Squads you moved by hand hold where you put them but fight anything in reach. Right-click a raider to send a squad after it.
+- **Raiders chase and fight.** Raiders turn on any squad within 5 tiles of them (and keep after it up to 10) instead of walking past. If their target is gone (the building removed, the workers gone home), they pick a new one.
+- **Plunder.** Raiders who reach their target plunder for 60 ticks, then go home with the spoils. What still stands of them, less towers near the target, walls, wards and riders from allies, decides the losses (stores, damaged buildings, deaths), with the same caps as before. Cut them all down or put them to flight and they are driven off, with drops.
+- **Den monsters stay near home.** Den defenders let go of a squad more than 10 tiles from their den and walk back. Broken den monsters and raiders run home to their den instead of off across the map.
+- **Smoother chasing.** Monsters re-route as soon as their target moves a couple of tiles, instead of following a stale path for up to 12 ticks.
+- New settings: `monsters.raid` (live, sight, respond, retargetTicks, plunderTicks, maxTicks) and `squads.battle.leash`. Set `monsters.raid.live` to false for the old numbers-only raids.
+- Old saves load as they are. A raid already on its way in an old save finishes the old way.
+
+---
+
 ## Worn gear, repairs, loot and the trader's cart (2026-12-09)
 
 - **Gear wears.** Soldiers' weapons, armour and shields lose condition as they take blows (armour and shields most, weapons about half as much; better tiers last longer). Worn gear works worse, down to 60% of its stat when broken. Quality tools wear out in use and go back to the armoury worn, ready for repair.

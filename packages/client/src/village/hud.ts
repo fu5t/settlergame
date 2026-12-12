@@ -254,7 +254,7 @@ export function updateHud() {
   $('coin').style.color = (realm.stock.coin ?? 0) < 0 ? 'var(--bad)' : '';
   renderUnrest(world, realm);
   const striking = people.filter((v) => v.striking).length;
-  const raiding = S.snap.monsters.some((m) => m.realmId === realm.id);
+  const raiding = S.snap.monsters.some((m) => m.realmId === realm.id) || (S.snap.battles ?? []).some((b) => b.kind === 'raid' && b.realmId === realm.id);
   const warn = raiding ? 'Raid! Monsters in your land' : striking > 0 ? `Strike! ${striking} refuse to work` : realm.daysWithoutFood > 0 ? 'Starving!' : days < 2 ? 'Food running low' : (realm.stock.coin ?? 0) < 0 ? 'In debt: work is slower' : people.length >= housing && days > 4 ? 'Housing full: build a House to grow' : '';
   // People problems come right after emergencies: idle hands and workers with nowhere to work are easy to miss.
   const probs = workforceProblems(world, realm);

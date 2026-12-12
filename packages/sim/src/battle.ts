@@ -12,7 +12,8 @@ import { isWalkable } from './map';
 import { denLabel, denStrength, dropsText } from './monsters';
 import { routeFor } from './roads';
 import { random, randomInt } from './rng';
-import { fallInBattle, freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
+import { chaseTo, fallInBattle, freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
+import { inRaid, raidEnds, raidFleeGoal, raidGoal, raidPool, raidTick } from './raids';
 import { squadStat } from './training';
 import { angleTo, formationOf, groundCharge, groundTaken, isRouting, moraleLoss, moraleOf, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { hutOf, type World } from './world';
@@ -142,6 +143,7 @@ export function startHunt(world: World, realm: Realm, kind: string, count: numbe
 
 /** Everyone near enough to count as in the fight. */
 function inFight(world: World, b: Battle, s: Squad): boolean {
+  if (b.kind === 'raid') return inRaid(world, b, s);
   const cfg = world.config.squads.battle;
   if (dist(s, b) <= cfg.aggro + 2) return true;
   return b.foes.some((f) => dist(f, s) <= cfg.aggro);
@@ -156,11 +158,16 @@ function approach(world: World, f: Foe, i: number, target: Squad, pack: boolean)
   return isWalkable(world, t.x, t.y) ? t : { x: Math.round(target.x), y: Math.round(target.y) };
 }
 
-function stepFoe(world: World, f: Foe, goal: { x: number; y: number }, ticksPerTile: number, stopShort: boolean): void {
-  if (f.path.length === 0 || world.tick % 12 === 0) {
+/** One tick of a monster walking toward a goal. It re-routes when the goal has moved a tile or more (a squad on the move), and every 12 ticks. */
+export function stepFoe(world: World, f: Foe, goal: { x: number; y: number }, ticksPerTile: number, stopShort: boolean): void {
+  const moved = !f.goal || Math.max(Math.abs(f.goal.x - goal.x), Math.abs(f.goal.y - goal.y)) >= 2;
+  if (f.path.length === 0 || moved || world.tick % 12 === 0) {
+    const fresh = f.path.length === 0;
     const path = routeFor(world, f, goal);
     f.path = path ? path.slice(0, Math.max(0, path.length - (stopShort ? 1 : 0))) : [];
-    f.moveTicks = 0;
+    f.goal = { x: goal.x, y: goal.y };
+    // Keep the step in progress when only the route changed, so a chasing monster is not held back by re-routing.
+    if (fresh) f.moveTicks = 0;
   }
   if (!f.path.length) return;
   f.moveTicks += 1;
@@ -250,31 +257,38 @@ export function updateBattles(world: World): void {
         if (b.foes.some((f) => !f.fleeing && dist(f, s) <= reach)) continue;
         const foe = b.foes.filter((f) => !f.fleeing).sort((p, q) => dist(p, s) - dist(q, s) || p.id - q.id)[0];
         if (!foe || dist(foe, s) > cfg.aggro + 6) continue;
-        const path = routeFor(world, s, { x: foe.x, y: foe.y });
-        if (path && path.length > 1) {
-          s.path = path.slice(0, path.length - 1);
-          s.moveTicks = 0;
-          s.state = 'marching';
-        }
+        chaseTo(world, s, foe);
       }
     }
+    const raid = b.kind === 'raid';
+    if (raid) raidTick(world, realm, b, squads, cfg.reach);
     // Monsters: pick a squad (and stay on it), close in, strike. Broken ones run.
     const fallen = new Set<number>();
     b.foes.forEach((f, i) => {
       const speed = Math.max(1, Math.round(cfg.foeTicksPerTile * (pack ? 0.6 : 1)));
+      // Broken raiders and den defenders run back to their den; a broken pack scatters away from the soldiers.
+      if (f.fleeing && (raid || den)) {
+        stepFoe(world, f, raidFleeGoal(world, b, f), speed, false);
+        return;
+      }
       if (f.fleeing) {
         const from = [...near].sort((p, q) => dist(p, f) - dist(q, f))[0];
         const a = from ? angleTo(from, f) : angleTo(b, f);
         stepFoe(world, f, { x: Math.round(f.x + Math.cos(a) * 6), y: Math.round(f.y + Math.sin(a) * 6) }, speed, false);
         return;
       }
-      // Den monsters guard their den; a hunted pack fights anyone who comes after it.
-      const pool = pack ? near : near.filter((s) => dist(s, b) <= cfg.aggro || dist(s, f) <= cfg.aggro);
+      // Den monsters guard their den (and let go past the leash); a hunted pack fights anyone who comes after it; raiders turn on squads that come near.
+      const pool = pack ? near : raid ? raidPool(world, f, near) : dist(f, b) > cfg.leash ? [] : near.filter((s) => dist(s, b) <= cfg.leash && (dist(s, b) <= cfg.aggro || dist(s, f) <= cfg.aggro));
       let target = pool.find((s) => s.id === f.target);
       if (!target) target = [...pool].sort((p, q) => dist(p, f) - dist(q, f) || p.id - q.id)[0];
       f.target = target ? target.id : null;
       const reach = f.reach ?? cfg.reach;
       const stunned = (f.stunUntil ?? -1) > world.tick;
+      if (!target && raid) {
+        const goal = raidGoal(world, realm, b, f);
+        if (goal) stepFoe(world, f, goal, speed, false);
+        return;
+      }
       if (!target) {
         f.hp = Math.min(f.maxHp, f.hp + f.maxHp / 1200); // they lick their wounds
         if (dist(f, b) > 2) stepFoe(world, f, { x: b.x, y: b.y }, speed, false);
@@ -366,6 +380,10 @@ export function updateBattles(world: World): void {
     const ran = b.foes.filter((f) => f.fleeing && (f.fleeUntil ?? 0) <= world.tick).length;
     b.foes = b.foes.filter((f) => f.hp > 0 && !(f.fleeing && (f.fleeUntil ?? 0) <= world.tick));
     b.hits = (b.hits ?? []).filter((h) => world.tick - h.tick <= t.hitShowTicks);
+    if (raid) {
+      if (raidEnds(world, realm, b, ran)) b.foes = [];
+      continue;
+    }
     if (b.foes.length === 0 && den && b.stage !== undefined && den.expedition?.realmId === realm.id) {
       const face = near[0] ? angleTo(den, near[0]) : 0;
       if (expeditionStageWon(world, realm, b, den, (n) => spotsAround(world, den, n), face)) continue;
