@@ -14,7 +14,8 @@ import { diplomacy } from './diplomacy';
 import { chooseEvent } from './events';
 import { declareWar, findPath, offerPeace, recruit, retrain, settle } from './war';
 import { cfgOf, glog } from './world';
-import { sendSpies } from './intel';
+import { runScheme, sendSpies } from './intel';
+import { SUBJECT_ACTIONS, subjectAction } from './subjects';
 
 export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandResult {
   const shape = grandShapeProblem(cmd);
@@ -45,6 +46,8 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       return { ok: true, message: cmd.pay ? 'You pay tribute: the crown\'s favour grows.' : 'You keep your gold: the crown\'s favour falls each month.' };
     case 'Spy':
       return sendSpies(world, c, cmd.target);
+    case 'Scheme':
+      return runScheme(world, c, cmd.target, String(cmd.scheme));
     case 'SendLevy':
       return sendLevy(world, c, cmd.send);
     case 'ChooseEvent':
@@ -119,7 +122,7 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       // The realm's own business: only its ruler.
       if (c.nation === null || world.nations[c.nation]!.ruler !== c.id) return { ok: false, error: 'Only the ruler can do that.' };
       const n = world.nations[c.nation]!;
-      if (cmd.type === 'Diplomacy') return diplomacy(world, n, cmd.target, cmd.action);
+      if (cmd.type === 'Diplomacy') return Object.hasOwn(SUBJECT_ACTIONS, cmd.action) ? subjectAction(world, n, cmd.target, cmd.action) : diplomacy(world, n, cmd.target, cmd.action);
       if (cmd.type === 'Retrain') return retrain(world, n, cmd.army, cmd.regiment, cmd.unit);
       if (cmd.type === 'DeclareWar') {
         const t = world.nations[cmd.target];

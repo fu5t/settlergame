@@ -56,6 +56,7 @@ const GRAND: Record<string, Record<string, Field>> = {
   SendLevy: { send: 'bool' },
   ClearLair: { province: 'int' },
   Spy: { target: 'int' },
+  Scheme: { target: 'int', scheme: 'str' },
   Band: { action: 'str', to: 'int?' },
   Purse: { action: 'str', gold: 'num' },
   Settle: { province: 'int' },

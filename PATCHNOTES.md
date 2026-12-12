@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Subjects, pressure and plots (2026-12-12)
+
+- **Make a beaten realm your subject.** The peace deal box has a new term, **Make them your subject** (war score 20, plus up to 50 more the closer they are to your size; a realm over 80% of your size can't be made one). The live preview shows the cost like any other term. Computer winners sometimes do this too, once they hold the loser's capital.
+- **What a subject does.** It sends you 15% of its income each month (*Subject tribute* in the ledger), joins your wars, opens its roads to your armies, and makes no alliances of its own. If someone attacks your subject, you're called in to defend it.
+- **Loyalty.** Each subject has a loyalty score (0 to 100) that settles toward a target. High tribute, being big next to you, or being integrated pulls it down. Your prestige pulls it up. Hover the number to see why. A disloyal subject at least half your size may break free, and a subject that wins a war against you is free.
+- **Running your subjects** (World map, click their province, *... and you*): **Raise / Lower tribute** (in 5% steps, 0 to 40%; each step costs or gives 5 loyalty), **Call their levies** (40% of their manpower joins yours, once a year, costs 10 loyalty), **Integrate** (needs loyalty 50; about 2 years per 10 development, costs 2 authority a month; at the end their land becomes yours), **Release**.
+- **Pressure without war.** **Offer vassalage**: a realm a third of your size or smaller takes it if it likes you (opinion 60) or fears a big neighbour (costs 40 authority). **Demand tribute**: a realm half your size or smaller pays 30% of its treasury. If it refuses, it hates you more and you get a claim on a border province (costs 25 authority, once a year per realm).
+- **Plots with your spies.** Once your spy network in a realm is big enough, you can **Sow discord** (unrest in their 3 richest provinces, maybe a stability hit), **Forge a claim** (a just cause for war on a border province) or **Stir them against their overlord** (if they're someone's subject). Each one uses part of your network and gold from your purse, and 25% of the time it's discovered.
+- **Occupation pays.** Enemy provinces your side holds in a war pay you half their usual taxes each month (*Occupation* in the ledger).
+- New settings: `subjects.*`, `pressure.*`, `schemes.*`, `occupation.taxShare`. Old saves load as they are, with no subjects.
+
 ## Monster raids are real fights (2026-12-12)
 
 - **Raids play out live.** Raiders now walk out of their den as a real fight on the map, like a den fight or a wolf hunt, instead of being settled by a sum the moment the first one arrived. Facing, flanks, charges and morale all work against them. The fight bar shows where they are heading and when they start plundering.

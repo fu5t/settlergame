@@ -1,6 +1,6 @@
 // World map side panel: the Realm, Troops, Place and World tabs.
 import type { Army, Nation, War } from '@game/shared';
-import { acceptance, armyMen, atWarWith, baseOpinion, buildCost, DIPLO_ACTIONS, forceLimit, regimentCount, retrainCost, retrainOptions, unitsFor, warProblem, buildProblem, developCost, devOf, hopsFromCapital, knowledgeCost, gmod, nationMods, controlOf } from '@game/sim';
+import { GRAND_SCHEMES, grandSchemeProblem, loyaltyTarget, SUBJECT_ACTIONS, subjectActionsFor, subjectOf, vassalAcceptance, acceptance, armyMen, atWarWith, baseOpinion, buildCost, DIPLO_ACTIONS, forceLimit, regimentCount, retrainCost, retrainOptions, unitsFor, warProblem, buildProblem, developCost, devOf, hopsFromCapital, knowledgeCost, gmod, nationMods, controlOf } from '@game/sim';
 import { RACE_COLORS } from './map';
 import { villageSection } from './paneVillages';
 import type { GrandView } from './view';
@@ -228,14 +228,39 @@ export function relationsSection(gv: GrandView, other: Nation): string {
       })
       .join('');
     const problem = warProblem(w, mine, other);
-    actions = `<div class="row-btns">${btns}</div><div style="margin-top:6px">${btn(gv, 'Declare war', { type: 'DeclareWar', target: other.id, goal: 'conquest', province: gv.selected }, problem, 'class="danger"')}</div>`;
+    const subBtns = subjectActionsFor(w, mine, other)
+      .map((id) => {
+        const d = SUBJECT_ACTIONS[id]!;
+        const acc = id === 'vassalize' ? vassalAcceptance(w, mine, other) : { yes: true, reasons: [] as string[] };
+        return btn(gv, d.name, { type: 'Diplomacy', action: id, target: other.id }, '', `title="${esc(d.desc + (acc.yes ? '' : ' They would refuse: ' + acc.reasons.join(' ')))}"`);
+      })
+      .join('');
+    actions = `<div class="row-btns">${btns}</div>${subBtns ? `<div class="row-btns" style="margin-top:4px">${subBtns}</div>` : ''}<div style="margin-top:6px">${btn(gv, 'Declare war', { type: 'DeclareWar', target: other.id, goal: 'conquest', province: gv.selected }, problem, 'class="danger"')}</div>`;
   }
   const me = gv.me();
   const net = (w.config as unknown as { intel?: { network?: { gold: number; gain: number; caught: number; weight: number } } }).intel?.network;
   if (me && net) {
     const have = me.spies?.[String(other.id)] ?? 0;
     actions += `<div style="margin-top:6px" class="small">Your spies in ${esc(other.name)}: <b>${Math.round(have * 100)}%</b> ${btn(gv, `Send spies (${net.gold} gold)`, { type: 'Spy', target: other.id }, me.gold < net.gold ? `You have ${Math.floor(me.gold)} gold.` : '', `title="From your own purse. Network +${Math.round(net.gain * 100)}% (fades a little each month); ${Math.round(net.caught * 100)}% chance they are caught and ${esc(other.name)} likes your realm less. A full network adds +${Math.round(net.weight * 100)}% to what you know of their lands: armies, buildings, wealth."`)}</div>`;
+    const sch = (w.config as unknown as { schemes?: Record<string, { need: number; gold: number; use: number }> }).schemes;
+    if (sch) {
+      const plots = Object.entries(GRAND_SCHEMES)
+        .filter(([id]) => id !== 'stir' || subjectOf(w, other.id))
+        .map(([id, d]) => {
+          const c = sch[id];
+          return btn(gv, `${d.name} (${c?.gold ?? 0} gold)`, { type: 'Scheme', target: other.id, scheme: id }, grandSchemeProblem(w, me, other.id, id), `title="${esc(`${d.desc} Needs a ${Math.round((c?.need ?? 0) * 100)}% network and uses ${Math.round((c?.use ?? 0) * 100)}% of it.`)}"`);
+        })
+        .join('');
+      actions += `<div class="row-btns" style="margin-top:4px">${plots}</div>`;
+    }
   }
+  const bond = subjectOf(w, other.id);
+  const mineBond = subjectOf(w, mine.id);
+  if (bond?.overlord === mine.id) {
+    const t = loyaltyTarget(w, bond);
+    flags.push(`your subject: loyalty <b title="${esc(t.reasons.map(([r, v]) => `${r}: ${v > 0 ? '+' : ''}${v}`).join('\n'))}">${Math.round(bond.loyalty)}</b> (settling toward ${Math.round(t.value)}), tribute ${Math.round(bond.tribute * 100)}%${bond.integrate !== null ? `, integrating ${Math.floor(bond.integrate)}%` : ''}`);
+  } else if (bond) flags.push(`subject of ${esc(w.nations[bond.overlord]?.name ?? '?')}`);
+  if (mineBond?.overlord === other.id) flags.push(`your overlord (you pay ${Math.round(mineBond.tribute * 100)}% tribute)`);
   return `<section><h3>${esc(other.name)} and you</h3><div class="small" title="${esc(reasons)}">Their opinion of ${esc(mine.name)}: <b class="${op < 0 ? 'bad' : 'up'}">${Math.round(op)}</b> <span class="muted">(settling toward ${base.value}; hover for why)</span></div>${flags.length ? `<div class="small">${flags.join(' · ')}</div>` : ''}${actions}</section>`;
 }
 

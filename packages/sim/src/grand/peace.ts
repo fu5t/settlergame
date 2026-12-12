@@ -5,6 +5,7 @@
 import type { GrandWorld, Nation, PeaceDeal, Province, Treaty, War } from '@game/shared';
 import { relationOf } from './nations';
 import { cfgOf, devOf, glog } from './world';
+import { makeSubject, subjugateCost, subjugateProblem } from './subjects';
 import type { GrandConfig } from './config';
 
 export interface DealVerdict {
@@ -55,6 +56,15 @@ function addTreaty(c: ClauseCtx, kind: string, share: number): void {
 }
 
 export const CLAUSES: Record<string, PeaceClause> = {
+  subjugate: {
+    label: 'Make them your subject',
+    help: (c) => `${c.loser.name} becomes your subject: it pays you ${Math.round(c.cfg.subjects.tribute * 100)}% of its income, joins your wars and opens its roads. Later you can integrate it or let it go.`,
+    cost: (c) => subjugateProblem(c.world, c.winner, c.loser) ?? subjugateCost(c.world, c.winner, c.loser),
+    apply: (c) => {
+      makeSubject(c.world, c.winner, c.loser);
+      return `becomes a subject of ${c.winner.name}`;
+    },
+  },
   reparations: {
     label: 'War reparations',
     help: (c) => `They pay you ${Math.round(c.cfg.peace.reparationsShare * 100)}% of their income every month until the truce ends.`,
@@ -174,6 +184,7 @@ export function evaluatePeaceDeal(world: GrandWorld, war: War, side: 0 | 1, deal
   if (provinces.some((p) => p.id === loser.capital) && !allOfIt && score < cfg.war.capitalScore) problems.push(`Their capital needs a war score of ${cfg.war.capitalScore}.`);
   if (returns.some((p) => p.id === loser.capital) && !allOfIt && score < cfg.war.capitalScore) problems.push(`Their capital needs a war score of ${cfg.war.capitalScore}.`);
   if (allOfIt && freed.length) problems.push('Leave them some land of their own, or take it all: they cannot both lose everything and set land free.');
+  if (allOfIt && deal.clauses?.includes('subjugate')) problems.push('Take all their land or make them your subject, not both.');
   if (allOfIt && score < cfg.war.annexScore) problems.push(`Taking all of ${loser.name} needs a war score of ${cfg.war.annexScore}.`);
   const gold = Math.max(0, Math.floor(deal.gold || 0));
   if (gold > Math.max(0, Math.floor(loser.treasury))) problems.push(`${loser.name} has only ${Math.max(0, Math.floor(loser.treasury))} gold.`);

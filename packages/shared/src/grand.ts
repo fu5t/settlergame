@@ -437,6 +437,24 @@ export interface GrandWorld {
   migrations?: Migration[];
   /** Peace terms that run on after the war (reparations, tolls). Missing in old saves = none. */
   treaties?: Treaty[];
+  /** Subject realms (vassals) and their overlords. Missing in old saves = none. */
+  subjects?: Subject[];
+}
+
+/** A realm that answers to another: pays tribute, joins its wars, opens its roads. */
+export interface Subject {
+  subject: number;
+  overlord: number;
+  /** Day the bond began. */
+  since: number;
+  /** 0..100: how content the subject is. Low loyalty and enough strength = it breaks free. */
+  loyalty: number;
+  /** Share of the subject's monthly income sent to the overlord. */
+  tribute: number;
+  /** Integration progress 0..100 while the overlord is absorbing it, else null. At 100 it becomes the overlord's land. */
+  integrate: number | null;
+  /** Day the overlord may call its levies again. */
+  levyReady?: number;
 }
 
 export interface Migration {
@@ -485,6 +503,8 @@ export type GrandCommand =
   | { type: 'Gift'; actor: string; gold: number }
   /** Pay for spies in another realm: you see its lands, armies and buildings better. */
   | { type: 'Spy'; actor: string; target: number }
+  /** Use your spy network in a realm: sow discord, forge a claim, or turn its subjects against it. */
+  | { type: 'Scheme'; actor: string; target: number; scheme: string }
   /** Send (or call home) your village's men to fight in the realm's war. */
   | { type: 'SendLevy'; actor: string; send: boolean }
   | { type: 'ClearLair'; actor: string; province: number }
@@ -522,7 +542,7 @@ export interface PeaceDeal {
   returns?: number[];
   /** Provinces set free: their people rule themselves. */
   liberate?: number[];
-  /** Other terms (GrandConfig.peace.clauses keys): reparations, tolls, annul, humiliate. Later systems add more (subjects). */
+  /** Other terms (GrandConfig.peace.clauses keys): reparations, tolls, annul, humiliate. subjugate makes the loser your subject. */
   clauses?: string[];
 }
 

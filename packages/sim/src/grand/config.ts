@@ -433,6 +433,75 @@ export interface GrandConfig {
     /** Your own spies: a full network in a realm adds `weight` to what you know of each of its provinces. Each payment of `gold` grows it by `gain` (if not caught: `caught` chance, and they like your realm `caughtOpinion` less); it fades `decayPerMonth`. */
     network: { weight: number; gold: number; gain: number; caught: number; caughtOpinion: number; decayPerMonth: number };
   };
+  /** Subject realms (vassals): won by a peace term or offered in peace, then managed by the overlord. */
+  subjects: {
+    /** Subjugate peace term: base war score cost, plus this much times their size as a share of yours (a realm half your size adds half of it). */
+    score: number;
+    scorePerSize: number;
+    /** A realm bigger than this share of yours cannot be made a subject. */
+    maxSize: number;
+    /** Tribute share of the subject's monthly income it starts at, the lowest and highest you may set, and the step of each change. */
+    tribute: number;
+    tributeMin: number;
+    tributeMax: number;
+    tributeStep: number;
+    /** Loyalty 0..100: where a new subject starts, what it settles toward, and how fast (share per month). */
+    loyaltyStart: number;
+    loyaltyBase: number;
+    loyaltyDrift: number;
+    /** What pulls the settling point down: per point of tribute share (0.1 = 10%), per share of the overlord's size the subject has, while being integrated. Prestige of the overlord (0..100) adds this much per point. */
+    loyaltyPerTribute: number;
+    loyaltyPerSize: number;
+    loyaltyIntegrating: number;
+    loyaltyPrestige: number;
+    /** Below this loyalty a subject at least `breakSize` of its overlord's size may break free each month with `breakChance`. */
+    breakLoyalty: number;
+    breakSize: number;
+    breakChance: number;
+    /** Integration: loyalty needed to start, years it takes per 10 development of the subject, authority it costs each month. */
+    integrateLoyalty: number;
+    integrateYearsPer10Dev: number;
+    integrateAuthority: number;
+    /** Calling levies: share of the subject's manpower sent to the overlord, loyalty it costs, days before it can be done again. */
+    levyShare: number;
+    levyLoyalty: number;
+    levyDays: number;
+    /** Changing tribute costs or gives this much loyalty per step (raising costs, lowering gives). */
+    tributeLoyalty: number;
+    /** Releasing a subject: opinion it gains of you. */
+    releaseOpinion: number;
+    /** Offer vassalage in peace: they accept if your realm is at least `offerSize` times theirs and they like you at least `offerOpinion`, or fear a bigger neighbour. Costs `offerAuthority`. */
+    offerSize: number;
+    offerOpinion: number;
+    offerAuthority: number;
+    /** Computer winners take a subject instead of land with this chance when they could. */
+    aiChance: number;
+  };
+  /** Pressure on other realms without war. */
+  pressure: {
+    /** Demand tribute: authority it costs; they pay `share` of their treasury if your realm is at least `size` times theirs and their opinion of you is above `minOpinion`. Refused: their opinion falls `refuseOpinion` and you gain a claim on a border province. Once per `days`. */
+    authority: number;
+    share: number;
+    size: number;
+    minOpinion: number;
+    refuseOpinion: number;
+    days: number;
+  };
+  /** Schemes: spend part of your spy network in a realm. Each needs `need` network, uses `use` of it and costs `gold` from your purse; `caught` chance they find out (opinion `caughtOpinion`). */
+  schemes: {
+    caught: number;
+    caughtOpinion: number;
+    /** Sow discord: unrest added to up to `provinces` of their provinces, and a chance of losing 1 stability. */
+    discord: { need: number; use: number; gold: number; unrest: number; provinces: number; stabilityChance: number };
+    /** Forge a claim: your realm gains a claim on one of their provinces next to yours. */
+    claim: { need: number; use: number; gold: number };
+    /** Stir a subject: the loyalty of their subject (the target) to its overlord falls. */
+    stir: { need: number; use: number; gold: number; loyalty: number };
+  };
+  /** Occupation: provinces your side holds in a war pay you a share of their usual taxes each month. */
+  occupation: {
+    taxShare: number;
+  };
 }
 
 export const TERRAIN_ORDER: GTerrain[] = ['ocean', 'lake', 'plains', 'farmland', 'forest', 'hills', 'mountains', 'marsh', 'desert', 'steppe', 'tundra'];
@@ -731,6 +800,46 @@ export const DEFAULT_GRAND: GrandConfig = {
   ai: { thinkEvery: 10 },
   time: { daysPerVillageDay: 10 },
   intel: { base: 0.8, lossPerHop: 0.12, min: 0.15, ally: 0.3, trade: 0.1, marriage: 0.1, access: 0.05, perOpinion: 0.001, rival: -0.1, war: -0.15, showLord: 0.3, showBuildings: 0.45, showProject: 0.7, showArmies: 0.35, exactAt: 0.9, network: { weight: 0.45, gold: 20, gain: 0.25, caught: 0.2, caughtOpinion: -20, decayPerMonth: 0.05 } },
+  subjects: {
+    score: 20,
+    scorePerSize: 50,
+    maxSize: 0.8,
+    tribute: 0.15,
+    tributeMin: 0,
+    tributeMax: 0.4,
+    tributeStep: 0.05,
+    loyaltyStart: 40,
+    loyaltyBase: 70,
+    loyaltyDrift: 0.08,
+    loyaltyPerTribute: 6,
+    loyaltyPerSize: 40,
+    loyaltyIntegrating: 20,
+    loyaltyPrestige: 0.2,
+    breakLoyalty: 25,
+    breakSize: 0.5,
+    breakChance: 0.15,
+    integrateLoyalty: 50,
+    integrateYearsPer10Dev: 2,
+    integrateAuthority: 2,
+    levyShare: 0.4,
+    levyLoyalty: 10,
+    levyDays: 360,
+    tributeLoyalty: 5,
+    releaseOpinion: 60,
+    offerSize: 3,
+    offerOpinion: 60,
+    offerAuthority: 40,
+    aiChance: 0.3,
+  },
+  pressure: { authority: 25, share: 0.3, size: 2, minOpinion: -40, refuseOpinion: 30, days: 360 },
+  schemes: {
+    caught: 0.25,
+    caughtOpinion: -30,
+    discord: { need: 0.4, use: 0.3, gold: 30, unrest: 3, provinces: 3, stabilityChance: 0.3 },
+    claim: { need: 0.5, use: 0.4, gold: 40 },
+    stir: { need: 0.4, use: 0.3, gold: 30, loyalty: 20 },
+  },
+  occupation: { taxShare: 0.5 },
 };
 
 export function defaultGrandConfig(): GrandConfig {
