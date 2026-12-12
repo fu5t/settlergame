@@ -924,6 +924,8 @@ export type ClientMessage =
   | { t: 'setSpeed'; speed: number; id?: number }
   | { t: 'gcmd'; id: number; cmd: GrandCommand }
   | { t: 'chat'; text: string }
+  /** Look inside a province (its tile village), or stop looking (null). */
+  | { t: 'visit'; province: number | null }
   /** Creative mode (owner and people they gave a key): the server checks the key on every message. */
   | { t: 'dev'; id: number; key: string; action: string; args?: Record<string, unknown> };
 
@@ -1031,6 +1033,28 @@ export interface Welcome {
   game?: GameInfo;
 }
 
+/** Looking inside a province from the world map. */
+export interface VisitView {
+  province: number;
+  /** The village's name. */
+  name: string;
+  /**
+   * home: your own village (just go back to it). live: a village on the shared village map (a friend's or a
+   * computer neighbour's): watch `realmId` there with the normal state. sim: the province's own tile village,
+   * built for the look (map below, then vstate messages).
+   */
+  mode: 'home' | 'live' | 'sim';
+  realmId: number;
+  /** How well you know the province (0..1): below `seeAt` you see the buildings only, below `clearAt` it is hazed. */
+  know: number;
+  seeAt: number;
+  clearAt: number;
+  width?: number;
+  height?: number;
+  terrain?: TerrainCode[];
+  snapshot?: Snapshot;
+}
+
 /** A game on the server, as the launcher lists it. */
 export interface GameInfo {
   id: string;
@@ -1059,6 +1083,10 @@ export type ServerMessage =
   | { t: 'gvillages'; villages: Village[] }
   | { t: 'gresult'; id: number; ok: boolean; error?: string; message?: string }
   | { t: 'chat'; lines: ChatLine[] }
+  /** Answer to a visit: what you are looking at, or null (closed or refused, with a reason). */
+  | { t: 'visit'; view: VisitView | null; error?: string }
+  /** The village you are looking inside, as it is now (only for a province with its own tile map). */
+  | { t: 'vstate'; province: number; snapshot: Snapshot }
   /** Answer to a creative-mode message. */
   | { t: 'devresult'; id: number; ok: boolean; error?: string; message?: string; data?: unknown }
   /** A setting changed in creative mode: the new village and world map settings for this game. */
