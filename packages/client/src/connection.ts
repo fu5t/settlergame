@@ -85,6 +85,8 @@ export function connectLocal(): Connection {
   let grandSentDay = -1;
   setInterval(() => {
     if (me) deliver({ t: 'state', snapshot: host.snapshot() });
+    const vs = me ? host.visitState(me) : null;
+    if (vs) deliver(vs);
     if (me && host.grand.day !== grandSentDay) {
       grandSentDay = host.grand.day;
       deliver({ t: 'gstate', state: host.grandState() });
@@ -122,6 +124,8 @@ export function connectLocal(): Connection {
       } else if (msg.t === 'gcmd') {
         const id = msg.id;
         host.submitGrand(me, msg.cmd, (r) => deliver({ t: 'gresult', id, ok: r.ok, error: r.error, message: r.message }));
+      } else if (msg.t === 'visit') {
+        deliver(host.visit(me, msg.province));
       } else if (msg.t === 'setSpeed') {
         const r = host.setSpeed(me, msg.speed);
         deliver({ t: 'speed', id: msg.id, ok: r.ok, speed: host.speed, error: r.error });

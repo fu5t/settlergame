@@ -1,6 +1,7 @@
 // World map: mouse and keyboard wiring and hover tooltips.
 import type { GrandCommand, Province } from '@game/shared';
 import { armyMen, devOf } from '@game/sim';
+import { openVisit } from '../village/visit';
 import { MAP_MODES, provinceAt, type MapMode } from './map';
 import type { GrandView } from './view';
 import { GTab, esc } from './common';
@@ -41,6 +42,13 @@ export function wire(gv: GrandView): void {
       gv.select(p ? p.id : null);
     }
   });
+  // Double-click a province: look inside its village (the real tile map, live).
+  c.addEventListener('dblclick', (e) => {
+    if (!gv.world) return;
+    const cell = gv.toCell(e);
+    const p = provinceAt(gv.world, cell.x, cell.y);
+    if (p && !p.sea) openVisit(p.id, 'map');
+  });
   c.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     if (!gv.world) return;
@@ -72,8 +80,9 @@ export function wire(gv: GrandView): void {
   );
   installPeaceInput(gv);
   gv.panel.addEventListener('click', (e) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd],[data-goto],[data-tab],[data-army]');
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd],[data-goto],[data-tab],[data-army],[data-visit]');
     if (!el || (el as HTMLButtonElement).disabled) return;
+    if (el.dataset.visit) return openVisit(Number(el.dataset.visit), 'map');
     if (el.dataset.army === 'band') {
       gv.bandSel = !gv.bandSel;
       gv.army = null;
