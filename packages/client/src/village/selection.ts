@@ -198,7 +198,7 @@ export function renderBattleBar(world: World, realm: Realm): void {
       return `<span class="sq${picked.has(s.id) ? ' on' : ''}${routing ? ' run' : ''}" data-bsq="${s.id}" title="Click to select, shift-click to add, double-click to look. Green: health. Yellow: spirit (at the bottom they run).">${escapeHtml(s.name)} <span class="muted small">${routing ? 'RUNNING' : escapeHtml(form?.name ?? '')}</span><span class="hb"><i style="width:${Math.round(hp * 100)}%"></i></span><span class="hb mb"><i style="width:${Math.round((s.morale ?? 1) * 100)}%"></i></span></span>`;
     })
     .join('');
-  const label = den ? denLabel(world, den) : b.label ?? 'the enemy';
+  const label = b.kind === 'raid' ? `${b.label ?? 'the raid'}, heading for ${b.raid?.what ?? 'the village'}${b.raid?.at !== undefined ? ' (plundering!)' : ''}` : den ? denLabel(world, den) : b.label ?? 'the enemy';
   const running = b.foes.filter((f) => f.fleeing).length;
   const boss = b.foes.find((f) => f.boss);
   const stage = b.stage !== undefined && b.stages ? ` <span class="good">Expedition stage ${b.stage + 1} of ${b.stages}${boss ? `: the boss, ${escapeHtml(S.config!.monsters.kinds[boss.kind]?.boss ?? 'the master')}, ${Math.round((boss.hp / boss.maxHp) * 100)}% health` : ''}</span>` : '';

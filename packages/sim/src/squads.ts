@@ -256,6 +256,16 @@ function sendToPost(world: World, realm: Realm, squad: Squad): void {
 }
 
 /** Send a squad somewhere without changing its standing order (intercepting a raid). */
+/** Walk a squad toward a spot or an enemy: stopShort leaves it one tile short, to fight whoever stands there. Shared by monster fights and village clashes. */
+export function chaseTo(world: World, squad: Squad, to: Tile, stopShort = true): boolean {
+  const path = routeFor(world, squad, { x: Math.round(to.x), y: Math.round(to.y) });
+  if (!path) return false;
+  squad.path = stopShort ? path.slice(0, Math.max(0, path.length - 1)) : path;
+  squad.moveTicks = 0;
+  squad.state = squad.path.length ? 'marching' : 'holding';
+  return true;
+}
+
 export function redirect(world: World, squad: Squad, to: Tile): void {
   if (squad.state === 'fighting') return;
   const path = routeFor(world, squad, to);

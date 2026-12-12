@@ -143,7 +143,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "monsters.clearCalm": "Share of the village's grievance lifted when a cave is cleared for good, per tier.",
  "monsters.denBase": "Strength of a den when your squads attack it.",
  "monsters.discoverRadius": "A villager this close finds a den.",
- "monsters.fightTicks": "Length of a fight on screen.",
+ "monsters.fightTicks": "Length of a fight on screen (old numbers-only raids).",
  "monsters.firstRaidDay": "Roadmap default: the first raid around day 25, and weak.",
  "monsters.fleeRadius": "Villagers within this many tiles of a raid flee home.",
  "monsters.guardPower": "Fighting power of one healthy, fully trained soldier (proficiency adds up to +25%).",
@@ -154,6 +154,13 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "monsters.maxDeathShare": "Never more than this share of the village dies in one raid.",
  "monsters.minDistance": "Den distance from the hut.",
  "monsters.quietDays": "After clearing: quiet for this many days, threat back to 0.",
+ "monsters.raid": "Raids are live fights: raiders go for squads within 5 tiles, squads at their post or on guard meet raiders within 10.",
+ "monsters.raid.live": "true: raiders are a live fight on the map. false: the old raid, settled by numbers when the first raider arrives.",
+ "monsters.raid.maxTicks": "A raid ends after this many ticks whatever happens (they go home with what they have).",
+ "monsters.raid.plunderTicks": "Raiders who reach their target plunder for this many ticks; then the damage is done and they go home.",
+ "monsters.raid.respond": "Your squads at their post or on guard go out to meet raiders this many tiles from them.",
+ "monsters.raid.retargetTicks": "Every this many ticks, raiders whose target is gone (building removed, workers gone home) pick a new one.",
+ "monsters.raid.sight": "Raiders turn on a squad this many tiles from them (and chase it up to twice as far).",
  "monsters.raidBase": "Raid strength = base + threat + days since the village was founded x perVillageDay.",
  "monsters.raidEvery": "Days between a den's raids: at least this, plus a random 0..raidJitter.",
  "monsters.relicPower": "Extra share of soldier power per relic (0.08 = +8%).",
@@ -234,7 +241,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "sickness.season": "Per season.",
  "sickness.treatedRecovery": "Days of sickness a treated patient recovers per day.",
  "sickness.variety": "By kinds of food eaten yesterday (0, 1, 2, 3, 4+).",
- "squads.battle": "Live den fights. foePower: strength of one defender (the den's strength is split into this many). maxFoes: most defenders that come out. reach: tiles at which squads and monsters hit each other. aggro: monsters go for squads this close to their den. evenFightTicks: how long an even fight takes. woundShare: health a squad loses over an even fight (share of its soldiers' total). giveUpTicks: monsters go back in when nobody has come near for this long.",
+ "squads.battle": "Live den fights. foePower: strength of one defender (the den's strength is split into this many). maxFoes: most defenders that come out. reach: tiles at which squads and monsters hit each other. aggro: monsters go for squads this close to their den. evenFightTicks: how long an even fight takes. woundShare: health a squad loses over an even fight (share of its soldiers' total). giveUpTicks: monsters go back in when nobody has come near for this long. leash: den monsters never chase further than this many tiles from their den; past it they let go and walk home.",
  "squads.defendRadius": "Soldiers within this many tiles of a raid's target fight it.",
  "squads.fitHp": "Soldiers below this health cannot fight (they rest).",
  "squads.guardRadius": "A squad on guard meets raids aimed within this many tiles of its spot.",
@@ -620,6 +627,7 @@ export const USED_IN: Record<string, string[]> = {
  "battle": [
   "battle",
   "caves",
+  "monsters and raids",
   "soldiers",
   "villagewar",
   "world map: band",
@@ -682,6 +690,7 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids",
   "new villages",
   "player orders",
+  "raids",
   "roads",
   "sickness",
   "soldiers",
@@ -849,6 +858,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "defence": [
   "monsters and raids",
+  "raids",
   "town hall, research and magic",
   "training",
   "troops",
@@ -914,7 +924,8 @@ export const USED_IN: Record<string, string[]> = {
   "jobs and skill"
  ],
  "earlyWarning": [
-  "monsters and raids"
+  "monsters and raids",
+  "raids"
  ],
  "eatMultiplier": [
   "food, storage and coin"
@@ -1072,6 +1083,7 @@ export const USED_IN: Record<string, string[]> = {
   "caves",
   "jobs and skill",
   "monsters and raids",
+  "raids",
   "steward and computer players",
   "world map: mapgen",
   "world map: migrations",
@@ -1159,7 +1171,8 @@ export const USED_IN: Record<string, string[]> = {
   "villagewar"
  ],
  "guardRadius": [
-  "monsters and raids"
+  "monsters and raids",
+  "raids"
  ],
  "hall": [
   "goals",
@@ -1257,6 +1270,7 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids",
   "new villages",
   "player orders",
+  "raids",
   "town hall, research and magic",
   "unlocks",
   "villagepeace",
@@ -1321,6 +1335,9 @@ export const USED_IN: Record<string, string[]> = {
  "lifeWorkDays": [
   "food, storage and coin"
  ],
+ "live": [
+  "monsters and raids"
+ ],
  "loot": [
   "caves",
   "gearwear",
@@ -1364,6 +1381,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "maxOrders": [
   "gear"
+ ],
+ "maxTicks": [
+  "raids"
  ],
  "meanDays": [
   "world map: village events"
@@ -1435,6 +1455,7 @@ export const USED_IN: Record<string, string[]> = {
   "caves",
   "monsters and raids",
   "new villages",
+  "raids",
   "soldiers",
   "steward and computer players",
   "village events",
@@ -1573,6 +1594,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: villageEvents",
   "world map: war"
  ],
+ "plunderTicks": [
+  "raids"
+ ],
  "policy": [
   "commandShape",
   "food, storage and coin",
@@ -1664,6 +1688,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "raid": [
   "monsters and raids",
+  "raids",
   "world map: village"
  ],
  "raidBase": [
@@ -1735,11 +1760,17 @@ export const USED_IN: Record<string, string[]> = {
   "world map: villageEvents",
   "yearly chronicle"
  ],
+ "respond": [
+  "raids"
+ ],
  "result": [
   "monsters and raids",
   "soldiers",
   "village events",
   "world map: village events"
+ ],
+ "retargetTicks": [
+  "raids"
  ],
  "roads": [
   "player orders",
@@ -1863,6 +1894,10 @@ export const USED_IN: Record<string, string[]> = {
  "siegeDays": [
   "world map: war"
  ],
+ "sight": [
+  "fog",
+  "raids"
+ ],
  "site": [
   "caves",
   "monsters and raids",
@@ -1931,6 +1966,7 @@ export const USED_IN: Record<string, string[]> = {
  "start": [
   "market and caravans",
   "new villages",
+  "raids",
   "world map: names"
  ],
  "startMen": [
@@ -1990,6 +2026,7 @@ export const USED_IN: Record<string, string[]> = {
  "strength": [
   "caves",
   "monsters and raids",
+  "raids",
   "steward and computer players",
   "training"
  ],
@@ -2093,6 +2130,7 @@ export const USED_IN: Record<string, string[]> = {
   "battle",
   "caves",
   "monsters and raids",
+  "raids",
   "soldiers",
   "steward and computer players",
   "town hall, research and magic",
@@ -2209,6 +2247,7 @@ export const USED_IN: Record<string, string[]> = {
   "food, storage and coin",
   "gear",
   "gearwear",
+  "raids",
   "soldiers",
   "training",
   "troops",

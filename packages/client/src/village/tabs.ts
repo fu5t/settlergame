@@ -55,7 +55,7 @@ export function renderTabs(realm: Realm) {
       on = true;
       text = String(events);
     }
-    if (t === 'security' && S.snap!.monsters.some((m) => m.realmId === realm.id)) {
+    if (t === 'security' && (S.snap!.monsters.some((m) => m.realmId === realm.id) || (S.snap!.battles ?? []).some((b) => b.kind === 'raid' && b.realmId === realm.id))) {
       on = true;
       danger = true;
       text = '!';
