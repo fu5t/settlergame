@@ -14,6 +14,17 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 - **Plots with your spies.** Once your spy network in a realm is big enough, you can **Sow discord** (unrest in their 3 richest provinces, maybe a stability hit), **Forge a claim** (a just cause for war on a border province) or **Stir them against their overlord** (if they're someone's subject). Each one uses part of your network and gold from your purse, and 25% of the time it's discovered.
 - **Occupation pays.** Enemy provinces your side holds in a war pay you half their usual taxes each month (*Occupation* in the ledger).
 - New settings: `subjects.*`, `pressure.*`, `schemes.*`, `occupation.taxShare`. Old saves load as they are, with no subjects.
+
+## Peace deals with real terms (2026-12-12)
+
+- **More than land and gold.** The peace deal box in a war card (World map, Realm, your war) now has a row of extra terms, each priced in war score: **War reparations** (they pay you 15% of their income every month until the truce ends, 15 war score), **Trade and toll rights** (a free trade pact plus 30% of their goods and trade income each month until the truce ends, 10), **Annul alliances, end rivalry** (they break every alliance and drop any rivalry with you, 5 plus 5 per tie broken), and **Humiliate** (you gain 15 prestige and they lose it, plus war weariness and unrest for them, 10). Hover a term to see what it does.
+- **Take, return or free land.** Click a province you hold once to take it, again to hand it back to an ally on your side with a core there (60% of the price), again to set it free so its people rule themselves (50% of the price), once more to drop it. Their capital cannot be set free, nor a province with a player's village.
+- **Live preview.** The war score cost of every line, their weariness, and "They would sign / refuse" update as you click, all through the war, before you send anything. A war-weary loser now gives a little more than the war score alone allows (1 point per point of weariness).
+- **Village wars too.** Village peace terms (Diplomacy tab) add **Reparations** (3 coin a day for the 20-day truce, 15 war score) and **Humiliate** (their people grow angry, 10 war score).
+- Running treaties show in the ledger as *War reparations* and *Tolls*; they end early if the two realms go to war again. Old saves load unchanged.
+
+---
+
 ## Look inside any province: real tile villages everywhere (2026-12-12)
 
 - **Every province has a real village now.** Double-click any land province on the world map (or press *Look inside the village* in its card) and you see its village on the tile map, live: the same ground, buildings and villagers as your own village, at the game's speed. Its size follows the world map's numbers: more people means more villagers, houses and workshops; a forest province is wooded, hills are rocky, marsh is wet.
@@ -34,14 +45,6 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 - **Smoother chasing.** Monsters re-route as soon as their target moves a couple of tiles, instead of following a stale path for up to 12 ticks.
 - New settings: `monsters.raid` (live, sight, respond, retargetTicks, plunderTicks, maxTicks) and `squads.battle.leash`. Set `monsters.raid.live` to false for the old numbers-only raids.
 - Old saves load as they are. A raid already on its way in an old save finishes the old way.
-
-## Peace deals with real terms (2026-12-12)
-
-- **More than land and gold.** The peace deal box in a war card (World map, Realm, your war) now has a row of extra terms, each priced in war score: **War reparations** (they pay you 15% of their income every month until the truce ends, 15 war score), **Trade and toll rights** (a free trade pact plus 30% of their goods and trade income each month until the truce ends, 10), **Annul alliances, end rivalry** (they break every alliance and drop any rivalry with you, 5 plus 5 per tie broken), and **Humiliate** (you gain 15 prestige and they lose it, plus war weariness and unrest for them, 10). Hover a term to see what it does.
-- **Take, return or free land.** Click a province you hold once to take it, again to hand it back to an ally on your side with a core there (60% of the price), again to set it free so its people rule themselves (50% of the price), once more to drop it. Their capital cannot be set free, nor a province with a player's village.
-- **Live preview.** The war score cost of every line, their weariness, and "They would sign / refuse" update as you click, all through the war, before you send anything. A war-weary loser now gives a little more than the war score alone allows (1 point per point of weariness).
-- **Village wars too.** Village peace terms (Diplomacy tab) add **Reparations** (3 coin a day for the 20-day truce, 15 war score) and **Humiliate** (their people grow angry, 10 war score).
-- Running treaties show in the ledger as *War reparations* and *Tolls*; they end early if the two realms go to war again. Old saves load unchanged.
 
 ---
 
