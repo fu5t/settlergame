@@ -2,7 +2,7 @@
 // village as a person: age, job, best skills, traits, faction and mood. Pick a job for anyone to place
 // them there by hand (they stay put until you free them); sort by who is best for a job; see each
 // faction's size and mood along the top.
-import { FOLK_DEFAULTS, unlockedJobs, type GameConfig, type World } from '@game/sim';
+import { FOLK_DEFAULTS, factionApproval, lawCooldownLeft, lawsOf, unlockedJobs, type GameConfig, type World } from '@game/sim';
 import type { Realm, Snapshot, VillagerView } from '@game/shared';
 import { S } from './state';
 import { send, worldView, myRealm } from '../main';
@@ -27,6 +27,7 @@ style.textContent = `
 #hutpanel .facs { display: flex; gap: 6px; margin: 6px 0; }
 #hutpanel .fac { flex: 1; background: var(--parch); color: var(--ink); border: 2px solid var(--edge); padding: 4px 6px; }
 #hutpanel .fac small { display: block; font-weight: normal; color: #5a4a2a; }
+#hutpanel .laws { flex-wrap: wrap; } #hutpanel .laws .fac { flex: 1 1 30%; } #hutpanel .fac.lawon { border-color: #4a8a2a; } #hutpanel button:disabled { opacity: .5; cursor: default; }
 #hutpanel .list { flex: 1; overflow-y: auto; background: var(--parch); color: var(--ink); border: 2px solid var(--edge); }
 #hutpanel table { width: 100%; border-collapse: collapse; }
 #hutpanel th { position: sticky; top: 0; background: var(--parch2); text-align: left; padding: 3px 6px; border-bottom: 2px solid var(--edge); }
@@ -88,7 +89,7 @@ export function renderHut(world: World, realm: Realm): void {
   if (grp) rows.sort((a, b) => (b.v.skill[grp] ?? 0) - (a.v.skill[grp] ?? 0) || a.v.id - b.v.id);
   else if (H.sort === 'mood') rows.sort((a, b) => a.f.score - b.f.score || a.v.id - b.v.id);
   else rows.sort((a, b) => (a.v.name ?? '').localeCompare(b.v.name ?? '') || a.v.id - b.v.id);
-  const key = JSON.stringify([H.sort, rows.map((r) => [r.v.id, r.v.role, r.v.pinned, r.f.score, r.view.sick]), open]);
+  const key = JSON.stringify([H.sort, lawsOf(realm), Object.keys(realm.lawDay ?? {}).map((l) => lawCooldownLeft(world, realm, l)), rows.map((r) => [r.v.id, r.v.role, r.v.pinned, r.f.score, r.view.sick]), open]);
   if (key === H.key) return;
   H.key = key;
   const cfg = FOLK_DEFAULTS;
@@ -109,9 +110,24 @@ export function renderHut(world: World, realm: Realm): void {
         <td class="${f.score >= 50 ? 'good' : f.score >= 30 ? '' : 'bad'}">${f.label} <span class="muted">${f.score}</span></td></tr>`;
     })
     .join('');
+  const lawsOn = lawsOf(realm);
+  const appr = factionApproval(world, realm);
+  const lawCards = Object.entries(c.laws.defs)
+    .map(([id, d]) => {
+      const on = lawsOn.includes(id);
+      const left = lawCooldownLeft(world, realm, id);
+      const clash = !on && lawsOn.some((l) => d.excludes.includes(l) || c.laws.defs[l]?.excludes.includes(id));
+      const likes = Object.entries(d.approval).filter(([, n]) => n !== 0).map(([f, n]) => `<span class="${n > 0 ? 'good' : 'bad'}">${esc(cfg.factions[f]?.name ?? f)} ${n > 0 ? '+' : ''}${n}</span>`).join(', ');
+      const btn = left > 0 ? `<button disabled>${left}d wait</button>` : clash ? '<button disabled>Conflicts</button>' : `<button data-law="${esc(id)}" data-on="${on ? 0 : 1}">${on ? 'Repeal' : 'Enact'}</button>`;
+      return `<div class="fac${on ? ' lawon' : ''}"><b>${esc(d.name)}</b> ${on ? '<span class="good">in force</span>' : ''} ${btn}<small>${esc(d.desc)}</small><small>${likes}</small></div>`;
+    })
+    .join('');
+  const moods = Object.entries(appr).map(([f, a]) => `${esc(cfg.factions[f]?.name ?? f)} ${a.approval > 0 ? '+' : ''}${a.approval}`).join(' · ');
   const sortOpts = `<option value="name">Name</option><option value="mood">Mood (unhappiest first)</option>${open.map((j) => `<option value="job:${esc(j)}">Best for ${esc(c.jobs[j]?.name ?? j)}</option>`).join('')}`;
   box.innerHTML = `<div class="win"><div class="head"><h2>The Hut: your people (${rows.length})</h2><span>Sort <select data-hut-sort>${sortOpts.replace(`value="${esc(H.sort)}"`, `value="${esc(H.sort)}" selected`)}</select> <button data-hut-close>Close</button></div>
     <div class="facs">${facs.join('')}</div>
+    <div class="muted" style="padding:0 6px">Village laws (each can change again after ${c.laws.cooldownDays} days). What the factions think of your laws: ${moods}</div>
+    <div class="facs laws">${lawCards}</div>
     <div class="list"><table><tr><th>Person</th><th>Job (pick to place them)</th><th>Best skills</th><th>Traits</th><th>Faction</th><th>Mood</th></tr>${body}</table></div>
     <div class="muted" style="padding:4px 6px">People you place by hand (green edge) stay in their job until you free them. Soldiers are managed in the Armoury.</div></div>`;
 }
@@ -133,6 +149,12 @@ box.addEventListener('change', (e) => {
 box.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   if (t === box || t.closest('[data-hut-close]')) return closeHut();
+  const law = t.closest<HTMLElement>('[data-law]');
+  if (law && S.welcome) {
+    send({ type: 'SetLaw', realmId: S.welcome.realmId, law: law.dataset.law!, on: law.dataset.on === '1' });
+    H.key = '';
+    return;
+  }
   const free = t.closest<HTMLElement>('[data-hut-free]');
   if (free && S.welcome) {
     const v = worldView()?.villagers.find((x) => x.id === Number(free.dataset.hutFree));

@@ -12,6 +12,7 @@ export { seasonMultiplier, seasonOf, dayNumber, storageCap, storedNourishment, d
 export { AUTO_FILL } from './workforce';
 export { buyPrice, sellPrice, hasMarket, tradeable, caravanProblem, caravanValue, caravanOf } from './market';
 export { SCHEME_KINDS, regardOf, schemeChance, schemeCost, schemeProblem, stealAmount, botGrudgeTurn } from './schemes';
+export { setLaw, lawsOf, lawCooldownLeft, factionApproval } from './laws';
 export { unrestCauses, topCauses, unrestMultiplier, workHoursMultiplier, rationMultiplier, taxPerVillager, activeFlags } from './unrest';
 export { sicknessRisk, treatCapacity } from './sickness';
 export { canTrigger, openEvent, chooseEvent, safeOption, missingForOption, eventDef, applyEffects, resolveOverdue, eventsEndOfDay, eventText as villageEventText, caravanBuyAmount } from './events';

@@ -9,6 +9,7 @@ import { random } from './rng';
 import { buildingsOf, housingOf, villagersOf, type World } from './world';
 import { pickLeast, removePeople } from './workforce';
 import { taxMultiplier, worksEffect } from './growth';
+import { lawCoinPerVillager, lawEatMultiplier, lawUnrest } from './laws';
 
 const level = (arr: number[], i: number): number => arr[Math.max(0, Math.min(arr.length - 1, Math.round(i)))] ?? 0;
 
@@ -23,12 +24,12 @@ export function validPolicy(world: World, p: unknown): p is Policy {
 
 /** Share of normal food eaten under the current rations. */
 export function rationMultiplier(world: World, realm: Realm): number {
-  return level(world.config.policy.rations.eat, realm.policy.rations);
+  return level(world.config.policy.rations.eat, realm.policy.rations) * lawEatMultiplier(world, realm);
 }
 
 /** Coin each villager pays per day under the current tax. */
 export function taxPerVillager(world: World, realm: Realm): number {
-  return level(world.config.policy.tax.coinPerVillager, realm.policy.tax) * taxMultiplier(world, realm);
+  return level(world.config.policy.tax.coinPerVillager, realm.policy.tax) * taxMultiplier(world, realm) + lawCoinPerVillager(world, realm);
 }
 
 /** Work speed from the work hours slider. */
@@ -75,6 +76,7 @@ export function unrestCauses(world: World, realm: Realm, coldToday: boolean): Re
     tax: level(p.tax.unrest, realm.policy.tax),
     rations: level(p.rations.unrest, realm.policy.rations),
     workHours: level(p.workHours.unrest, realm.policy.workHours),
+    laws: lawUnrest(world, realm),
     hunger: realm.daysWithoutFood > 0 ? u.hunger : need > 0 && storedNourishment(world, realm) < need * 2 ? u.lowFood : 0,
     variety: level(u.variety, Math.min(realm.foodVariety, u.variety.length - 1)),
     housing: pop >= housing && pop > 0 ? u.crowded + Math.max(0, pop - housing) * u.perHomeless : 0,

@@ -1,6 +1,7 @@
 // The villager state machine: walk to work, work, carry home, rest.
 import type { Villager } from '@game/shared';
 import { addStock, debtMultiplier, toolBonus, noteFlow, seasonMultiplier, storageCap } from './economy';
+import { lawOutputMultiplier } from './laws';
 import { flagOutputMultiplier, unrestMultiplier, workHoursMultiplier } from './unrest';
 import { checkUnlocks } from './unlocks';
 import { workerMultiplier } from './workforce';
@@ -246,7 +247,7 @@ function work(world: World, v: Villager): void {
     }
     v.batchPaid = true;
   }
-  let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId) * flagOutputMultiplier(world, realm, job.kind) * workerMultiplier(world, v) * growthMultiplier(world, realm, job.kind, building, res);
+  let rate = output.perDay * seasonMultiplier(world, output.season) * realmWorkMultiplier(world, v.realmId) * flagOutputMultiplier(world, realm, job.kind) * lawOutputMultiplier(world, realm, job.kind) * workerMultiplier(world, v) * growthMultiplier(world, realm, job.kind, building, res);
   if (v.tool > 0) {
     rate *= toolBonus(world, v);
     v.tool -= 1;
