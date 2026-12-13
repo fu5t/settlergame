@@ -150,6 +150,11 @@ export interface Villager {
   looks: number;
   /** In a province village built from a site: the PersonRec id this villager stands for. */
   personId?: number;
+  /** Character traits and faction lean (see sim folkRoll). Rolled from the seed when they first appear. */
+  traits?: string[];
+  lean?: Record<string, number>;
+  /** Placed in this job by the player (AssignPerson): the headcount sliders leave them where they are. */
+  pinned?: boolean;
   /** Soldiers: experience, rank (config.troops.ranks index) and the gear they carry. */
   xp?: number;
   rank?: number;
@@ -747,6 +752,16 @@ export interface SetWorkforceCommand {
   autoAssign?: string | null;
 }
 
+/** Put one named person in a job (or the idle pool with job null) and keep them there; pin false lets the sliders move them again. */
+export interface AssignPersonCommand {
+  type: 'AssignPerson';
+  actor: string;
+  realmId: number;
+  villagerId: number;
+  job: string | null;
+  pin?: boolean;
+}
+
 export interface SquadOrderCommand {
   type: 'SquadOrder';
   actor: string;
@@ -922,7 +937,7 @@ export interface TroopsCommand {
   stat?: string;
 }
 
-export type Command = PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
+export type Command = AssignPersonCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -931,6 +946,7 @@ export type CommandResult = { ok: true } | { ok: false; error: string };
 /** A command as a client sends it. The server fills in who is acting. */
 export type ClientCommand =
   | Omit<PlaceBuildingCommand, 'actor'>
+  | Omit<AssignPersonCommand, 'actor'>
   | Omit<SetWorkforceCommand, 'actor'>
   | Omit<SquadOrderCommand, 'actor'>
   | Omit<SquadFormationCommand, 'actor'>
@@ -1008,6 +1024,11 @@ export interface VillagerView {
   kit?: Kit;
   train?: Partial<Record<TrainStat, number>>;
   energy?: number;
+  /** Traits, the faction they belong to (null = none), their lean to each, and whether the player placed them. */
+  traits?: string[];
+  fac?: string | null;
+  lean?: Record<string, number>;
+  pin?: boolean;
 }
 
 export interface PlayerView {

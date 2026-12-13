@@ -14,7 +14,7 @@ import { orderSquad, setFormation } from './squads';
 import { troopsAction } from './troops';
 import { validPolicy } from './unrest';
 import { isUnlocked } from './unlocks';
-import { setWorkforce } from './workforce';
+import { assignPerson, setWorkforce } from './workforce';
 import { buildWork, holdFestival, cast, setStudy, upgradeBuilding, upgradeHall } from './growth';
 import { checkUnlocks } from './unlocks';
 import { addBuilding, covers, footprintAt, getRealm, hutOf, type World } from './world';
@@ -53,6 +53,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'SetWorkforce': {
       const error = setWorkforce(world, realm, command.jobs, command.autoAssign);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'AssignPerson': {
+      const error = assignPerson(world, realm, command.villagerId, command.job, command.pin ?? true);
       return error ? fail(error) : { ok: true };
     }
     case 'SquadOrder': {

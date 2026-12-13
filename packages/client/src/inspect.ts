@@ -3,7 +3,7 @@
 //   The town hall (hut): the village ledger, where everyone is and what they do.
 //   A person: name, age, gender, people, job, what they are doing, how they feel.
 import type { Building, Realm, Snapshot, VillagerView } from '@game/shared';
-import { levelMaintenance, levelOutput, maxLevelOf, seasonMultiplier, villagerAge, type GameConfig, type World } from '@game/sim';
+import { FOLK_DEFAULTS, levelMaintenance, levelOutput, maxLevelOf, seasonMultiplier, villagerAge, type GameConfig, type World } from '@game/sim';
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -70,6 +70,8 @@ export function personCard(snap: Snapshot, c: GameConfig, realm: Realm, v: Villa
     <tr><td>Doing</td><td>${esc(doing)}${v.carrying ? ` <span class="muted">(carrying ${esc(c.resources[v.carrying]?.name.toLowerCase() ?? v.carrying)})</span>` : ''}</td></tr>
     <tr><td>Health</td><td>${health}${v.hasTool ? ' <span class="muted">· has a tool</span>' : ''}</td></tr>
     <tr><td>Work speed</td><td>${pct(v.eff * (1 + (c.workforce.proficiencyBonus * v.skill) / 100))} <span class="muted">(skill and retraining)</span></td></tr>
+    <tr><td>Traits</td><td>${(v.traits ?? []).map((t) => `<span title="${esc(FOLK_DEFAULTS.traits[t]?.desc ?? '')}">${esc(FOLK_DEFAULTS.traits[t]?.name ?? t)}</span>`).join(', ') || '<span class="muted">none</span>'}</td></tr>
+    <tr><td>Faction</td><td>${v.fac ? esc(FOLK_DEFAULTS.factions[v.fac]?.name ?? v.fac) : '<span class="muted">none yet</span>'}${v.pin ? ' <span class="muted">· placed by you</span>' : ''}</td></tr>
     <tr><td>Feels</td><td><b class="${f.score >= 50 ? 'good' : f.score >= 30 ? '' : 'bad'}">${f.label}</b> <span class="muted">${f.score}/100</span></td></tr>
   </table>
   <div class="muted small">${f.why.map((w) => esc(w)).join('<br>')}</div>`;

@@ -1,7 +1,7 @@
 // What clients get of a village world each update: villagers trimmed to what drawing needs, recent log lines.
 // Used for the shared village map and for any province's tile village that someone is looking inside.
 import type { PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { efficiency, proficiency, ticksPerTileFor, type World } from '@game/sim';
+import { efficiency, FOLK_DEFAULTS, leanFaction, proficiency, ticksPerTileFor, type World } from '@game/sim';
 
 export function worldSnapshot(world: World, speed: number, players: PlayerView[]): Snapshot {
   const villagers: VillagerView[] = world.villagers.map((v) => {
@@ -17,6 +17,10 @@ export function worldSnapshot(world: World, speed: number, players: PlayerView[]
       job: v.job?.kind ?? null,
       carrying: v.carryAmount > 0 ? v.carrying : null,
       hasTool: v.tool > 0,
+      traits: v.traits,
+      lean: v.lean,
+      fac: v.lean ? leanFaction(FOLK_DEFAULTS, v.lean) : null,
+      pin: v.pinned || undefined,
       sick: v.sick > 0,
       striking: v.striking,
       role: v.role,

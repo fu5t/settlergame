@@ -10,6 +10,7 @@ type Field = `${Spec}${'' | '|null'}${'' | '?'}`;
 const VILLAGE: Record<string, Record<string, Field>> = {
   PlaceBuilding: { building: 'str', x: 'int', y: 'int' },
   Demolish: { buildingId: 'int' },
+  AssignPerson: { villagerId: 'int', job: 'str|null', pin: 'bool?' },
   SetWorkforce: { jobs: 'obj', autoAssign: 'str|null?' },
   SquadOrder: { squadId: 'int', order: 'obj' },
   SquadFormation: { squadId: 'int', formation: 'str' },

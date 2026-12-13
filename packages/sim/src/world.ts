@@ -1,5 +1,6 @@
 // Creating worlds and realms, lookups, and save/restore.
 import { personName } from './grand/names';
+import { ensureFolk } from './folkRoll';
 import { goalProgress } from './goals';
 import { createHamlets } from './hamlets';
 import { Terrain, type Building, type BuildingType, type Realm, type Tile, type Villager, type WorldState } from '@game/shared';
@@ -208,6 +209,7 @@ export function spawnVillager(world: World, realm: Realm, newcomer = true, peopl
   };
   nameVillager(world, villager, idDice(world.seed, villager.id), age);
   world.villagers.push(villager);
+  ensureFolk(world, villager);
   if (newcomer) welcomeNewcomer(world, realm, villager);
   return villager;
 }
@@ -299,7 +301,10 @@ export function serializeWorld(world: World): string {
 }
 
 export function restoreWorld(json: string): World {
-  return migrateWorld(JSON.parse(json) as World);
+  const world = migrateWorld(JSON.parse(json) as World);
+  // Older saves: people get traits the same way new ones do (from the seed and their number).
+  for (const v of world.villagers) ensureFolk(world, v);
+  return world;
 }
 
 function fillMissing(into: Record<string, unknown>, from: Record<string, unknown>): void {
