@@ -182,7 +182,7 @@ if (mode === 'war' || mode === 'all') {
     }
     check(w, `war ${soldiers}`);
     const squads = w.realms.reduce((n, x) => n + x.squads.length, 0);
-    console.log(`  4 x ${soldiers} soldiers (${squads} squads): ${((performance.now() - t0) / ticks).toFixed(3)} ms/tick, worst ${worst.toFixed(2)} ms, fights ${w.fights.length}, battles ${(w.battles ?? []).length}, villagers ${before} -> ${w.villagers.length}`);
+    console.log(`  4 x ${soldiers} soldiers (${squads} squads): ${((performance.now() - t0) / ticks).toFixed(3)} ms/tick, worst ${worst.toFixed(2)} ms, battles ${(w.battles ?? []).length}, villagers ${before} -> ${w.villagers.length}`);
   }
 }
 

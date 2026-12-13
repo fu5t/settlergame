@@ -180,7 +180,6 @@ export function visitFrame(now: number): void {
     sinceTicks,
     villagerTicksPerTile: S.config.villager.ticksPerTile,
     squadTicksPerTile: S.config.squads.ticksPerTile,
-    monsterTicksPerTile: S.config.monsters.monsterTicksPerTile,
     visitorTicksPerTile: S.config.visitors?.ticksPerTile,
     ticksPerDay: S.config.time.ticksPerDay,
     ghost: null,

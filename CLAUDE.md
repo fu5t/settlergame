@@ -26,7 +26,7 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
   (events `grand/content/events*.ts`, units, knowledge).
 - **Village sim:** workforce/assign (jobs), villager (walking/working), economy, market, growth (hall, research,
   magic), unrest, sickness, events, goals, unlocks, monsters + battle (dens, fights), caves (tiers, expeditions,
-  clearing dens for good, sites, relics), squads + troops (soldiers,
+  clearing dens for good, sites, relics), engage (combat engine: each soldier a unit in a formation slot; every fight uses it), squads + troops (soldiers,
   gear), gear (items, quality tiers, Smithy orders, selling), gearwear (wear, repairs, loot, trader cart), tactics (facing, flanks, formations, morale), villagewar, hamlets/alliance/intel/schemes (neighbours),
   fog (fog of war), roads/path/map, visitors, world (create, save/restore), tick (one tick), commands
   (validated player commands), bot (computer players), dev (creative mode), rng (seeded random).

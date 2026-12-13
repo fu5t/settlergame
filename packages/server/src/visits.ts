@@ -107,6 +107,6 @@ export class Visits {
     // The village's store and plans are not yours to read from outside.
     s.realms = s.realms.map((r) => ({ ...r, stock: {}, dayStartStock: {}, events: [], agents: [] }));
     if (know >= seeAt) return s;
-    return { ...s, villagers: [], monsters: [], fights: [], battles: [], log: [], visitors: [] };
+    return { ...s, villagers: [], battles: [], log: [], visitors: [] };
   }
 }

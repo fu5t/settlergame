@@ -1,0 +1,115 @@
+// The combat engine: every soldier is a unit with its own spot, health and target.
+// A squad is still what you command (one path, one facing, one formation); its soldiers stand in
+// formation slots around the squad's spot. Each soldier picks the nearest enemy in reach of where
+// he stands and strikes it with his own power and weapon; an enemy's blow lands on one soldier
+// (whoever is fresh in reach steps up to take it, so the front rank rotates). Den fights, hunts,
+// raids, taking a hamlet and fights between villages all use these same rules (the facing, flank,
+// charge and morale maths stay in tactics.ts). Units are stepped in id order: no dice here.
+import type { Formation, Squad, Villager } from '@game/shared';
+import { isFit, soldierPower } from './squads';
+import { isRanged, weaponReach } from './troops';
+import type { World } from './world';
+
+type P = { x: number; y: number };
+
+/** One soldier in a fight: where he stands now and how far he strikes from. */
+export interface Unit {
+  v: Villager;
+  squad: Squad;
+  x: number;
+  y: number;
+  /** How far he can strike from his spot (his weapon's reach plus the step he may take off his slot). */
+  reach: number;
+  ranged: boolean;
+  power: number;
+}
+
+export const engageCfg = (world: World) => world.config.squads.engage;
+export const unitDist = (a: P, b: P): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * Where soldier `i` of `n` stands, in tiles from the squad's spot, by formation and facing.
+ * Pure geometry, shared with the page so soldiers are drawn where the sim has them.
+ */
+export function slotOffset(formation: Formation | undefined, facing: number | undefined, i: number, n: number): P {
+  const f = facing ?? Math.PI / 2;
+  const fx = Math.cos(f);
+  const fy = Math.sin(f);
+  // "Right" of the facing direction: soldiers spread along it.
+  const rx = -fy;
+  const ry = fx;
+  let along = 0;
+  let fwd = 0;
+  const mid = (n - 1) / 2;
+  switch (formation ?? 'line') {
+    case 'shieldwall':
+      along = (i - mid) * 0.25;
+      fwd = 0.06;
+      break;
+    case 'loose':
+      along = (i - mid) * 0.375;
+      fwd = i % 2 ? -0.31 : 0.125;
+      break;
+    case 'wedge': {
+      if (i === 0) break;
+      const rank = Math.ceil(i / 2);
+      along = (i % 2 ? -1 : 1) * rank * 0.25;
+      fwd = -rank * 0.25;
+      break;
+    }
+    default:
+      along = (i - mid) * 0.31;
+  }
+  return { x: rx * along + fx * fwd, y: ry * along + fy * fwd };
+}
+
+/** The squad's soldiers as units, in id order, standing in their slots around the squad's spot. Only the fit fight. */
+export function unitsOf(world: World, squad: Squad, members: Villager[]): Unit[] {
+  const fit = members.filter((v) => isFit(world, v)).sort((a, b) => a.id - b.id);
+  const step = engageCfg(world).step;
+  const base = world.config.squads.battle.reach;
+  return fit.map((v, i) => {
+    const o = slotOffset(squad.formation, squad.facing, i, fit.length);
+    return { v, squad, x: squad.x + o.x, y: squad.y + o.y, reach: weaponReach(world, v, base) + step, ranged: isRanged(world, v), power: soldierPower(world, v) };
+  });
+}
+
+/**
+ * Who takes a blow struck from `from` with this reach: the freshest soldier in reach steps up to meet
+ * it (the front rank rotates, so one man is not cut down while the rest stand by); with nobody in
+ * reach, the nearest. Ties: nearer, then lower id.
+ */
+export function frontUnit(from: P, units: Unit[], reach: number): Unit | undefined {
+  let fresh: Unit | undefined;
+  let freshD = Infinity;
+  let near: Unit | undefined;
+  let nearD = Infinity;
+  for (const u of units) {
+    const d = unitDist(u, from);
+    if (d < nearD) {
+      near = u;
+      nearD = d;
+    }
+    if (d <= reach && (!fresh || u.v.hp > fresh.v.hp || (u.v.hp === fresh.v.hp && d < freshD))) {
+      fresh = u;
+      freshD = d;
+    }
+  }
+  return fresh ?? near;
+}
+
+/** The nearest of `targets` this unit can strike from where it stands (a chosen focus first). Ties: weaker, then lower id. */
+export function pickTarget<T extends P & { id: number; hp: number }>(u: Unit, targets: T[], focus?: number): T | undefined {
+  let best: T | undefined;
+  let bestD = Infinity;
+  for (const t of targets) {
+    const d = unitDist(u, t);
+    if (d > u.reach) continue;
+    if (focus !== undefined && t.id === focus) return t;
+    if (!best || d < bestD || (d === bestD && (t.hp < best.hp || (t.hp === best.hp && t.id < best.id)))) {
+      best = t;
+      bestD = d;
+    }
+  }
+  return best;
+}

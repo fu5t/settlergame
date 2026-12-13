@@ -14,9 +14,10 @@ import { damageBuilding } from './monsters';
 import { openNear, routeFor } from './roads';
 import { randomInt, random } from './rng';
 import { chaseTo, isFit, orderSquad, postOf, soldierPower, squadMembers, squadPower, woundSoldiers } from './squads';
-import { gainXp, isRangedSquad, squadReach } from './troops';
+import { gainXp, squadReach } from './troops';
 import { angleTo, formationOf, groundCharge, isRouting, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { shakeSquad } from './battle';
+import { engageCfg, frontUnit, unitDist, unitsOf, type Unit } from './engage';
 import { buildingsOf, hutOf, type World } from './world';
 import { removePeople } from './workforce';
 import { signVillagePeace } from './villagepeace';
@@ -129,6 +130,12 @@ function goHome(world: World, realm: Realm, s: Squad): void {
   s.state = s.path.length ? 'marching' : 'holding';
 }
 
+function addDeaths(deaths: Map<Squad, { realm: Realm; by: Realm; n: number }>, h: { realm: Realm; squad: Squad; by: Realm }, n: number): void {
+  const d = deaths.get(h.squad);
+  if (d) d.n += n;
+  else deaths.set(h.squad, { realm: h.realm, by: h.by, n });
+}
+
 const fitOf = (world: World, s: Squad) => squadMembers(world, s).filter((v) => isFit(world, v));
 
 /** Fit soldiers of every squad, found in one pass over the villagers (per-squad scans cost squads x villagers each tick). */
@@ -160,34 +167,62 @@ export function updateClashes(world: World): void {
   const woundRate = cfg.woundShare / (guard * cfg.evenFightTicks);
   const wc = warCfg(world);
   const tac = tactics(world);
-  const hits: { realm: Realm; squad: Squad; loss: number; by: Realm; side: Side }[] = [];
+  const hits: { realm: Realm; squad: Squad; unit: Unit; loss: number; by: Realm; side: Side }[] = [];
   let fitNow = fitIndex(world);
+  // Every fit soldier of every warring squad, standing in its formation slot.
+  const unitsBy = new Map<number, Unit[]>();
+  for (const realm of warring) for (const s of realm.squads) unitsBy.set(s.id, unitsOf(world, s, fitNow(s)));
+  const step = engageCfg(world).step;
   for (const realm of warring) {
-    const foes = enemiesOf(world, realm).flatMap((e) => e.squads.map((s) => ({ realm: e, squad: s, fit: fitNow(s) }))).filter((x) => x.fit.length > 0);
+    const foes = enemiesOf(world, realm).flatMap((e) => e.squads.map((s) => ({ realm: e, squad: s, units: unitsBy.get(s.id) ?? unitsOf(world, s, fitNow(s)) }))).filter((x) => x.units.length > 0);
     if (!foes.length) continue;
     for (const s of realm.squads) {
-      const fit = fitNow(s);
-      if (!fit.length) continue;
-      const reach = squadReach(world, fit, cfg.reach);
-      const near = foes.filter((f) => distance(f.squad, s) <= reach).sort((p, q) => distance(p.squad, s) - distance(q.squad, s) || p.squad.id - q.squad.id)[0];
-      if (near && isRouting(world, s)) continue;
-      if (near) {
-        engaged.add(s.id);
-        // Same rules as den fights: facing, flanks, formations and charges.
-        const form = formationOf(world, s);
-        if (form.turns) s.facing = turnToward(world, s.facing, angleTo(s, near.squad));
-        const ranged = isRangedSquad(world, fit);
-        const side = sideOf(near.squad, near.squad.facing, s);
-        let loss = squadPower(world, s) * woundRate * form.attack * sideMult(world, side) * takenMult(world, near.squad, side, ranged);
-        if (!ranged && (s.run ?? 0) >= tac.chargeTiles && form.charge > 0) {
-          loss += squadPower(world, s) * woundRate * tac.chargeTicks * form.charge * groundCharge(world, s, near.squad) * sideMult(world, side) * takenMult(world, near.squad, side, false);
-          log(world, realm.id, 'squad', `${s.name} charges into ${near.squad.name} of ${near.realm.name}${side !== 'front' ? ` from the ${side === 'rear' ? 'back' : 'side'}` : ''}!`, s);
+      const units = unitsBy.get(s.id) ?? [];
+      if (!units.length) continue;
+      const routing = isRouting(world, s);
+      const form = formationOf(world, s);
+      const charging = (s.run ?? 0) >= tac.chargeTiles && form.charge > 0;
+      // Only enemy squads close enough for some soldier to reach are looked at.
+      const span = squadReach(world, fitNow(s), cfg.reach) + step + 2;
+      const close = foes.filter((f) => distance(f.squad, s) <= span);
+      let struck = false;
+      let charged: (typeof foes)[number] | undefined;
+      for (const u of units) {
+        // Each soldier strikes the nearest enemy soldier he can reach from his spot.
+        let best: { f: (typeof foes)[number]; t: Unit } | undefined;
+        let bestD = Infinity;
+        for (const f of close) {
+          for (const t of f.units) {
+            const d = unitDist(u, t);
+            if (d <= u.reach && (d < bestD || (d === bestD && best && t.v.id < best.t.v.id))) {
+              best = { f, t };
+              bestD = d;
+            }
+          }
         }
-        s.run = 0;
-        hits.push({ realm: near.realm, squad: near.squad, loss, by: realm, side });
-        gainXp(world, fit, world.config.troops.xpPerFightTick);
-        continue;
+        if (!best) continue;
+        engaged.add(s.id);
+        if (routing) continue;
+        if (!struck && form.turns) s.facing = turnToward(world, s.facing, angleTo(s, best.f.squad));
+        struck = true;
+        // Same rules as den fights: facing, flanks, formations and charges. The blow lands on the
+        // freshest enemy soldier in reach of this one (their front rank rotates).
+        const victim = frontUnit(u, best.f.units, u.reach) ?? best.t;
+        const side = sideOf(best.f.squad, best.f.squad.facing, u);
+        let loss = u.power * woundRate * form.attack * sideMult(world, side) * takenMult(world, best.f.squad, side, u.ranged);
+        if (!u.ranged && charging) {
+          loss += u.power * woundRate * tac.chargeTicks * form.charge * groundCharge(world, u, best.f.squad) * sideMult(world, side) * takenMult(world, best.f.squad, side, false);
+          charged ??= best.f;
+        }
+        hits.push({ realm: best.f.realm, squad: best.f.squad, unit: victim, loss, by: realm, side });
+        gainXp(world, [u.v], world.config.troops.xpPerFightTick);
       }
+      if (struck) s.run = 0;
+      if (charged) {
+        const side = sideOf(charged.squad, charged.squad.facing, s);
+        log(world, realm.id, 'squad', `${s.name} charges into ${charged.squad.name} of ${charged.realm.name}${side !== 'front' ? ` from the ${side === 'rear' ? 'back' : 'side'}` : ''}!`, s);
+      }
+      if (engaged.has(s.id)) continue;
       // Squads at their post or on guard go for raiders who come close.
       if ((s.order.kind === 'post' || s.order.kind === 'guard') && world.tick % 10 === 0) {
         const home = s.order.kind === 'post' ? hutOf(world, realm) : { x: s.order.x, y: s.order.y };
@@ -201,31 +236,37 @@ export function updateClashes(world: World): void {
       }
     }
   }
-  // Blows land together, so neither side strikes first.
+  // Blows land together, so neither side strikes first. Each lands on one soldier.
   const fitHp = world.config.squads.fitHp;
+  const deaths = new Map<Squad, { realm: Realm; by: Realm; n: number }>();
+  const struckDown: { h: (typeof hits)[number] }[] = [];
   for (const h of hits) {
-    const members = squadMembers(world, h.squad);
-    const standing = members.filter((v) => isFit(world, v));
-    let died = woundSoldiers(world, h.realm, members, h.loss, true, h.by);
-    if (standing.length) shakeSquad(world, h.realm, h.squad, h.loss / standing.length, h.side, died);
-    // Struck down: some die of their wounds, the rest are carried back to rest.
-    const fallen = standing.filter((v) => v.hp > 0 && v.hp < fitHp && world.villagers.includes(v));
-    const dying = fallen.filter(() => random(world) < wc.deathShare);
-    if (dying.length) {
-      lootFallen(world, h.realm, dying, h.by);
-      removePeople(world, h.realm, dying);
-      h.realm.deaths += dying.length;
-      h.realm.grievance += world.config.unrest.perDeath * dying.length;
-      died += dying.length;
-    }
-    if (died) {
-      const mine = warWith(h.realm, h.by.id);
-      const theirs = warWith(h.by, h.realm.id);
-      if (mine) mine.losses += died;
-      if (theirs) theirs.kills += died;
-      log(world, h.realm.id, 'death', `${died === 1 ? 'A soldier' : `${died} soldiers`} of ${h.squad.name} fell fighting ${h.by.name}.`, h.squad);
-      log(world, h.by.id, 'squad', `Your soldiers killed ${died === 1 ? 'a soldier' : `${died} soldiers`} of ${h.realm.name}.`, h.squad);
-    }
+    const v = h.unit.v;
+    if (!world.villagers.includes(v)) continue;
+    const standing = unitsBy.get(h.squad.id)?.length ?? 1;
+    const wasUp = v.hp >= fitHp;
+    const died = woundSoldiers(world, h.realm, [v], h.loss, true, h.by);
+    shakeSquad(world, h.realm, h.squad, h.loss / standing, h.side, died);
+    if (died) addDeaths(deaths, h, died);
+    else if (wasUp && v.hp < fitHp) struckDown.push({ h });
+  }
+  // Struck down: some die of their wounds, the rest are carried back to rest.
+  for (const { h } of struckDown) {
+    const v = h.unit.v;
+    if (!world.villagers.includes(v) || v.hp <= 0 || random(world) >= wc.deathShare) continue;
+    lootFallen(world, h.realm, [v], h.by);
+    removePeople(world, h.realm, [v]);
+    h.realm.deaths += 1;
+    h.realm.grievance += world.config.unrest.perDeath;
+    addDeaths(deaths, h, 1);
+  }
+  for (const [squad, d] of deaths) {
+    const mine = warWith(d.realm, d.by.id);
+    const theirs = warWith(d.by, d.realm.id);
+    if (mine) mine.losses += d.n;
+    if (theirs) theirs.kills += d.n;
+    log(world, d.realm.id, 'death', `${d.n === 1 ? 'A soldier' : `${d.n} soldiers`} of ${squad.name} fell fighting ${d.by.name}.`, squad);
+    log(world, d.by.id, 'squad', `Your soldiers killed ${d.n === 1 ? 'a soldier' : `${d.n} soldiers`} of ${d.realm.name}.`, squad);
   }
   // Attackers at an enemy town hall: sack it if nobody defends it. Raiders at one building: raid it.
   fitNow = fitIndex(world);

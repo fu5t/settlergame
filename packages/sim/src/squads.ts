@@ -7,14 +7,13 @@ import { peopleMight } from './peoples';
 // orders directly (move, attack a den, guard a spot, scout, return to post).
 // Squads walk across the map; fights play out over a short stretch of game time
 // but their outcome is settled, by plain arithmetic, the moment they begin.
-import type { Fight, Formation, Realm, Squad, SquadOrderKind, Tile, Villager } from '@game/shared';
+import type { Formation, Realm, Squad, SquadOrderKind, Tile, Villager } from '@game/shared';
 import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { distance, isWalkable } from './map';
-import { denLabel, denName, denStrength, directionFrom, discoverDen, dropsText } from './monsters';
+import { denLabel, denName, directionFrom, discoverDen } from './monsters';
 import { openNear, routeFor } from './roads';
-import { randomInt } from './rng';
-import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
+import { buildingsOf, hutOf, villagersOf, type World } from './world';
 import { efficiency, proficiency, removePeople } from './workforce';
 import { atWar, isEngaged, sackSpot } from './villagewar';
 import { ensureTroops, gainXp, returnKit, soldierDefence, soldierEdge } from './troops';
@@ -235,8 +234,7 @@ function arrive(world: World, realm: Realm, squad: Squad): void {
       log(world, realm.id, 'squad', `${squad.name} reached ${denLabel(world, den)} and is waiting for the other squads.`, { x: den.x, y: den.y, denId: den.id });
       return;
     }
-    if (world.config.squads.battle) startBattle(world, realm, team, den.id);
-    else startDenFight(world, realm, team, den.id);
+    startBattle(world, realm, team, den.id);
     return;
   }
   if (o.kind === 'scout') {
@@ -275,33 +273,6 @@ export function redirect(world: World, squad: Squad, to: Tile): void {
   squad.state = path.length ? 'marching' : 'holding';
 }
 
-function startDenFight(world: World, realm: Realm, team: Squad[], denId: number): void {
-  const den = world.dens.find((d) => d.id === denId)!;
-  const power = Math.round(team.reduce((a, s) => a + squadPower(world, s), 0) * 10) / 10;
-  const strength = denStrength(world, den);
-  const win = power >= strength;
-  const fight: Fight = {
-    id: world.nextId++,
-    kind: 'den',
-    realmId: realm.id,
-    x: den.x,
-    y: den.y,
-    start: world.tick,
-    end: world.tick + world.config.monsters.fightTicks,
-    attacker: [1, win ? Math.max(0.2, 1 - (strength / Math.max(1, power)) * 0.4) : 0.15],
-    defender: [1, win ? 0 : Math.max(0.2, 1 - power / Math.max(1, strength))],
-    squadId: team[0]!.id,
-    squadIds: team.map((s) => s.id),
-    denId,
-    result: '',
-    win,
-  };
-  world.fights.push(fight);
-  for (const s of team) s.state = 'fighting';
-  const names = team.map((s) => s.name).join(' and ');
-  log(world, realm.id, 'squad', `${names} (power ${power}) ${team.length > 1 ? 'are' : 'is'} fighting ${denLabel(world, den)} (strength ${strength.toFixed(0)}).`, { x: den.x, y: den.y, denId });
-}
-
 /** Spread health loss over a squad's fit members; those at 0 die. Returns how many died. */
 export function woundSoldiers(world: World, realm: Realm, members: Villager[], totalLoss: number, exact = false, killer?: Realm): number {
   const fit = members.filter((v) => isFit(world, v));
@@ -328,42 +299,7 @@ export function fallInBattle(world: World, realm: Realm, dead: Villager[], kille
   realm.grievance += world.config.unrest.perDeath * dead.length;
 }
 
-function endDenFight(world: World, realm: Realm, fight: Fight): void {
-  const team = realm.squads.filter((s) => fight.squadIds.includes(s.id));
-  const den = world.dens.find((d) => d.id === fight.denId);
-  if (!den) return;
-  const cfg = world.config;
-  const members = team.flatMap((s) => squadMembers(world, s));
-  const strength = denStrength(world, den);
-  const power = Math.round(team.reduce((a, s) => a + squadPower(world, s), 0) * 10) / 10;
-  const names = team.map((s) => s.name).join(' and ') || 'Your soldiers';
-  let text: string;
-  if (fight.win) {
-    const died = woundSoldiers(world, realm, members, cfg.squads.winHpLoss * Math.min(1, strength / Math.max(1, power)) * members.length);
-    const got = dropsText(world, realm, den, strength * 1.5);
-    den.threat = 0;
-    den.quietUntil = dayNumber(world) + cfg.monsters.quietDays;
-    den.nextRaidDay = Math.max(den.nextRaidDay, den.quietUntil + randomInt(world, 0, cfg.monsters.raidJitter));
-    den.warnedFor = -1;
-    den.raidAt = null;
-    realm.grievance -= 3;
-    text = `${names} cleared ${denLabel(world, den)}! ${died ? `${died} soldier${died === 1 ? '' : 's'} fell. ` : 'No soldiers lost. '}No raids from it for ${cfg.monsters.quietDays} days.${got.text}`;
-    if (got.text) world.incidents.push({ kind: 'loot', realmId: realm.id, x: den.x, y: den.y, tick: world.tick, text: got.short });
-  } else {
-    const died = woundSoldiers(world, realm, members, cfg.squads.loseHpLoss * Math.min(2, strength / Math.max(1, power)) * members.length);
-    den.threat = Math.min(cfg.monsters.maxThreat, den.threat + 1);
-    const training = members.some((v) => efficiency(world, v) < 1) ? ' Some of them are still training and fight weaker until then (People tab shows retraining).' : '';
-    text = `${names} ${team.length > 1 ? 'were' : 'was'} beaten back by ${denLabel(world, den)} (strength ${strength.toFixed(0)} against power ${power}). ${died ? `${died} soldier${died === 1 ? '' : 's'} died; the rest are` : 'They are'} wounded and coming home. Send more soldiers (about ${Math.ceil(strength / cfg.monsters.guardPower)} fully trained ones).${training}`;
-  }
-  fight.result = text;
-  log(world, realm.id, 'squad', text, { x: den.x, y: den.y, denId: den.id });
-  for (const s of team) {
-    s.state = 'holding';
-    sendToPost(world, realm, s);
-  }
-}
-
-/** Every tick: squads walk; fights that are over are settled. */
+/** Every tick: squads walk, turn and rally; soldiers stand with their squad. */
 export function updateSquads(world: World): void {
   const moved = new Set<number>();
   for (const realm of world.realms) {
@@ -418,11 +354,6 @@ export function updateSquads(world: World): void {
       v.state = 'idle';
     }
   }
-  for (const fight of world.fights.filter((f) => f.kind === 'den' && f.end <= world.tick)) {
-    const realm = getRealm(world, fight.realmId);
-    if (realm) endDenFight(world, realm, fight);
-  }
-  world.fights = world.fights.filter((f) => f.kind !== 'den' || f.end > world.tick);
 }
 
 /** Daily: wounded soldiers heal (faster with a staffed Healer). */

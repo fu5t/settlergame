@@ -343,8 +343,7 @@ export function devVillage(world: World, realm: Realm, action: string, args: Rec
     }
     case 'clearMonsters': {
       const raids = (world.battles ?? []).filter((b) => b.kind === 'raid' && b.realmId === realm.id);
-      const n = world.monsters.filter((m) => m.realmId === realm.id).length + raids.reduce((s, b) => s + b.foes.length, 0);
-      world.monsters = world.monsters.filter((m) => m.realmId !== realm.id);
+      const n = raids.reduce((s, b) => s + b.foes.length, 0);
       world.battles = (world.battles ?? []).filter((b) => !raids.includes(b));
       world.incidents = world.incidents.filter((i) => i.realmId !== realm.id || i.kind !== 'warning');
       return `${n} monsters removed.`;

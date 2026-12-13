@@ -2,15 +2,14 @@
 // fights shown over time, and squads sent to clear dens.
 // Every outcome is plain arithmetic on numbers from the config, settled the
 // moment a fight starts: no dice, so the same world always plays out the same way.
-import { allyHelp } from './alliance';
-import type { Building, Den, Fight, Monster, Realm, Tile, Villager } from '@game/shared';
+import type { Building, Den, Realm, Tile, Villager } from '@game/shared';
 import { Terrain } from '@game/shared';
 import { addStock, dayNumber, shouldWarn } from './economy';
 import { log } from './log';
 import { distance, isShore, terrainAt, tilesWithin } from './map';
 import { routeFor } from './roads';
 import { randomInt } from './rng';
-import { freeSquad, isFit, isSoldier, orderSquad, postOf, redirect, soldierPower, squadMembers, squadPower, woundSoldiers } from './squads';
+import { freeSquad, isFit, isSoldier, orderSquad, soldierPower, squadPower } from './squads';
 import { buildingName } from './status';
 import { buildingsOf, getRealm, hutOf, villagersOf, type World } from './world';
 import { removePeople } from './workforce';
@@ -266,102 +265,10 @@ export function launchRaid(world: World, den: Den): void {
   den.raidAt = null;
   world.incidents = world.incidents.filter((i) => !(i.kind === 'warning' && i.denId === den.id));
   const count = Math.max(1, Math.min(8, Math.round(strength / cfg.monsters.strengthPerMonster)));
-  if (cfg.monsters.raid.live) {
-    startLiveRaid(world, realm, den, target, strength, count);
-    const meet = raidMeeters(world, realm, target.at);
-    const eta = Math.max(1, Math.round((distance(den, target.at) * cfg.squads.battle.foeTicksPerTile * 24) / cfg.time.ticksPerDay));
-    log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} ${eta === 1 ? 'hour' : 'hours'}).${meet.length ? ` ${meet.map((s) => s.name).join(' and ')} will go out to meet them.` : ' No squad is near enough to meet them: right-click the raiders with a squad selected.'}`, { x: den.x, y: den.y, denId: den.id });
-    return;
-  }
-  const raidId = world.nextId++;
-  const path = routeFor(world, den, target.at) ?? [];
-  for (let i = 0; i < count; i++) {
-    const m: Monster = { id: world.nextId++, kind: den.kind, denId: den.id, realmId: realm.id, x: den.x, y: den.y, path: path.map((t) => ({ ...t })), moveTicks: -i * 2, state: 'marching', raidId };
-    world.monsters.push(m);
-  }
-  if (!den.discoveredBy.includes(realm.id)) discoverDen(world, den, realm, 'The raiders came out of');
-  const eta = Math.max(1, Math.round((path.length * cfg.monsters.monsterTicksPerTile * 24) / cfg.time.ticksPerDay));
-  // Squads on guard near the target go to meet the raid.
-  const guards = realm.squads.filter((s) => s.order.kind === 'guard' && distance({ x: s.order.x, y: s.order.y }, target.at) <= cfg.squads.guardRadius);
-  for (const s of guards) redirect(world, s, target.at);
-  log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} ${eta === 1 ? 'hour' : 'hours'}).${guards.length ? ` ${guards.map((s) => s.name).join(' and ')} on guard ${guards.length === 1 ? 'is' : 'are'} moving to meet them.` : ''}`, { x: den.x, y: den.y, denId: den.id });
-  if (path.length === 0) startRaidFight(world, realm, den, raidId, target.at);
-}
-
-/** The raid reaches its target: the outcome is settled now and shown over fightTicks. */
-function startRaidFight(world: World, realm: Realm, den: Den, raidId: number, at: Tile): void {
-  const strength = raidStrength(world, den);
-  const d = defenceAt(world, realm, at);
-  const help = allyHelp(world, realm);
-  if (help.from.length) {
-    d.total = Math.round((d.total + help.total) * 10) / 10;
-    log(world, realm.id, 'raid', `Riders from ${help.from.join(' and ')} come to help (defence +${help.total}).`, { x: at.x, y: at.y });
-  }
-  flee(world, realm, at);
-  const win = d.total >= strength;
-  const fight: Fight = {
-    id: world.nextId++,
-    kind: 'raid',
-    realmId: realm.id,
-    x: at.x,
-    y: at.y,
-    start: world.tick,
-    end: world.tick + world.config.monsters.fightTicks,
-    attacker: [1, win ? 0 : Math.max(0.2, 1 - d.total / Math.max(1, strength))],
-    defender: [1, win ? Math.max(0.25, 1 - (strength / Math.max(1, d.total)) * 0.5) : d.guards ? 0.15 : 0],
-    squadId: null,
-    squadIds: realm.squads.filter((s) => squadMembers(world, s).some((v) => d.soldiers.includes(v))).map((s) => s.id),
-    denId: den.id,
-    result: '',
-    raid: { raidId, strength, defence: d.total, guards: d.guards, buildings: d.buildings, warned: d.warned, tx: at.x, ty: at.y },
-    win,
-  };
-  world.fights.push(fight);
-  world.incidents.push({ kind: 'raid', realmId: realm.id, x: at.x, y: at.y, tick: world.tick });
-  for (const m of world.monsters) if (m.raidId === raidId) m.state = 'fighting';
-  for (const s of realm.squads) if (fight.squadIds.includes(s.id)) s.state = 'fighting';
-}
-
-function endRaidFight(world: World, realm: Realm, fight: Fight): void {
-  const r = fight.raid!;
-  const den = world.dens.find((x) => x.id === fight.denId);
-  const target: Tile = { x: r.tx, y: r.ty };
-  const kindName = den ? monstersName(world, den) : 'Monsters';
-  const from = den ? ` from ${denLabel(world, den)}` : '';
-  const defenders = guardsOnDuty(world, realm).filter((v) => v.squadId !== null && fight.squadIds.includes(v.squadId));
-  const vs = `strength ${r.strength.toFixed(0)} against defence ${r.defence.toFixed(0)} (${r.guards} soldier${r.guards === 1 ? '' : 's'} there${r.buildings ? `, towers +${r.buildings}` : ''})`;
-  const raiders = world.monsters.filter((m) => m.raidId === r.raidId);
-  let text: string;
-  if (fight.win) {
-    if (den) den.threat = Math.max(0, den.threat * 0.8);
-    const fell = woundSoldiers(world, realm, defenders, world.config.squads.winHpLoss * Math.min(1, r.strength / Math.max(1, r.defence)) * defenders.length);
-    const got = den ? dropsText(world, realm, den, r.strength) : { text: '', short: '' };
-    if (got.short) world.incidents.push({ kind: 'loot', realmId: realm.id, x: target.x, y: target.y, tick: world.tick, text: got.short });
-    world.monsters = world.monsters.filter((m) => m.raidId !== r.raidId);
-    text = `${kindName}${from} were driven off: ${vs}.${fell ? ` ${fell} soldier${fell === 1 ? '' : 's'} fell.` : ''}${got.text}`;
-  } else {
-    const margin = r.strength - r.defence;
-    woundSoldiers(world, realm, defenders, world.config.squads.loseHpLoss * Math.min(2, r.strength / Math.max(1, r.defence)) * defenders.length);
-    const got = den && r.defence > 0 ? dropsText(world, realm, den, r.defence / 2) : { text: '', short: '' };
-    const losses = plunder(world, realm, target, margin, r.warned);
-    const advice = r.guards === 0 ? 'No soldiers were there: put a squad on Guard near your outer buildings, or clear the den.' : 'Send a bigger squad, or clear the den to stop the raids.';
-    text = `${kindName}${from} raided! ${vs[0]!.toUpperCase()}${vs.slice(1)}: ${losses}.${got.text} ${advice}`;
-    // Survivors go home to the den.
-    for (const m of raiders) {
-      m.state = 'returning';
-      m.path = den ? (routeFor(world, m, den) ?? []) : [];
-      m.moveTicks = 0;
-    }
-  }
-  fight.result = text;
-  log(world, realm.id, 'raid', text, den ? { x: target.x, y: target.y, denId: den.id } : target);
-  // Squads that fought go back to what they were doing.
-  for (const s of realm.squads) {
-    if (!fight.squadIds.includes(s.id) || world.fights.some((f) => f !== fight && f.squadIds.includes(s.id))) continue;
-    s.state = 'holding';
-    const back = s.order.kind === 'post' ? postOf(world, realm) : { x: s.order.x, y: s.order.y };
-    redirect(world, s, back);
-  }
+  startLiveRaid(world, realm, den, target, strength, count);
+  const meet = raidMeeters(world, realm, target.at);
+  const eta = Math.max(1, Math.round((distance(den, target.at) * cfg.squads.battle.foeTicksPerTile * 24) / cfg.time.ticksPerDay));
+  log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} ${eta === 1 ? 'hour' : 'hours'}).${meet.length ? ` ${meet.map((s) => s.name).join(' and ')} will go out to meet them.` : ' No squad is near enough to meet them: right-click the raiders with a squad selected.'}`, { x: den.x, y: den.y, denId: den.id });
 }
 
 /** What a raid that got through costs: stores, the buildings nearest the attack and the people caught there. Returns the summary. */
@@ -391,56 +298,10 @@ export function plunder(world: World, realm: Realm, target: Tile, margin: number
   return [`${Math.round(share * 100)}% of stores lost`, damaged.length ? `${damaged.map((b) => buildingName(world, b.type)).join(' and ')} damaged` : '', victims.length ? `${victims.length} killed (${who})` : 'nobody killed'].filter(Boolean).join(', ');
 }
 
-/** Every tick: raiders walk; raid fights that are over are settled. */
-export function updateMonsters(world: World): void {
-  const ticks = world.config.monsters.monsterTicksPerTile;
-  for (const m of world.monsters) {
-    if (m.state === 'fighting') continue;
-    m.moveTicks += 1;
-    if (m.moveTicks < ticks) continue;
-    m.moveTicks = 0;
-    const next = m.path.shift();
-    if (next) {
-      m.x = next.x;
-      m.y = next.y;
-    }
-    if (m.path.length > 0) continue;
-    if (m.state === 'returning') {
-      m.state = 'fighting';
-      m.raidId = -1; // marks it for removal below
-      continue;
-    }
-    // The first raider to arrive starts the fight.
-    if (!world.fights.some((f) => f.raid?.raidId === m.raidId)) {
-      const realm = getRealm(world, m.realmId);
-      const den = world.dens.find((d) => d.id === m.denId);
-      if (realm && den) startRaidFight(world, realm, den, m.raidId, { x: m.x, y: m.y });
-    }
-    m.state = 'fighting';
-  }
-  world.monsters = world.monsters.filter((m) => m.raidId !== -1);
-  const done = world.fights.filter((f) => f.kind === 'raid' && f.end <= world.tick);
-  if (done.length === 0) return;
-  for (const fight of done) {
-    const realm = getRealm(world, fight.realmId);
-    if (realm) endRaidFight(world, realm, fight);
-  }
-  world.fights = world.fights.filter((f) => f.kind !== 'raid' || f.end > world.tick);
-}
-
 /** Instant raid, kept for tests and tools: launch and play it out at once (liveStep runs one whole game tick). */
 export function raid(world: World, den: Den): void {
-  if (world.config.monsters.raid.live) {
-    launchRaid(world, den);
-    for (let i = 0; i < 4000 && (world.battles ?? []).some((b) => b.kind === 'raid' && b.denId === den.id); i++) liveStep(world);
-    return;
-  }
   launchRaid(world, den);
-  const raidId = world.monsters[world.monsters.length - 1]?.raidId;
-  for (let i = 0; i < 2000 && world.monsters.some((m) => m.raidId === raidId && m.state !== 'returning'); i++) {
-    updateMonsters(world);
-    world.tick += 1;
-  }
+  for (let i = 0; i < 4000 && (world.battles ?? []).some((b) => b.kind === 'raid' && b.denId === den.id); i++) liveStep(world);
 }
 
 /** "Deal with it": send the nearest free squads (enough to win, if you have them) to attack the den. Returns an error or null. */
