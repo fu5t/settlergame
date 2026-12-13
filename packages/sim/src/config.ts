@@ -149,7 +149,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   buildings: {
     hut: b({ name: 'Hut', group: 'Civic', desc: 'Your first home and the village store.', cost: {}, buildDays: 0, housing: 20, placeable: false, size: 3 }),
     road: b({ name: 'Road', group: 'Civic', desc: 'People walk twice as fast on it and prefer it. Costs 1 wood a tile. Click and drag to lay a line of road.', cost: { wood: 1 }, buildDays: 0.1, size: 1, fireRisk: 0, sicknessRisk: 1 }),
-    house: b({ name: 'House', group: 'Civic', desc: '+6 housing, so the village can grow.', cost: { wood: 20, stone: 5 }, buildDays: 3, housing: 6 }),
+    house: b({ name: 'House', group: 'Civic', desc: '+6 housing, so the village can grow. Upgrade for 10, then 15, on the same tile.', cost: { wood: 20, stone: 5 }, buildDays: 3, housing: 6, housingLevels: [6, 10, 15], maxLevel: 3 }),
     /** CHANGED output 2 -> 3 grain (M6): with seasons a farm yields almost nothing for a quarter of the year. */
     farm: b({ name: 'Farm', group: 'Food', desc: 'Grain. Strong in autumn, almost nothing in winter.', cost: { wood: 15 }, buildDays: 2, workers: 3, job: 'food', output: { resource: 'grain', perDay: 3, season: 'farm' } }),
     fishinghut: b({ name: 'Fishing hut', group: 'Food', desc: 'Fish all year, less in winter. Next to water.', cost: { wood: 12 }, buildDays: 1, workers: 2, job: 'fishing', output: { resource: 'fish', perDay: 2, season: 'fish' }, needsNearby: 'water' }),
