@@ -279,10 +279,18 @@ export function buildingsOf(world: World, realmId: number): Building[] {
   return world.buildings.filter((b) => b.realmId === realmId);
 }
 
+/** Housing one building gives at its level. */
+export function buildingHousing(config: World['config'], b: { type: string; level?: number }): number {
+  const def = config.buildings[b.type];
+  if (!def) return 0;
+  const lv = def.housingLevels;
+  return lv?.length ? lv[Math.min(b.level ?? 1, lv.length) - 1]! : def.housing;
+}
+
 export function housingOf(world: World, realmId: number): number {
   return buildingsOf(world, realmId)
     .filter((b) => b.built)
-    .reduce((sum, b) => sum + (world.config.buildings[b.type]?.housing ?? 0), 0);
+    .reduce((sum, b) => sum + buildingHousing(world.config, b), 0);
 }
 
 /** The whole world as JSON text. Restoring it gives back an identical world. */

@@ -1,7 +1,7 @@
 // The top bar (HUD), speed buttons, market/unrest boxes, chat, goals box, and toasts.
 import { type ChatLine, type Realm } from '@game/shared';
 import { type Tab, TAB_INFO } from '../ui';
-import { buyPrice, dailyFoodNeed, dailyUpkeep, type EventOption, goalProgress, nextGoals, seasonOf, sellPrice, storageCap, storedNourishment, tradeable, unrestMultiplier, type World } from '@game/sim';
+import { buildingHousing, buyPrice, dailyFoodNeed, dailyUpkeep, type EventOption, goalProgress, nextGoals, seasonOf, sellPrice, storageCap, storedNourishment, tradeable, unrestMultiplier, type World } from '@game/sim';
 import { REALM_COLORS, RESOURCE_COLORS } from '../render';
 import { S } from './state';
 import { $, conn, speed, store } from './core';
@@ -231,7 +231,7 @@ export function updateHud() {
   const harvest = S.snap.harvestQuality === null ? 'Farmers will hint at the harvest a few days before autumn.' : `Farmers expect ${S.snap.harvestQuality >= 1 ? '+' : ''}${Math.round((S.snap.harvestQuality - 1) * 100)}% grain this harvest.`;
   $('calendar').title = `Day ${season.dayOfSeason} of 30 of ${season.name}; ${season.daysLeft} days until ${S.config.seasons.names[(season.index + 1) % 4]}. ${harvest} Winter: farms make almost nothing, people eat ${Math.round((S.config.seasons.eatMultiplier[3]! - 1) * 100)}% more and burn firewood.`;
   const people = S.snap.villagers.filter((v) => v.realmId === realm.id);
-  const housing = S.snap.buildings.filter((b) => b.realmId === realm.id && b.built).reduce((s, b) => s + (S.config!.buildings[b.type]?.housing ?? 0), 0);
+  const housing = S.snap.buildings.filter((b) => b.realmId === realm.id && b.built).reduce((s, b) => s + buildingHousing(S.config!, b), 0);
   const sick = people.filter((v) => v.sick).length;
   const idle = people.filter((v) => v.role === null).length;
   $('pop').textContent = String(people.length);
