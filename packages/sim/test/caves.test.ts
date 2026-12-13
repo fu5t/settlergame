@@ -97,7 +97,7 @@ describe('cave expeditions', () => {
     expect(w.log.some((e) => /cleared for good/.test(e.message))).toBe(true);
     // No more raids, no more drive-offs or attack orders on it.
     for (let i = 0; i < 40; i++) monstersEndOfDay(w);
-    expect(w.monsters.filter((m) => m.denId === den.id)).toHaveLength(0);
+    expect((w.battles ?? []).filter((b) => b.kind === 'raid' && b.denId === den.id)).toHaveLength(0);
     expect(applyCommand(w, { type: 'ClearDen', actor: r.owner, realmId: r.id, denId: den.id }).ok).toBe(false);
     expect(expedition(w, r, den).ok).toBe(false);
     // The site yields every day.

@@ -434,21 +434,6 @@ export interface Squad {
   diverted?: boolean;
 }
 
-/** A monster walking in from its den to raid, or back. */
-export interface Monster {
-  id: number;
-  kind: string;
-  denId: number;
-  realmId: number;
-  x: number;
-  y: number;
-  path: Tile[];
-  moveTicks: number;
-  state: 'marching' | 'fighting' | 'returning';
-  /** The raid this monster belongs to. */
-  raidId: number;
-}
-
 /** One den defender in a live battle. */
 export interface Foe {
   id: number;
@@ -533,30 +518,6 @@ export interface DenBattle {
   stages?: number;
   /** Recent blows, for the screen. */
   hits?: BattleHit[];
-}
-
-/** A fight in progress, shown over time; its outcome was settled when it began (deterministic). */
-export interface Fight {
-  id: number;
-  kind: 'raid' | 'den';
-  realmId: number;
-  x: number;
-  y: number;
-  start: number;
-  end: number;
-  /** Health of each side at the start and at the end (0..1), for the bars. */
-  attacker: [number, number];
-  defender: [number, number];
-  squadId: number | null;
-  /** Every squad in the fight (den attacks can be made by several squads together). */
-  squadIds: number[];
-  denId: number | null;
-  /** Plain-language outcome, logged when it ends. */
-  result: string;
-  /** Raid fights: the numbers settled when the monsters arrived. */
-  raid?: { raidId: number; strength: number; defence: number; guards: number; buildings: number; warned: boolean; tx: number; ty: number };
-  /** Den fights: whether the squad wins. */
-  win?: boolean;
 }
 
 export interface Policy {
@@ -718,8 +679,6 @@ export interface WorldState<C = unknown> {
   harvestHinted: boolean;
   dens: Den[];
   incidents: Incident[];
-  monsters: Monster[];
-  fights: Fight[];
   /** People visiting from outside: a wandering merchant, a market trader. Missing in older saves. */
   visitors?: Visitor[];
   /** Live fights at monster dens. Missing in older saves. */
@@ -1071,8 +1030,6 @@ export interface Snapshot {
   dens: Den[];
   /** Raids and fires of the last day. */
   incidents: Incident[];
-  monsters: Monster[];
-  fights: Fight[];
   /** People visiting from outside: a wandering merchant, a market trader. Missing in older saves. */
   visitors?: Visitor[];
   /** Live fights at monster dens. Missing in older saves. */

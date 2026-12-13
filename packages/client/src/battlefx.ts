@@ -2,44 +2,16 @@
 // faces, lunging when they strike; arrows in flight; FLANK / BEHIND / CHARGE call-outs; a facing
 // arrow and spirit bar under each squad in a fight; the right-drag facing preview.
 import type { BattleHit, DenBattle, Formation, Snapshot, Squad } from '@game/shared';
+import { slotOffset } from '@game/sim';
 
 const TILE = 16;
 type P = { x: number; y: number };
 
-/** Pixel offsets (from the squad's tile corner) for soldier `i` of `n`, by formation and facing. */
+/** Pixel offsets (from the squad's tile corner) for soldier `i` of `n`: the sim's own formation slot, drawn. */
 export function formationSlot(formation: Formation | undefined, facing: number | undefined, i: number, n: number): P {
-  const f = facing ?? Math.PI / 2;
-  const fx = Math.cos(f);
-  const fy = Math.sin(f);
-  // "Right" of the facing direction: soldiers spread along it.
-  const rx = -fy;
-  const ry = fx;
-  let along = 0;
-  let fwd = 0;
-  const mid = (n - 1) / 2;
-  switch (formation ?? 'line') {
-    case 'shieldwall':
-      along = (i - mid) * 4;
-      fwd = 1;
-      break;
-    case 'loose': {
-      const row = i % 2;
-      along = (i - mid) * 6;
-      fwd = row ? -5 : 2;
-      break;
-    }
-    case 'wedge': {
-      if (i === 0) break;
-      const rank = Math.ceil(i / 2);
-      along = (i % 2 ? -1 : 1) * rank * 4;
-      fwd = -rank * 4;
-      break;
-    }
-    default:
-      along = (i - mid) * 5;
-  }
+  const o = slotOffset(formation, facing, i, n);
   // Seen from above at a slant: up-down gaps look shorter, so stretch them a little.
-  return { x: 5 + rx * along + fx * fwd, y: 2 + (ry * along + fy * fwd) * 1.3 };
+  return { x: 5 + o.x * TILE, y: 2 + o.y * TILE * 1.3 };
 }
 
 /** A soldier's lunge toward what its squad just hit (a couple of pixels, for a few ticks). */

@@ -52,5 +52,5 @@ export function worldSnapshot(world: World, speed: number, players: PlayerView[]
     log.push(e);
   }
   log.reverse();
-  return { tick: world.tick, speed: speed, realms: world.realms, buildings: world.buildings, villagers, players, log, market: world.market, harvestQuality: world.harvestHinted ? world.harvestQuality : null, dens: world.dens, incidents: world.incidents, monsters: world.monsters.map((m) => ({ ...m, path: m.path.slice(0, 8) })), fights: world.fights, visitors: (world.visitors ?? []).map((v) => ({ ...v, path: v.path.slice(0, 8) })), battles: (world.battles ?? []).map((b) => ({ ...b, foes: b.foes.map((f) => ({ ...f, path: f.path.slice(0, 4) })) })) };
+  return { tick: world.tick, speed: speed, realms: world.realms, buildings: world.buildings, villagers, players, log, market: world.market, harvestQuality: world.harvestHinted ? world.harvestQuality : null, dens: world.dens, incidents: world.incidents, visitors: (world.visitors ?? []).map((v) => ({ ...v, path: v.path.slice(0, 8) })), battles: (world.battles ?? []).map((b) => ({ ...b, foes: b.foes.map((f) => ({ ...f, path: f.path.slice(0, 4) })) })) };
 }

@@ -577,11 +577,8 @@ export interface GameConfig {
     repairShare: number;
     /** Days of warning before a raid ("gathering near the den"). */
     warnDays: number;
-    /** Raid strength per monster sprite, and monsters' walking speed. */
+    /** Raid strength per monster sprite. */
     strengthPerMonster: number;
-    monsterTicksPerTile: number;
-    /** Length of a fight on screen (old numbers-only raids). */
-    fightTicks: number;
     /** Live raids: the raiders walk out as a real fight your squads can meet. */
     raid: RaidConfig;
     /** Threat level names by raid strength: below each number. */
@@ -719,9 +716,6 @@ export interface GameConfig {
     healerHealPerDay: number;
     /** Soldiers below this health cannot fight (they rest). */
     fitHp: number;
-    /** Health lost per soldier in a fight won (times how close it was) and lost (times how outmatched, up to 2x). Full health is 1. */
-    winHpLoss: number;
-    loseHpLoss: number;
     /**
      * Live den fights. foePower: strength of one defender (the den's strength is split into this many).
      * maxFoes: most defenders that come out. reach: tiles at which squads and monsters hit each other.
@@ -730,6 +724,8 @@ export interface GameConfig {
      * leash: den monsters never chase further than this many tiles from their den; past it they let go and walk home.
      */
     battle: { foePower: number; maxFoes: number; reach: number; aggro: number; leash: number; foeTicksPerTile: number; evenFightTicks: number; woundShare: number; giveUpTicks: number };
+    /** Each soldier fights as a unit from his formation slot. step: tiles he may step off his slot to reach a foe. */
+    engage: { step: number };
     tactics: TacticsConfig;
   };
 }
@@ -934,8 +930,6 @@ export interface SoldierUpkeepConfig {
 
 /** Live monster raids (config.monsters.raid). */
 export interface RaidConfig {
-  /** true: raiders are a live fight on the map. false: the old raid, settled by numbers when the first raider arrives. */
-  live: boolean;
   /** Raiders turn on a squad this many tiles from them (and chase it up to twice as far). */
   sight: number;
   /** Your squads at their post or on guard go out to meet raiders this many tiles from them. */

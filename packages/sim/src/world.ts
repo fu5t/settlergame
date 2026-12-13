@@ -41,8 +41,6 @@ export function createWorld(seed: number, config: GameConfig): World {
     harvestHinted: false,
     dens: [],
     incidents: [],
-    monsters: [],
-    fights: [],
   };
   const [lo, hi] = config.seasons.harvestQuality;
   world.harvestQuality = lo + random(world) * (hi - lo);
@@ -302,6 +300,12 @@ export function serializeWorld(world: World): string {
 
 export function restoreWorld(json: string): World {
   const world = migrateWorld(JSON.parse(json) as World);
+  // Fights used to be settled the moment they began (gone since the combat engine, Dec 13): drop any
+  // still in progress and free their squads; every fight is now a live one.
+  const gone = world as unknown as { monsters?: unknown; fights?: unknown };
+  delete gone.monsters;
+  delete gone.fights;
+  for (const r of world.realms) for (const s of r.squads) if (s.state === 'fighting') s.state = 'holding';
   // Older saves: people get traits the same way new ones do (from the seed and their number).
   for (const v of world.villagers) ensureFolk(world, v);
   return world;
@@ -398,8 +402,6 @@ export function migrateWorld(world: World): World {
     const old = world as unknown as { config: { start: { villagers: number } } };
     config.start.villagers = old.config.start.villagers;
     world.config = config;
-    world.monsters = [];
-    world.fights = [];
     for (const d of world.dens) {
       d.warnedFor = -1;
       d.lastRaidDay = -1;

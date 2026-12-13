@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Combat engine: every soldier fights for himself (2026-12-13)
+
+- **Soldiers are units now.** Each soldier stands on his own spot in the squad's formation (a line spreads across the way the squad faces, a wedge leads with its tip) and strikes the nearest enemy he can reach from there, with his own weapon and his own strength. Spearmen on the end of a long line may not reach a wolf the middle is fighting; archers hit from where they stand.
+- **Blows land on one man.** A monster's or enemy soldier's blow hits one soldier, not a sliver off everyone. Whoever is fresh and in reach steps up to take it, so the front rank rotates and one man is not cut down while the others watch. A soldier knocked below fighting health drops out of the line.
+- **One set of rules for every fight.** Den fights, wolf hunts, monster raids, taking a neighbour village and fights between villages all run through the same engine (facing, side and back blows, charges, formations and fighting spirit work as before). The old raids and den fights that were decided the moment they started are gone; everything is fought out live.
+- The squad is still what you command: one order, one path, one facing. Orders, stances and special moves come next.
+- New setting: `squads.engage.step` (0.75): how far a soldier may step off his place in the line to reach a foe.
+- Old saves load fine: any fight that was decided up front is dropped and its squads go back to their orders.
+
+---
+
 ## Early village laws (2026-12-13)
 
 - **Six laws in the Hut screen:** Fair shares (a tenth less food eaten), Rest days (calmer, slightly slower), Militia duty (soldiers work harder, others a little less), Common granary (less waste) or Private plots (gatherers and farmers work harder; the two cannot both stand), and Hearth tithe (a little coin per villager each day).

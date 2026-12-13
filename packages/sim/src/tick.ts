@@ -11,7 +11,7 @@ import { eventsEndOfDay, resolveOverdue } from './events';
 import { caravansEndOfDay, marketEndOfDay } from './market';
 import { schemesEndOfDay } from './schemes';
 import { intelEndOfDay } from './intel';
-import { discoverDens, monstersEndOfDay, updateMonsters } from './monsters';
+import { discoverDens, monstersEndOfDay } from './monsters';
 import { squadsEndOfDay, syncSquads, updateSquads } from './squads';
 import { sicknessEndOfDay } from './sickness';
 import { unrestEndOfDay } from './unrest';
@@ -44,7 +44,6 @@ export function tick(world: World): void {
   updateClashes(world);
   updateSquads(world);
   updateBattles(world);
-  updateMonsters(world);
   updateVisitors(world);
   world.tick += 1;
   if (world.tick % cfg.time.ticksPerDay === 0) endOfDay(world);

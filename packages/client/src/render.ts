@@ -1,5 +1,5 @@
 // Drawing the world on a canvas with placeholder pixel art.
-import { Terrain, type Building, type Den, type Hamlet, type Fight, type Monster, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
+import { Terrain, type Building, type Den, type Hamlet, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
 import { drawBuildingArt, setBuildingEra } from './sprites';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
 
@@ -256,7 +256,6 @@ export interface DrawOptions {
   sinceTicks: number;
   villagerTicksPerTile: number;
   squadTicksPerTile: number;
-  monsterTicksPerTile: number;
   /** Visitors' carts: ticks per tile. */
   visitorTicksPerTile?: number;
   ticksPerDay: number;
@@ -603,7 +602,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
         ctx.scale(1.5, 1.5);
         ctx.translate(-fx, -fy);
       }
-      drawMonster(ctx, { id: f.id, kind: f.kind, denId: b.denId, realmId: b.realmId, x: f.x, y: f.y, path: f.path, moveTicks: f.moveTicks, state: f.target !== null ? 'fighting' : 'marching', raidId: b.id }, at, now);
+      drawMonster(ctx, f, at, now);
       ctx.restore();
       if (f.boss) healthBar(ctx, at.x * TILE - 4, at.y * TILE - 10, 24, f.hp / f.maxHp, '#e0a020');
       else healthBar(ctx, at.x * TILE + 2, at.y * TILE - 2, 12, f.hp / f.maxHp, DANGER);
@@ -621,24 +620,6 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
 
   drawBattleFx(ctx, snap, squadAt, foeAt, nowTick, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]));
   if (o.facingDrag) drawFacingDrag(ctx, o.facingDrag.from, o.facingDrag.to, o.facingDrag.spots);
-
-  // Monsters walking in from their den.
-  for (const m of snap.monsters ?? []) {
-    const at = m.state === 'fighting' ? { x: m.x, y: m.y } : along(m.x, m.y, m.path, m.moveTicks, ticksSinceSnapshot, o.monsterTicksPerTile);
-    if (m.realmId !== myRealmId && !sees(at.x, at.y)) continue;
-    drawMonster(ctx, m, at, now);
-  }
-  // One red danger sign over each raiding band.
-  const bands = new Set<number>();
-  for (const m of snap.monsters ?? []) {
-    if (bands.has(m.raidId) || m.realmId !== myRealmId) continue;
-    bands.add(m.raidId);
-    const at = m.state === 'fighting' ? { x: m.x, y: m.y } : along(m.x, m.y, m.path, m.moveTicks, ticksSinceSnapshot, o.monsterTicksPerTile);
-    drawDanger(ctx, at.x * TILE + 8, at.y * TILE - 6, 0.8);
-  }
-
-  // Fights: crossed swords and two health bars that run down over the fight.
-  for (const f of snap.fights ?? []) if (f.realmId === myRealmId || sees(f.x, f.y)) drawFight(ctx, f, now, colorOf(f.realmId));
 
   // Loot floating up, order markers flashing.
   for (const inc of snap.incidents) {
@@ -1240,7 +1221,7 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
 }
 
 /** Monsters: dark beasts with red eyes, each kind with its own shape. */
-function drawMonster(ctx: CanvasRenderingContext2D, m: Monster, at: { x: number; y: number }, now: number) {
+function drawMonster(ctx: CanvasRenderingContext2D, m: { id: number; kind: string }, at: { x: number; y: number }, now: number) {
   const slot = m.id % 6;
   const x = Math.round(at.x * TILE + 4 + ((slot * 5) % 9));
   const y = Math.round(at.y * TILE + 4 + ((slot * 3) % 7));
@@ -1274,28 +1255,4 @@ function drawMonster(ctx: CanvasRenderingContext2D, m: Monster, at: { x: number;
     px(ctx, x + 2, y + 4, 1, 1 + step, '#2a2420');
     px(ctx, x + 4, y + 4, 1, 2 - step, '#2a2420');
   }
-}
-
-function drawFight(ctx: CanvasRenderingContext2D, f: Fight, now: number, color: string) {
-  const t = Math.max(0, Math.min(1, (now - f.start) / Math.max(1, f.end - f.start)));
-  const cx = f.x * TILE + 8;
-  const cy = f.y * TILE - 2;
-  // Crossed swords, flashing.
-  if (Math.floor(now / 4) % 2 === 0) {
-    ctx.strokeStyle = '#e8e8f0';
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, cy - 4);
-    ctx.lineTo(cx + 4, cy + 4);
-    ctx.moveTo(cx + 4, cy - 4);
-    ctx.lineTo(cx - 4, cy + 4);
-    ctx.stroke();
-  }
-  const hp = (a: [number, number]) => a[0] + (a[1] - a[0]) * t;
-  // In a den fight the squad attacks; in a raid the monsters do.
-  const mine = f.kind === 'den' ? hp(f.attacker) : hp(f.defender);
-  const theirs = f.kind === 'den' ? hp(f.defender) : hp(f.attacker);
-  px(ctx, cx - 10, cy - 11, 20, 2, '#000');
-  px(ctx, cx - 10, cy - 11, Math.round(20 * theirs), 2, DANGER);
-  px(ctx, cx - 10, cy - 8, 20, 2, '#000');
-  px(ctx, cx - 10, cy - 8, Math.round(20 * mine), 2, color);
 }

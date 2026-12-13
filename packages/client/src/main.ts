@@ -232,7 +232,7 @@ export function send(cmd: ClientCommand) {
 // ---- Facade so the client can preview placement with the sim's own rules ----
 export function worldView(): World | null {
   if (!S.welcome || !S.snap || !S.config) return null;
-  return { config: S.config, terrain: S.welcome.terrain, width: S.welcome.width, height: S.welcome.height, buildings: S.snap.buildings, realms: S.snap.realms, tick: S.snap.tick, market: S.snap.market, harvestQuality: S.snap.harvestQuality ?? 1, villagers: S.snap.villagers, dens: S.snap.dens, incidents: S.snap.incidents, monsters: S.snap.monsters, fights: S.snap.fights, battles: S.snap.battles ?? [] } as unknown as World;
+  return { config: S.config, terrain: S.welcome.terrain, width: S.welcome.width, height: S.welcome.height, buildings: S.snap.buildings, realms: S.snap.realms, tick: S.snap.tick, market: S.snap.market, harvestQuality: S.snap.harvestQuality ?? 1, villagers: S.snap.villagers, dens: S.snap.dens, incidents: S.snap.incidents, battles: S.snap.battles ?? [] } as unknown as World;
 }
 // ---- Main loop ----
 let lastFrame = performance.now();
@@ -274,7 +274,6 @@ function frame(now: number) {
       sinceTicks,
       villagerTicksPerTile: S.config.villager.ticksPerTile,
       squadTicksPerTile: S.config.squads.ticksPerTile,
-      monsterTicksPerTile: S.config.monsters.monsterTicksPerTile,
       visitorTicksPerTile: S.config.visitors?.ticksPerTile,
       ticksPerDay: S.config.time.ticksPerDay,
       ghost,

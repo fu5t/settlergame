@@ -200,7 +200,7 @@ describe('creative actions on the host', () => {
     expect(host.dev(id, 'event', { id: 'nope' }).ok).toBe(false);
     const raid = host.dev(id, 'raid', { threat: 20 });
     expect(raid.ok).toBe(true);
-    const raiders = () => host.world.monsters.length + (host.world.battles ?? []).filter((b) => b.kind === 'raid').reduce((n, b) => n + b.foes.length, 0);
+    const raiders = () => (host.world.battles ?? []).filter((b) => b.kind === 'raid').reduce((n, b) => n + b.foes.length, 0);
     expect(raiders()).toBeGreaterThan(0);
     expect(host.dev(id, 'clearMonsters').ok).toBe(true);
     expect(raiders()).toBe(0);

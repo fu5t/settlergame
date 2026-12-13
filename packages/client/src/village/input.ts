@@ -179,9 +179,9 @@ function showTip(e: MouseEvent) {
     const d = S.snap!.dens.find((x) => x.id === thing.id)!;
     html = `<b class="bad">${escapeHtml(denName(world, d))}</b><br>Threat ${threatLevel(world, d)}. Click for details.`;
   } else {
-    const m = S.snap?.monsters.find((x) => Math.round(x.x) === S.hover!.x && Math.round(x.y) === S.hover!.y);
-    const den = m && S.snap?.dens.find((d) => d.id === m.denId);
-    if (m && den && world) html = `<b class="bad">${escapeHtml(monstersName(world, den))}</b><br>Raiders from ${escapeHtml(denLabel(world, den))}.`;
+    const b = (S.snap?.battles ?? []).find((x) => x.kind === 'raid' && x.foes.some((f) => Math.round(f.x) === S.hover!.x && Math.round(f.y) === S.hover!.y));
+    const den = b && S.snap?.dens.find((d) => d.id === b.denId);
+    if (b && den && world) html = `<b class="bad">${escapeHtml(monstersName(world, den))}</b><br>Raiders from ${escapeHtml(denLabel(world, den))}.`;
   }
   if (!html) {
     tip.classList.add('hidden');

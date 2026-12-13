@@ -161,17 +161,6 @@ describe('monster raids are live fights', () => {
     expect(r.stock.grain!).toBeLessThan(100);
   });
 
-  it('the old numbers-only raid still works when live raids are off', () => {
-    const { w } = withSoldiers(0);
-    w.config.monsters.raid.live = false;
-    const [target, denAt] = lineOut(w, [3, 12]);
-    const den = addDen(w, denAt!);
-    den.raidAt = { x: target!.x, y: target!.y, what: 'the hall' };
-    launchRaid(w, den);
-    expect(raids(w)).toHaveLength(0);
-    expect(w.monsters.length).toBeGreaterThan(0);
-  });
-
   it('live raids are deterministic', () => {
     const run = () => {
       const { w } = withSoldiers(5);
