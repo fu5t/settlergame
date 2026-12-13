@@ -462,6 +462,14 @@ export interface GameConfig {
     /** Work output (share of normal), unrest and sickness multiplier per level. */
     workHours: { output: number[]; unrest: number[]; sickness: number[] };
   };
+  /** Village laws: standing rules the player enacts early, each with a cost, effects and what each faction thinks. */
+  laws: {
+    /** Days after enacting or repealing a law before that same law can be changed again. */
+    cooldownDays: number;
+    /** Unrest per faction-approval point, spread over the whole village by each faction's share of people (positive approval calms, negative angers). */
+    approvalUnrest: number;
+    defs: Record<string, LawDef>;
+  };
   unrest: {
     start: number;
     /** Share of the gap to today's target closed each day (smooths it). */
@@ -938,4 +946,24 @@ export interface RaidConfig {
   plunderTicks: number;
   /** A raid ends after this many ticks whatever happens (they go home with what they have). */
   maxTicks: number;
+}
+
+/** One village law. Missing effect = no change. */
+export interface LawDef {
+  name: string;
+  desc: string;
+  /** Laws that cannot stand beside this one (enacting it needs the other repealed first). */
+  excludes: string[];
+  /** Food eaten, as a multiplier on top of the rations slider. */
+  eat?: number;
+  /** Work speed of everyone, as a multiplier on top of the work hours slider. */
+  output?: number;
+  /** Work speed by job group (config.workforce.groups key). */
+  groupOutput?: Record<string, number>;
+  /** Extra coin each villager pays per day. */
+  coinPerVillager?: number;
+  /** Flat unrest added (negative calms). */
+  unrest?: number;
+  /** What each village faction (config folk.factions key) thinks of it, -3 (hated) .. +3 (loved). */
+  approval: Record<string, number>;
 }

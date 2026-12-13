@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Early village laws (2026-12-13)
+
+- **Six laws in the Hut screen:** Fair shares (a tenth less food eaten), Rest days (calmer, slightly slower), Militia duty (soldiers work harder, others a little less), Common granary (less waste) or Private plots (gatherers and farmers work harder; the two cannot both stand), and Hearth tithe (a little coin per villager each day).
+- **Factions have opinions.** Each law lists how Hearth, Warband, Crafthall and Old Ways feel about it (-3 to +3). A faction's approval calms or angers the village in proportion to how many of your people belong to it, so a law the biggest faction hates costs more unrest. The cause shows up as "Village laws" in the unrest breakdown.
+- **Enact or repeal** with one click. Each law can only change again after 8 days. Old saves simply start with no laws.
+
+---
+
 ## The Hut screen: your people as people (2026-12-13)
 
 - **Click your Hut** to open a big pop-up listing everyone in the village: name, age, job, best skills, traits, faction and mood. Sort by name, by mood (unhappiest first), or by who is best for a chosen job.

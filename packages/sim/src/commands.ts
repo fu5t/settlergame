@@ -15,6 +15,7 @@ import { troopsAction } from './troops';
 import { validPolicy } from './unrest';
 import { isUnlocked } from './unlocks';
 import { assignPerson, setWorkforce } from './workforce';
+import { setLaw } from './laws';
 import { buildWork, holdFestival, cast, setStudy, upgradeBuilding, upgradeHall } from './growth';
 import { checkUnlocks } from './unlocks';
 import { addBuilding, covers, footprintAt, getRealm, hutOf, type World } from './world';
@@ -53,6 +54,11 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'SetWorkforce': {
       const error = setWorkforce(world, realm, command.jobs, command.autoAssign);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'SetLaw': {
+      const error = setLaw(world, realm, command.law, command.on);
+      if (!error) log(world, realm.id, 'unrest', `${world.config.laws.defs[command.law]!.name} ${command.on ? 'is now law' : 'is repealed'}.`);
       return error ? fail(error) : { ok: true };
     }
     case 'AssignPerson': {

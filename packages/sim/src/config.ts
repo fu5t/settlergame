@@ -298,6 +298,18 @@ export const DEFAULT_CONFIG: GameConfig = {
     rations: { eat: [0.75, 0.9, 1, 1.15, 1.3], unrest: [18, 7, 0, -4, -8], sickness: [1.8, 1.3, 1, 0.85, 0.75] },
     workHours: { output: [0.75, 0.9, 1, 1.15, 1.3], unrest: [-6, -3, 0, 12, 28], sickness: [0.8, 0.9, 1, 1.4, 1.9] },
   },
+  laws: {
+    cooldownDays: 8,
+    approvalUnrest: 3,
+    defs: {
+      fairShares: { name: 'Fair shares', desc: 'Everyone eats a little less in lean times so no one starves: a tenth less food eaten, a little calmer.', excludes: [], eat: 0.9, unrest: 1, approval: { hearth: 2, crafthall: -1, warband: -1, oldways: 1 } },
+      restDays: { name: 'Rest days', desc: 'A day of rest each week: work is slower, but people are calmer and keep the old feasts.', excludes: [], output: 0.95, unrest: -4, approval: { hearth: 1, oldways: 2, crafthall: -2, warband: 0 } },
+      militiaDuty: { name: 'Militia duty', desc: 'Every grown man and woman trains with spear and shield on feast days: soldiers work harder, everyone else a little less.', excludes: [], output: 0.97, groupOutput: { security: 1.12 }, unrest: 2, approval: { warband: 3, hearth: -1, crafthall: -1, oldways: 0 } },
+      commonGranary: { name: 'Common granary', desc: 'All food goes into one store and is shared: less is wasted, but no one works extra for themselves.', excludes: ['privatePlots'], eat: 0.95, output: 0.97, unrest: -2, approval: { hearth: 2, oldways: 1, crafthall: -2, warband: 0 } },
+      privatePlots: { name: 'Private plots', desc: 'Families keep what they grow on their own plots: gatherers and farmers work harder for themselves.', excludes: ['commonGranary'], groupOutput: { resources: 1.08 }, unrest: 1, approval: { crafthall: 2, hearth: 1, oldways: -1, warband: 0 } },
+      hearthTithe: { name: 'Hearth tithe', desc: 'Each household gives a little coin to the hall for feasts, repairs and the hearth fire.', excludes: [], coinPerVillager: 0.05, unrest: 2, approval: { oldways: 2, warband: 1, crafthall: -2, hearth: 0 } },
+    },
+  },
   unrest: {
     /** Roadmap default: start at 20. */
     start: 20,
@@ -328,6 +340,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       tax: 'Tax rate',
       rations: 'Rations',
       workHours: 'Work hours',
+      laws: 'Village laws',
       hunger: 'Hunger',
       variety: 'Food variety',
       housing: 'Crowded housing',

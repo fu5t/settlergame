@@ -352,6 +352,10 @@ export interface Realm extends RealmExtensions {
   awakened?: number;
   /** The three policy sliders, each a level from 0 (very low) to 4 (very high). */
   policy: Policy;
+  /** Village laws in force (config laws.defs keys; missing = none). */
+  laws?: string[];
+  /** Day each law was last enacted or repealed (missing = never): it cannot change again for config laws.cooldownDays. */
+  lawDay?: Record<string, number>;
   /** Story flags, with the day they run out (0 = never). */
   flags: Record<string, number>;
   /** Events waiting for a decision. */
@@ -753,6 +757,16 @@ export interface SetWorkforceCommand {
 }
 
 /** Put one named person in a job (or the idle pool with job null) and keep them there; pin false lets the sliders move them again. */
+export interface SetLawCommand {
+  type: 'SetLaw';
+  actor: string;
+  realmId: number;
+  /** Law id from config laws.defs. */
+  law: string;
+  /** true = enact, false = repeal. */
+  on: boolean;
+}
+
 export interface AssignPersonCommand {
   type: 'AssignPerson';
   actor: string;
@@ -937,7 +951,7 @@ export interface TroopsCommand {
   stat?: string;
 }
 
-export type Command = AssignPersonCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
+export type Command = SetLawCommand | AssignPersonCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -947,6 +961,7 @@ export type CommandResult = { ok: true } | { ok: false; error: string };
 export type ClientCommand =
   | Omit<PlaceBuildingCommand, 'actor'>
   | Omit<AssignPersonCommand, 'actor'>
+  | Omit<SetLawCommand, 'actor'>
   | Omit<SetWorkforceCommand, 'actor'>
   | Omit<SquadOrderCommand, 'actor'>
   | Omit<SquadFormationCommand, 'actor'>
