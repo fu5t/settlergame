@@ -56,6 +56,8 @@ export interface BuildingDef {
   /** Ingredients used per unit of output. */
   inputs: Record<string, number>;
   housing: number;
+  /** Total housing at level 1, 2, 3... for homes that can be upgraded (a denser home on the same tile; upkeep per level is in growth.upgrade.maintenance). */
+  housingLevels?: number[];
   /** Extra storage per storage class. */
   storage: Partial<Record<StorageClass, number>>;
   /** Coin per game day. */
