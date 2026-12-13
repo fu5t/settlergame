@@ -255,7 +255,23 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "squads.fitHp": "Soldiers below this health cannot fight (they rest).",
  "squads.guardRadius": "A squad on guard meets raids aimed within this many tiles of its spot.",
  "squads.healPerDay": "Health regained per day by wounded soldiers, without and with a staffed Healer.",
+ "squads.moves": "Special moves: each needs a kind of soldier in the squad and has a wait before it can be used again.",
+ "squads.roles": "Combat roles from gear: spears brace against charges, shields stop arrows, axes/maces/swords break shield walls, archers need a clear line, skirmishers strike and step back.",
+ "squads.roles.blockedShot": "An archer whose line to the target is blocked by his own side shoots this well.",
+ "squads.roles.braceCharge": "A charge into braced spears lands only 35% of its run-in damage.",
+ "squads.roles.breakWall": "Axes, maces and swords against a squad in a shield wall.",
+ "squads.roles.lineWidth": "How close (tiles) a friend must stand to the line of fire to block it.",
+ "squads.roles.names": "Role names and one-line help, for the page.",
+ "squads.roles.shieldArrows": "A shield takes 40% off arrows and shots from the front.",
+ "squads.roles.weapons": "Weapon id to role; any other weapon (or none) makes a plain fighter.",
  "squads.scoutRadius": "A squad finds dens within this many tiles (scouting).",
+ "squads.stances": "Stances: how a squad fights. Hold is the plain default; press goes after the enemy; skirmish keeps its distance; fall back leaves (enemies in reach get a free blow unless another squad covers); rally gets spirit back.",
+ "squads.stances.coverRadius": "...unless another of your squads stands this close (tiles) to cover the retreat.",
+ "squads.stances.freeBlowTicks": "Leaving a melee: every enemy in reach gets a free blow worth this many ticks of blows...",
+ "squads.stances.keepAway": "Skirmishers step back when a melee enemy comes this close (tiles).",
+ "squads.stances.pressRange": "Pressing squads go after enemies this many tiles away by themselves.",
+ "squads.stances.rallyClear": "A running squad can be rallied early when no enemy is this close (tiles).",
+ "squads.stances.rallyPerTick": "Rallying squads regain this much spirit per tick, even with enemies near.",
  "squads.tactics": "Positioning in live fights: where you stand and which way you face matter.",
  "squads.tactics.chargeTicks": "A charge lands this many ticks' worth of blows at once (times the formation's charge).",
  "squads.tactics.chargeTiles": "A squad that runs at least 3 tiles into the enemy charges: 60 ticks' worth of blows at once and the enemy is knocked down.",
@@ -580,7 +596,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "wonders.*.power": "Extra affinity (on top of terrain) for that school, and other effects for the owner."
 };
 /** Paths whose children are entries of a list (any key), so their help is under "path.*". */
-export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.gear","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","laws.defs","laws.defs.*.approval","laws.defs.*.groupOutput","monsters.awaken","monsters.kinds","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","troops.tiers","unrest.labels","workforce.groups","workforce.start"];
+export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.gear","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","laws.defs","laws.defs.*.approval","laws.defs.*.groupOutput","monsters.awaken","monsters.kinds","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","squads.roles.weapons","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","troops.tiers","unrest.labels","workforce.groups","workforce.start"];
 export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","villages.directives.cost","villages.directives.traits","villages.directives.traits.*","villages.events","villages.events.*.next.pool","villages.events.*.next.pool.*.after","villages.events.*.next.pool.*.traits","villages.folk.factions","villages.folk.factions.*.jobs","villages.folk.peopleLean","villages.folk.peopleLean.*","villages.folk.traits","villages.folk.traits.*.lean","villages.visit.land","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
@@ -704,6 +720,7 @@ export const USED_IN: Record<string, string[]> = {
   "engage",
   "monsters and raids",
   "soldiers",
+  "stances",
   "villagewar",
   "world map: band",
   "world map: player orders",
@@ -711,6 +728,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "battleKill": [
   "world map: battle"
+ ],
+ "blockedShot": [
+  "stances"
  ],
  "bonus": [
   "food, storage and coin"
@@ -725,8 +745,14 @@ export const USED_IN: Record<string, string[]> = {
  "bossShare": [
   "caves"
  ],
+ "braceCharge": [
+  "stances"
+ ],
  "breakLoyalty": [
   "world map: subjects"
+ ],
+ "breakWall": [
+  "stances"
  ],
  "build": [
   "building status",
@@ -825,6 +851,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "charge": [
   "battle",
+  "stances",
   "tactics",
   "villagewar"
  ],
@@ -833,8 +860,7 @@ export const USED_IN: Record<string, string[]> = {
   "villagewar"
  ],
  "chargeTiles": [
-  "battle",
-  "villagewar"
+  "stances"
  ],
  "claim": [
   "world map: intel"
@@ -876,6 +902,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "cooldown": [
+  "stances",
   "world map: control",
   "world map: dispatch"
  ],
@@ -895,6 +922,9 @@ export const USED_IN: Record<string, string[]> = {
   "village events",
   "world map: nations",
   "world map: player orders"
+ ],
+ "coverRadius": [
+  "stances"
  ],
  "crowded": [
   "sickness",
@@ -1194,6 +1224,9 @@ export const USED_IN: Record<string, string[]> = {
   "peoples",
   "sickness"
  ],
+ "freeBlowTicks": [
+  "stances"
+ ],
  "from": [
   "battle",
   "caves",
@@ -1286,6 +1319,7 @@ export const USED_IN: Record<string, string[]> = {
   "battle",
   "monsters and raids",
   "soldiers",
+  "stances",
   "steward and computer players",
   "villagewar"
  ],
@@ -1431,6 +1465,9 @@ export const USED_IN: Record<string, string[]> = {
  "keep": [
   "jobs and skill"
  ],
+ "keepAway": [
+  "stances"
+ ],
  "killLeader": [
   "world map: villageEvents"
  ],
@@ -1499,6 +1536,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "lifeWorkDays": [
   "food, storage and coin"
+ ],
+ "lineWidth": [
+  "stances"
  ],
  "loot": [
   "caves",
@@ -1640,6 +1680,7 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "raids",
   "soldiers",
+  "stances",
   "steward and computer players",
   "village events",
   "villagewar",
@@ -1655,14 +1696,26 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "move": [
+  "player orders",
   "roads",
+  "soldiers",
+  "stances",
   "tactics",
   "world map: band",
   "world map: nations",
   "world map: war"
  ],
+ "moves": [
+  "jobs and skill",
+  "stances"
+ ],
  "myRegard": [
   "village events"
+ ],
+ "names": [
+  "food, storage and coin",
+  "neighbour villages",
+  "yearly chronicle"
  ],
  "nearHops": [
   "world map: sites"
@@ -1675,6 +1728,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "needs": [
   "gear",
+  "stances",
   "troops",
   "world map: actions",
   "world map: village events",
@@ -1817,6 +1871,7 @@ export const USED_IN: Record<string, string[]> = {
  "pop": [
   "neighbour villages",
   "soldiers",
+  "stances",
   "steward and computer players",
   "villagewar",
   "walking",
@@ -1838,6 +1893,7 @@ export const USED_IN: Record<string, string[]> = {
  "power": [
   "battle",
   "caves",
+  "stances",
   "steward and computer players",
   "town hall, research and magic",
   "troops",
@@ -1851,6 +1907,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "presenceOpinion": [
   "world map: control"
+ ],
+ "pressRange": [
+  "battle",
+  "stances"
  ],
  "pressure": [
   "world map: subjects",
@@ -1913,8 +1973,12 @@ export const USED_IN: Record<string, string[]> = {
  "raidTicks": [
   "villagewar"
  ],
+ "rallyClear": [
+  "stances"
+ ],
  "rallyPerTick": [
-  "soldiers"
+  "soldiers",
+  "stances"
  ],
  "rangedTaken": [
   "tactics"
@@ -1932,6 +1996,7 @@ export const USED_IN: Record<string, string[]> = {
  "reach": [
   "battle",
   "engage",
+  "stances",
   "troops",
   "villagewar",
   "world map: control",
@@ -1995,8 +2060,13 @@ export const USED_IN: Record<string, string[]> = {
   "roads",
   "work output"
  ],
+ "roles": [
+  "engage",
+  "stances"
+ ],
  "routAt": [
-  "battle"
+  "battle",
+  "stances"
  ],
  "ruler": [
   "world map: actions",
@@ -2078,11 +2148,15 @@ export const USED_IN: Record<string, string[]> = {
  "shareAllies": [
   "fog"
  ],
+ "shieldArrows": [
+  "stances"
+ ],
  "shift": [
   "battle",
   "food, storage and coin",
   "jobs and skill",
   "soldiers",
+  "stances",
   "visitors",
   "work output",
   "world map: actions",
@@ -2193,6 +2267,10 @@ export const USED_IN: Record<string, string[]> = {
   "battle",
   "caves",
   "steward and computer players"
+ ],
+ "stances": [
+  "battle",
+  "stances"
  ],
  "start": [
   "market and caravans",
@@ -2306,10 +2384,12 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "tactics": [
   "roads",
+  "stances",
   "tactics"
  ],
  "taken": [
   "neighbour villages",
+  "stances",
   "tactics"
  ],
  "takeN": [
@@ -2415,7 +2495,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: hydrate"
  ],
  "ticksPerSecond": [
-  "soldiers"
+  "soldiers",
+  "stances"
  ],
  "ticksPerTile": [
   "soldiers",
@@ -2448,6 +2529,7 @@ export const USED_IN: Record<string, string[]> = {
   "neighbour villages",
   "new villages",
   "soldiers",
+  "stances",
   "steward and computer players",
   "town hall, research and magic",
   "village events",
@@ -2569,6 +2651,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: food, storage and coin"
  ],
  "values": [
+  "battle",
   "jobs and skill",
   "laws",
   "map making",
@@ -2595,6 +2678,7 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "player orders",
   "soldiers",
+  "stances",
   "steward and computer players",
   "troops",
   "village events",
@@ -2646,6 +2730,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "wealthPerPop": [
   "world map: village"
+ ],
+ "weapons": [
+  "engage",
+  "stances"
  ],
  "wearinessGive": [
   "world map: peace"

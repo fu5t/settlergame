@@ -19,6 +19,7 @@ import { atWar, isEngaged, sackSpot } from './villagewar';
 import { ensureTroops, gainXp, returnKit, soldierDefence, soldierEdge } from './troops';
 import { squadStat, trainMult } from './training';
 import { lootFallen, wearGear } from './gearwear';
+import { nextWaypoint, queueWaypoint, stanceOnArrive, stanceOnOrder } from './stances';
 
 export function isSoldier(world: World, v: Villager): boolean {
   return !!v.role && !!world.config.jobs[v.role]?.soldier;
@@ -97,9 +98,11 @@ export function syncSquads(world: World, realm: Realm): void {
 const hours = (world: World, tiles: number) => Math.max(1, Math.round((tiles * world.config.squads.ticksPerTile * 24) / world.config.time.ticksPerDay));
 
 /** Give a squad an order. Returns an error or null. Logs what it will do and marks the target. */
-export function orderSquad(world: World, realm: Realm, squadId: number, order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number }, by: string): string | null {
+export function orderSquad(world: World, realm: Realm, squadId: number, order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number; queue?: boolean }, by: string): string | null {
   const squad = realm.squads.find((s) => s.id === squadId);
   if (!squad) return 'No such squad.';
+  // Shift + right-click while it walks somewhere: one more stop after this one.
+  if (order.queue === true && order.kind === 'move' && squad.order.kind === 'move' && squad.state === 'marching' && !isRouting(world, squad)) return queueWaypoint(world, squad, order);
   if (squad.state === 'fighting') return `${squad.name} is in a fight and cannot take new orders until it ends.`;
   if (isRouting(world, squad)) return `${squad.name} has lost heart and is running home. They rally in ${Math.ceil(((squad.routUntil ?? 0) - world.tick) / world.config.time.ticksPerSecond)} seconds.`;
   if (!['post', 'move', 'attack', 'guard', 'scout', 'engage'].includes(order.kind)) return 'Unknown order.';
@@ -170,6 +173,7 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
   if (path === null) return 'Soldiers cannot reach that place.';
   squad.order = { kind: order.kind, x: target.x, y: target.y, by, tick: world.tick, ...(denId !== undefined ? { denId } : {}), ...(hamletId !== undefined ? { hamletId } : {}), ...(targetRealm !== undefined ? { targetRealm } : {}), ...(buildingId !== undefined ? { buildingId } : {}), ...(battleId !== undefined ? { battleId } : {}), ...(foeId !== undefined ? { foeId } : {}), ...(face !== undefined ? { face } : {}) };
   if (order.kind === 'engage') path.pop();
+  stanceOnOrder(squad);
   squad.path = path;
   squad.moveTicks = 0;
   squad.state = path.length ? 'marching' : 'holding';
@@ -212,6 +216,14 @@ function arrive(world: World, realm: Realm, squad: Squad): void {
   const o = squad.order;
   squad.state = 'holding';
   if (o.face !== undefined) squad.facing = o.face;
+  if (squad.backstep !== undefined) {
+    // A skirmisher's step back: no new arrival, just stand again.
+    squad.facing = squad.backstep;
+    delete squad.backstep;
+    return;
+  }
+  if (nextWaypoint(world, squad)) return;
+  stanceOnArrive(squad);
   if (o.kind === 'engage' || o.battleId !== undefined) return;
   if (o.kind === 'attack' && o.hamletId !== undefined) {
     const team = realm.squads.filter((s) => s.order.kind === 'attack' && s.order.hamletId === o.hamletId && s.state !== 'fighting');
@@ -258,6 +270,7 @@ function sendToPost(world: World, realm: Realm, squad: Squad): void {
 export function chaseTo(world: World, squad: Squad, to: Tile, stopShort = true): boolean {
   const path = routeFor(world, squad, { x: Math.round(to.x), y: Math.round(to.y) });
   if (!path) return false;
+  delete squad.backstep;
   squad.path = stopShort ? path.slice(0, Math.max(0, path.length - 1)) : path;
   squad.moveTicks = 0;
   squad.state = squad.path.length ? 'marching' : 'holding';
@@ -268,6 +281,7 @@ export function redirect(world: World, squad: Squad, to: Tile): void {
   if (squad.state === 'fighting') return;
   const path = routeFor(world, squad, to);
   if (!path) return;
+  delete squad.backstep;
   squad.path = path;
   squad.moveTicks = 0;
   squad.state = path.length ? 'marching' : 'holding';
@@ -306,14 +320,18 @@ export function updateSquads(world: World): void {
     for (const squad of realm.squads) {
       if (squad.state !== 'marching') continue;
       // In a fight: stand and fight, unless ordered to move away or back to the post.
-      if (isEngaged(world, squad) && squad.order.kind !== 'move' && !(squad.order.kind === 'post' && squad.order.by)) continue;
+      if (isEngaged(world, squad) && squad.order.kind !== 'move' && !(squad.order.kind === 'post' && squad.order.by) && squad.backstep === undefined) continue;
+      // Moving breaks a brace.
+      if (squad.act?.move === 'brace') delete squad.act;
       squad.moveTicks += 1;
       const slow = (isRouting(world, squad) ? 1 : formationOf(world, squad).speed) * (squad.path[0] ? groundMove(world, squad.path[0]) : 1);
       if (squad.moveTicks < (world.config.squads.ticksPerTile * slow) / squadStat(squad, 'speed')) continue;
       const next = squad.path.shift();
       squad.moveTicks = 0;
       if (next) {
-        if (next.x !== squad.x || next.y !== squad.y) squad.facing = Math.atan2(next.y - squad.y, next.x - squad.x);
+        // Skirmishers stepping back keep their face to the enemy.
+        if (squad.backstep !== undefined) squad.facing = squad.backstep;
+        else if (next.x !== squad.x || next.y !== squad.y) squad.facing = Math.atan2(next.y - squad.y, next.x - squad.x);
         squad.run = (squad.run ?? 0) + 1;
         moved.add(squad.id);
         squad.x = next.x;

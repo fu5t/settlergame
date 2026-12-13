@@ -21,6 +21,7 @@ import { updateStatuses } from './status';
 import { updateVillager } from './villager';
 import { updateVisitors } from './visitors';
 import { updateBattles } from './battle';
+import { updateStances } from './stances';
 import { cavesEndOfDay } from './caves';
 import { troopsEndOfDay } from './troops';
 import { updateClashes } from './villagewar';
@@ -43,6 +44,7 @@ export function tick(world: World): void {
   for (const v of world.villagers) if (v.squadId === null) updateVillager(world, v);
   updateClashes(world);
   updateSquads(world);
+  updateStances(world);
   updateBattles(world);
   updateVisitors(world);
   world.tick += 1;

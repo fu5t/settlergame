@@ -18,6 +18,7 @@ import { gainXp, squadReach } from './troops';
 import { angleTo, formationOf, groundCharge, isRouting, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { shakeSquad } from './battle';
 import { engageCfg, frontUnit, unitDist, unitsOf, type Unit } from './engage';
+import { chargeLands, chargeSpent, dealtMult, isCharging, lineOfFire, stanceOf, takenMultFor, wallBreak } from './stances';
 import { buildingsOf, hutOf, type World } from './world';
 import { removePeople } from './workforce';
 import { signVillagePeace } from './villagepeace';
@@ -123,6 +124,7 @@ export function makePeace(world: World, a: Realm, b: Realm): void {
 }
 
 function goHome(world: World, realm: Realm, s: Squad): void {
+  delete s.backstep;
   const post = postOf(world, realm);
   s.order = { kind: 'post', x: post.x, y: post.y, by: '', tick: world.tick };
   s.path = routeFor(world, s, post) ?? [];
@@ -181,7 +183,10 @@ export function updateClashes(world: World): void {
       if (!units.length) continue;
       const routing = isRouting(world, s);
       const form = formationOf(world, s);
-      const charging = (s.run ?? 0) >= tac.chargeTiles && form.charge > 0;
+      const charging = isCharging(world, s) && form.charge > 0;
+      const fallingBack = stanceOf(s) === 'fallback';
+      // His own side, who may stand in an archer's line of fire.
+      const friends = realm.squads.flatMap((o) => (distance(o, s) <= 8 ? (unitsBy.get(o.id) ?? []) : []));
       // Only enemy squads close enough for some soldier to reach are looked at.
       const span = squadReach(world, fitNow(s), cfg.reach) + step + 2;
       const close = foes.filter((f) => distance(f.squad, s) <= span);
@@ -202,22 +207,26 @@ export function updateClashes(world: World): void {
         }
         if (!best) continue;
         engaged.add(s.id);
-        if (routing) continue;
+        if (routing || fallingBack) continue;
         if (!struck && form.turns) s.facing = turnToward(world, s.facing, angleTo(s, best.f.squad));
         struck = true;
         // Same rules as den fights: facing, flanks, formations and charges. The blow lands on the
         // freshest enemy soldier in reach of this one (their front rank rotates).
         const victim = frontUnit(u, best.f.units, u.reach) ?? best.t;
         const side = sideOf(best.f.squad, best.f.squad.facing, u);
-        let loss = u.power * woundRate * form.attack * sideMult(world, side) * takenMult(world, best.f.squad, side, u.ranged);
+        // Roles and stances: a shield stops arrows from the front, breakers smash shield walls, archers need a clear line.
+        const roleMult = dealtMult(world, s, u) * takenMultFor(world, best.f.squad, victim, side, u.ranged) * wallBreak(world, u, best.f.squad) * lineOfFire(world, u, best.t, friends);
+        let loss = u.power * woundRate * form.attack * sideMult(world, side) * takenMult(world, best.f.squad, side, u.ranged) * roleMult;
         if (!u.ranged && charging) {
-          loss += u.power * woundRate * tac.chargeTicks * form.charge * groundCharge(world, u, best.f.squad) * sideMult(world, side) * takenMult(world, best.f.squad, side, false);
+          // Set spears (or a braced squad) facing the charge blunt it.
+          loss += u.power * woundRate * tac.chargeTicks * form.charge * groundCharge(world, u, best.f.squad) * sideMult(world, side) * takenMult(world, best.f.squad, side, false) * roleMult * chargeLands(world, best.f.squad, victim, side);
           charged ??= best.f;
         }
         hits.push({ realm: best.f.realm, squad: best.f.squad, unit: victim, loss, by: realm, side });
         gainXp(world, [u.v], world.config.troops.xpPerFightTick);
       }
       if (struck) s.run = 0;
+      if (charged) chargeSpent(s);
       if (charged) {
         const side = sideOf(charged.squad, charged.squad.facing, s);
         log(world, realm.id, 'squad', `${s.name} charges into ${charged.squad.name} of ${charged.realm.name}${side !== 'front' ? ` from the ${side === 'rear' ? 'back' : 'side'}` : ''}!`, s);

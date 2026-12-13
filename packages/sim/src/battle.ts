@@ -13,7 +13,8 @@ import { denLabel, denStrength, dropsText } from './monsters';
 import { routeFor } from './roads';
 import { random, randomInt } from './rng';
 import { chaseTo, fallInBattle, freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
-import { engageCfg, frontUnit, pickTarget, unitsOf } from './engage';
+import { engageCfg, frontUnit, pickTarget, unitsOf, type Unit } from './engage';
+import { chargeSpent, dealtMult, isCharging, lineOfFire, stanceOf, takenMultFor } from './stances';
 import { inRaid, raidEnds, raidFleeGoal, raidGoal, raidPool, raidTick } from './raids';
 import { squadStat } from './training';
 import { angleTo, formationOf, groundCharge, groundTaken, isRouting, moraleLoss, moraleOf, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
@@ -253,11 +254,13 @@ export function updateBattles(world: World): void {
     // Squads sent to attack go for the nearest enemy that is not already in reach (squads ordered to move hold where you put them).
     if (world.tick % 10 === 0) {
       for (const s of near) {
-        if (!sentHere(s, b) || s.order.kind !== 'attack' || s.state !== 'holding' || isRouting(world, s)) continue;
+        // A pressing squad goes after them by itself, whatever its order.
+        const press = stanceOf(s) === 'press';
+        if ((!press && (!sentHere(s, b) || s.order.kind !== 'attack')) || s.state !== 'holding' || isRouting(world, s)) continue;
         const reach = squadReach(world, squadMembers(world, s).filter((v) => isFit(world, v)), cfg.reach);
         if (b.foes.some((f) => !f.fleeing && dist(f, s) <= reach)) continue;
         const foe = b.foes.filter((f) => !f.fleeing).sort((p, q) => dist(p, s) - dist(q, s) || p.id - q.id)[0];
-        if (!foe || dist(foe, s) > cfg.aggro + 6) continue;
+        if (!foe || dist(foe, s) > Math.max(cfg.aggro + 6, press ? world.config.squads.stances.pressRange : 0)) continue;
         chaseTo(world, s, foe);
       }
     }
@@ -318,7 +321,7 @@ export function updateBattles(world: World): void {
       const ranged = reach > cfg.reach + 0.5;
       const victimUnit = f.boss ? [...units].sort((p, q) => p.v.hp - q.v.hp || p.v.id - q.v.id)[0]! : frontUnit(f, units, reach + engageCfg(world).step)!;
       const onArchers = !ranged && victimUnit.ranged ? t.meleeOnArchers : 1;
-      const loss = f.power * woundRate * sideMult(world, side) * takenMult(world, target, side, ranged) * onArchers;
+      const loss = f.power * woundRate * sideMult(world, side) * takenMult(world, target, side, ranged) * onArchers * takenMultFor(world, target, victimUnit, side, ranged);
       const victim = victimUnit.v;
       let died = woundSoldiers(world, realm, [victim], f.boss ? loss * world.config.monsters.bossFocus : loss, true);
       // Whoever the boss knocks out of the fight does not get up again.
@@ -331,15 +334,17 @@ export function updateBattles(world: World): void {
       if (shakeSquad(world, realm, target, loss / units.length, side, died)) record(world, b, { by: 'squad', from: target.id, to: target.id, amount: 0, tag: 'break' }, 1);
     });
     // Each soldier strikes from where he stands: the monster his squad was sent after if he can reach it,
-    // else the nearest in his reach. Archers reach further; a squad that ran in charges.
+    // else the nearest in his reach. Archers reach further (but not through their own side); a squad that ran in charges.
+    const unitsBy = new Map<number, Unit[]>(near.map((s) => [s.id, unitsOf(world, s, squadMembers(world, s))]));
+    const friends = [...unitsBy.values()].flat();
     for (const s of near) {
-      if (isRouting(world, s)) continue;
-      const units = unitsOf(world, s, squadMembers(world, s));
+      if (isRouting(world, s) || stanceOf(s) === 'fallback') continue;
+      const units = unitsBy.get(s.id) ?? [];
       if (!units.length) continue;
       const form = formationOf(world, s);
       const live = b.foes.filter((f) => f.hp > 0);
       const focusId = s.order.kind === 'engage' ? s.order.foeId : undefined;
-      const charging = (s.run ?? 0) >= t.chargeTiles && form.charge > 0;
+      const charging = isCharging(world, s) && form.charge > 0;
       const dealt = new Map<number, { amount: number; tag: BattleHit['tag'] }>();
       let charged: Foe | undefined;
       let turned = false;
@@ -352,7 +357,7 @@ export function updateBattles(world: World): void {
         }
         const side = sideOf(foe, foe.facing, u);
         const down = (foe.stunUntil ?? -1) > world.tick || foe.fleeing ? 1.25 : 1;
-        let dmg = u.power * hitRate * form.attack * sideMult(world, side) * down * groundTaken(world, foe, u.ranged);
+        let dmg = u.power * hitRate * form.attack * sideMult(world, side) * down * groundTaken(world, foe, u.ranged) * dealtMult(world, s, u) * lineOfFire(world, u, foe, friends);
         let tag: BattleHit['tag'] = side !== 'front' ? side : u.ranged ? 'shot' : undefined;
         // Ran into them: a charge lands many blows at once and knocks the monster down.
         if (!u.ranged && charging) {
@@ -370,6 +375,7 @@ export function updateBattles(world: World): void {
       }
       if (!dealt.size) continue;
       s.run = 0;
+      if (charged) chargeSpent(s);
       if (charged) {
         const side = sideOf(charged, charged.facing, s);
         log(world, realm.id, 'squad', `${s.name} charges into the ${world.config.monsters.kinds[charged.kind]?.monsters.toLowerCase() ?? charged.kind}${side !== 'front' ? ` from the ${side === 'rear' ? 'back' : 'side'}` : ''}!`, s);
@@ -462,6 +468,7 @@ function giveUp(world: World, realm: Realm, b: Battle, den: ReturnType<typeof wo
 }
 
 function goHome(world: World, realm: Realm, s: Squad): void {
+  delete s.backstep;
   const post = postOf(world, realm);
   s.order = { kind: 'post', x: post.x, y: post.y, by: '', tick: world.tick };
   s.path = routeFor(world, s, post) ?? [];

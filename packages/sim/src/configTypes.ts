@@ -727,8 +727,72 @@ export interface GameConfig {
     /** Each soldier fights as a unit from his formation slot. step: tiles he may step off his slot to reach a foe. */
     engage: { step: number };
     tactics: TacticsConfig;
+    roles: RolesConfig;
+    stances: StancesConfig;
+    moves: MovesConfig;
   };
 }
+
+/** What a soldier is good at, from the weapon he carries (and whether he has a shield). */
+export type CombatRole = 'spear' | 'breaker' | 'archer' | 'skirmisher' | 'fighter';
+
+/** Combat roles from gear. All effects are multipliers (1 = no change). */
+export interface RolesConfig {
+  /** Weapon id to role; any other weapon (or none) makes a plain fighter. */
+  weapons: Record<string, CombatRole>;
+  /** Role names and one-line help, for the page. */
+  names: Record<CombatRole, { name: string; help: string }>;
+  /** Arrows and shots that hit a soldier with a shield from the front. */
+  shieldArrows: number;
+  /** A charge into spearmen standing still and facing it lands this much of its run-in damage. */
+  braceCharge: number;
+  /** Axes, maces and swords against a squad in a shield wall. */
+  breakWall: number;
+  /** An archer whose line to the target is blocked by his own side shoots this well. */
+  blockedShot: number;
+  /** How close (tiles) a friend must stand to the line of fire to block it. */
+  lineWidth: number;
+}
+
+/** One stance: multipliers on the damage a squad deals and takes. */
+export interface StanceDef {
+  name: string;
+  help: string;
+  attack: number;
+  taken: number;
+}
+
+/** How squads fight: their stance, falling back, skirmishing and rallying. */
+export interface StancesConfig {
+  defs: Record<'hold' | 'press' | 'skirmish' | 'fallback' | 'rally', StanceDef>;
+  /** Pressing squads go after enemies this many tiles away by themselves. */
+  pressRange: number;
+  /** Skirmishers step back when a melee enemy comes this close (tiles). */
+  keepAway: number;
+  /** Leaving a melee: every enemy in reach gets a free blow worth this many ticks of blows... */
+  freeBlowTicks: number;
+  /** ...unless another of your squads stands this close (tiles) to cover the retreat. */
+  coverRadius: number;
+  /** Rallying squads regain this much spirit per tick, even with enemies near. */
+  rallyPerTick: number;
+  /** A running squad can be rallied early when no enemy is this close (tiles). */
+  rallyClear: number;
+}
+
+/** One special move. needs: the role at least one fit soldier must have ('shield' = a shield or a spear, 'melee' = any hand weapon). */
+export interface MoveDef {
+  name: string;
+  help: string;
+  needs: CombatRole | 'shield' | 'melee';
+  /** Ticks before it can be used again. */
+  cooldown: number;
+  /** Ticks it lasts. */
+  ticks: number;
+  /** Damage multiplier while it lasts (volley: archers' shots; brace: damage taken). */
+  mult: number;
+}
+
+export type MovesConfig = Record<'volley' | 'brace' | 'charge', MoveDef>;
 
 /** How a formation changes a squad. All are multipliers (1 = no change). */
 export interface FormationDef {

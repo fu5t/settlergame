@@ -378,6 +378,19 @@ export type SquadOrderKind = 'post' | 'move' | 'attack' | 'guard' | 'scout' | 'e
 /** How a squad stands: a plain line, a tight shield wall, spread out loose, or a wedge for charging. */
 export type Formation = 'line' | 'shieldwall' | 'loose' | 'wedge';
 
+/** How a squad fights: hold its ground, press forward, skirmish (strike and step back), fall back, or rally. */
+export type Stance = 'hold' | 'press' | 'skirmish' | 'fallback' | 'rally';
+
+/** A squad's special moves, each with a wait before it can be used again. */
+export type SquadMoveKind = 'volley' | 'brace' | 'charge';
+
+/** A spot a squad walks to after its current one (shift + right-click). */
+export interface Waypoint {
+  x: number;
+  y: number;
+  face?: number;
+}
+
 export interface SquadOrder {
   kind: SquadOrderKind;
   x: number;
@@ -396,6 +409,8 @@ export interface SquadOrder {
   foeId?: number;
   /** Which way to face on arrival (radians, 0 = east, PI/2 = south). */
   face?: number;
+  /** Further spots to walk to, in turn, after this one (move orders only). */
+  queue?: Waypoint[];
   /** Name of the player who gave it. */
   by: string;
   tick: number;
@@ -432,6 +447,14 @@ export interface Squad {
   raidTicks?: number;
   /** Turned aside by an enemy squad holding its ground: fight it, then carry on with the order. */
   diverted?: boolean;
+  /** How it fights (missing = hold). */
+  stance?: Stance;
+  /** Special moves: the tick each one is ready again. */
+  moveReady?: Partial<Record<SquadMoveKind, number>>;
+  /** A special move under way, until this tick. */
+  act?: { move: SquadMoveKind; until: number };
+  /** Stepping back (skirmish): keeps facing this way (radians) instead of turning its back. */
+  backstep?: number;
 }
 
 /** One den defender in a live battle. */
@@ -740,7 +763,25 @@ export interface SquadOrderCommand {
   actor: string;
   realmId: number;
   squadId: number;
-  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number };
+  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number; queue?: boolean };
+}
+
+/** Change how a squad fights (hold, press, skirmish, fall back, rally). */
+export interface SquadStanceCommand {
+  type: 'SquadStance';
+  actor: string;
+  realmId: number;
+  squadId: number;
+  stance: Stance;
+}
+
+/** Use a squad's special move (volley, brace, charge). */
+export interface SquadMoveCommand {
+  type: 'SquadMove';
+  actor: string;
+  realmId: number;
+  squadId: number;
+  move: SquadMoveKind;
 }
 
 /** Change how a squad stands (line, shield wall, loose, wedge). */
@@ -910,7 +951,7 @@ export interface TroopsCommand {
   stat?: string;
 }
 
-export type Command = SetLawCommand | AssignPersonCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand;
+export type Command = SetLawCommand | AssignPersonCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -924,6 +965,8 @@ export type ClientCommand =
   | Omit<SetWorkforceCommand, 'actor'>
   | Omit<SquadOrderCommand, 'actor'>
   | Omit<SquadFormationCommand, 'actor'>
+  | Omit<SquadStanceCommand, 'actor'>
+  | Omit<SquadMoveCommand, 'actor'>
   | Omit<TradeCommand, 'actor'>
   | Omit<SetPolicyCommand, 'actor'>
   | Omit<ChooseEventCommand, 'actor'>

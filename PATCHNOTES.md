@@ -4,6 +4,26 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Combat roles, stances and special moves (2026-12-13)
+
+- **Soldiers have roles from their gear.** Spears and halberds brace: a charge into spearmen standing still and facing it lands only 35% of its run-in. Axes, maces and swords are breakers: they hit a shield wall 1.4x as hard. Bows, crossbows and longbows are archers: they shoot only half as well when their own side stands in the line of fire, so keep a gap or put them on the flank. Slings and daggers are skirmishers. Any soldier with a shield takes 40% less from arrows and shots that come from the front. The squad's role mix shows next to its buttons when you select it.
+- **Five stances** (buttons under the formation buttons, for every squad you have picked):
+  - *Hold*: the plain default, no change.
+  - *Press*: the squad goes after enemies up to 8 tiles away by itself, hits 1.15x, takes 1.1x.
+  - *Skirmish*: when melee enemies come within 2.5 tiles the squad steps back, keeping its face to them. Hits 0.9x. Best for archers and skirmishers.
+  - *Fall back*: leave the fight and walk back to your post. Every enemy in reach gets one free blow as you turn away, unless another of your squads stands within 4 tiles to cover you. The squad does not strike while it falls back.
+  - *Rally*: stop and steady the soldiers. Spirit comes back fast even mid-fight, but they fight poorly (0.7x dealt, 1.15x taken). It switches back to Hold at full spirit. Rally is the one order a running squad takes: if no enemy is within 5 tiles, the rout ends at once.
+  A new order ends Fall back and Rally; Press and Skirmish stay until you change them.
+- **Three special moves**, each with a wait before it can be used again (the button shows the seconds left):
+  - *Volley* (needs archers): their shots do 3x for 2 seconds. Wait: 40 seconds.
+  - *Brace* (needs shields or spears): the squad takes 40% less for 8 seconds, and charges into it barely land. Moving the squad ends it. Wait: 36 seconds.
+  - *Charge* (needs hand weapons, and a formation that can charge): the next blow the squad lands is a full charge, without the 3-tile run-in. Wait: 48 seconds.
+- **Queued stops.** Shift + right-click (or shift + right-drag) while a squad is walking adds one more stop after the current one, up to 8.
+- In monster fights the one change you get without touching the new buttons is the archers' line of fire: archers standing behind your own squads shoot worse there too. Everything else waits for you to pick a stance or move.
+- New settings: `squads.roles`, `squads.stances`, `squads.moves`. Old saves load fine: every squad starts on Hold with no moves used.
+
+---
+
 ## Combat engine: every soldier fights for himself (2026-12-13)
 
 - **Soldiers are units now.** Each soldier stands on his own spot in the squad's formation (a line spreads across the way the squad faces, a wedge leads with its tip) and strikes the nearest enemy he can reach from there, with his own weapon and his own strength. Spearmen on the end of a long line may not reach a wolf the middle is fighting; archers hit from where they stand.
