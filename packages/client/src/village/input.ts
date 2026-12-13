@@ -197,8 +197,8 @@ window.addEventListener('mouseup', (e) => {
   if (e.button === 2 && S.rdrag) {
     const d = S.rdrag;
     S.rdrag = null;
-    if (d.moved) moveSquads(d.start, Math.atan2(d.cur.y - (d.start.y + 0.5), d.cur.x - (d.start.x + 0.5)));
-    else rightClickOrder(d.start, d.cur);
+    if (d.moved) moveSquads(d.start, Math.atan2(d.cur.y - (d.start.y + 0.5), d.cur.x - (d.start.x + 0.5)), e.shiftKey);
+    else rightClickOrder(d.start, d.cur, e.shiftKey);
     S.securityKey = '';
     return updateHud();
   }
@@ -294,7 +294,7 @@ canvas.addEventListener('contextmenu', (e) => {
 /** Right-clicking another village: the first click asks, a second within a few seconds declares war and marches. */
 let warAsk: { realmId: number; until: number } | null = null;
 /** Right-click with squads selected: a monster in a fight (go for that one), a den, a neighbour village, or a place to move to. */
-function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: number }): void {
+function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: number }, queue = false): void {
   if (!S.welcome) return;
   const ids = orderedSquads();
   if (!ids.length) return;
@@ -326,7 +326,7 @@ function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: num
     toast(`You are at peace with ${them?.name ?? 'that village'}. Right-click it again to declare war and march on it.`);
     return;
   }
-  moveSquads(t);
+  moveSquads(t, undefined, queue);
 }
 canvas.addEventListener(
   'wheel',

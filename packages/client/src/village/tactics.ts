@@ -54,7 +54,8 @@ function centreOf(ids: number[]): P {
 }
 
 /** Move the ordered squads to a spot: in a line across the facing (dragged, or the way they walk). */
-export function moveSquads(to: P, face?: number): void {
+/** queue: add the spot as one more stop after the current move (shift + right-click). */
+export function moveSquads(to: P, face?: number, queue = false): void {
   const ids = orderedSquads();
   if (!ids.length || !S.welcome) return;
   const c = centreOf(ids);
@@ -71,7 +72,7 @@ export function moveSquads(to: P, face?: number): void {
   });
   sorted.forEach((id, i) => {
     const t = spots[i]!;
-    send({ type: 'SquadOrder', realmId: S.welcome!.realmId, squadId: id, order: { kind: 'move', x: t.x, y: t.y, ...(face !== undefined ? { face } : {}) } });
+    send({ type: 'SquadOrder', realmId: S.welcome!.realmId, squadId: id, order: { kind: 'move', x: t.x, y: t.y, ...(face !== undefined ? { face } : {}), ...(queue ? { queue: true } : {}) } });
   });
 }
 

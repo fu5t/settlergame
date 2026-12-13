@@ -15,6 +15,8 @@ const VILLAGE: Record<string, Record<string, Field>> = {
   SetWorkforce: { jobs: 'obj', autoAssign: 'str|null?' },
   SquadOrder: { squadId: 'int', order: 'obj' },
   SquadFormation: { squadId: 'int', formation: 'str' },
+  SquadStance: { squadId: 'int', stance: 'str' },
+  SquadMove: { squadId: 'int', move: 'str' },
   Trade: { resource: 'str', amount: 'num' },
   SetPolicy: { policy: 'obj' },
   ChooseEvent: { uid: 'int', option: 'int' },
@@ -28,7 +30,7 @@ const VILLAGE: Record<string, Record<string, Field>> = {
   Hamlet: { hamletId: 'int', action: 'str' },
   PeaceDeal: { to: 'int', coin: 'num', takeover: 'bool', reparations: 'bool?', humiliate: 'bool?' },
 };
-const ORDER: Record<string, Field> = { kind: 'str', x: 'num?', y: 'num?', denId: 'int?', hamletId: 'int?', targetRealm: 'int?', battleId: 'int?', foeId: 'int?', face: 'num?' };
+const ORDER: Record<string, Field> = { kind: 'str', x: 'num?', y: 'num?', denId: 'int?', hamletId: 'int?', targetRealm: 'int?', battleId: 'int?', foeId: 'int?', face: 'num?', queue: 'bool?' };
 const POLICY: Record<string, Field> = { tax: 'int', rations: 'int', workHours: 'int' };
 const DESIGN: Record<string, Field> = { name: 'str', weapon: 'str', armour: 'str', shield: 'str' };
 const RULES: Record<string, Field> = { build: 'bool?', jobs: 'bool?', trade: 'bool?', events: 'bool?', soldiers: 'bool?', policy: 'bool?', growth: 'bool?', neighbours: 'bool?', only: 'arr?', keepCoin: 'num?', maxTax: 'int?' };

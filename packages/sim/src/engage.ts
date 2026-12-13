@@ -6,8 +6,9 @@
 // raids, taking a hamlet and fights between villages all use these same rules (the facing, flank,
 // charge and morale maths stay in tactics.ts). Units are stepped in id order: no dice here.
 import type { Formation, Squad, Villager } from '@game/shared';
+import type { CombatRole } from './configTypes';
 import { isFit, soldierPower } from './squads';
-import { isRanged, weaponReach } from './troops';
+import { isRanged, kitOf, weaponReach } from './troops';
 import type { World } from './world';
 
 type P = { x: number; y: number };
@@ -22,6 +23,9 @@ export interface Unit {
   reach: number;
   ranged: boolean;
   power: number;
+  /** What he is good at, from his weapon (config squads.roles), and whether he carries a shield. */
+  role: CombatRole;
+  shield: boolean;
 }
 
 export const engageCfg = (world: World) => world.config.squads.engage;
@@ -68,9 +72,11 @@ export function unitsOf(world: World, squad: Squad, members: Villager[]): Unit[]
   const fit = members.filter((v) => isFit(world, v)).sort((a, b) => a.id - b.id);
   const step = engageCfg(world).step;
   const base = world.config.squads.battle.reach;
+  const roles = world.config.squads.roles.weapons;
   return fit.map((v, i) => {
     const o = slotOffset(squad.formation, squad.facing, i, fit.length);
-    return { v, squad, x: squad.x + o.x, y: squad.y + o.y, reach: weaponReach(world, v, base) + step, ranged: isRanged(world, v), power: soldierPower(world, v) };
+    const k = kitOf(v);
+    return { v, squad, x: squad.x + o.x, y: squad.y + o.y, reach: weaponReach(world, v, base) + step, ranged: isRanged(world, v), power: soldierPower(world, v), role: roles[k.weapon] ?? 'fighter', shield: !!k.shield };
   });
 }
 

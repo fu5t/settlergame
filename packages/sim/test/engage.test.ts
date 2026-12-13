@@ -48,7 +48,7 @@ describe('soldiers as units', () => {
   });
 
   it('the freshest soldier in reach steps up to take a blow; with nobody in reach, the nearest', () => {
-    const u = (id: number, x: number, hp: number): Unit => ({ v: { id, hp } as Villager, squad: {} as Squad, x, y: 0, reach: 1, ranged: false, power: 1 });
+    const u = (id: number, x: number, hp: number): Unit => ({ v: { id, hp } as Villager, squad: {} as Squad, x, y: 0, reach: 1, ranged: false, power: 1, role: 'fighter', shield: false });
     const line = [u(1, 0, 0.5), u(2, 0.3, 0.9), u(3, 3, 1)];
     expect(frontUnit({ x: 0.5, y: 0 }, line, 1)!.v.id).toBe(2);
     expect(frontUnit({ x: 10, y: 0 }, line, 1)!.v.id).toBe(3);

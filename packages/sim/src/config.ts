@@ -695,6 +695,46 @@ export const DEFAULT_CONFIG: GameConfig = {
         rock: { name: 'Rocky ground', move: 1.3, taken: 0.85, rangedTaken: 0.85, charge: 0.7 },
       },
     },
+    /** Combat roles from gear: spears brace against charges, shields stop arrows, axes/maces/swords break shield walls, archers need a clear line, skirmishers strike and step back. */
+    roles: {
+      weapons: { spear: 'spear', halberd: 'spear', axe: 'breaker', mace: 'breaker', sword: 'breaker', bow: 'archer', crossbow: 'archer', longbow: 'archer', sling: 'skirmisher', dagger: 'skirmisher' },
+      names: {
+        spear: { name: 'Spearman', help: 'Braces against charges: a charge into spears standing still and facing it barely lands.' },
+        breaker: { name: 'Breaker', help: 'Axe, mace or sword: hits a shield wall 1.4x as hard.' },
+        archer: { name: 'Archer', help: 'Shoots from afar, but only half as well when his own side stands in the way.' },
+        skirmisher: { name: 'Skirmisher', help: 'Light and quick: good in the skirmish stance, striking and stepping back.' },
+        fighter: { name: 'Fighter', help: 'A plain fighter with no special trick.' },
+      },
+      /** A shield takes 40% off arrows and shots from the front. */
+      shieldArrows: 0.6,
+      /** A charge into braced spears lands only 35% of its run-in damage. */
+      braceCharge: 0.35,
+      breakWall: 1.4,
+      blockedShot: 0.5,
+      lineWidth: 0.35,
+    },
+    /** Stances: how a squad fights. Hold is the plain default; press goes after the enemy; skirmish keeps its distance; fall back leaves (enemies in reach get a free blow unless another squad covers); rally gets spirit back. */
+    stances: {
+      defs: {
+        hold: { name: 'Hold', help: 'Stand where you are put and fight whoever comes. No change to damage.', attack: 1, taken: 1 },
+        press: { name: 'Press', help: 'Go after the enemy by yourselves and hit harder (1.15x), but take a little more (1.1x).', attack: 1.15, taken: 1.1 },
+        skirmish: { name: 'Skirmish', help: 'Strike and step back when melee enemies come close. Best for archers and skirmishers.', attack: 0.9, taken: 1 },
+        fallback: { name: 'Fall back', help: 'Leave the fight and walk back to your post. Enemies in reach get a free blow unless another squad stands close to cover you.', attack: 0, taken: 1.1 },
+        rally: { name: 'Rally', help: 'Stop and steady the soldiers: spirit comes back fast, even in a fight, but they fight poorly. Can stop a rout early if no enemy is close.', attack: 0.7, taken: 1.15 },
+      },
+      pressRange: 8,
+      keepAway: 2.5,
+      freeBlowTicks: 30,
+      coverRadius: 4,
+      rallyPerTick: 0.006,
+      rallyClear: 5,
+    },
+    /** Special moves: each needs a kind of soldier in the squad and has a wait before it can be used again. */
+    moves: {
+      volley: { name: 'Volley', help: 'Archers loose together: their shots do 3x for a few seconds.', needs: 'archer', cooldown: 400, ticks: 20, mult: 3 },
+      brace: { name: 'Brace', help: 'Shields and spears set: the squad takes 40% less and charges into it barely land. Moving it ends the brace.', needs: 'shield', cooldown: 360, ticks: 80, mult: 0.6 },
+      charge: { name: 'Charge', help: 'Run at them: the next blow this squad lands is a charge, without the run-in.', needs: 'melee', cooldown: 480, ticks: 60, mult: 1 },
+    },
   },
 };
 

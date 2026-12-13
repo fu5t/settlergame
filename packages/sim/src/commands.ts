@@ -11,6 +11,7 @@ import { sendCaravan, trade } from './market';
 import { schemeAction } from './schemes';
 import { dealWithDen } from './monsters';
 import { orderSquad, setFormation } from './squads';
+import { setStance, useMove } from './stances';
 import { troopsAction } from './troops';
 import { validPolicy } from './unrest';
 import { isUnlocked } from './unlocks';
@@ -71,6 +72,14 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'SquadFormation': {
       const error = setFormation(world, realm, command.squadId, command.formation);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'SquadStance': {
+      const error = setStance(world, realm, command.squadId, command.stance, playerName(world, command.actor));
+      return error ? fail(error) : { ok: true };
+    }
+    case 'SquadMove': {
+      const error = useMove(world, realm, command.squadId, command.move);
       return error ? fail(error) : { ok: true };
     }
     case 'Trade': {
