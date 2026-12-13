@@ -294,3 +294,6 @@ Acceptance checks (run 2026-12-06):
 - Game name (README and window title). Asked at M0 review; using "Untitled" until named.
 - Server hosting for always-on play. M2 works locally; ask now.
 - Art direction (palette, tile size, mood). Still placeholder pixel art.
+
+## Villager traits and factions (unified world, phase 2)
+- `sim/src/grand/folk.ts`: each remembered person gets 1-2 traits and a lean (0-100) to Hearth / Warband / Crafthall / Old Ways, rolled once from world seed + site + person number (never the world's random stream). Written in `dehydrateProvince`. `factionShares`, `estateSway` link a village's mood to grand estates. Numbers in villageConfig `folk` (FOLK_DEFAULTS for old saves). Nothing shown to players yet: the Hut screen (phase 3) reads this.

@@ -5,6 +5,7 @@
 // (seeded from the world seed and the province), never the world map's.
 // Once someone has been there, the province's Site remembers its people, buildings and stores (dehydrateProvince),
 // and the next visit rebuilds exactly that village instead of growing a new one.
+import { rollFolk } from './folk';
 import { Terrain, type GrandWorld, type PersonRec, type Site } from '@game/shared';
 import type { GameConfig } from '../configTypes';
 import { botTurn } from '../bot';
@@ -178,5 +179,6 @@ export function dehydrateProvince(grand: GrandWorld, province: number, pv: Provi
       .map((b) => ({ type: b.type, x: b.x, y: b.y, level: b.level })),
     stock: { ...realm.stock },
   };
+  for (const rec of site.roster) rollFolk(grand, site, rec);
   site.visited = grand.day;
 }
