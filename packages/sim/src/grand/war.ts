@@ -2,7 +2,7 @@
 // sieges, occupation, war score and peace. Computer rulers plan wars, hunt
 // monster lairs at peace and settle the land they clear.
 import type { Army, Battle, Character, GrandResult, GrandWorld, Nation, PeaceDeal, Province, Regiment, War } from '@game/shared';
-import { evaluatePeaceDeal } from './peace';
+import { applyPeaceTerms, cleanDeal, evaluatePeaceDeal } from './peace';
 import { fightOut, fightRound, pursue, sideMen, type BattleSide } from './battle';
 import type { UnitDef } from './content/units';
 import { alliesOf, atWar, atWarWith } from './diplomacy';
@@ -10,6 +10,7 @@ import { neighboursOf, relationOf } from './nations';
 import { mod, modsToday } from './mods';
 import { fireEvent } from './events';
 import { breakAway } from './player';
+import { callSubjects, subjectsAfterPeace, subjectWarProblem, subjugateProblem } from './subjects';
 import { cfgOf, charOf, devOf, glog, grandInt, grandRandom } from './world';
 
 // ---- Basics ----
@@ -229,7 +230,7 @@ export function warProblem(world: GrandWorld, a: Nation, b: Nation): string {
   const rel = relationOf(a, b.id);
   if (rel.alliance) return 'They are your ally. Break the alliance first.';
   if (rel.truceUntil > world.day) return `A truce holds for ${rel.truceUntil - world.day} more days.`;
-  return '';
+  return subjectWarProblem(world, a, b);
 }
 
 /** Best war goal: a province of theirs we claim, else their richest province next to us. */
@@ -280,6 +281,7 @@ export function declareWar(world: GrandWorld, a: Nation, b: Nation, goalProvince
       glog(world, ally.id, 'war', `${ally.name} joins its ally ${a.name} in the war.`);
     }
   }
+  callSubjects(world, war);
   return { ok: true, message: `War! ${war.name}.` };
 }
 
@@ -346,7 +348,7 @@ export function peaceCost(world: GrandWorld, provinces: Province[], loserDev: nu
 }
 
 /** What a computer winner asks for: land it can hold, or gold if it cannot or would rather. */
-export function aiTerms(world: GrandWorld, war: War, winner: 0 | 1): 'conquer' | 'tribute' {
+export function aiTerms(world: GrandWorld, war: War, winner: 0 | 1): 'conquer' | 'tribute' | PeaceDeal {
   const cfg = cfgOf(world);
   const w = world.nations[winner === 0 ? war.attackers[0]! : war.defenders[0]!]!;
   const l = world.nations[winner === 0 ? war.defenders[0]! : war.attackers[0]!]!;
@@ -354,7 +356,10 @@ export function aiTerms(world: GrandWorld, war: War, winner: 0 | 1): 'conquer' |
   const held = world.provinces.filter((p) => p.owner === l.id && p.id !== l.capital && p.controller !== null && sides.includes(p.controller));
   const near = held.filter((p) => p.neighbors.some((id) => world.provinces[id]!.owner === w.id));
   const cap = world.provinces[l.capital];
-  if (cap && cap.controller !== null && sides.includes(cap.controller) && Math.abs(war.score) >= cfg.war.annexScore) return 'conquer';
+  const capHeld = !!cap && cap.controller !== null && sides.includes(cap.controller);
+  // A beaten realm with its capital taken may be made a subject instead of losing land.
+  if (capHeld && cfg.subjects && !subjugateProblem(world, w, l) && grandRandom(world) < cfg.subjects.aiChance) return { provinces: [], gold: 0, clauses: ['subjugate'] };
+  if (capHeld && Math.abs(war.score) >= cfg.war.annexScore) return 'conquer';
   if (!held.length) return 'tribute';
   const pers = cfg.personalities[w.ai] ?? cfg.personalities.builder!;
   // Claims, the war goal and greedy rulers favour land; a rich loser and a gentle ruler favour gold.
@@ -384,8 +389,9 @@ export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, ter
     const gold = Math.min(Math.max(0, Math.floor(terms.gold)), Math.max(0, Math.floor(l.treasury)));
     l.treasury -= gold;
     w.treasury += gold;
-    const parts = [take.length ? `cedes ${take.map((p) => p.name).join(', ')}` : '', gold ? `pays ${gold} gold` : ''].filter(Boolean);
-    text = parts.length ? `${l.name} ${parts.join(' and ')} to ${w.name}` : 'white peace';
+    const parts = [take.length ? `cedes ${take.map((p) => p.name).join(', ')} to ${w.name}` : '', gold ? `pays ${gold} gold to ${w.name}` : ''].filter(Boolean);
+    parts.push(...applyPeaceTerms(world, war, winner, terms, cede));
+    text = parts.length ? `${l.name} ${parts.join(', ')}` : 'white peace';
     if (parts.length) {
       w.prestige = Math.min(100, w.prestige + 10);
       l.prestige = Math.max(0, l.prestige - 10);
@@ -461,6 +467,7 @@ export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, ter
     }
   }
   world.battles = world.battles.filter((b) => world.armies.some((a) => a.battle === b.id));
+  subjectsAfterPeace(world, war, winner);
   glog(world, null, 'peace', `Peace in the ${war.name}: ${text}.`, war.goal.province ?? undefined);
   return text;
 }
@@ -472,7 +479,7 @@ export function offerPeace(world: GrandWorld, n: Nation, warId: number, terms: '
   const side = sideIn(war, n.id);
   if (side === null || (side === 0 ? war.attackers[0] : war.defenders[0]) !== n.id) return { ok: false, error: 'Only the leader of a side can make peace.' };
   if (terms === 'deal') {
-    const d = deal ?? { provinces: [], gold: 0 };
+    const d = cleanDeal(deal ?? {});
     const v = evaluatePeaceDeal(world, war, side, d);
     if (v.problems.length) return { ok: false, error: v.problems.join(' ') };
     if (!v.accept) return { ok: true, message: `They refuse: ${v.reasons.filter((r) => r.value < 0).map((r) => r.text).join('; ') || 'not enough war score'}.` };

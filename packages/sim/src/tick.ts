@@ -1,3 +1,4 @@
+import { reparationsEndOfDay } from './villagepeace';
 import { goalsEndOfDay } from './goals';
 // One fixed step of the simulation.
 import { chronicleEndOfDay } from './chronicle';
@@ -92,6 +93,7 @@ function endOfDay(world: World): void {
     growthEndOfDay(world, realm);
     caravansEndOfDay(world, realm);
     schemesEndOfDay(world, realm);
+    reparationsEndOfDay(world, realm);
     intelEndOfDay(world, realm);
     hamletsEndOfDay(world, realm);
     goalsEndOfDay(world, realm);

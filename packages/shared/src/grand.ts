@@ -435,6 +435,26 @@ export interface GrandWorld {
   villages?: Village[];
   /** Peoples on the move: bands that left a war-torn or crowded land looking for a new home. */
   migrations?: Migration[];
+  /** Peace terms that run on after the war (reparations, tolls). Missing in old saves = none. */
+  treaties?: Treaty[];
+  /** Subject realms (vassals) and their overlords. Missing in old saves = none. */
+  subjects?: Subject[];
+}
+
+/** A realm that answers to another: pays tribute, joins its wars, opens its roads. */
+export interface Subject {
+  subject: number;
+  overlord: number;
+  /** Day the bond began. */
+  since: number;
+  /** 0..100: how content the subject is. Low loyalty and enough strength = it breaks free. */
+  loyalty: number;
+  /** Share of the subject's monthly income sent to the overlord. */
+  tribute: number;
+  /** Integration progress 0..100 while the overlord is absorbing it, else null. At 100 it becomes the overlord's land. */
+  integrate: number | null;
+  /** Day the overlord may call its levies again. */
+  levyReady?: number;
 }
 
 export interface Migration {
@@ -470,7 +490,7 @@ export type GrandCommand =
   | { type: 'Retrain'; actor: string; army: number; regiment: number; unit: string }
   | { type: 'DeclareWar'; actor: string; target: number; goal: string; province: number | null }
   /** terms 'deal': your own peace deal (provinces you hold of theirs, and gold). */
-  | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[]; gold?: number }
+  | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[]; gold?: number; returns?: number[]; liberate?: number[]; clauses?: string[] }
   | { type: 'EstateAction'; actor: string; estate: string; action: string; privilege?: string }
   | { type: 'ChooseEvent'; actor: string; uid: number; option: number }
   | { type: 'Decision'; actor: string; decision: string }
@@ -483,6 +503,8 @@ export type GrandCommand =
   | { type: 'Gift'; actor: string; gold: number }
   /** Pay for spies in another realm: you see its lands, armies and buildings better. */
   | { type: 'Spy'; actor: string; target: number }
+  /** Use your spy network in a realm: sow discord, forge a claim, or turn its subjects against it. */
+  | { type: 'Scheme'; actor: string; target: number; scheme: string }
   /** Send (or call home) your village's men to fight in the realm's war. */
   | { type: 'SendLevy'; actor: string; send: boolean }
   | { type: 'ClearLair'; actor: string; province: number }
@@ -510,8 +532,26 @@ export interface GrandResult {
   message?: string;
 }
 
-/** A peace deal one side puts to the other: land it holds of theirs, and gold. Empty = white peace. */
+/** A peace deal one side puts to the other: land it holds of theirs, gold and other terms. Empty = white peace. */
 export interface PeaceDeal {
+  /** Provinces the loser cedes to the winner. */
   provinces: number[];
+  /** Lump sum of gold paid at once. */
   gold: number;
+  /** Provinces handed back to a realm of the winner's side that has a core there. */
+  returns?: number[];
+  /** Provinces set free: their people rule themselves. */
+  liberate?: number[];
+  /** Other terms (GrandConfig.peace.clauses keys): reparations, tolls, annul, humiliate. subjugate makes the loser your subject. */
+  clauses?: string[];
+}
+
+/** A term of a past peace that runs on: the payer sends a share of its income every month until `until`. */
+export interface Treaty {
+  /** PeaceDeal clause that made it: 'reparations' (share of all income) or 'tolls' (share of goods and trade). */
+  kind: string;
+  from: number;
+  to: number;
+  share: number;
+  until: number;
 }

@@ -24,10 +24,15 @@ export function evaluateVillagePeace(world: World, from: Realm, to: Realm, deal:
   if (!deal.takeover && coin > Math.floor(to.stock.coin ?? 0)) problems.push(`${to.name} has only ${Math.floor(to.stock.coin ?? 0)} coin.`);
   if (deal.takeover && !to.computer) problems.push('Only computer-run villages can be taken over (for now).');
   if (deal.takeover && score < wc.takeoverScore) problems.push(`Taking over ${to.name} needs a war score of ${wc.takeoverScore} (you have ${score}).`);
-  const cost = deal.takeover ? wc.takeoverScore : Math.round(coin / Math.max(0.1, wc.peaceCoinPerScore));
+  const extra = deal.takeover ? 0 : (deal.reparations ? wc.reparationsScore : 0) + (deal.humiliate ? wc.humiliateScore : 0);
+  const cost = (deal.takeover ? wc.takeoverScore : Math.round(coin / Math.max(0.1, wc.peaceCoinPerScore))) + extra;
   const reasons = [{ text: score >= 0 ? 'Your war score' : 'They are winning', value: score }];
   if (deal.takeover) reasons.push({ text: `Their whole village`, value: -cost });
-  else if (coin) reasons.push({ text: `${coin} coin`, value: -cost });
+  else {
+    if (coin) reasons.push({ text: `${coin} coin`, value: -Math.round(coin / Math.max(0.1, wc.peaceCoinPerScore)) });
+    if (deal.reparations) reasons.push({ text: `Reparations (${wc.reparationsPerDay} coin a day for ${wc.truceDays} days)`, value: -wc.reparationsScore });
+    if (deal.humiliate) reasons.push({ text: 'Humiliate them', value: -wc.humiliateScore });
+  }
   let accept: boolean;
   if (!cost) {
     accept = score >= -wc.peaceWhiteMax;
@@ -43,7 +48,9 @@ export function evaluateVillagePeace(world: World, from: Realm, to: Realm, deal:
 export function proposeVillagePeace(world: World, from: Realm, toId: number, deal: VillagePeaceDeal): string | null {
   const to = world.realms.find((r) => r.id === toId);
   if (!to || to.id === from.id) return 'Pick another village.';
-  const clean = { coin: Math.max(0, Math.floor(deal.coin || 0)), takeover: !!deal.takeover };
+  const clean: VillagePeaceDeal = { coin: Math.max(0, Math.floor(deal.coin || 0)), takeover: !!deal.takeover };
+  if (!clean.takeover && deal.reparations) clean.reparations = true;
+  if (!clean.takeover && deal.humiliate) clean.humiliate = true;
   const v = evaluateVillagePeace(world, from, to, clean);
   if (v.problems.length) return v.problems.join(' ');
   if (to.computer) {
@@ -63,8 +70,10 @@ export function proposeVillagePeace(world: World, from: Realm, toId: number, dea
 }
 
 export function dealText(world: World, d: VillagePeaceDeal): string {
-  void world;
-  return d.takeover ? 'your village becomes theirs' : d.coin ? `you pay ${d.coin} coin` : 'a white peace';
+  if (d.takeover) return 'your village becomes theirs';
+  const wc = warCfg(world);
+  const parts = [d.coin ? `you pay ${d.coin} coin` : '', d.reparations ? `you pay ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days` : '', d.humiliate ? 'you are humiliated' : ''].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'a white peace';
 }
 
 /** Peace on these terms: `winner` gets the coin (or the whole village), and both get a truce. */
@@ -83,6 +92,15 @@ export function signVillagePeace(world: World, winner: Realm, loser: Realm, deal
   }
   makePeace(world, winner, loser);
   const until = dayNumber(world) + wc.truceDays;
+  if (deal.reparations) {
+    loser.reparations = (loser.reparations ?? []).filter((r) => r.to !== winner.id);
+    loser.reparations.push({ to: winner.id, perDay: wc.reparationsPerDay, until });
+    log(world, loser.id, 'trade', `You must pay ${winner.name} ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days in war reparations.`);
+  }
+  if (deal.humiliate) {
+    loser.grievance += wc.humiliateGrievance;
+    log(world, loser.id, 'unrest', `Your people are shamed by the peace with ${winner.name}.`);
+  }
   for (const [a, b] of [
     [winner, loser],
     [loser, winner],
@@ -122,4 +140,21 @@ export function takeOver(world: World, winner: Realm, loser: Realm): void {
   log(world, winner.id, 'unlock', `${loser.name} is yours! Its ${people.length} people, its buildings and its stores now belong to your village.`);
   log(world, loser.id, 'raid', `${winner.name} has taken over your village.`);
   for (const r of world.realms) if (r.id !== winner.id && r.id !== loser.id) log(world, r.id, 'trade', `${winner.name} has taken over ${loser.name}.`);
+}
+
+/** End of day: villages owing war reparations pay what they can; debts end with the truce. */
+export function reparationsEndOfDay(world: World, realm: Realm): void {
+  if (!realm.reparations?.length) return;
+  const today = dayNumber(world);
+  realm.reparations = realm.reparations.filter((r) => {
+    const to = world.realms.find((x) => x.id === r.to);
+    if (!to || to.conqueredBy !== undefined || today > r.until) return false;
+    const pay = Math.min(r.perDay, Math.floor(realm.stock.coin ?? 0));
+    if (pay > 0) {
+      realm.stock.coin = (realm.stock.coin ?? 0) - pay;
+      to.stock.coin = (to.stock.coin ?? 0) + pay;
+    }
+    return true;
+  });
+  if (!realm.reparations.length) delete realm.reparations;
 }
