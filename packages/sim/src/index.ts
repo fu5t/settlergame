@@ -67,5 +67,7 @@ export { startHunt, findFoe, battleById } from './battle';
 export { sightGrid, seesTile, realmIntel, buildingVisibility, type SightInput } from './fog';
 export { TRAIN_STATS, trainLevel, trainMult, nextLevelPoints, levelPrice, soldierKeep, soldierUpkeep, loadoutWeight, squadSightBonus } from './training';
 export { dehydrateProvince, hydrateProvince, visitCfg, villagersFor, provinceSeed, type ProvinceVillage } from './grand/hydrate';
+export { FOLK_DEFAULTS, type FolkConfig } from './grand/villageConfig';
+export { leanFaction, rollPerson, ensureFolk } from './folkRoll';
 export { VISIT_DEFAULTS, type VisitConfig } from './grand/villageConfig';
 export { ensureSites, forgetOldSites, sitesDay, sitesIn, villageSite } from './grand/sites';

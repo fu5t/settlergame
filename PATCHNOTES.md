@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## The Hut screen: your people as people (2026-12-13)
+
+- **Click your Hut** to open a big pop-up listing everyone in the village: name, age, job, best skills, traits, faction and mood. Sort by name, by mood (unhappiest first), or by who is best for a chosen job.
+- **Place people by hand.** Pick a job in the list and that person goes there and stays (green edge). The headcount sliders no longer move them. Press **Free** and the sliders may move them again. Moving someone costs retraining as before. Soldiers are still managed in the Armoury.
+- **Traits and factions.** Every villager now has one or two traits (Brave, Greedy, Pious...) and leans to a faction: Hearth, Warband, Crafthall or Old Ways. A strip along the top shows each faction's size and mood. The person card (click a villager) shows traits and faction too.
+- Traits come from the world seed, so the same seed gives the same people. Old saves get traits on load.
+- Not yet: making the sliders a research unlock (they still work from day one).
+
 ## Places that remember (2026-12-13)
 
 - **Villages you look inside now remember.** Double-click a province on the world map to look inside, leave, and come back later: it is the same village, with the same people (same names, same skills), the same buildings where they stood, and the same stores. Before, each look built a fresh picture from the province's numbers and forgot it as soon as you left.

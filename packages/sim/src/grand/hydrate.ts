@@ -143,6 +143,10 @@ function applyRoster(world: World, realmId: number, roster: PersonRec[]): void {
     v.sub = r.sub;
     v.looks = r.looks;
     v.skill = { ...r.skill };
+    if (r.traits.length > 0 || Object.keys(r.lean).length > 0) {
+      v.traits = [...r.traits];
+      v.lean = { ...r.lean };
+    }
   }
 }
 
@@ -167,8 +171,8 @@ export function dehydrateProvince(grand: GrandWorld, province: number, pv: Provi
       sub: v.sub,
       looks: v.looks,
       skill: { ...v.skill },
-      traits: old?.traits ?? [],
-      lean: old?.lean ?? {},
+      traits: v.traits ? [...v.traits] : (old?.traits ?? []),
+      lean: v.lean ? { ...v.lean } : (old?.lean ?? {}),
     };
   });
   site.summary = {
