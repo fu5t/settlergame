@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Order feedback on the map (2026-12-13)
+
+You can now see what your squads were told and what they are doing.
+- **Click pulse:** a ring pulses where you right-click (white to walk, red to attack a monster).
+- **Order line:** a dotted line runs from each marching squad to where it is going, with a flag at the end (red for attacks). Selected squads also show it while holding queued stops.
+- **Numbered stops:** shift + right-click stops show as numbered boxes along the line.
+- **Squad label:** a word over each squad: Marching, Attacking, Scouting, Guarding, Holding, Fighting (with its stance), Routed, or the special move in use. Holding squads show it only when selected.
+Try it: select a squad, right-click a spot, shift + right-click two more.
+
+---
+
 ## Combat roles, stances and special moves (2026-12-13)
 
 - **Soldiers have roles from their gear.** Spears and halberds brace: a charge into spearmen standing still and facing it lands only 35% of its run-in. Axes, maces and swords are breakers: they hit a shield wall 1.4x as hard. Bows, crossbows and longbows are archers: they shoot only half as well when their own side stands in the line of fire, so keep a gap or put them on the flank. Slings and daggers are skirmishers. Any soldier with a shield takes 40% less from arrows and shots that come from the front. The squad's role mix shows next to its buttons when you select it.

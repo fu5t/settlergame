@@ -1,4 +1,5 @@
 // Camera, mouse and keyboard input, hover tooltips, roads by drag, speed keys.
+import { pingOrder } from '../orderFx';
 import { along, TILE } from '../render';
 import { type Den, type Hamlet, type Squad, type SquadOrderCommand } from '@game/shared';
 import { covers, denLabel, denName, monstersName, placementProblem, threatLevel } from '@game/sim';
@@ -231,6 +232,7 @@ window.addEventListener('mouseup', (e) => {
   const world = worldView();
   const realm = myRealm();
   if (S.orderMode && S.sel?.kind === 'squad') {
+    pingOrder(t.x, t.y);
     send({ type: 'SquadOrder', realmId: S.welcome.realmId, squadId: S.sel.id, order: { kind: S.orderMode, x: t.x, y: t.y } });
     if (!e.shiftKey) S.orderMode = null;
     S.securityKey = '';
@@ -301,6 +303,7 @@ function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: num
   const foe = foeUnder(exact);
   if (foe !== null) return engageFoe(foe);
   const order = (o: SquadOrderCommand['order']) => {
+    pingOrder(exact.x, exact.y, o.kind === 'attack');
     for (const id of ids) send({ type: 'SquadOrder', realmId: S.welcome!.realmId, squadId: id, order: o });
   };
   const den = denAt(t);
