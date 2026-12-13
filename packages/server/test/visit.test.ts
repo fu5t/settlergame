@@ -1,6 +1,6 @@
 // Looking inside provinces from the world map.
 import { describe, expect, it } from 'vitest';
-import { defaultConfig, playerChar } from '@game/sim';
+import { defaultConfig, playerChar, villageSite } from '@game/sim';
 import { GameHost } from '../src/host';
 
 let n = 0;
@@ -28,6 +28,16 @@ describe('looking inside provinces', () => {
     host.visit(a.player.id, null);
     expect(host.visits.openCount).toBe(0);
     expect(host.visitState(a.player.id)).toBeNull();
+    // The place remembers its people: looking again shows the same villagers, and they stay on the server.
+    const site = villageSite(host.grand, other.id)!;
+    expect(site.roster!.length).toBeGreaterThan(0);
+    expect(site.watched).toBe(false);
+    const again = host.visit(a.player.id, other.id);
+    if (again.t !== 'visit' || !again.view) throw new Error('no view');
+    const pv = host.visits['open'].get(other.id)!.pv;
+    expect(pv.world.villagers.filter((v) => v.realmId === pv.realmId).map((v) => v.name)).toEqual(site.roster!.map((r) => r.name));
+    expect(host.grandFor(a.player.id).sites).toBeUndefined();
+    expect('sites' in host.grandState()).toBe(false);
   });
 
   it("shows your own village as home and a friend's village live on the shared map", () => {

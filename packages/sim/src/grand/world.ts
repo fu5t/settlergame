@@ -1,12 +1,14 @@
 // The grand campaign world: creating it, its random numbers, its log and its calendar.
 import type { Character, GLogEntry, GrandWorld, Nation, Province } from '@game/shared';
 import { ensureVillages, initVillages } from './village';
+import { ensureSites, initSites } from './sites';
 import { nextRandom } from '../rng';
 import { defaultGrandConfig, type GrandConfig } from './config';
 import { generateMap } from './mapgen';
 import { generateNations } from './nations';
 
-export const GRAND_VERSION = 1;
+/** 2: places are Sites (made from villages and lairs on load). */
+export const GRAND_VERSION = 2;
 
 export function cfgOf(world: GrandWorld): GrandConfig {
   return world.config as GrandConfig;
@@ -93,6 +95,7 @@ export function createGrandWorld(seed: number, config: GrandConfig): GrandWorld 
   };
   generateNations(world);
   initVillages(world);
+  initSites(world);
   glog(world, null, 'world', `The year is ${world.startYear}. ${world.nations.length} realms share the continent; the wilds between them belong to monsters.`);
   return world;
 }
@@ -120,6 +123,9 @@ export function restoreGrand(json: string): GrandWorld {
   for (const c of world.characters) c.levy ??= null;
   for (const p of world.provinces) p.revolt ??= null;
   for (const e of world.events) e.character ??= null;
+  // Version 1 had no sites: every village and lair becomes one. (Newer saves load untouched: the daily update keeps sites in step.)
+  if (world.version === 1 || !world.sites) ensureSites(world);
+  if (world.version === 1) world.version = 2;
   if (world.version !== GRAND_VERSION) throw new Error(`Grand save version ${world.version} is not supported (expected ${GRAND_VERSION}).`);
   return world;
 }

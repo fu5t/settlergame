@@ -148,6 +148,8 @@ export interface Villager {
   sub: string;
   /** Small number that picks skin, hair and beard from their people's looks. */
   looks: number;
+  /** In a province village built from a site: the PersonRec id this villager stands for. */
+  personId?: number;
   /** Soldiers: experience, rank (config.troops.ranks index) and the gear they carry. */
   xp?: number;
   rank?: number;
@@ -1123,4 +1125,4 @@ export * from './grand';
 import type { GrandCommand, GrandWorld, Village } from './grand';
 
 /** Everything in the grand world except the fixed map and config. */
-export type GrandState = Omit<GrandWorld, 'map' | 'config' | 'villages'>;
+export type GrandState = Omit<GrandWorld, 'map' | 'config' | 'villages' | 'sites'>;
