@@ -1,5 +1,6 @@
 // Commanding squads in a fight: several squads at once (shift-click), right-drag to place them in a
 // line facing the way you drag, right-click a monster to send them after that one, F1-F4 formations.
+import { pingOrder } from '../orderFx';
 import type { Formation } from '@game/shared';
 import { lineSpots } from '../battlefx';
 import { S } from './state';
@@ -58,6 +59,7 @@ function centreOf(ids: number[]): P {
 export function moveSquads(to: P, face?: number, queue = false): void {
   const ids = orderedSquads();
   if (!ids.length || !S.welcome) return;
+  pingOrder(to.x, to.y);
   const c = centreOf(ids);
   const facing = face ?? Math.atan2(to.y - c.y, to.x - c.x);
   const spots = lineSpots(to, facing, ids.length);
@@ -78,6 +80,8 @@ export function moveSquads(to: P, face?: number, queue = false): void {
 
 /** Send the ordered squads after one monster. */
 export function engageFoe(foeId: number): void {
+  const f = S.snap?.battles?.flatMap((b) => b.foes).find((x) => x.id === foeId);
+  if (f) pingOrder(f.x, f.y, true);
   for (const id of orderedSquads()) send({ type: 'SquadOrder', realmId: S.welcome!.realmId, squadId: id, order: { kind: 'engage', foeId } });
 }
 

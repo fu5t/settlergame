@@ -1,6 +1,7 @@
 // Drawing the world on a canvas with placeholder pixel art.
 import { Terrain, type Building, type Den, type Hamlet, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
 import { drawBuildingArt, setBuildingEra } from './sprites';
+import { drawOrderFx } from './orderFx';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
 
 export const TILE = 16;
@@ -619,6 +620,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   drawBattleFx(ctx, snap, squadAt, foeAt, nowTick, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]));
+  drawOrderFx(ctx, snap, squadAt, foeAt, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]), nowTick);
   if (o.facingDrag) drawFacingDrag(ctx, o.facingDrag.from, o.facingDrag.to, o.facingDrag.spots);
 
   // Loot floating up, order markers flashing.
