@@ -252,9 +252,9 @@ export interface PersonRec {
   looks: number;
   /** Proficiency per job group, 0..100. */
   skill: Record<string, number>;
-  /** Character traits (filled in by a later update; empty for now). */
+  /** Character traits (config folk.traits keys), rolled when they are first remembered. */
   traits: string[];
-  /** How strongly they lean to each village faction, 0..100 (filled in by a later update; empty for now). */
+  /** How strongly they lean to each village faction, 0..100 (config folk.factions keys), rolled with the traits. */
   lean: Record<string, number>;
 }
 

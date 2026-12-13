@@ -47,6 +47,45 @@ export interface VillageEventEffects {
   spread?: number;
 }
 
+/** One village faction: a loose camp of villagers who want the same things (the Hut screen and laws build on this later). */
+export interface FolkFactionDef {
+  name: string;
+  desc: string;
+  /** Grand-map estates (GrandConfig.estates keys) this faction speaks for: a village leaning this way sways those estates. */
+  estates: string[];
+  /** How much one proficient villager leans this way per job group (skill 0..100 scaled by this). */
+  jobs: Record<string, number>;
+}
+
+/** One villager trait: how common it is and how it bends a person's lean to each faction. */
+export interface FolkTraitDef {
+  name: string;
+  desc: string;
+  /** Relative chance of being rolled. */
+  weight: number;
+  /** Added to the lean (0..100 scale) for each faction. */
+  lean: Record<string, number>;
+  /** Traits it cannot be rolled together with. */
+  clash: string[];
+}
+
+/** Villager traits and faction leaning (rolled once per person from the world seed, never from the world's random stream). */
+export interface FolkConfig {
+  factions: Record<string, FolkFactionDef>;
+  traits: Record<string, FolkTraitDef>;
+  /** Fewest and most traits a person gets. */
+  traitsMin: number;
+  traitsMax: number;
+  /** Starting lean to every faction before anything else (0..100). */
+  baseLean: number;
+  /** Random spread added to each lean, plus or minus this much. */
+  spread: number;
+  /** Lean added per race (config.peoples.kinds key) and faction. */
+  peopleLean: Record<string, Record<string, number>>;
+  /** A person counts as a member of the faction they lean to most only if that lean is at least this high. */
+  memberAt: number;
+}
+
 /** How a province's tile village is built when someone looks inside it. */
 export interface VisitConfig {
   /** Side of the tile map, in tiles (the home village map is 96). */
@@ -74,6 +113,39 @@ export interface VisitConfig {
   /** Land by world-map terrain: share of water, forest and rock on the tile map. */
   land: Record<string, { water: number; forest: number; rock: number }>;
 }
+
+export const FOLK_DEFAULTS: FolkConfig = {
+  factions: {
+    hearth: { name: 'Hearth', desc: 'Families who want peace, full stores and a quiet life.', estates: [], jobs: { resources: 0.15 } },
+    warband: { name: 'Warband', desc: 'The bold, who want strength, raids and glory.', estates: ['nobles', 'clans'], jobs: { security: 0.4 } },
+    crafthall: { name: 'Crafthall', desc: 'Makers and traders who want workshops, coin and fair prices.', estates: ['guilds', 'burghers'], jobs: { crafting: 0.3, building: 0.2 } },
+    oldways: { name: 'Old Ways', desc: 'Keepers of faith, lore and custom.', estates: ['clergy', 'shamans', 'mages'], jobs: {} },
+  },
+  traits: {
+    brave: { name: 'Brave', desc: 'Runs towards trouble.', weight: 10, lean: { warband: 18, hearth: -6 }, clash: ['craven'] },
+    craven: { name: 'Craven', desc: 'Keeps well away from a fight.', weight: 8, lean: { warband: -18, hearth: 10 }, clash: ['brave'] },
+    greedy: { name: 'Greedy', desc: 'Counts every coin twice.', weight: 8, lean: { crafthall: 14, oldways: -8 }, clash: ['just'] },
+    just: { name: 'Just', desc: 'Wants fair dealing for all.', weight: 8, lean: { hearth: 10, oldways: 8, crafthall: -4 }, clash: ['greedy', 'cruel'] },
+    cruel: { name: 'Cruel', desc: 'Has little pity.', weight: 5, lean: { warband: 14, hearth: -12 }, clash: ['just'] },
+    pious: { name: 'Pious', desc: 'Faithful to the old gods.', weight: 8, lean: { oldways: 20, warband: -4 }, clash: [] },
+    builder: { name: 'Builder', desc: 'Happiest with a hammer in hand.', weight: 8, lean: { crafthall: 14 }, clash: [] },
+    stubborn: { name: 'Stubborn', desc: 'Holds to custom and dislikes change.', weight: 7, lean: { oldways: 12, crafthall: -6 }, clash: ['curious'] },
+    curious: { name: 'Curious', desc: 'Always asking how things work.', weight: 7, lean: { crafthall: 10, oldways: -6 }, clash: ['stubborn'] },
+    kind: { name: 'Kind', desc: 'Looks after neighbours.', weight: 8, lean: { hearth: 16 }, clash: ['cruel'] },
+  },
+  traitsMin: 1,
+  traitsMax: 2,
+  baseLean: 25,
+  spread: 12,
+  peopleLean: {
+    humans: {},
+    dwarves: { crafthall: 12, oldways: 6, hearth: -4 },
+    elves: { oldways: 14, warband: -6 },
+    orcs: { warband: 16, oldways: 4, crafthall: -8 },
+    halflings: { hearth: 16, warband: -8 },
+  },
+  memberAt: 40,
+};
 
 export const VISIT_DEFAULTS: VisitConfig = {
   mapSize: 56,
@@ -282,6 +354,8 @@ export interface VillageConfig {
   dispatch: { caravanCost: number; caravanFood: number; caravanWealth: number; caravanOpinion: number; caravanTrust: number; cooldown: number };
   /** Looking inside any province (double-click it on the world map): a real tile village is built from its numbers while you look, and runs live. Missing on old saves (defaults are used). */
   visit?: VisitConfig;
+  /** Villager traits and which village faction each person leans to. Missing on old saves (defaults are used). */
+  folk?: FolkConfig;
   /** Local events, chosen by stats. */
   eventChance: { max: number };
   /** Event chains: most follow-ups waiting in one village at once. */
@@ -345,6 +419,7 @@ export const VILLAGES: VillageConfig = {
   abstract: { every: 1 },
   dispatch: { caravanCost: 25, caravanFood: 12, caravanWealth: 1.5, caravanOpinion: 0.5, caravanTrust: 0.3, cooldown: 45 },
   visit: VISIT_DEFAULTS,
+  folk: FOLK_DEFAULTS,
   directives: {
     cost: { tribute: 2, levy: 3, build: 2, aid: 1, garrison: 2 },
     wLeadership: 0.55,
