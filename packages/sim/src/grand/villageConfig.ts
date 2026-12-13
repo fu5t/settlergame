@@ -67,6 +67,10 @@ export interface VisitConfig {
   clearAt: number;
   /** Most provinces open at once in one game (each costs a little server time while someone looks). */
   maxOpen: number;
+  /** How many visited places remember their people, buildings and stores; past this the longest-unvisited forget and are rebuilt from the numbers next time. */
+  keep: number;
+  /** Provinces within this many steps of a place someone is in are simulated in more detail ("near"); the rest are "far". */
+  nearHops: number;
   /** Land by world-map terrain: share of water, forest and rock on the tile map. */
   land: Record<string, { water: number; forest: number; rock: number }>;
 }
@@ -82,6 +86,8 @@ export const VISIT_DEFAULTS: VisitConfig = {
   seeAt: 0.5,
   clearAt: 0.9,
   maxOpen: 12,
+  keep: 24,
+  nearHops: 1,
   land: {
     plains: { water: 0.08, forest: 0.15, rock: 0.05 },
     farmland: { water: 0.08, forest: 0.08, rock: 0.03 },

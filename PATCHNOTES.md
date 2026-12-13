@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Places that remember (2026-12-13)
+
+- **Villages you look inside now remember.** Double-click a province on the world map to look inside, leave, and come back later: it is the same village, with the same people (same names, same skills), the same buildings where they stood, and the same stores. Before, each look built a fresh picture from the province's numbers and forgot it as soon as you left.
+- **It follows the world map.** If the province's population grew or shrank since your last look, the crowd grows or shrinks by the same share. Coin always matches the province's wealth.
+- **How many are remembered.** The 24 most recently visited places are kept (setting `villages.visit.keep`). Past that, the one you visited longest ago forgets and is built fresh next time.
+- **Saved with the game.** Villages still open when the game saves are written down too, so a server restart keeps them.
+- **Groundwork for what comes next.** Every village, monster lair and ruin on the map is now one kind of record, a *site*. A lair that is cleared becomes a ruin. Each site also knows how closely it would be simulated: *live* while someone is there, *near* next to a live place (setting `villages.visit.nearHops`), *far* elsewhere. This update only works these levels out; later updates (villager traits and factions, living camps, one world per province) build on them.
+- **Old saves** load as before: their villages and lairs become sites on load.
+
+---
+
 ## Subjects, pressure and plots (2026-12-12)
 
 - **Make a beaten realm your subject.** The peace deal box has a new term, **Make them your subject** (war score 20, plus up to 50 more the closer they are to your size; a realm over 80% of your size can't be made one). The live preview shows the cost like any other term. Computer winners sometimes do this too, once they hold the loser's capital.

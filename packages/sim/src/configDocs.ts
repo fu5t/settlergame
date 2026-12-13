@@ -537,11 +537,13 @@ export const WORLD_DOCS: Record<string, string> = {
  "villages.visit": "Looking inside any province (double-click it on the world map): a real tile village is built from its numbers while you look, and runs live. Missing on old saves (defaults are used).",
  "villages.visit.buildsPerVillager": "Buildings raised per villager shown, and extra per point of village wealth (workshops, stores).",
  "villages.visit.clearAt": "Knowledge (0..1) below which the whole view is hazed; at or above it the view is clear.",
+ "villages.visit.keep": "How many visited places remember their people, buildings and stores; past this the longest-unvisited forget and are rebuilt from the numbers next time.",
  "villages.visit.land": "Land by world-map terrain: share of water, forest and rock on the tile map.",
  "villages.visit.mapSize": "Side of the tile map, in tiles (the home village map is 96).",
  "villages.visit.maxBuilds": "Most buildings raised while building the picture (keeps it quick).",
  "villages.visit.maxOpen": "Most provinces open at once in one game (each costs a little server time while someone looks).",
  "villages.visit.minVillagers": "Fewest and most villagers shown.",
+ "villages.visit.nearHops": "Provinces within this many steps of a place someone is in are simulated in more detail (\"near\"); the rest are \"far\".",
  "villages.visit.popPerVillager": "Village people per villager shown (a village of 140 people with 7 shows 20 villagers).",
  "villages.visit.seeAt": "Knowledge (0..1) needed to see the people walking about; below it you only see the buildings, hazed.",
  "villages.wealthPerPop": "Monthly wealth earned per villager, and the share of wealth kept (the rest is spent and lost).",
@@ -1276,7 +1278,8 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "roads",
   "visitors",
-  "walking"
+  "walking",
+  "world map: hydrate"
  ],
  "herbsPerPatient": [
   "sickness"
@@ -1355,6 +1358,9 @@ export const USED_IN: Record<string, string[]> = {
  "joinRevolt": [
   "world map: village events"
  ],
+ "keep": [
+  "jobs and skill"
+ ],
  "killLeader": [
   "world map: villageEvents"
  ],
@@ -1374,6 +1380,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: migrations",
   "world map: nations",
   "world map: player",
+  "world map: sites",
   "world map: tasks",
   "world map: village",
   "world map: village events",
@@ -1414,7 +1421,8 @@ export const USED_IN: Record<string, string[]> = {
   "food, storage and coin"
  ],
  "live": [
-  "monsters and raids"
+  "monsters and raids",
+  "world map: sites"
  ],
  "loot": [
   "caves",
@@ -1577,6 +1585,9 @@ export const USED_IN: Record<string, string[]> = {
  "myRegard": [
   "village events"
  ],
+ "nearHops": [
+  "world map: sites"
+ ],
  "nearTerrain": [
   "village events"
  ],
@@ -1670,6 +1681,7 @@ export const USED_IN: Record<string, string[]> = {
   "schemes",
   "unlocks",
   "village events",
+  "world map: hydrate",
   "world map: migrations"
  ],
  "perDeath": [
@@ -2050,6 +2062,7 @@ export const USED_IN: Record<string, string[]> = {
   "player orders",
   "roads",
   "soldiers",
+  "world map: hydrate",
   "world map: mapgen",
   "world map: names",
   "world map: nations",
@@ -2289,6 +2302,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: band",
   "world map: migrations",
   "world map: player",
+  "world map: sites",
   "world map: village",
   "world map: village events",
   "world map: war"
@@ -2316,7 +2330,8 @@ export const USED_IN: Record<string, string[]> = {
   "town hall, research and magic",
   "village events",
   "visitors",
-  "work output"
+  "work output",
+  "world map: hydrate"
  ],
  "ticksPerSecond": [
   "soldiers"
@@ -2356,7 +2371,8 @@ export const USED_IN: Record<string, string[]> = {
   "town hall, research and magic",
   "village events",
   "visitors",
-  "work output"
+  "work output",
+  "world map: hydrate"
  ],
  "tollsShare": [
   "world map: peace"
@@ -2370,6 +2386,7 @@ export const USED_IN: Record<string, string[]> = {
  "traits": [
   "world map: characters",
   "world map: directives",
+  "world map: hydrate",
   "world map: mods",
   "world map: nations",
   "world map: village",
@@ -2504,6 +2521,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: directives",
   "world map: dispatch",
   "world map: hydrate",
+  "world map: sites",
   "world map: village",
   "world map: villageEvents"
  ],
@@ -2511,7 +2529,8 @@ export const USED_IN: Record<string, string[]> = {
   "villagewar"
  ],
  "visit": [
-  "world map: hydrate"
+  "world map: hydrate",
+  "world map: sites"
  ],
  "visitors": [
   "visitors"
@@ -2573,7 +2592,8 @@ export const USED_IN: Record<string, string[]> = {
   "player orders",
   "roads",
   "visitors",
-  "walking"
+  "walking",
+  "world map: hydrate"
  ],
  "wild": [
   "world map: war"

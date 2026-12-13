@@ -225,6 +225,76 @@ export interface Village {
   last: Record<string, number>;
   /** Event chains in progress: the next step arrives on `due` (a world day); `path` lists the steps so far. Missing on old saves. */
   chains?: { event: string; due: number; path: string[] }[];
+  /** The Site that is this village (GrandWorld.sites). Missing on old saves until they load. */
+  siteId?: number;
+}
+
+/** What kind of place a site is. Town and manor are room to grow (nothing makes them yet). */
+export type SiteKind = 'village' | 'hamlet' | 'camp' | 'lair' | 'ruin' | 'town' | 'manor';
+
+/** How closely a site is simulated: tile by tile (someone is there), summarised daily (next door), or monthly (far away). */
+export type SiteDetail = 'live' | 'near' | 'far';
+
+/**
+ * One person (or creature) who belongs to a site, in a shape both the world map and the tile village share.
+ * When a site is looked at, each record becomes a villager; when nobody looks any more, the villagers are written back.
+ */
+export interface PersonRec {
+  /** Stable for this person across visits (a site-local number, not a tile-world id). */
+  id: number;
+  name: string;
+  female: boolean;
+  /** Village day they were born on (same calendar as tile villagers). */
+  born: number;
+  /** Race and subrace (village config peoples keys). */
+  people: string;
+  sub: string;
+  looks: number;
+  /** Proficiency per job group, 0..100. */
+  skill: Record<string, number>;
+  /** Character traits (filled in by a later update; empty for now). */
+  traits: string[];
+  /** How strongly they lean to each village faction, 0..100 (filled in by a later update; empty for now). */
+  lean: Record<string, number>;
+}
+
+/** What a site looked like the last time someone was there. */
+export interface SiteSummary {
+  /** Village day it was written. */
+  day: number;
+  /** The province's people (Village.pop) then: if it has grown or shrunk since, so does the crowd. */
+  pop: number;
+  buildings: { type: string; x: number; y: number; level: number }[];
+  stock: Record<string, number>;
+}
+
+/**
+ * Any place on the map: a village, a hamlet, a camp, a monster lair or a ruin. It sits in a province, may have an
+ * owner, and remembers who lives there and what stood there once someone has visited. A site with no roster
+ * has never been visited (or was forgotten); looking inside builds it afresh from the province's numbers.
+ */
+export interface Site {
+  id: number;
+  province: number;
+  kind: SiteKind;
+  /** World-map position (map cells) it stands at. */
+  cell: { x: number; y: number };
+  /** Owner key ("n<id>" a realm, "c<id>" a character) or null (the wilds). */
+  owner: string | null;
+  /** Lair or camp: what lives there (GrandConfig.lairs key) and how dangerous it is. */
+  creature?: string;
+  threat?: number;
+  /** The people (or creatures) who live here, remembered from the last visit; null = never visited. */
+  roster: PersonRec[] | null;
+  summary: SiteSummary | null;
+  /** How closely it is simulated right now (worked out daily). */
+  detail: SiteDetail;
+  /** World day it was last looked at (picks which remembered sites to forget first), or null. */
+  visited: number | null;
+  /** True while someone is looking inside it (set by the server). */
+  watched?: boolean;
+  /** Next free PersonRec id here. */
+  nextPerson: number;
 }
 
 export interface Estate {
@@ -439,6 +509,8 @@ export interface GrandWorld {
   treaties?: Treaty[];
   /** Subject realms (vassals) and their overlords. Missing in old saves = none. */
   subjects?: Subject[];
+  /** Every place on the map (villages, lairs, ruins...). Missing in old saves: made on load. */
+  sites?: Site[];
 }
 
 /** A realm that answers to another: pays tribute, joins its wars, opens its roads. */

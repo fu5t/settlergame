@@ -1,10 +1,11 @@
 // Looking inside provinces from the world map. A province with a village on the shared village map (a friend's
 // or a computer neighbour's) is watched there. Any other province gets its own tile village, built from the
 // world map's numbers when the first person looks and run live with the normal rules while anyone watches;
-// it is dropped when the last one leaves (it is rebuilt the same way next time, so nothing needs saving).
+// when the last one leaves it is written back into the province's Site (people, buildings, stores) and dropped;
+// the next look rebuilds that same village. Only the `keep` most recently visited places are remembered.
 // What you see depends on how well you know the province (fog of war on the world map).
 import type { GrandWorld, Snapshot, VisitView } from '@game/shared';
-import { botTurn, hydrateProvince, knowledgeMap, playerChar, tick, visitCfg, type ProvinceVillage, type World } from '@game/sim';
+import { botTurn, dehydrateProvince, forgetOldSites, hydrateProvince, villageSite, knowledgeMap, playerChar, tick, visitCfg, type ProvinceVillage, type World } from '@game/sim';
 import { worldSnapshot } from './snapshot';
 
 interface Open {
@@ -45,6 +46,8 @@ export class Visits {
       if (!pv) return { view: null, error: 'There is no village there to look at.' };
       o = { pv, viewers: new Set() };
       this.open.set(province, o);
+      const site = villageSite(grand, province);
+      if (site) site.watched = true;
     }
     o.viewers.add(playerId);
     this.watching.set(playerId, province);
@@ -59,7 +62,18 @@ export class Visits {
     const o = this.open.get(province);
     if (!o) return;
     o.viewers.delete(playerId);
-    if (!o.viewers.size) this.open.delete(province);
+    if (o.viewers.size) return;
+    this.open.delete(province);
+    const { grand } = this.game;
+    dehydrateProvince(grand, province, o.pv);
+    const site = villageSite(grand, province);
+    if (site) site.watched = false;
+    forgetOldSites(grand, visitCfg(grand).keep);
+  }
+
+  /** Writes every open village back into its site (before saving), leaving them open. */
+  flush(): void {
+    for (const [province, o] of this.open) dehydrateProvince(this.game.grand, province, o.pv);
   }
 
   /** One tick for every village someone is looking inside, at the game's pace (its builder keeps it going). */

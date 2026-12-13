@@ -183,10 +183,11 @@ export class GameHost {
 
   /** The grand campaign without its fixed parts (map, config). */
   grandState(): GrandState {
-    const { map: _map, config: _config, villages: _villages, log, ...rest } = this.grand;
+    const { map: _map, config: _config, villages: _villages, sites: _sites, log, ...rest } = this.grand;
     void _map;
     void _config;
     void _villages;
+    void _sites;
     // Only recent news: the full log stays in the save. Villages go out per player (villagesFor), never to everyone.
     return { ...rest, log: log.slice(-200) };
   }
@@ -205,7 +206,8 @@ export class GameHost {
 
   /** The world as one player's welcome shows it: villages limited to what they may see. */
   grandFor(playerId: string): GrandWorld {
-    return { ...this.grand, villages: this.villagesFor(playerId) };
+    // Sites (with every remembered person) stay on the server.
+    return { ...this.grand, villages: this.villagesFor(playerId), sites: undefined };
   }
 
   /** Look inside a province from the world map (null stops looking). */
@@ -584,6 +586,8 @@ export class GameHost {
   }
 
   toSave(): HostSave {
+    // Villages being looked at are written into their sites, so a restart brings them back as they were.
+    this.visits.flush();
     return { chat: this.chat, meta: this.meta, version: 1, world: JSON.parse(serializeWorld(this.world)) as World, players: this.players, speed: this.speed, hostPlayerId: this.hostPlayerId, grand: JSON.parse(serializeGrand(this.grand)) as GrandWorld };
   }
 }
