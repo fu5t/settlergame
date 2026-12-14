@@ -20,7 +20,6 @@ export function worldSnapshot(world: World, speed: number, players: PlayerView[]
       traits: v.traits,
       lean: v.lean,
       fac: v.lean ? leanFaction(FOLK_DEFAULTS, v.lean) : null,
-      pin: v.pinned || undefined,
       sick: v.sick > 0,
       striking: v.striking,
       role: v.role,

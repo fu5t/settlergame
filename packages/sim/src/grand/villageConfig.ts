@@ -47,7 +47,7 @@ export interface VillageEventEffects {
   spread?: number;
 }
 
-/** One village faction: a loose camp of villagers who want the same things (the Hut screen and laws build on this later). */
+/** One village faction: a loose camp of villagers who want the same things (the People tab shows them; laws build on this). */
 export interface FolkFactionDef {
   name: string;
   desc: string;

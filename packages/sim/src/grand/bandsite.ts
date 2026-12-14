@@ -99,7 +99,6 @@ export function pitchBandCamp(grand: GrandWorld, world: World, c: Character, pro
   realm.workforce = { jobs: { guard: n }, lockedUntil: {}, autoAssign: null };
   for (let i = 0; i < n; i++) spawnVillager(world, realm, false, c.race, c.sub, 25);
   reconcile(world, realm);
-  for (const v of villagersOf(world, realm.id)) v.pinned = true;
   syncSquads(world, realm);
   return { charId: c.id, realmId: realm.id, men: villagersOf(world, realm.id).length, side };
 }
