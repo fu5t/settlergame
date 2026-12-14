@@ -1061,6 +1061,8 @@ export interface RaidConfig {
   sight: number;
   /** Your squads at their post or on guard go out to meet raiders this many tiles from them. */
   respond: number;
+  /** Your land reaches this many tiles past your outermost buildings: squads at their post or on guard go out to any raider inside it, however far from them. */
+  land: number;
   /** Every this many ticks, raiders whose target is gone (building removed, workers gone home) pick a new one. */
   retargetTicks: number;
   /** Raiders who reach their target plunder for this many ticks; then the damage is done and they go home. */

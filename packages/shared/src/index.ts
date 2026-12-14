@@ -501,6 +501,8 @@ export interface RaidInfo {
   at?: number;
   /** Squads that went out to meet it. */
   met?: number[];
+  /** Squads going out to it right now (refreshed every few ticks), for the fight bar. */
+  answering?: number[];
 }
 
 /** One blow in a live fight, kept a short while so the screen can show it (swing, arrow, FLANK!). */

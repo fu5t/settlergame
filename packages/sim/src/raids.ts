@@ -1,6 +1,7 @@
 // Live monster raids: the raiders walk out of their den as a real fight on the map. They go for
 // the target picked at the warning, turn on any squad that comes near, and re-aim if their target
-// is gone. Your squads at their post or on guard go out to meet raiders who come close. Raiders
+// is gone. Your squads at their post or on guard go out to meet raiders who come close or set foot in
+// your land (a few tiles past your outermost buildings), however far that is from their post. Raiders
 // who reach their target plunder for a while, then go home with the spoils; towers, walls and
 // wards near the target soak up what reaches it, as in the old numbers-only raid. Raiders who are
 // all cut down or put to flight have been driven off.
@@ -84,14 +85,22 @@ function targetStands(world: World, realm: Realm, at: Tile): boolean {
   return villagersOf(world, realm.id).some((v) => v.job && v.job.buildingId === null && distance(v.job, at) <= 1.5);
 }
 
-/** Squads that meet the raid: those sent at it, and those at their post or on guard with a raider near. */
+/** Is this tile in the realm's own land: within `land` tiles of one of its buildings? */
+export function inOwnLand(world: World, realmId: number, at: Tile): boolean {
+  const land = rc(world).land;
+  return buildingsOf(world, realmId).some((b) => b.type !== 'road' && distance(b, at) <= land);
+}
+
+/** Squads that meet the raid: those sent at it, and those at their post or on guard with a raider near them or in your land. */
 function responders(world: World, realm: Realm, b: Battle, squads: Squad[]): Squad[] {
   const r = rc(world);
+  const live = b.foes.filter((f) => !f.fleeing);
+  const landed = live.some((f) => inOwnLand(world, realm.id, f));
   return squads.filter((s) => {
     if (isRouting(world, s)) return false;
     if ((s.order.kind === 'attack' || s.order.kind === 'engage') && s.order.battleId === b.id) return true;
     if (s.order.kind !== 'post' && s.order.kind !== 'guard') return false;
-    return b.foes.some((f) => !f.fleeing && distance(f, s) <= r.respond);
+    return landed || live.some((f) => distance(f, s) <= r.respond);
   });
 }
 
@@ -108,7 +117,9 @@ export function raidTick(world: World, realm: Realm, b: Battle, squads: Squad[],
   const raid = b.raid!;
   // Squads at their post or on guard go for the nearest raider (every few ticks, so they do not dither).
   if (world.tick % 8 === 0) {
-    for (const s of responders(world, realm, b, squads)) {
+    const going = responders(world, realm, b, squads);
+    raid.answering = going.map((s) => s.id);
+    for (const s of going) {
       if (s.order.kind === 'engage' || s.order.kind === 'move') continue;
       const foe = b.foes.filter((f) => !f.fleeing).sort((p, q) => distance(p, s) - distance(q, s) || p.id - q.id)[0];
       if (!foe) continue;
@@ -224,7 +235,7 @@ export function raidEnds(world: World, realm: Realm, b: Battle, ran: number): bo
     const losses = plunder(world, realm, target, margin, raid.warned);
     const advice =
       fought.length === 0
-        ? 'Nobody met them: squads at their post or on Guard go out to meet raiders who come near, so keep one close to your outer buildings, or clear the den.'
+        ? 'Nobody met them: raise soldiers in the Security tab and keep a squad at its post or on Guard (they go out to any raid in your land), or clear the den.'
         : 'Send a bigger squad, or clear the den to stop the raids.';
     log(
       world,
@@ -262,7 +273,8 @@ function sendBack(world: World, realm: Realm, b: Battle): void {
   }
 }
 
-/** Strength of the squads around, for the launch message. */
+/** Squads that will go out to meet a raid on this spot, for the launch message. */
 export function raidMeeters(world: World, realm: Realm, at: Tile): Squad[] {
-  return realm.squads.filter((s) => (s.order.kind === 'post' || s.order.kind === 'guard') && squadPower(world, s) > 0 && distance(s, at) <= rc(world).respond + 4);
+  const landed = inOwnLand(world, realm.id, at);
+  return realm.squads.filter((s) => (s.order.kind === 'post' || s.order.kind === 'guard') && squadPower(world, s) > 0 && (landed || distance(s, at) <= rc(world).respond + 4));
 }

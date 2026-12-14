@@ -13,7 +13,7 @@ import { paintPerson } from './people';
 import { orderedSquads, setFormation, toggleGroup } from './tactics';
 import { moveButtons, rolesText, stanceButtons, stanceClick } from './stanceBar';
 import { locate } from './tabs';
-import type { Formation } from '@game/shared';
+import type { DenBattle, Formation } from '@game/shared';
 import { send } from '../main';
 import { centerOn } from './input';
 import { EDGE_DIRS, edgeCard, edgeLine, openEdgeOnMap, type EdgeDir } from './edges';
@@ -189,7 +189,9 @@ export function renderBattleBar(world: World, realm: Realm): void {
   }
   const den = b.kind === 'pack' ? undefined : S.snap!.dens.find((d) => d.id === b.denId);
   const pickedSq = realm.squads.find((s) => S.sel?.kind === 'squad' && (s.id === S.sel.id || S.group.includes(s.id)));
-  const squads = realm.squads.filter((s) => Math.hypot(s.x - b.x, s.y - b.y) <= 12 || s.order.battleId === b.id || (s.order.kind === 'attack' && s.order.denId === b.denId && b.kind !== 'pack'));
+  const answering = new Set(b.raid?.answering ?? []);
+  const squads = realm.squads.filter((s) => answering.has(s.id) || Math.hypot(s.x - b.x, s.y - b.y) <= 12 || s.order.battleId === b.id || (s.order.kind === 'attack' && s.order.denId === b.denId && b.kind !== 'pack'));
+  const nearFoe = (s: { x: number; y: number }) => b.foes.some((f) => Math.hypot(f.x - s.x, f.y - s.y) <= 4);
   const picked = new Set(S.sel?.kind === 'squad' ? [S.sel.id, ...S.group] : []);
   const sqHtml = squads
     .map((s) => {
@@ -197,14 +199,15 @@ export function renderBattleBar(world: World, realm: Realm): void {
       const hp = m.length ? m.reduce((a, v) => a + Math.max(0, v.hp), 0) / m.length : 0;
       const routing = (s.routUntil ?? -1) > S.snap!.tick;
       const form = S.config!.squads.tactics.formations[s.formation ?? 'line'];
-      return `<span class="sq${picked.has(s.id) ? ' on' : ''}${routing ? ' run' : ''}" data-bsq="${s.id}" title="Click to select, shift-click to add, double-click to look. Green: health. Yellow: spirit (at the bottom they run).">${escapeHtml(s.name)} <span class="muted small">${routing ? 'RUNNING' : escapeHtml(form?.name ?? '')}</span><span class="hb"><i style="width:${Math.round(hp * 100)}%"></i></span><span class="hb mb"><i style="width:${Math.round((s.morale ?? 1) * 100)}%"></i></span></span>`;
+      return `<span class="sq${picked.has(s.id) ? ' on' : ''}${routing ? ' run' : ''}" data-bsq="${s.id}" title="Click to select, shift-click to add, double-click to look. Green: health. Yellow: spirit (at the bottom they run).">${escapeHtml(s.name)} <span class="muted small">${routing ? 'RUNNING' : s.state === 'fighting' || nearFoe(s) ? escapeHtml(form?.name ?? '') : answering.has(s.id) || s.order.battleId === b.id ? 'on the way' : 'staying put'}</span><span class="hb"><i style="width:${Math.round(hp * 100)}%"></i></span><span class="hb mb"><i style="width:${Math.round((s.morale ?? 1) * 100)}%"></i></span></span>`;
     })
     .join('');
   const label = b.kind === 'raid' ? `${b.label ?? 'the raid'}, heading for ${b.raid?.what ?? 'the village'}${b.raid?.at !== undefined ? ' (plundering!)' : ''}` : den ? denLabel(world, den) : b.label ?? 'the enemy';
   const running = b.foes.filter((f) => f.fleeing).length;
   const boss = b.foes.find((f) => f.boss);
   const stage = b.stage !== undefined && b.stages ? ` <span class="good">Expedition stage ${b.stage + 1} of ${b.stages}${boss ? `: the boss, ${escapeHtml(S.config!.monsters.kinds[boss.kind]?.boss ?? 'the master')}, ${Math.round((boss.hp / boss.maxHp) * 100)}% health` : ''}</span>` : '';
-  const html = `<b>Fight with ${escapeHtml(label)}</b>${stage}: ${b.foes.length} of ${b.total} still standing${running ? `, ${running} running` : ''}.<br>${sqHtml || '<span class="muted">None of your squads are there.</span>'}${pickedSq ? `<div>${formationButtons(pickedSq.formation ?? 'line')}</div><div>${stanceButtons(pickedSq)} ${moveButtons(pickedSq)}</div>` : ''}<div class="small muted">Right-click a monster: go for that one. Right-drag: move and face that way. Side hits x1.5, from behind x2; run in from 3 tiles to charge. Shift-click to command several squads.</div>`;
+  const contact = squads.some((s) => s.state === 'fighting' || nearFoe(s));
+  const html = `<b>${b.kind === 'raid' && !contact ? 'Raid:' : 'Fight with'} ${escapeHtml(label)}</b>${stage}: ${b.foes.length} of ${b.total} still standing${running ? `, ${running} running` : ''}.<br>${sqHtml}${noneAnswering(world, realm, b, squads)}${pickedSq ? `<div>${formationButtons(pickedSq.formation ?? 'line')}</div><div>${stanceButtons(pickedSq)} ${moveButtons(pickedSq)}</div>` : ''}<div class="small muted">Right-click a monster: go for that one. Right-drag: move and face that way. Side hits x1.5, from behind x2; run in from 3 tiles to charge. Shift-click to command several squads.</div>`;
   if (html === battleKey) return;
   battleKey = html;
   el.innerHTML = html;
@@ -223,6 +226,21 @@ $('battlebar').addEventListener('click', (e) => {
   battleKey = '';
   updateHud();
 });
+
+/** An honest line when none of your squads is in or heading for the fight, saying why. */
+function noneAnswering(world: World, realm: Realm, b: DenBattle, listed: Realm['squads']): string {
+  const going = listed.filter((s) => (b.raid?.answering ?? []).includes(s.id) || s.order.battleId === b.id || s.state === 'fighting');
+  if (going.length) return '';
+  if (b.foes.length && b.foes.every((f) => f.fleeing)) return '<span class="good">The rest are running home.</span>';
+  const fit = realm.squads.filter((s) => S.snap!.villagers.some((v) => v.squadId === s.id && !v.sick && v.hp >= world.config.squads.fitHp));
+  let why: string;
+  if (b.kind !== 'raid') why = fit.length ? 'Select a squad and right-click the enemy to send it.' : 'You have no soldiers fit to fight.';
+  else if (!realm.squads.length) why = 'You have no soldiers. Put villagers on the Soldiers job (People or Security tab).';
+  else if (!fit.length) why = 'Your soldiers are too hurt to fight.';
+  else if (!fit.some((s) => s.order.kind === 'post' || s.order.kind === 'guard')) why = 'Your squads have other orders. Select one and right-click a raider, or send it back to its post.';
+  else why = 'The raiders are not in your land yet: your squads at their post or on Guard go out when they come near.';
+  return `<span class="bad">Nobody is answering.</span> <span class="muted">${why}</span>`;
+}
 
 /** A formation button (battle bar or selection bar). */
 export function formationClick(e: Event): boolean {

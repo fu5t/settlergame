@@ -192,7 +192,8 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "monsters.maxDeathShare": "Never more than this share of the village dies in one raid.",
  "monsters.minDistance": "Den distance from the hut.",
  "monsters.quietDays": "After clearing: quiet for this many days, threat back to 0.",
- "monsters.raid": "Raids are live fights: raiders go for squads within 5 tiles, squads at their post or on guard meet raiders within 10.",
+ "monsters.raid": "Raids are live fights: raiders go for squads within 5 tiles; squads at their post or on guard meet raiders within 10 of them, or anywhere in your land (6 tiles past your buildings).",
+ "monsters.raid.land": "Your land reaches this many tiles past your outermost buildings: squads at their post or on guard go out to any raider inside it, however far from them.",
  "monsters.raid.maxTicks": "A raid ends after this many ticks whatever happens (they go home with what they have).",
  "monsters.raid.plunderTicks": "Raiders who reach their target plunder for this many ticks; then the damage is done and they go home.",
  "monsters.raid.respond": "Your squads at their post or on guard go out to meet raiders this many tiles from them.",
@@ -1572,6 +1573,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "land": [
+  "raids",
   "world map: borders",
   "world map: hydrate",
   "world map: nations"
