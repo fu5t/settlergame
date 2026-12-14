@@ -225,6 +225,7 @@ export function bandsDay(world: GrandWorld): void {
       const next = world.provinces[band.path[0]!]!;
       const need = Math.max(1, Math.round(cfg.band.daysPerProvince * (cfg.terrains[next.terrain]?.move ?? 1)));
       if (band.progress >= need) {
+        band.from = band.at;
         band.at = band.path.shift()!;
         band.progress = 0;
       }
@@ -235,7 +236,8 @@ export function bandsDay(world: GrandWorld): void {
       continue;
     }
     const p = world.provinces[band.at]!;
-    if (!p.lair) {
+    // On the ground as squads (someone is watching): its fights there are live, on the tiles.
+    if (!p.lair || (band.onSite !== undefined && band.onSite >= world.day - 1)) {
       band.fighting = false;
       continue;
     }

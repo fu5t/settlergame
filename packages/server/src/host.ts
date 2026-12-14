@@ -216,6 +216,11 @@ export class GameHost {
     return { t: 'visit', view: r.view, ...(r.error ? { error: r.error } : {}) };
   }
 
+  /** An order for the player's war band in the province they are looking inside. */
+  visitCommand(playerId: string, cmd: ClientCommand): { ok: boolean; error?: string } {
+    return this.visits.command(playerId, cmd);
+  }
+
   /** The province village this player is looking inside, as it is now (null when none). */
   visitState(playerId: string): ServerMessage | null {
     const v = this.visits.stateFor(playerId, this.speed);

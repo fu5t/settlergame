@@ -4,6 +4,18 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Your war band on the ground (2026-12-14)
+
+Your war band is no longer only a number on the world map once it gets somewhere: in the province it stands in, it is there as real soldiers.
+- **Arrives as squads.** March your band to a province (world map, right-click) and, once it has stopped, double-click that province to look inside. The band has pitched a small war camp just inside the edge it marched in from, and its soldiers stand there in squads of 5 (at most 30 soldiers are shown). Your band also lets you see the place clearly, however little you knew of it.
+- **Order them.** Click one of your band's squads to pick it, right-click the ground to walk there (Shift + right-click adds another stop) or right-click a den to attack it. Fights there are the same live fights as at home: stances, flanks, charges and morale all count.
+- **Losses count.** Every soldier who falls there comes off the band on the world map (hired swords first), and comes home wounded as before. A band cut below 40% of its strength breaks and runs for home.
+- **Moving on.** When you march the band on (or stop looking), the camp is struck and the band is numbers on the world map again. While you watch it, the band does not also fight a world-map lair by the numbers; that resumes the day after nobody looks.
+- Settings: `band.siteMax` (30 soldiers) and `band.siteFood` (400 food carried), world map config.
+- Not yet: soldiers keep their own gear and names from home, talking to the village from the camp, bands at war (they march as armies), and a smooth zoom from the world map into the province.
+
+---
+
 ## Neighbouring provinces join up (2026-12-14)
 
 Province villages you look inside are no longer islands: each one now sits in a land that carries on into the next province.

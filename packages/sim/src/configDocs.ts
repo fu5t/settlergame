@@ -727,6 +727,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "band": [
   "world map: band",
+  "world map: bandsite",
   "world map: tasks",
   "world map: village"
  ],
@@ -776,6 +777,7 @@ export const USED_IN: Record<string, string[]> = {
   "food, storage and coin"
  ],
  "border": [
+  "world map: bandsite",
   "world map: borders",
   "world map: hydrate"
  ],
@@ -858,6 +860,7 @@ export const USED_IN: Record<string, string[]> = {
   "work output",
   "world map: actions",
   "world map: ai",
+  "world map: bandsite",
   "world map: directives",
   "world map: food, storage and coin",
   "world map: hydrate",
@@ -1291,6 +1294,8 @@ export const USED_IN: Record<string, string[]> = {
   "jobs and skill",
   "raids",
   "steward and computer players",
+  "world map: band",
+  "world map: bandsite",
   "world map: mapgen",
   "world map: migrations",
   "world map: peace",
@@ -1406,6 +1411,7 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "soldiers",
   "steward and computer players",
+  "world map: bandsite",
   "world map: hydrate",
   "yearly chronicle"
  ],
@@ -1432,6 +1438,7 @@ export const USED_IN: Record<string, string[]> = {
   "roads",
   "visitors",
   "walking",
+  "world map: bandsite",
   "world map: borders",
   "world map: hydrate"
  ],
@@ -1836,6 +1843,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "nourishment": [
   "food, storage and coin",
+  "world map: bandsite",
   "world map: hydrate"
  ],
  "occupation": [
@@ -1941,6 +1949,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "player": [
   "world map: ai",
+  "world map: bandsite",
   "world map: characters",
   "world map: diplomacy",
   "world map: directives",
@@ -2021,6 +2030,7 @@ export const USED_IN: Record<string, string[]> = {
  "prestige": [
   "world map: actions",
   "world map: band",
+  "world map: bandsite",
   "world map: characters",
   "world map: control",
   "world map: diplomacy",
@@ -2332,6 +2342,7 @@ export const USED_IN: Record<string, string[]> = {
   "player orders",
   "roads",
   "soldiers",
+  "world map: bandsite",
   "world map: hydrate",
   "world map: mapgen",
   "world map: names",
@@ -2447,6 +2458,7 @@ export const USED_IN: Record<string, string[]> = {
   "villagepeace",
   "villagewar",
   "work output",
+  "world map: bandsite",
   "world map: hydrate",
   "yearly chronicle"
  ],
@@ -2554,6 +2566,7 @@ export const USED_IN: Record<string, string[]> = {
   "tactics",
   "world map: actions",
   "world map: band",
+  "world map: bandsite",
   "world map: borders",
   "world map: hydrate",
   "world map: mapgen",
@@ -2815,6 +2828,7 @@ export const USED_IN: Record<string, string[]> = {
   "troops",
   "village events",
   "villagewar",
+  "world map: bandsite",
   "world map: hydrate"
  ],
  "villagersCutThrough": [
@@ -2908,6 +2922,7 @@ export const USED_IN: Record<string, string[]> = {
   "roads",
   "visitors",
   "walking",
+  "world map: bandsite",
   "world map: borders",
   "world map: hydrate"
  ],
