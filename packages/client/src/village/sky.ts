@@ -1,5 +1,5 @@
 // Day/night tint and weather drawn over the village map.
-import { TILE } from '../render';
+import { tileToScreen } from '../iso';
 import { seasonOf, type World } from '@game/sim';
 import { setMusicSeason } from '../sound';
 import { S } from './state';
@@ -32,8 +32,9 @@ export function drawDaylight(sinceTicks: number): void {
   const r = Math.max(7, 8 * cam.zoom);
   for (const b of S.snap.buildings) {
     if (!b.built || !LIT.has(b.type)) continue;
-    const x = (b.x * TILE + 8 - cam.x) * cam.zoom;
-    const y = (b.y * TILE + 9 - cam.y) * cam.zoom;
+    const p = tileToScreen(cam, b.x, b.y);
+    const x = p.x;
+    const y = p.y - 6 * cam.zoom;
     if (x < -r || y < -r || x > w + r || y > h + r) continue;
     // A slow flicker per house so the village feels lived in.
     const flick = 0.85 + 0.15 * Math.sin(performance.now() / 300 + b.id * 1.7);

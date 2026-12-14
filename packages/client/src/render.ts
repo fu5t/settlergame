@@ -1,8 +1,11 @@
 // Drawing the world on a canvas with placeholder pixel art.
-import { Terrain, type Building, type Den, type Hamlet, type Snapshot, type Squad, type TerrainCode, type Tile, type VillagerView } from '@game/shared';
+import { type Building, type Den, type Hamlet, type Snapshot, type Squad, type Tile, type VillagerView } from '@game/shared';
 import { drawBuildingArt, setBuildingEra } from './sprites';
 import { drawOrderFx } from './orderFx';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
+import { diamond, diamondEdge, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
+import { drawIsoFog } from './isoFog';
+import { terrainOrigin } from './terrain';
 
 export const TILE = 16;
 
@@ -15,220 +18,11 @@ export function footprint(b: { x: number; y: number; size?: number }): { x0: num
 export const REALM_COLORS = ['#4a8fe0', '#e0c04a', '#a55ae0', '#4ac48a', '#e0884a', '#4ad0d0', '#e04aa8', '#8ae04a'];
 /** Colours for carried goods (filled in from the game config on join). */
 export const RESOURCE_COLORS: Record<string, string> = {};
-
-/** Small deterministic hash for per-pixel variation. */
-function hash(x: number, y: number, s = 0): number {
-  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
+export { paintTerrain, terrainOrigin, tintTerrain } from './terrain';
 
 function px(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
   ctx.fillStyle = color;
   ctx.fillRect(x, y, w, h);
-}
-
-/** Smooth value noise (0..1) for patches of colour across many tiles. */
-function noise(x: number, y: number, scale: number, s = 0): number {
-  const gx = x / scale;
-  const gy = y / scale;
-  const x0 = Math.floor(gx);
-  const y0 = Math.floor(gy);
-  const fx = gx - x0;
-  const fy = gy - y0;
-  const sx = fx * fx * (3 - 2 * fx);
-  const sy = fy * fy * (3 - 2 * fy);
-  const a = hash(x0, y0, s);
-  const b = hash(x0 + 1, y0, s);
-  const c = hash(x0, y0 + 1, s);
-  const d = hash(x0 + 1, y0 + 1, s);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
-}
-
-/** Mix two #rrggbb colours. */
-function mix(c1: string, c2: string, t: number): string {
-  const p = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
-  const v = [0, 1, 2].map((i) => Math.round(p(c1, i) + (p(c2, i) - p(c1, i)) * Math.max(0, Math.min(1, t))));
-  return `#${v.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
-}
-
-const GRASS = ['#4a7a36', '#5a8a3e', '#6b9644'];
-const FLOWERS = ['#e8d86a', '#e89ac8', '#f0f0e8', '#a8b8f0'];
-
-/** Paint the whole terrain once into an offscreen canvas (1 tile = 16 px). Own pixel art. */
-export function paintTerrain(width: number, height: number, terrain: TerrainCode[]): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = width * TILE;
-  canvas.height = height * TILE;
-  const ctx = canvas.getContext('2d')!;
-  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= width || y >= height ? Terrain.Water : terrain[y * width + x]);
-  // Distance to land for water (for shallows), up to 3 tiles.
-  const shore = (x: number, y: number) => {
-    for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (at(x + dx, y + dy) !== Terrain.Water) return r;
-    return 4;
-  };
-  // Pass 1: ground (grass, rock, water) per pixel block of 2x2 for soft patches.
-  for (let ty = 0; ty < height; ty++) {
-    for (let tx = 0; tx < width; tx++) {
-      const t = at(tx, ty);
-      const ox = tx * TILE;
-      const oy = ty * TILE;
-      if (t === Terrain.Water) {
-        const d = shore(tx, ty);
-        const deep = mix('#3f86b0', '#24527e', (d - 1) / 3);
-        for (let y = 0; y < TILE; y += 2)
-          for (let x = 0; x < TILE; x += 2) {
-            const n = noise(ox + x, oy + y, 24, 3);
-            px(ctx, ox + x, oy + y, 2, 2, mix(deep, '#1c4670', n * 0.35));
-          }
-        for (let i = 0; i < 3; i++) if (hash(tx, ty, i) < 0.5) px(ctx, ox + Math.floor(hash(tx, ty, i + 9) * 11), oy + Math.floor(hash(tx, ty, i + 19) * 14), 3 + Math.floor(hash(tx, ty, i + 29) * 3), 1, '#6aa6cc');
-        continue;
-      }
-      for (let y = 0; y < TILE; y += 2)
-        for (let x = 0; x < TILE; x += 2) {
-          const n = noise(ox + x, oy + y, 40, 1) * 0.7 + noise(ox + x, oy + y, 9, 2) * 0.3;
-          const c = n < 0.42 ? GRASS[0]! : n < 0.62 ? GRASS[1]! : GRASS[2]!;
-          px(ctx, ox + x, oy + y, 2, 2, c);
-        }
-      // Grass tufts and the odd flower.
-      for (let i = 0; i < 5; i++) {
-        const gx = ox + Math.floor(hash(tx, ty, i) * 15);
-        const gy = oy + Math.floor(hash(tx, ty, i + 70) * 14);
-        px(ctx, gx, gy, 1, 2, '#3d6a2c');
-        px(ctx, gx + 1, gy + 1, 1, 1, '#7aa64e');
-      }
-      if (t === Terrain.Grass && hash(tx, ty, 77) < 0.12) {
-        const fx = ox + 2 + Math.floor(hash(tx, ty, 78) * 11);
-        const fy = oy + 2 + Math.floor(hash(tx, ty, 79) * 11);
-        const fc = FLOWERS[Math.floor(hash(tx, ty, 80) * FLOWERS.length)]!;
-        px(ctx, fx, fy, 1, 1, fc);
-        px(ctx, fx + 2, fy + 1, 1, 1, fc);
-        px(ctx, fx + 1, fy + 2, 1, 1, fc);
-      }
-      if (t === Terrain.Rock) {
-        // Rocky ground with boulders, lit from the top left; darker deeper in.
-        const inner = [at(tx - 1, ty), at(tx + 1, ty), at(tx, ty - 1), at(tx, ty + 1)].filter((n) => n === Terrain.Rock).length;
-        const base = mix('#7a756b', '#5e5a52', inner / 4);
-        for (let y = 0; y < TILE; y += 2) for (let x = 0; x < TILE; x += 2) px(ctx, ox + x, oy + y, 2, 2, mix(base, '#4e4a44', noise(ox + x, oy + y, 7, 5) * 0.5));
-        for (let i = 0; i < 3; i++) {
-          const rx = ox + Math.floor(hash(tx, ty, i + 300) * 10);
-          const ry = oy + Math.floor(hash(tx, ty, i + 400) * 10);
-          const w = 4 + Math.floor(hash(tx, ty, i + 500) * 3);
-          px(ctx, rx + 1, ry + 4, w, 2, 'rgba(20,18,16,0.45)');
-          px(ctx, rx, ry, w, 4, '#948e82');
-          px(ctx, rx, ry, w - 1, 1, '#b8b0a2');
-          px(ctx, rx, ry + 1, 1, 2, '#aaa396');
-          px(ctx, rx + w - 1, ry + 1, 1, 3, '#6a655c');
-        }
-      }
-      // Sandy shore with a line of foam on the water side.
-      const sand = '#d6c58a';
-      const foam = '#e8f0f0';
-      if (at(tx, ty - 1) === Terrain.Water) {
-        px(ctx, ox, oy, TILE, 2, sand);
-        px(ctx, ox, oy - 1, TILE, 1, foam);
-      }
-      if (at(tx, ty + 1) === Terrain.Water) {
-        px(ctx, ox, oy + 14, TILE, 2, sand);
-        px(ctx, ox, oy + 16, TILE, 1, foam);
-      }
-      if (at(tx - 1, ty) === Terrain.Water) {
-        px(ctx, ox, oy, 2, TILE, sand);
-        px(ctx, ox - 1, oy, 1, TILE, foam);
-      }
-      if (at(tx + 1, ty) === Terrain.Water) {
-        px(ctx, ox + 14, oy, 2, TILE, sand);
-        px(ctx, ox + 16, oy, 1, TILE, foam);
-      }
-    }
-  }
-  // Pass 2: trees, drawn top to bottom so lower trees overlap higher ones, with shadows.
-  for (let ty = 0; ty < height; ty++) {
-    for (let tx = 0; tx < width; tx++) {
-      if (at(tx, ty) !== Terrain.Forest) continue;
-      const ox = tx * TILE;
-      const oy = ty * TILE;
-      const n = 2 + Math.floor(hash(tx, ty, 5) * 2);
-      for (let i = 0; i < n; i++) {
-        const cx = ox + 1 + Math.floor(hash(tx, ty, i + 100) * 11);
-        const cy = oy - 2 + Math.floor(hash(tx, ty, i + 200) * 9);
-        const leafy = noise(ox, oy, 60, 9) > 0.55;
-        // Shadow on the ground.
-        ctx.fillStyle = 'rgba(16,32,12,0.35)';
-        ctx.fillRect(cx, cy + 10, 8, 2);
-        px(ctx, cx + 3, cy + 8, 2, 3, '#5a3a22');
-        if (leafy) {
-          // Broadleaf: a round canopy with light on top.
-          px(ctx, cx + 1, cy + 1, 6, 7, '#2f6a2a');
-          px(ctx, cx, cy + 3, 8, 4, '#2f6a2a');
-          px(ctx, cx + 2, cy + 1, 3, 2, '#4a8a3a');
-          px(ctx, cx + 1, cy + 3, 2, 2, '#3f7a32');
-          px(ctx, cx + 5, cy + 6, 2, 2, '#245222');
-        } else {
-          // Pine: stacked tiers.
-          px(ctx, cx + 3, cy, 2, 2, '#2d5a2a');
-          px(ctx, cx + 2, cy + 2, 4, 2, '#27502a');
-          px(ctx, cx + 1, cy + 4, 6, 2, '#22482a');
-          px(ctx, cx, cy + 6, 8, 3, '#1d4026');
-          px(ctx, cx + 3, cy + 1, 1, 1, '#4a8a3a');
-          px(ctx, cx + 2, cy + 4, 1, 1, '#3d7a3a');
-        }
-      }
-    }
-  }
-  return canvas;
-}
-
-/** A winter (snow) or autumn version of the terrain, painted once from the summer one. */
-export function tintTerrain(base: HTMLCanvasElement, season: 'autumn' | 'winter'): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = base.width;
-  c.height = base.height;
-  const g = c.getContext('2d')!;
-  g.drawImage(base, 0, 0);
-  const img = g.getImageData(0, 0, c.width, c.height);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const r = d[i]!;
-    const gr = d[i + 1]!;
-    const b = d[i + 2]!;
-    const green = gr > r + 12 && gr > b + 12;
-    const water = b > r + 30 && b > gr;
-    const pxi = i / 4;
-    const x = pxi % c.width;
-    const y = Math.floor(pxi / c.width);
-    if (season === 'autumn') {
-      if (green && gr < 112) {
-        // Tree leaves turn gold and red in patches (pines mostly stay green).
-        const n = noise(x, y, 14, 11);
-        if (n > 0.35) {
-          d[i] = Math.min(255, r + 90 + n * 50);
-          d[i + 1] = Math.max(0, gr - 10 + n * 20);
-          d[i + 2] = Math.max(0, b - 20);
-        }
-      } else if (green) {
-        // Grass dries a little.
-        d[i] = Math.min(255, r + 22);
-        d[i + 1] = Math.max(0, gr - 4);
-      }
-    } else {
-      if (water) {
-        // Ice near the shore look: lighter and greyer.
-        d[i] = Math.min(255, r + 70);
-        d[i + 1] = Math.min(255, gr + 60);
-        d[i + 2] = Math.min(255, b + 40);
-      } else {
-        // Trees keep their dark green under a dusting; open grass is white.
-        const snow = green ? (gr < 112 ? 0.3 : 0.75) : 0.45;
-        const n = hash(x >> 1, y >> 1, 12) * 0.2;
-        d[i] = Math.round(r + (236 - r) * (snow + n - 0.1));
-        d[i + 1] = Math.round(gr + (240 - gr) * (snow + n - 0.1));
-        d[i + 2] = Math.round(b + (248 - b) * (snow + n - 0.1));
-      }
-    }
-  }
-  g.putImageData(img, 0, 0);
-  return c;
 }
 
 function drawBuildingSprite(ctx: CanvasRenderingContext2D, b: Building, ox: number, oy: number, color: string, hall = 1) {
@@ -321,21 +115,22 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   ctx.fillStyle = '#1c4670';
   ctx.fillRect(0, 0, width, height);
   ctx.save();
+  // Snap the camera to whole screen pixels so every art pixel is the same size.
+  const zx = Math.round(cam.x * cam.zoom) / cam.zoom;
+  const zy = Math.round(cam.y * cam.zoom) / cam.zoom;
   ctx.scale(cam.zoom, cam.zoom);
-  ctx.translate(-cam.x, -cam.y);
-  ctx.drawImage(terrainImage, 0, 0);
+  ctx.translate(-zx, -zy);
+  const origin = terrainOrigin(terrainImage);
+  ctx.drawImage(terrainImage, origin.x, origin.y);
 
-  // Territory hint: faint ring around each hut.
+  // Territory hint: faint dotted ring around each hut.
   for (const b of snap.buildings) {
     if (b.type !== 'hut') continue;
-    ctx.strokeStyle = colorOf(b.realmId) + '55';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    ctx.arc(b.x * TILE + 8, b.y * TILE + 8, 16 * TILE, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    groundRing(ctx, b.x, b.y, 16, colorOf(b.realmId) + '55', 3);
   }
+
+  // Things that stand up off the ground, drawn back to front (by how far down the screen they stand).
+  const layer: { k: number; draw: () => void }[] = [];
 
   // Town works you can see: paved lanes from the hall to each building, and a ring of walls.
   for (const r of snap.realms) {
@@ -345,55 +140,58 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     if (roads > 0) {
       const lane = roads >= 2 ? '#a8a294' : '#b89a6a';
       const edge = roads >= 2 ? '#7e786c' : '#8a7048';
-      const hx = hut.x * TILE + 6;
-      const hy = hut.y * TILE + 12;
+      const spots: Pt[] = [];
       for (const b of snap.buildings) {
         if (b.realmId !== r.id || !b.built || b === hut || Math.hypot(b.x - hut.x, b.y - hut.y) > 14 || shows(b) === 'hidden') continue;
-        const bx = b.x * TILE + 6;
-        const by = b.y * TILE + 12;
-        // Across, then down: an L-shaped lane, 4 pixels wide with a darker kerb.
-        ctx.fillStyle = edge;
-        ctx.fillRect(Math.min(hx, bx) - 1, hy - 1, Math.abs(bx - hx) + 6, 6);
-        ctx.fillRect(bx - 1, Math.min(hy, by) - 1, 6, Math.abs(by - hy) + 6);
-        ctx.fillStyle = lane;
-        ctx.fillRect(Math.min(hx, bx), hy, Math.abs(bx - hx) + 4, 4);
-        ctx.fillRect(bx, Math.min(hy, by), 4, Math.abs(by - hy) + 4);
+        // Across, then down: an L-shaped lane, in half-tile steps so it reads as one strip.
+        const sx = Math.sign(b.x - hut.x);
+        for (let x = hut.x; x !== b.x; x += sx * 0.5) spots.push(iso(x, hut.y + 0.5));
+        const sy = Math.sign(b.y - hut.y);
+        for (let y = hut.y + 0.5; y !== b.y + 0.5; y += sy * 0.5) spots.push(iso(b.x, y));
+        spots.push(iso(b.x, b.y + 0.5));
       }
+      for (const p of spots) diamond(ctx, p.x, p.y, 10, edge);
+      for (const p of spots) diamond(ctx, p.x, p.y, 8, lane);
     }
     const walls = r.works?.walls ?? 0;
     if (walls > 0) {
-      const cx = hut.x * TILE + 8;
-      const cy = hut.y * TILE + 8;
       // The wall hugs the village: just outside its farthest building.
       const far = snap.buildings.reduce((m, b) => (b.realmId === r.id && b.built && Math.hypot(b.x - hut.x, b.y - hut.y) <= 14 ? Math.max(m, Math.hypot(b.x - hut.x, b.y - hut.y)) : m), 3);
-      const rad = (far + 1.6) * TILE;
-      const steps = Math.round((2 * Math.PI * rad) / 5);
+      const rad = far + 1.6;
+      const steps = Math.round((2 * Math.PI * rad * TILE) / 5);
       for (let i = 0; i < steps; i++) {
         const a = (i / steps) * Math.PI * 2;
-        const x = Math.round(cx + Math.cos(a) * rad);
-        const y = Math.round(cy + Math.sin(a) * rad);
-        if (o.walkable && !o.walkable(Math.floor(x / TILE), Math.floor(y / TILE))) continue;
-        if (walls === 1) {
-          px(ctx, x - 1, y - 5, 3, 7, '#1c140e');
-          px(ctx, x, y - 4, 2, 5, '#8a6238');
-          px(ctx, x, y - 4, 1, 1, '#c8a070');
-        } else {
-          px(ctx, x - 3, y - 6, 6, 8, '#1c140e');
-          px(ctx, x - 2, y - 5, 5, 6, '#a8a294');
-          px(ctx, x - 2, y - 5, 5, 1, '#c8c2b4');
-          if (walls >= 3 && i % 12 === 0) {
-            px(ctx, x - 4, y - 11, 8, 12, '#1c140e');
-            px(ctx, x - 3, y - 10, 6, 10, '#b4ae9e');
-            px(ctx, x - 3, y - 10, 2, 2, '#7e786c');
-            px(ctx, x + 1, y - 10, 2, 2, '#7e786c');
-          }
-        }
+        const tx = hut.x + Math.cos(a) * rad;
+        const ty = hut.y + Math.sin(a) * rad;
+        if (o.walkable && !o.walkable(Math.round(tx), Math.round(ty))) continue;
+        const p = iso(tx, ty);
+        const x = Math.round(p.x);
+        const y = Math.round(p.y);
+        layer.push({
+          k: tx + ty,
+          draw: () => {
+            if (walls === 1) {
+              px(ctx, x - 1, y - 5, 3, 7, '#1c140e');
+              px(ctx, x, y - 4, 2, 5, '#8a6238');
+              px(ctx, x, y - 4, 1, 1, '#c8a070');
+            } else {
+              px(ctx, x - 3, y - 6, 6, 8, '#1c140e');
+              px(ctx, x - 2, y - 5, 5, 6, '#a8a294');
+              px(ctx, x - 2, y - 5, 5, 1, '#c8c2b4');
+              if (walls >= 3 && i % 12 === 0) {
+                px(ctx, x - 4, y - 11, 8, 12, '#1c140e');
+                px(ctx, x - 3, y - 10, 6, 10, '#b4ae9e');
+                px(ctx, x - 3, y - 10, 2, 2, '#7e786c');
+                px(ctx, x + 1, y - 10, 2, 2, '#7e786c');
+              }
+            }
+          },
+        });
       }
     }
   }
 
   const halls = new Map(snap.realms.map((r) => [r.id, r.hall ?? 1]));
-  // Draw from the top of the map down so taller sprites overlap correctly.
   // Roads first, flat on the ground, joined to their neighbours.
   const roadAt = new Set<number>();
   const roads = snap.buildings.filter((b) => b.type === 'road' && shows(b) !== 'hidden');
@@ -401,64 +199,17 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   for (const b of roads) {
     drawRoad(ctx, b.x, b.y, b.built, (dx, dy) => roadAt.has((b.y + dy) * 10000 + b.x + dx));
   }
-  const ordered = snap.buildings.filter((b) => b.type !== 'road' && shows(b) !== 'hidden').sort((p, q) => p.y - q.y || p.x - q.x);
-  for (const b of ordered) {
+  for (const b of snap.buildings) {
+    if (b.type === 'road' || shows(b) === 'hidden') continue;
     const f = footprint(b);
-    const s = f.s;
-    // The sprite is drawn for one tile and scaled up to cover the whole footprint.
-    const ox = f.x0 * TILE;
-    const oy = f.y0 * TILE;
-    const color = colorOf(b.realmId);
-    const art = (alpha: number) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(ox, oy);
-      ctx.scale(s, s);
-      drawBuildingSprite(ctx, b, 0, 0, color, halls.get(b.realmId));
-      ctx.restore();
-    };
-    if (shows(b) === 'known' && b.realmId !== myRealmId) {
-      // Known by report only: a faded outline of it, no detail of how it is doing.
-      art(b.built ? 0.75 : 0.35);
-      continue;
-    }
-    if (b.built) {
-      // A soft shadow to the lower right gives buildings some depth.
-      ctx.fillStyle = 'rgba(10,16,6,0.28)';
-      ctx.fillRect(ox + 3 * s, oy + 13 * s, 14 * s, 4 * s);
-      art(1);
-      // Upgraded workplaces: one gold pip per level above 1.
-      for (let l = 1; l < (b.level ?? 1); l++) {
-        px(ctx, ox + 1 + (l - 1) * 4, oy + s * TILE - 4, 3, 3, '#1a1406');
-        px(ctx, ox + 1 + (l - 1) * 4, oy + s * TILE - 4, 2, 2, '#f0c850');
-      }
-    } else {
-      art(0.45);
-      ctx.strokeStyle = color;
-      ctx.setLineDash([2, 2]);
-      ctx.strokeRect(ox + 0.5, oy + 0.5, s * TILE - 1, s * TILE - 1);
-      ctx.setLineDash([]);
-      const p = b.workNeeded > 0 ? b.workDone / b.workNeeded : 0;
-      const w = s * TILE - 2;
-      px(ctx, ox + 1, oy + s * TILE - 3, w, 2, '#000000aa');
-      px(ctx, ox + 1, oy + s * TILE - 3, Math.round(w * p), 2, '#7cc46a');
-      if (b.damaged) {
-        // Scorch marks and a red cross: needs repair.
-        px(ctx, ox + 3 * s, oy + 4 * s, 3 * s, 2 * s, '#1a1a1a');
-        px(ctx, ox + 9 * s, oy + 7 * s, 4 * s, 2 * s, '#1a1a1a');
-        for (let i = 0; i < 5 * s; i++) {
-          px(ctx, ox + 1 + i, oy + 1 + i, 1, 1, '#e06a5a');
-          px(ctx, ox + 5 * s - i, oy + 1 + i, 1, 1, '#e06a5a');
-        }
-      }
-    }
+    layer.push({ k: f.x0 + f.y0 + 2 * (f.s - 1), draw: () => drawBuilding(ctx, b, colorOf(b.realmId), halls.get(b.realmId), shows(b) === 'known' && b.realmId !== myRealmId) });
   }
 
   // Monster dens your realm has found: a cave with a red danger sign (grey once cleared).
   const day = Math.floor(snap.tick / o.ticksPerDay);
   for (const d of snap.dens) {
     if (!d.discoveredBy.includes(myRealmId)) continue;
-    drawDen(ctx, d, day < d.quietUntil, d.id === o.selectedDen);
+    layer.push({ k: d.x + d.y, draw: () => lifted(ctx, d.x, d.y, () => drawDen(ctx, d, day < d.quietUntil, d.id === o.selectedDen)) });
   }
   // Who lives at each camp: those at home show at a den you have found, those out and about only where you can see.
   if (o.camps) {
@@ -469,64 +220,19 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
         if (c.state === 'away') continue;
         const seen = o.sees ? o.sees(Math.round(c.x), Math.round(c.y)) : true;
         if (c.state === 'out' ? !seen : !known && !seen) continue;
-        drawOccupant(ctx, d.kind, c, now);
+        layer.push({ k: c.x + c.y + 0.1, draw: () => lifted(ctx, c.x, c.y, () => drawOccupant(ctx, d.kind, c, now)) });
       }
     }
   }
 
   // Neighbour villages around yours: a few small houses with a flag (grey free, gold trading, your colour once yours).
   const mine = snap.realms.find((r) => r.id === myRealmId);
-  for (const h of mine?.hamlets ?? []) drawHamlet(ctx, h, h.status === 'yours' ? o.colorOf(myRealmId) : h.status === 'pact' ? '#e8c252' : '#9a9a9a', h.id === o.selectedHamlet);
-
-  // Fog of war: land you cannot see now is darker. Buildings you only know of sit under it;
-  // people, squads and carts out there are not drawn at all (only raiders coming for you).
-  if (o.fog) {
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(o.fog, 0, 0, o.fog.width * TILE, o.fog.height * TILE);
-    ctx.restore();
+  for (const h of mine?.hamlets ?? []) {
+    const flag = h.status === 'yours' ? o.colorOf(myRealmId) : h.status === 'pact' ? '#e8c252' : '#9a9a9a';
+    layer.push({ k: h.x + h.y, draw: () => lifted(ctx, h.x, h.y, () => drawHamlet(ctx, h, flag, h.id === o.selectedHamlet)) });
   }
 
-  // Raids, fires and storms of the last day: pulsing rings. Raid warnings: a red "!" marker.
-  const pulse = (performance.now() / 600) % 1;
-  for (const inc of snap.incidents) {
-    if (inc.realmId !== myRealmId) continue;
-    const cx = inc.x * TILE + 8;
-    const cy = inc.y * TILE + 8;
-    if (inc.kind === 'warning') {
-      drawDanger(ctx, cx, cy - 10, 1 + pulse * 0.15);
-      ctx.strokeStyle = DANGER;
-      ctx.globalAlpha = 0.6 * (1 - pulse);
-      ctx.beginPath();
-      ctx.arc(cx, cy, 8 + pulse * 10, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      continue;
-    }
-    if (inc.kind === 'loot' || inc.kind === 'order') continue; // drawn later, on top
-    const color = inc.kind === 'raid' ? DANGER : inc.kind === 'fire' ? '#ff9a30' : '#6ab0e8';
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = 1 - pulse;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 6 + pulse * 18, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-
-  // Status dots on your own buildings.
-  // Only problems are marked (working buildings show their workers instead).
-  const STATUS_COLORS: Record<string, string> = { idle: '#e0b450', waiting: '#e0b450', noInput: '#e06a5a', outputFull: '#e06a5a' };
-  for (const b of snap.buildings) {
-    const c = b.realmId === myRealmId && b.type !== 'road' ? STATUS_COLORS[b.status] : undefined;
-    if (!c) continue;
-    const f = footprint(b);
-    px(ctx, (f.x0 + f.s) * TILE - 4, f.y0 * TILE + 1, 4, 4, '#000000');
-    px(ctx, (f.x0 + f.s) * TILE - 4, f.y0 * TILE + 1, 3, 3, c);
-  }
-
-
-  // Squads: where each one is right now, a ring in the realm's colour and a banner.
+  // Squads: where each one is right now, a ring in the realm's colour and a banner (on the ground, under people).
   const squadAt = new Map<number, { x: number; y: number }>();
   for (const realm of snap.realms) {
     for (const sq of realm.squads ?? []) {
@@ -559,31 +265,12 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     }
   }
 
-  // Wars between villages: enemy squads get a red marker, and squads close to an enemy show their health.
-  const me = snap.realms.find((r) => r.id === myRealmId);
-  const foes = new Set((me?.wars ?? []).map((w) => w.with));
-  if (snap.realms.some((r) => r.wars?.length)) {
-    const all = snap.realms.flatMap((r) => (r.squads ?? []).map((sq) => ({ r, sq, at: squadAt.get(sq.id) ?? sq })));
-    for (const a of all) {
-      if (a.r.id !== myRealmId && !sees(a.at.x, a.at.y)) continue;
-      if (foes.has(a.r.id)) {
-        px(ctx, Math.round(a.at.x * TILE + 6), Math.round(a.at.y * TILE - 12), 4, 4, DANGER);
-        px(ctx, Math.round(a.at.x * TILE + 7), Math.round(a.at.y * TILE - 11), 2, 2, '#fff');
-      }
-      const near = all.some((b) => b.r.wars?.some((w) => w.with === a.r.id) && Math.hypot(b.at.x - a.at.x, b.at.y - a.at.y) <= 6);
-      if (!near) continue;
-      const hp = snap.villagers.filter((v) => v.squadId === a.sq.id);
-      const avg = hp.length ? hp.reduce((s2, v) => s2 + Math.max(0, v.hp), 0) / hp.length : 0;
-      healthBar(ctx, a.at.x * TILE - 2, a.at.y * TILE - 8, 20, avg, a.r.id === myRealmId ? '#7cc46a' : DANGER);
-    }
-  }
-
   // Villagers, smoothly walking along their next few tiles. Soldiers stand with their squad.
-  const sorted = [...snap.villagers].sort((a, b) => a.y - b.y);
-  for (const v of sorted) {
+  for (const v of snap.villagers) {
     if (v.realmId !== myRealmId && !sees(v.x, v.y)) continue;
     const sq = v.squadId !== null ? squadAt.get(v.squadId) : undefined;
-    drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined, slotOf.get(v.id));
+    const at = v.role === 'guard' ? (sq && v.hp >= 0.3 ? sq : { x: v.x, y: v.y }) : along(v.x, v.y, v.path, v.mt, ticksSinceSnapshot, v.tpt ?? ticksPerTile);
+    layer.push({ k: at.x + at.y + 0.2, draw: () => lifted(ctx, at.x, at.y, () => drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined, slotOf.get(v.id))) });
   }
 
   // Visitors: a merchant with his mule cart, a trader's wagon at the market.
@@ -591,7 +278,65 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     const at = along(vis.x, vis.y, vis.path, vis.moveTicks, ticksSinceSnapshot, o.visitorTicksPerTile ?? 14);
     if (!sees(at.x, at.y)) continue;
     const next = vis.path[0];
-    drawCart(ctx, at, vis.kind, next ? next.x < vis.x : vis.leaving, now, vis.realmId === myRealmId && !vis.leaving && vis.path.length === 0);
+    layer.push({ k: at.x + at.y + 0.2, draw: () => lifted(ctx, at.x, at.y, () => drawCart(ctx, at, vis.kind, next ? next.x < vis.x : vis.leaving, now, vis.realmId === myRealmId && !vis.leaving && vis.path.length === 0)) });
+  }
+
+  layer.sort((a, b) => a.k - b.k);
+  for (const l of layer) l.draw();
+
+  // Fog of war: land you cannot see now is darker. Buildings you only know of sit under it;
+  // people, squads and carts out there are not drawn at all (only raiders coming for you).
+  if (o.fog) drawIsoFog(ctx, o.fog);
+
+  // Raids, fires and storms of the last day: pulsing rings. Raid warnings: a red "!" marker.
+  const pulse = (performance.now() / 600) % 1;
+  for (const inc of snap.incidents) {
+    if (inc.realmId !== myRealmId) continue;
+    const c = iso(inc.x, inc.y);
+    if (inc.kind === 'warning') {
+      drawDanger(ctx, c.x, c.y - 14, 1 + pulse * 0.15);
+      ctx.globalAlpha = 0.6 * (1 - pulse);
+      groundRing(ctx, inc.x, inc.y, (8 + pulse * 10) / TILE, DANGER);
+      ctx.globalAlpha = 1;
+      continue;
+    }
+    if (inc.kind === 'loot' || inc.kind === 'order') continue; // drawn later, on top
+    const color = inc.kind === 'raid' ? DANGER : inc.kind === 'fire' ? '#ff9a30' : '#6ab0e8';
+    ctx.globalAlpha = 1 - pulse;
+    groundRing(ctx, inc.x, inc.y, (6 + pulse * 18) / TILE, color);
+    ctx.globalAlpha = 1;
+  }
+
+  // Status dots on your own buildings.
+  // Only problems are marked (working buildings show their workers instead).
+  const STATUS_COLORS: Record<string, string> = { idle: '#e0b450', waiting: '#e0b450', noInput: '#e06a5a', outputFull: '#e06a5a' };
+  for (const b of snap.buildings) {
+    const c = b.realmId === myRealmId && b.type !== 'road' ? STATUS_COLORS[b.status] : undefined;
+    if (!c) continue;
+    const f = footprint(b);
+    const p = footIso(f.x0, f.y0, f.s);
+    px(ctx, Math.round(p.x) + 6, Math.round(p.y) - 16, 4, 4, '#000000');
+    px(ctx, Math.round(p.x) + 6, Math.round(p.y) - 16, 3, 3, c);
+  }
+
+  // Wars between villages: enemy squads get a red marker, and squads close to an enemy show their health.
+  const me = snap.realms.find((r) => r.id === myRealmId);
+  const foes = new Set((me?.wars ?? []).map((w) => w.with));
+  if (snap.realms.some((r) => r.wars?.length)) {
+    const all = snap.realms.flatMap((r) => (r.squads ?? []).map((sq) => ({ r, sq, at: squadAt.get(sq.id) ?? sq })));
+    for (const a of all) {
+      if (a.r.id !== myRealmId && !sees(a.at.x, a.at.y)) continue;
+      const p = iso(a.at.x, a.at.y);
+      if (foes.has(a.r.id)) {
+        px(ctx, Math.round(p.x) - 2, Math.round(p.y) - 24, 4, 4, DANGER);
+        px(ctx, Math.round(p.x) - 1, Math.round(p.y) - 23, 2, 2, '#fff');
+      }
+      const near = all.some((b) => b.r.wars?.some((w) => w.with === a.r.id) && Math.hypot(b.at.x - a.at.x, b.at.y - a.at.y) <= 6);
+      if (!near) continue;
+      const hp = snap.villagers.filter((v) => v.squadId === a.sq.id);
+      const avg = hp.length ? hp.reduce((s2, v) => s2 + Math.max(0, v.hp), 0) / hp.length : 0;
+      healthBar(ctx, Math.round(p.x) - 10, Math.round(p.y) - 20, 20, avg, a.r.id === myRealmId ? '#7cc46a' : DANGER);
+    }
   }
 
   // Live den fights: each defender with a health bar; your squads in reach get a health bar too.
@@ -602,26 +347,27 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       const hit = [...(b.hits ?? [])].reverse().find((h) => h.by === 'foe' && h.from === f.id && nowTick - h.tick <= 4 && nowTick >= h.tick);
       const k = hit ? 0.15 * (1 - (nowTick - hit.tick) / 4) : 0;
       const at = { x: at0.x + Math.cos(f.facing ?? 0) * k, y: at0.y + Math.sin(f.facing ?? 0) * k };
-      const left = Math.cos(f.facing ?? 0) < -0.1;
-      ctx.save();
-      if (f.fleeing) ctx.globalAlpha = 0.6;
-      if (left) {
-        // Face left: mirror the sprite around its tile's middle.
-        ctx.translate((at.x * TILE + 8) * 2, 0);
-        ctx.scale(-1, 1);
-      }
-      if (f.boss) {
-        // The cave's boss: half again as big, grown from its feet.
-        const fx = at.x * TILE + 8;
-        const fy = at.y * TILE + 15;
-        ctx.translate(fx, fy);
-        ctx.scale(1.5, 1.5);
-        ctx.translate(-fx, -fy);
-      }
-      drawMonster(ctx, f, at, now);
-      ctx.restore();
-      if (f.boss) healthBar(ctx, at.x * TILE - 4, at.y * TILE - 10, 24, f.hp / f.maxHp, '#e0a020');
-      else healthBar(ctx, at.x * TILE + 2, at.y * TILE - 2, 12, f.hp / f.maxHp, DANGER);
+      const left = Math.cos(f.facing ?? 0) - Math.sin(f.facing ?? 0) < -0.1;
+      lifted(ctx, at.x, at.y, () => {
+        if (f.fleeing) ctx.globalAlpha = 0.6;
+        if (left) {
+          // Face left: mirror the sprite around its tile's middle.
+          ctx.translate((at.x * TILE + 8) * 2, 0);
+          ctx.scale(-1, 1);
+        }
+        if (f.boss) {
+          // The cave's boss: half again as big, grown from its feet.
+          const fx = at.x * TILE + 8;
+          const fy = at.y * TILE + 15;
+          ctx.translate(fx, fy);
+          ctx.scale(1.5, 1.5);
+          ctx.translate(-fx, -fy);
+        }
+        drawMonster(ctx, f, at, now);
+      });
+      const p = iso(at.x, at.y);
+      if (f.boss) healthBar(ctx, Math.round(p.x) - 12, Math.round(p.y) - 24, 24, f.hp / f.maxHp, '#e0a020');
+      else healthBar(ctx, Math.round(p.x) - 6, Math.round(p.y) - 16, 12, f.hp / f.maxHp, DANGER);
     }
     if (b.realmId !== myRealmId) continue;
     const realm = snap.realms.find((r) => r.id === b.realmId);
@@ -630,7 +376,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       const hp = snap.villagers.filter((v) => v.squadId === sq.id);
       const avg = hp.length ? hp.reduce((a, v) => a + Math.max(0, v.hp), 0) / hp.length : 0;
       const at = squadAt.get(sq.id) ?? sq;
-      healthBar(ctx, at.x * TILE - 2, at.y * TILE - 8, 20, avg, '#7cc46a');
+      const p = iso(at.x, at.y);
+      healthBar(ctx, Math.round(p.x) - 10, Math.round(p.y) - 20, 20, avg, '#7cc46a');
     }
   }
 
@@ -642,63 +389,59 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   for (const inc of snap.incidents) {
     if (inc.realmId !== myRealmId) continue;
     const age = now - inc.tick;
+    const c = iso(inc.x, inc.y);
     if (inc.kind === 'loot' && inc.text && age < 240) {
       ctx.globalAlpha = Math.max(0, 1 - age / 240);
       ctx.font = '6px ui-monospace, Menlo, Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#000';
-      ctx.fillText(inc.text, inc.x * TILE + 8.5, inc.y * TILE - age / 12 + 0.5);
+      ctx.fillText(inc.text, c.x + 0.5, c.y - 16 - age / 12 + 0.5);
       ctx.fillStyle = '#f0d060';
-      ctx.fillText(inc.text, inc.x * TILE + 8, inc.y * TILE - age / 12);
+      ctx.fillText(inc.text, c.x, c.y - 16 - age / 12);
       ctx.globalAlpha = 1;
     }
     if (inc.kind === 'order' && age < 90) {
-      ctx.strokeStyle = '#f0e8c0';
       ctx.globalAlpha = 1 - age / 90;
-      ctx.beginPath();
-      ctx.arc(inc.x * TILE + 8, inc.y * TILE + 8, 3 + age / 10, 0, Math.PI * 2);
-      ctx.stroke();
+      groundRing(ctx, inc.x, inc.y, (3 + age / 10) / TILE, '#f0e8c0');
       ctx.globalAlpha = 1;
     }
   }
 
   if (o.flash && performance.now() < o.flash.until) {
     const t = (o.flash.until - performance.now()) / 1500;
-    ctx.strokeStyle = '#f0e8c0';
-    ctx.lineWidth = 1.5;
     ctx.globalAlpha = Math.min(1, t);
-    ctx.beginPath();
-    ctx.arc(o.flash.x * TILE + 8, o.flash.y * TILE + 8, 6 + (1 - (t % 0.5) * 2) * 10, 0, Math.PI * 2);
-    ctx.stroke();
+    groundRing(ctx, o.flash.x, o.flash.y, (6 + (1 - (t % 0.5) * 2) * 10) / TILE, '#f0e8c0');
     ctx.globalAlpha = 1;
-    ctx.lineWidth = 1;
   }
 
   // Spotlight on a selected building: the rest of the village dims, its workers are pointed out.
   if (o.focus) {
     const f = o.focus;
-    const hx = f.x * TILE - 3;
-    const hy = f.y * TILE - 6;
-    const hw = f.w * TILE + 6;
-    const hh = f.h * TILE + 8;
+    const c = iso(f.x + (f.w - 1) / 2, f.y + (f.h - 1) / 2);
+    const hw = 8 * (f.w + f.h);
+    const hx = Math.round(c.x) - hw - 3;
+    const hy = Math.round(c.y) - hw / 2 - 22;
+    const ww = hw * 2 + 6;
+    const hh = hw + 26;
     ctx.fillStyle = 'rgba(6, 8, 12, 0.55)';
     ctx.beginPath();
-    ctx.rect(cam.x - 50, cam.y - 50, width / cam.zoom + 100, height / cam.zoom + 100);
-    ctx.rect(hx, hy, hw, hh);
+    ctx.rect(zx - 50, zy - 50, width / cam.zoom + 100, height / cam.zoom + 100);
+    ctx.rect(hx, hy, ww, hh);
     ctx.fill('evenodd');
-    corners(ctx, hx, hy, hw, hh, '#f6e7a8');
+    corners(ctx, hx, hy, ww, hh, '#f6e7a8');
     for (const v of snap.villagers) if (f.people.includes(v.id)) pointAt(ctx, along(v.x, v.y, v.path, v.mt, ticksSinceSnapshot, v.tpt ?? ticksPerTile), '#f6e7a8', now, false);
   }
   if (o.selectedVillager != null) {
     const v = snap.villagers.find((x) => x.id === o.selectedVillager);
     if (v) {
       const at = along(v.x, v.y, v.path, v.mt, ticksSinceSnapshot, v.tpt ?? ticksPerTile);
+      const p = iso(at.x, at.y);
       // Everything else dims; the chosen person sits in a crisp square window (no circle), framed by pixel corners.
-      const hx = Math.round(at.x * TILE) - 8;
-      const hy = Math.round(at.y * TILE) - 10;
+      const hx = Math.round(p.x) - 16;
+      const hy = Math.round(p.y) - 24;
       ctx.fillStyle = 'rgba(6, 8, 12, 0.55)';
       ctx.beginPath();
-      ctx.rect(cam.x - 50, cam.y - 50, width / cam.zoom + 100, height / cam.zoom + 100);
+      ctx.rect(zx - 50, zy - 50, width / cam.zoom + 100, height / cam.zoom + 100);
       ctx.rect(hx, hy, 32, 32);
       ctx.fill('evenodd');
       corners(ctx, hx, hy, 32, 32, '#f6e7a8');
@@ -710,11 +453,9 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     const f = footprint({ x: ghost.x, y: ghost.y, size: ghost.size ?? 1 });
     const all = ghost.tiles?.length ? ghost.tiles.map((t) => ({ x0: t.x, y0: t.y, s: 1, ok: t.ok })) : [{ ...f, ok: ghost.ok }];
     for (const g of all) {
-      ctx.fillStyle = g.ok ? '#7cc46a55' : '#e06a5a55';
-      ctx.fillRect(g.x0 * TILE, g.y0 * TILE, g.s * TILE, g.s * TILE);
-      ctx.strokeStyle = g.ok ? '#7cc46a' : '#e06a5a';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(g.x0 * TILE + 0.5, g.y0 * TILE + 0.5, g.s * TILE - 1, g.s * TILE - 1);
+      const c = footIso(g.x0, g.y0, g.s);
+      diamond(ctx, c.x, c.y, 16 * g.s, g.ok ? '#7cc46a55' : '#e06a5a55');
+      diamondEdge(ctx, c.x, c.y, 16 * g.s, g.ok ? '#7cc46a' : '#e06a5a');
     }
   }
   ctx.restore();
@@ -726,8 +467,9 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     const hut = snap.buildings.find((b) => b.id === realm.hutId);
     if (!hut) continue;
     const hf = footprint(hut);
-    const sx = ((hf.x0 + hf.s / 2) * TILE - cam.x) * cam.zoom;
-    const sy = (hf.y0 * TILE - cam.y) * cam.zoom - 10;
+    const p = footIso(hf.x0, hf.y0, hf.s);
+    const sx = Math.round((p.x - zx) * cam.zoom);
+    const sy = Math.round((p.y - 8 * hf.s - 20 - zy) * cam.zoom);
     ctx.fillStyle = '#000000aa';
     const w = ctx.measureText(realm.name).width + 8;
     ctx.fillRect(sx - w / 2, sy - 12, w, 15);
@@ -736,29 +478,87 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 }
 
-/** A dirt road tile (paler while still being laid), with joins toward neighbouring road tiles. */
+/**
+ * A building: a packed-earth plot the size of its footprint, with the building standing on it.
+ * Stand-in art: the small building sprite, never stretched (the real isometric buildings come next).
+ */
+function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, color: string, hall: number | undefined, knownOnly: boolean): void {
+  const f = footprint(b);
+  const s = f.s;
+  const c = footIso(f.x0, f.y0, s);
+  const cx = Math.round(c.x);
+  const cy = Math.round(c.y);
+  // The sprite is 16 px; its foot (8, 15) stands a little in front of the plot's middle.
+  const ox = cx - 8;
+  const oy = cy - 12;
+  const art = (alpha: number) => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    drawBuildingSprite(ctx, b, ox, oy, color, hall);
+    ctx.restore();
+  };
+  if (knownOnly) {
+    // Known by report only: a faded outline of it, no detail of how it is doing.
+    art(b.built ? 0.75 : 0.35);
+    return;
+  }
+  if (b.built) {
+    if (s > 1) {
+      diamond(ctx, cx, cy, 16 * s - 2, '#6e5c3e');
+      diamond(ctx, cx, cy, 16 * s - 4, '#8a7650');
+    }
+    // A soft shadow to the lower right gives buildings some depth.
+    ctx.fillStyle = 'rgba(10,16,6,0.28)';
+    ctx.fillRect(ox + 3, oy + 13, 14, 4);
+    art(1);
+    // Upgraded workplaces: one gold pip per level above 1.
+    for (let l = 1; l < (b.level ?? 1); l++) {
+      px(ctx, ox + 1 + (l - 1) * 4, oy + 17, 3, 3, '#1a1406');
+      px(ctx, ox + 1 + (l - 1) * 4, oy + 17, 2, 2, '#f0c850');
+    }
+  } else {
+    diamond(ctx, cx, cy, 16 * s, 'rgba(110,92,62,0.45)');
+    diamondEdge(ctx, cx, cy, 16 * s, color, 2);
+    art(0.45);
+    const p = b.workNeeded > 0 ? b.workDone / b.workNeeded : 0;
+    const w = 16;
+    px(ctx, cx - 8, oy + 17, w, 2, '#000000aa');
+    px(ctx, cx - 8, oy + 17, Math.round(w * p), 2, '#7cc46a');
+    if (b.damaged) {
+      // Scorch marks and a red cross: needs repair.
+      px(ctx, ox + 3, oy + 4, 3, 2, '#1a1a1a');
+      px(ctx, ox + 9, oy + 7, 4, 2, '#1a1a1a');
+      for (let i = 0; i < 5; i++) {
+        px(ctx, ox + 1 + i, oy + 1 + i, 1, 1, '#e06a5a');
+        px(ctx, ox + 5 - i, oy + 1 + i, 1, 1, '#e06a5a');
+      }
+    }
+  }
+}
+
+/** A dirt road tile (paler while still being laid): a ground diamond with a kerb where no road joins it. */
 function drawRoad(ctx: CanvasRenderingContext2D, x: number, y: number, built: boolean, has: (dx: number, dy: number) => boolean): void {
-  const ox = x * TILE;
-  const oy = y * TILE;
+  const c = iso(x, y);
   const edge = built ? '#7a5e3a' : '#7a5e3a88';
   const fill = built ? '#b89868' : '#b8986888';
   const dots = built ? '#a08050' : '#a0805088';
+  diamond(ctx, c.x, c.y, 16, fill);
   ctx.fillStyle = edge;
-  ctx.fillRect(ox + 2, oy + 2, 12, 12);
-  if (has(-1, 0)) ctx.fillRect(ox, oy + 2, 3, 12);
-  if (has(1, 0)) ctx.fillRect(ox + 13, oy + 2, 3, 12);
-  if (has(0, -1)) ctx.fillRect(ox + 2, oy, 12, 3);
-  if (has(0, 1)) ctx.fillRect(ox + 2, oy + 13, 12, 3);
-  ctx.fillStyle = fill;
-  ctx.fillRect(ox + 3, oy + 3, 10, 10);
-  if (has(-1, 0)) ctx.fillRect(ox, oy + 3, 3, 10);
-  if (has(1, 0)) ctx.fillRect(ox + 13, oy + 3, 3, 10);
-  if (has(0, -1)) ctx.fillRect(ox + 3, oy, 10, 3);
-  if (has(0, 1)) ctx.fillRect(ox + 3, oy + 13, 10, 3);
+  // Upper rows: left edge faces x-1, right edge faces y-1. Lower rows: left faces y+1, right faces x+1.
+  const nw = has(-1, 0);
+  const ne = has(0, -1);
+  const sw = has(0, 1);
+  const se = has(1, 0);
+  for (let k = -8; k < 8; k++) {
+    const w = 16 - Math.abs(2 * k + 1);
+    const top = k < 0;
+    if (!(top ? nw : sw)) ctx.fillRect(c.x - w, c.y + k, 2, 1);
+    if (!(top ? ne : se)) ctx.fillRect(c.x + w - 2, c.y + k, 2, 1);
+  }
   ctx.fillStyle = dots;
-  ctx.fillRect(ox + 5, oy + 6, 1, 1);
-  ctx.fillRect(ox + 10, oy + 9, 1, 1);
-  ctx.fillRect(ox + 7, oy + 11, 1, 1);
+  ctx.fillRect(c.x - 5, c.y - 2, 1, 1);
+  ctx.fillRect(c.x + 4, c.y + 1, 1, 1);
+  ctx.fillRect(c.x - 1, c.y + 3, 1, 1);
 }
 
 /** How each people looks (set from the game config on joining). */
@@ -942,8 +742,9 @@ function corners(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
 /** A little bobbing arrow over someone's head. */
 function pointAt(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, color: string, now: number, big: boolean) {
   const bob = Math.round(Math.sin(now / 6) * 1.5);
-  const x = Math.round(at.x * TILE + 8);
-  const y = Math.round(at.y * TILE) - 6 + bob - (big ? 2 : 0);
+  const p = iso(at.x, at.y);
+  const x = Math.round(p.x);
+  const y = Math.round(p.y) - 22 + bob - (big ? 2 : 0);
   const s = big ? 3 : 2;
   ctx.fillStyle = '#000';
   for (let i = 0; i <= s; i++) ctx.fillRect(x - s + i - 1, y + i - 1, (s - i) * 2 + 3, 1);
@@ -951,15 +752,21 @@ function pointAt(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, co
   for (let i = 0; i < s; i++) ctx.fillRect(x - s + i + 1 - 1, y + i, (s - i) * 2 - 1, 1);
 }
 
-function selectionRing(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
-  ctx.strokeStyle = '#f0e8c0';
-  ctx.lineWidth = 1;
-  ctx.setLineDash([2, 2]);
-  ctx.lineDashOffset = -(performance.now() / 80) % 4;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, r, r * 0.6, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
+/** A dotted ring on the ground around tile position (x, y), r tiles across, its dots creeping round. */
+function selectionRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  const c = iso(x, y);
+  ringPx(ctx, c.x, c.y, r * 16 * Math.SQRT2);
+}
+
+/** The same dotted ring around a pixel point, rx pixels across (half as tall: it lies on the ground). */
+function ringPx(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number) {
+  const n = Math.max(12, Math.round(rx * 2.2));
+  const turn = (performance.now() / 900) % 1;
+  ctx.fillStyle = '#f0e8c0';
+  for (let i = 0; i < n; i += 2) {
+    const a = ((i + turn * 2) / n) * Math.PI * 2;
+    ctx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * rx * 0.5), 1, 1);
+  }
 }
 
 function healthBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, share: number, color: string): void {
@@ -1026,7 +833,7 @@ function drawHamlet(ctx: CanvasRenderingContext2D, h: Hamlet, flag: string, sele
   // Flag pole.
   px(ctx, ox + 1, oy - 12, 1, 12, '#3a2a1a');
   px(ctx, ox + 2, oy - 12, 6, 4, flag);
-  if (selected) selectionRing(ctx, ox + 4, oy + 6, 16);
+  if (selected) ringPx(ctx, ox + 4, oy + 6, 16);
   ctx.font = '6px ui-monospace, Menlo, Consolas, monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -1048,7 +855,7 @@ function drawDen(ctx: CanvasRenderingContext2D, d: Den, quiet: boolean, selected
     px(ctx, ox + 9, oy + 10, 1, 1, DANGER);
   }
   for (let i = 0; i < 3; i++) px(ctx, ox + 3 + i * 4, oy + 14, 2, 1, '#e8e0c8');
-  if (selected) selectionRing(ctx, ox + 8, oy + 10, 11);
+  if (selected) ringPx(ctx, ox + 8, oy + 10, 11);
   if (quiet) {
     // Cleared: a grey marker, no danger.
     px(ctx, ox + 7, oy - 3, 3, 3, '#8a8a8a');
@@ -1072,61 +879,46 @@ function drawClearedDen(ctx: CanvasRenderingContext2D, d: Den, ox: number, oy: n
   px(ctx, ox + 13, oy - 4, 1, 10, '#3a2a1a');
   px(ctx, ox + 14, oy - 4, 5, 4, '#5a9a3a');
   for (let i = 0; i < (d.tier ?? 1); i++) px(ctx, ox + 15 + i, oy - 3, 1, 1, '#f0d060');
-  if (selected) selectionRing(ctx, ox + 8, oy + 10, 11);
+  if (selected) ringPx(ctx, ox + 8, oy + 10, 11);
 }
 
 function drawSquadBase(ctx: CanvasRenderingContext2D, sq: Squad, at: { x: number; y: number }, color: string, selected: boolean) {
-  const cx = at.x * TILE + 8;
-  const cy = at.y * TILE + 11;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, 9, 4, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 1;
-  if (selected) selectionRing(ctx, cx, cy, 12);
+  groundRing(ctx, at.x, at.y, 0.5, color);
+  groundRing(ctx, at.x, at.y, 0.55, color);
+  if (selected) selectionRing(ctx, at.x, at.y, 0.75);
   // Banner: pole and a flag with the squad number.
-  px(ctx, cx + 8, cy - 16, 1, 12, '#3a2a1a');
-  px(ctx, cx + 9, cy - 16, 6, 5, color);
+  const p = iso(at.x, at.y);
+  const cx = Math.round(p.x);
+  const cy = Math.round(p.y);
+  px(ctx, cx + 10, cy - 18, 1, 14, '#3a2a1a');
+  px(ctx, cx + 11, cy - 18, 6, 5, color);
   ctx.fillStyle = '#fff';
   ctx.font = '5px ui-monospace, Menlo, Consolas, monospace';
   ctx.textAlign = 'left';
-  ctx.fillText(sq.name.replace(/\D/g, ''), cx + 10, cy - 12);
+  ctx.fillText(sq.name.replace(/\D/g, ''), cx + 12, cy - 14);
 }
 
 /** The selected squad's path (dotted) and destination marker: a flag (move), crosshair (attack) or ring (guard). */
 function drawOrder(ctx: CanvasRenderingContext2D, sq: Squad, at: { x: number; y: number }) {
   const o = sq.order;
-  ctx.strokeStyle = '#f0e8c0';
-  ctx.setLineDash([2, 3]);
-  ctx.beginPath();
-  ctx.moveTo(at.x * TILE + 8, at.y * TILE + 8);
+  let prev = iso(at.x, at.y);
   let started = false;
   for (const t of sq.path) {
     if (!started && Math.abs(t.x - at.x) + Math.abs(t.y - at.y) < 0.01) continue;
     started = true;
-    ctx.lineTo(t.x * TILE + 8, t.y * TILE + 8);
+    const p = iso(t.x, t.y);
+    pixelLine(ctx, prev.x, prev.y, p.x, p.y, '#f0e8c0', 2);
+    prev = p;
   }
-  ctx.stroke();
-  ctx.setLineDash([]);
-  const dx = o.x * TILE + 8;
-  const dy = o.y * TILE + 8;
+  const d = iso(o.x, o.y);
+  const dx = Math.round(d.x);
+  const dy = Math.round(d.y);
   if (o.kind === 'attack') {
-    ctx.strokeStyle = DANGER;
-    ctx.beginPath();
-    ctx.arc(dx, dy, 5, 0, Math.PI * 2);
-    ctx.moveTo(dx - 8, dy);
-    ctx.lineTo(dx + 8, dy);
-    ctx.moveTo(dx, dy - 8);
-    ctx.lineTo(dx, dy + 8);
-    ctx.stroke();
+    groundRing(ctx, o.x, o.y, 0.3, DANGER);
+    px(ctx, dx - 9, dy, 19, 1, DANGER);
+    px(ctx, dx, dy - 5, 1, 11, DANGER);
   } else if (o.kind === 'guard') {
-    ctx.strokeStyle = '#f0e8c0';
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    ctx.arc(dx, dy, 4 * TILE, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    groundRing(ctx, o.x, o.y, 4, '#f0e8c0', 3);
   } else {
     px(ctx, dx, dy - 9, 1, 10, '#3a2a1a');
     px(ctx, dx + 1, dy - 9, 5, 4, '#f0e8c0');
@@ -1144,8 +936,10 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
     [-3, -3],
     [3, -3],
   ][slot]!;
-  const x = Math.round(base.x * TILE + 5 + offs[0]!);
-  const y = Math.round(base.y * TILE + 2 + offs[1]!);
+  // Formation offsets are on flat ground: turn them to the isometric view.
+  const off = isoVec(offs[0]!, offs[1]!);
+  const x = Math.round(base.x * TILE + 5 + off.x);
+  const y = Math.round(base.y * TILE + 2 + off.y);
   const wounded = v.hp < 0.3;
   const look = lookOf(v);
   ctx.globalAlpha = wounded ? 0.55 : 1;

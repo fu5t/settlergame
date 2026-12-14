@@ -2,8 +2,15 @@
 // line from each squad to where it is going with a flag at the end, numbered queued stops, and a small
 // label over each squad saying what it is doing (Marching / Holding / Fighting / Routed).
 import type { Snapshot, Squad } from '@game/shared';
+import { groundRing, iso, pixelLine } from './iso';
 
-const TILE = 16;
+/** Iso pixel x / y of tile position p, plus a pixel offset (as on the old square map: 8 = the middle, 12 = the feet). */
+function sx(p: P, c: number): number {
+  return iso(p.x, p.y).x - 8 + c;
+}
+function sy(p: P, c: number): number {
+  return iso(p.x, p.y).y - 12 + c;
+}
 type P = { x: number; y: number };
 type Ping = { x: number; y: number; red: boolean; at: number };
 const pings: Ping[] = [];
@@ -56,30 +63,26 @@ export function drawOrderFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squad
       else if (sq.path.length) goal = sq.path[sq.path.length - 1]!;
       else if (o.x !== undefined && o.y !== undefined && o.kind !== 'post') goal = { x: o.x, y: o.y };
       ctx.globalAlpha = sel ? 0.9 : 0.4;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([2, 3]);
-      const prev: P = at;
+      let prev: P = at;
       const pts: P[] = [];
       if (goal) pts.push(goal);
       (o.queue ?? []).forEach((w) => pts.push(w));
-      ctx.beginPath();
-      ctx.moveTo(prev.x * TILE + 8, prev.y * TILE + 8);
-      for (const p of pts) ctx.lineTo(p.x * TILE + 8, p.y * TILE + 8);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      for (const p of pts) {
+        pixelLine(ctx, sx(prev, 8), sy(prev, 12), sx(p, 8), sy(p, 12), color, 2);
+        prev = p;
+      }
       pts.forEach((p, i) => {
         const isGoal = i === 0 && goal !== null;
         if (isGoal) {
-          flag(ctx, p.x * TILE + 7, p.y * TILE + 12, color);
+          flag(ctx, sx(p, 7), sy(p, 12), color);
         } else if (sel) {
           const n = i - (goal ? 1 : 0) + 1;
           ctx.fillStyle = '#000';
-          ctx.fillRect(p.x * TILE + 4, p.y * TILE + 4, 9, 9);
+          ctx.fillRect(Math.round(sx(p, 4)), Math.round(sy(p, 4)), 9, 9);
           ctx.fillStyle = '#f0e8c0';
           ctx.font = 'bold 7px ui-monospace, Menlo, Consolas, monospace';
           ctx.textAlign = 'center';
-          ctx.fillText(String(n), p.x * TILE + 8.5, p.y * TILE + 11.5);
+          ctx.fillText(String(n), Math.round(sx(p, 8)) + 0.5, Math.round(sy(p, 11)) + 0.5);
         }
       });
     }
@@ -88,8 +91,8 @@ export function drawOrderFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squad
       ctx.globalAlpha = sel ? 1 : 0.8;
       ctx.font = 'bold 5px ui-monospace, Menlo, Consolas, monospace';
       ctx.textAlign = 'center';
-      const x = at.x * TILE + 8;
-      const y = at.y * TILE - 8;
+      const x = sx(at, 8);
+      const y = sy(at, -12);
       ctx.fillStyle = '#000';
       ctx.fillText(act.text, x + 1, y + 1);
       ctx.fillStyle = act.color;
@@ -106,11 +109,7 @@ export function drawOrderFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squad
       continue;
     }
     ctx.globalAlpha = 1 - t;
-    ctx.strokeStyle = p.red ? '#e8402a' : '#ffffff';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(p.x * TILE + 8, p.y * TILE + 10, 3 + t * 9, (3 + t * 9) * 0.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    groundRing(ctx, p.x, p.y, (3 + t * 9) / 22, p.red ? '#e8402a' : '#ffffff');
   }
   ctx.restore();
 }

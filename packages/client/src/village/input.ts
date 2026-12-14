@@ -1,6 +1,7 @@
 // Camera, mouse and keyboard input, hover tooltips, roads by drag, speed keys.
 import { pingOrder } from '../orderFx';
-import { along, TILE } from '../render';
+import { along } from '../render';
+import { centerCam, iso, screenToTile } from '../iso';
 import { type Den, type Hamlet, type Squad, type SquadOrderCommand } from '@game/shared';
 import { covers, denLabel, denName, monstersName, placementProblem, threatLevel } from '@game/sim';
 import { TAB_INFO, TABS } from '../ui';
@@ -35,17 +36,16 @@ export function centerOnHut() {
   const hut = S.snap?.buildings.find((b) => b.id === realm?.hutId);
   if (!hut) return;
   cam.zoom = 3;
-  cam.x = hut.x * TILE + 8 - canvas.width / 2 / cam.zoom;
-  cam.y = hut.y * TILE + 8 - canvas.height / 2 / cam.zoom;
+  centerCam(cam, canvas.width, canvas.height, hut.x, hut.y);
 }
 export function centerOn(x: number, y: number) {
   cam.zoom = Math.max(cam.zoom, 3);
-  cam.x = x * TILE + 8 - canvas.width / 2 / cam.zoom;
-  cam.y = y * TILE + 8 - canvas.height / 2 / cam.zoom;
+  centerCam(cam, canvas.width, canvas.height, x, y);
 }
 function tileAt(clientX: number, clientY: number) {
   const rect = canvas.getBoundingClientRect();
-  return { x: Math.floor(((clientX - rect.left) / cam.zoom + cam.x) / TILE), y: Math.floor(((clientY - rect.top) / cam.zoom + cam.y) / TILE) };
+  const t = screenToTile(cam, clientX - rect.left, clientY - rect.top);
+  return { x: Math.round(t.x), y: Math.round(t.y) };
 }
 /** Where a squad is drawn right now (it may be between tiles). */
 function squadNow(sq: Squad): { x: number; y: number } {
@@ -76,11 +76,17 @@ function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }):
     for (const v of S.snap.villagers) {
       if (v.realmId !== S.welcome!.realmId || v.squadId !== null) continue;
       const at = along(v.x, v.y, v.path, v.mt, since, v.tpt ?? S.config.villager.ticksPerTile);
-      const d = Math.hypot(at.x + 0.5 - exact.x, at.y + 0.4 - exact.y);
+      // Compare on the screen: a person stands upright above their tile, about 6 px tall to the middle.
+      const p = iso(at.x, at.y);
+      const m = iso(exact.x - 0.5, exact.y - 0.5);
+      const d = Math.hypot((p.x - m.x) / 16, (p.y - 6 - m.y) / 8);
       if (d < 0.55 && (!best || d < best.d)) best = { id: v.id, d };
     }
     if (best) return { kind: 'villager', id: best.id };
   }
+  // A building stands up off its plot, so clicking just above it (the tile behind it) picks it too.
+  const tall = S.snap.buildings.find((x) => x.type !== 'road' && covers(x, t.x + 1, t.y + 1) && shows(x) !== 'hidden');
+  if (tall) return { kind: 'building', id: tall.id };
   const road = S.snap.buildings.find((x) => x.type === 'road' && x.x === t.x && x.y === t.y && shows(x) !== 'hidden');
   if (road) return { kind: 'building', id: road.id };
   return null;
@@ -88,7 +94,9 @@ function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }):
 /** The exact (fractional) tile position under the mouse. */
 function exactAt(clientX: number, clientY: number): { x: number; y: number } {
   const rect = canvas.getBoundingClientRect();
-  return { x: ((clientX - rect.left) / cam.zoom + cam.x) / TILE, y: ((clientY - rect.top) / cam.zoom + cam.y) / TILE };
+  // Tile t spans t .. t+1 here (as on the old square map), so floor() of it is the tile.
+  const t = screenToTile(cam, clientX - rect.left, clientY - rect.top);
+  return { x: t.x + 0.5, y: t.y + 0.5 };
 }
 function hamletAt(t: { x: number; y: number }): Hamlet | undefined {
   return myRealm()?.hamlets?.find((h) => Math.abs(h.x - t.x) <= 1 && t.y - h.y >= -1 && t.y - h.y <= 1);

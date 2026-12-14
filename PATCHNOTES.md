@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## The village is now isometric (2026-12-14)
+
+The village map is now seen from an angle: every tile is a diamond, and buildings, trees and people stand up on it. This is the base for the new art; for now buildings, trees and people are the old small sprites standing upright as stand-ins (your own art comes next).
+- **Pixel-sharp:** everything on the map is drawn in whole pixels of one size. Zoom goes in whole steps (1x to 6x) in your village and when looking inside other villages, so nothing gets blurry or stretched. Big buildings are no longer blown up: they stand on a plot of packed earth the size of their footprint.
+- **Depth:** things nearer the bottom of the screen are drawn in front, so people walk behind and in front of buildings correctly. The map ends in an earth bank along its lower edges.
+- **Fog of war** is a dithered pixel shade instead of a blur.
+- **Roads** join up as diamonds; lanes, walls, the territory ring, raid and order rings, squad paths and the facing preview are drawn as pixel dots and lines on the ground.
+- **Directions:** the map is turned 45 degrees, so North is now the upper-right edge, East the lower-right, South the lower-left and West the upper-left. The signposts past each edge say which is which.
+- Clicking works on the diamonds: a tile, a building (also by clicking the top of it), a person or a squad.
+
 ## Soldiers answer every monster raid in your land (2026-12-14)
 
 Soldiers could sit at home while the fight bar said a raid was on: squads at their post only went out to raiders who came within 10 tiles of them, so a raid on an outlying farm or woodcutter went unanswered.
