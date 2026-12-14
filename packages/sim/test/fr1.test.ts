@@ -142,6 +142,8 @@ describe('workforce: headcounts, proficiency and switching costs', () => {
   it('newcomers join the auto-assign group, or the idle pool when it is off', () => {
     const w = quietWorld();
     const r = realmOf(w);
+    expect(r.workforce.autoAssign).toBeNull();
+    setJobs(w, { ...r.workforce.jobs }, 'resources');
     const a = spawnVillager(w, r);
     expect(a.role && ['food', 'fishing', 'wood', 'stone', 'mining', 'herbs'].includes(a.role)).toBe(true);
     setJobs(w, { ...r.workforce.jobs }, null);

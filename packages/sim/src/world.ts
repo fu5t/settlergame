@@ -131,7 +131,7 @@ export function addRealm(world: World, player: NewRealm): Realm {
     owner: player.owner,
     hutId: hut.id,
     stock: fullStock(config, config.start.stock),
-    workforce: { jobs: { ...config.workforce.start }, lockedUntil: {}, autoAssign: 'resources' },
+    workforce: { jobs: { ...config.workforce.start }, lockedUntil: {}, autoAssign: null },
     squads: [],
     items: [],
     smithOrders: [],
@@ -430,7 +430,7 @@ export function migrateWorld(world: World): World {
       const capacity = jobCapacity(world, r, new Map());
       for (const j of known) if (!(j in capacity)) capacity[j] = 0;
       if ((shares.guard ?? 0) > 0) capacity.guard = Infinity;
-      r.workforce = { jobs: sharesToHeadcounts(shares, people.length, capacity), lockedUntil: {}, autoAssign: 'resources' };
+      r.workforce = { jobs: sharesToHeadcounts(shares, people.length, capacity), lockedUntil: {}, autoAssign: null };
       r.squads = [];
       r.produced = 0;
       reconcile(world, r);
