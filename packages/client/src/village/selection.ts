@@ -1,5 +1,5 @@
 // Selection bar, inspector card (building, person, town hall ledger), and the live den-fight bar.
-import { buildingHousing, denLabel, groundOf, levelMaintenance, levelOutput, maxLevelOf, threatLevel, upgradeCost, upgradeProblem, type World } from '@game/sim';
+import { buildingHousing, campSummary, denLabel, groundOf, levelMaintenance, levelOutput, maxLevelOf, threatLevel, upgradeCost, upgradeProblem, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { footprint } from '../render';
 import { buildingCard, ledgerCard, personCard } from '../inspect';
@@ -46,7 +46,7 @@ export function renderSelection(world: World, realm: Realm) {
     if (sq) html = `<b>${sq.name}</b>${more ? ` <b>+${more} more</b>` : ''} ${S.snap!.villagers.filter((v) => v.squadId === sq.id).length} soldiers, ${routing ? '<span class="bad">running away!</span>' : sq.state === 'fighting' ? '<span class="bad">fighting</span>' : ORDER_TEXT[sq.order.kind]}, ${squadPlace(world, realm, sq)}. ${form?.name ?? 'Line'}, spirit ${Math.round((sq.morale ?? 1) * 100)}%.${groundText} ${formationButtons(sq.formation ?? 'line')}<br>${stanceButtons(sq)} ${moveButtons(sq)} <span class="muted small">${rolesText(sq)}</span> <span class="muted">Right-click to move or attack; right-drag to move and face that way; shift + right-click to add a stop; shift-click more squads.</span>`;
   } else if (S.sel?.kind === 'den') {
     const d = S.snap!.dens.find((x) => x.id === S.sel!.id);
-    if (d) html = `<b>${escapeHtml(denLabel(world, d))}</b> threat ${threatLevel(world, d)}. <span class="muted">Details in the Soldiers tab. Select a squad, then right-click the den to attack.</span>`;
+    if (d) html = `<b>${escapeHtml(denLabel(world, d))}</b> threat ${threatLevel(world, d)}.${campSummary(world, d) ? ` ${escapeHtml(campSummary(world, d))}.` : ''} <span class="muted">Details in the Soldiers tab. Select a squad, then right-click the den to attack.</span>`;
   }
   else if (S.sel?.kind === 'hamlet') {
     const h = realm.hamlets.find((x) => x.id === S.sel!.id);

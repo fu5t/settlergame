@@ -268,6 +268,8 @@ export interface DrawOptions {
   /** Right-drag in progress: where the squads will stand and which way they will face. */
   facingDrag?: { from: { x: number; y: number }; to: { x: number; y: number }; spots: { x: number; y: number }[] } | null;
   selectedDen: number | null;
+  /** A den's living camp: where each occupant is now (sim campSpot), for drawing. */
+  camps?: (d: Den, tick: number) => { id: number; role: string; x: number; y: number; state: string }[];
   selectedHamlet: number | null;
   selectedBuilding: number | null;
   /** A selected person: an arrow over their head. */
@@ -457,6 +459,19 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   for (const d of snap.dens) {
     if (!d.discoveredBy.includes(myRealmId)) continue;
     drawDen(ctx, d, day < d.quietUntil, d.id === o.selectedDen);
+  }
+  // Who lives at each camp: those at home show at a den you have found, those out and about only where you can see.
+  if (o.camps) {
+    for (const d of snap.dens) {
+      if (d.cleared) continue;
+      const known = d.discoveredBy.includes(myRealmId);
+      for (const c of o.camps(d, now)) {
+        if (c.state === 'away') continue;
+        const seen = o.sees ? o.sees(Math.round(c.x), Math.round(c.y)) : true;
+        if (c.state === 'out' ? !seen : !known && !seen) continue;
+        drawOccupant(ctx, d.kind, c, now);
+      }
+    }
   }
 
   // Neighbour villages around yours: a few small houses with a flag (grey free, gold trading, your colour once yours).
@@ -1222,6 +1237,26 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   ctx.globalAlpha = 1;
 }
 
+/** A camp occupant: the same beast as in a fight, small for young, big for a chief, lying down asleep. */
+function drawOccupant(ctx: CanvasRenderingContext2D, kind: string, c: { id: number; role: string; x: number; y: number; state: string }, now: number) {
+  const scale = c.role === 'young' ? 0.6 : c.role === 'chief' ? 1.25 : 1;
+  const sleep = c.state === 'sleep';
+  const fx = c.x * TILE + 8;
+  const fy = c.y * TILE + 15;
+  ctx.save();
+  if (sleep) ctx.globalAlpha = 0.8;
+  ctx.translate(fx, fy);
+  ctx.scale(scale, sleep ? scale * 0.6 : scale);
+  ctx.translate(-fx, -fy);
+  drawMonster(ctx, { id: c.id, kind }, c, sleep ? 0 : now);
+  ctx.restore();
+  if (sleep && Math.floor(now / 40 + c.id) % 3 === 0) {
+    ctx.fillStyle = 'rgba(230,230,255,0.8)';
+    ctx.font = '6px monospace';
+    ctx.fillText('z', fx + 4, fy - 12);
+  }
+}
+
 /** Monsters: dark beasts with red eyes, each kind with its own shape. */
 function drawMonster(ctx: CanvasRenderingContext2D, m: { id: number; kind: string }, at: { x: number; y: number }, now: number) {
   const slot = m.id % 6;
@@ -1237,6 +1272,16 @@ function drawMonster(ctx: CanvasRenderingContext2D, m: { id: number; kind: strin
     px(ctx, x + 6, y + 1, 1, 4, '#4a5a3a');
     px(ctx, x, y + 6, 2, 2 - step, '#2a3020');
     px(ctx, x + 3, y + 6, 2, 1 + step, '#2a3020');
+  } else if (m.kind === 'bandits') {
+    // Bandit: hooded, cloaked, a knife out.
+    px(ctx, x + 1, y - 3, 4, 3, '#3a3228');
+    px(ctx, x + 2, y - 1, 2, 1, '#c89a70');
+    px(ctx, x + 2, y - 1, 1, 1, DANGER);
+    px(ctx, x, y, 6, 5, '#4a3e30');
+    px(ctx, x + 1, y + 1, 4, 1, '#6a4a2a');
+    px(ctx, x + 6, y + 1, 1, 3, '#c8ccd4');
+    px(ctx, x + 1, y + 5, 1, 2 + step, '#2a2420');
+    px(ctx, x + 4, y + 5, 1, 3 - step, '#2a2420');
   } else if (m.kind === 'drowners') {
     px(ctx, x + 1, y - 2, 3, 3, '#3a6a6a');
     px(ctx, x + 1, y - 1, 1, 1, DANGER);

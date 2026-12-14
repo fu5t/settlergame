@@ -16,6 +16,7 @@ import { removePeople } from './workforce';
 import { growthDefence } from './growth';
 import { tierOf } from './caves';
 import { raidMeeters, startLiveRaid } from './raids';
+import { campRaiders, ensureCamp } from './camps';
 import { tick as liveStep } from './tick';
 
 const TERRAIN = { grass: Terrain.Grass, forest: Terrain.Forest, rock: Terrain.Rock, water: Terrain.Water } as const;
@@ -33,7 +34,8 @@ export function createDens(world: World, realm: Realm): void {
   const ring = tilesWithin(world, hut.x, hut.y, cfg.maxDistance).filter(
     (t) => distance(t, hut) >= cfg.minDistance && otherHuts.every((o) => distance(o, t) >= cfg.minDistance) && !world.buildings.some((b) => distance(b, t) < 3),
   );
-  const kinds = Object.keys(cfg.kinds);
+  // Camps that turn up later (bandits) are not placed at the start.
+  const kinds = Object.keys(cfg.kinds).filter((k) => !cfg.kinds[k]!.arrives);
   let k = randomInt(world, 0, kinds.length - 1);
   for (let i = 0; i < cfg.densPerRealm; i++) {
     // Try each kind in turn until one has a free spot of its terrain.
@@ -265,7 +267,9 @@ export function launchRaid(world: World, den: Den): void {
   den.raidAt = null;
   world.incidents = world.incidents.filter((i) => !(i.kind === 'warning' && i.denId === den.id));
   const count = Math.max(1, Math.min(8, Math.round(strength / cfg.monsters.strengthPerMonster)));
-  startLiveRaid(world, realm, den, target, strength, count);
+  // The raiders are the camp's own occupants walking out (camps.ts).
+  ensureCamp(world, den);
+  campRaiders(world, den, startLiveRaid(world, realm, den, target, strength, count));
   const meet = raidMeeters(world, realm, target.at);
   const eta = Math.max(1, Math.round((distance(den, target.at) * cfg.squads.battle.foeTicksPerTile * 24) / cfg.time.ticksPerDay));
   log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} ${eta === 1 ? 'hour' : 'hours'}).${meet.length ? ` ${meet.map((s) => s.name).join(' and ')} will go out to meet them.` : ' No squad is near enough to meet them: right-click the raiders with a squad selected.'}`, { x: den.x, y: den.y, denId: den.id });

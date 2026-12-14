@@ -1,5 +1,5 @@
 // Security tab: raising soldiers, squads and their orders, monster dens.
-import { denName, denStrength, tierOf, tierNumber, designOf, directionFrom, monstersName, raidStrength, rankOf, soldiersNeeded, threatLevel, type World } from '@game/sim';
+import { campSummary, denName, denStrength, tierOf, tierNumber, designOf, directionFrom, monstersName, raidStrength, rankOf, soldiersNeeded, threatLevel, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { S } from './state';
 import { openArmoury } from './armoury';
@@ -92,7 +92,7 @@ export function renderSecurity(world: World, realm: Realm) {
                 ? `Last raid on day ${d.lastRaidDay + 1}. You will be warned about 3 days before the next.`
                 : 'No raids yet. You will be warned about 3 days before one.');
           const details = isSel
-            ? `<div class="rows">${activity}<br>Inside: about ${Math.max(1, Math.round(raidStrength(world, d) / c.monsters.strengthPerMonster))} ${monstersName(world, d).toLowerCase()} (raid strength ${raidStrength(world, d).toFixed(0)}).<br>To clear it: strength ${denStrength(world, d).toFixed(0)}, about ${soldiersNeeded(world, d)} fully trained soldiers.<br>Reward: ${drops || 'nothing much'}, and no raids from it for ${c.monsters.quietDays} days.</div>`
+            ? `<div class="rows">${activity}<br>${campSummary(world, d) ? `Camp: ${campSummary(world, d)}.<br>` : ''}A raid would send about ${Math.max(1, Math.round(raidStrength(world, d) / c.monsters.strengthPerMonster))} ${monstersName(world, d).toLowerCase()} (raid strength ${raidStrength(world, d).toFixed(0)}). Attack while some are out and fewer fight.<br>To clear it: strength ${denStrength(world, d).toFixed(0)}, about ${soldiersNeeded(world, d)} fully trained soldiers.<br>Reward: ${drops || 'nothing much'}, and no raids from it for ${c.monsters.quietDays} days.</div>`
             : `<div class="rows">${activity}</div>`;
           const btns = `<span><button data-locate="${d.id}" title="Show it on the map">Locate</button> <button data-expedition="${d.id}" title="Plan an expedition to clear this ${escapeHtml(tier.name.toLowerCase())} for good: ${tier.stages} stages and a boss.">⚔ Expedition</button>${quiet || S.sel?.kind !== 'squad' ? '' : ` <button data-deal="${d.id}" title="Order the selected squad to march there and attack. You can also right-click the den on the map.">Attack with ${escapeHtml(realm.squads.find((s) => s.id === S.sel!.id)?.name ?? 'squad')}</button>`}</span>`;
           return `<div class="den${quiet ? ' quiet' : ''}${isSel ? ' sel' : ''}" data-den="${d.id}"><div class="top"><span><b>${escapeHtml(denName(world, d))}</b> ${tierTag} ${meter} ${quiet ? 'cleared' : level}</span>${btns}</div>${details}</div>`;

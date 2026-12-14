@@ -213,7 +213,7 @@ export function awakenDen(world: World, realm: Realm, tier: number, firstRaidAft
   const hut = hutOf(world, realm);
   const min = cfg.minDistance + 4;
   const max = cfg.maxDistance + 6;
-  const kinds = Object.keys(cfg.kinds);
+  const kinds = Object.keys(cfg.kinds).filter((k) => !cfg.kinds[k]!.arrives);
   const ring = tilesWithin(world, hut.x, hut.y, max).filter((t) => distance(t, hut) >= min && world.dens.every((d) => distance(d, t) >= 6) && world.realms.every((r) => r.id === realm.id || distance(hutOf(world, r), t) >= cfg.minDistance));
   // A side generator seeded from the world's state: placing the cave does not shift the main random sequence.
   const rand = makeRng(world.rngState ^ Math.imul(realm.id + 1, 0x9e3779b1) ^ tier);

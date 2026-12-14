@@ -235,6 +235,31 @@ export interface DenKind {
   boss: string;
   /** What the den becomes once cleared for good: a site that yields goods every day (multiplied by the tier's siteMult). */
   site: { name: string; desc: string; perDay: Record<string, number> };
+  /** How the camp lives: who stays and who goes out, and when (hours 0-23; from > to wraps past midnight). */
+  camp: DenCampKind;
+  /** Set for camps that turn up later instead of at the start: not before this day, and only near villages of at least minPop people. */
+  arrives?: { day: number; minPop: number };
+}
+
+export interface DenCampKind {
+  /** Share of the occupants in each role, in order; the rest go out (outRole). */
+  home: { role: 'young' | 'guard' | 'sentry' | 'chief'; share: number }[];
+  /** The role that walks the route while out. */
+  outRole: 'hunter' | 'patrol';
+  /** Hours the out-goers are away. */
+  outFrom: number;
+  outTo: number;
+  /** Hours the home occupants sleep (drawn lying down; they still fight if attacked). */
+  sleepFrom: number;
+  sleepTo: number;
+  /** How far from the den the route reaches (tiles). */
+  radius: number;
+  /** Out-goers rob trader carts they come within this many tiles of (0 = never). */
+  robRange: number;
+  /** Names given to occupants (picked by a hash, no random draws). */
+  names: string[];
+  /** What the out-goers are doing, for the den card ("out hunting"). */
+  outText: string;
 }
 
 /** One cave tier (index 0 = tier 1). Expeditions go down `stages` fights in a row; the last holds the boss. */
@@ -535,6 +560,21 @@ export interface GameConfig {
     flagEffects: Record<string, { sickness?: number; output?: Record<string, number>; unrest?: number }>;
   };
   monsters: {
+    /** Living camps: occupants, routines, growth and moving away. */
+    camps: {
+      /** Game ticks per route tile for occupants out on their loop. */
+      ticksPerTile: number;
+      /** New occupants join one per this many days while the camp is below its size (size follows den strength like the fight did). */
+      growDays: number;
+      /** Out-goers within this many tiles come back to help when the den is attacked; farther ones miss the fight. */
+      hearRange: number;
+      /** Beaten this many times, the camp moves farther from the village (and has to be found again). 0 = never. */
+      moveAfter: number;
+      /** How much farther away (tiles) a camp moves when pressed. */
+      moveFarther: number;
+      /** Threat a camp gains each time it robs a trader cart. */
+      robThreat: number;
+    };
     densPerRealm: number;
     kinds: Record<string, DenKind>;
     /** Den distance from the hut. */
