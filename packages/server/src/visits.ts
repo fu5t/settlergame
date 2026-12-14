@@ -5,7 +5,7 @@
 // the next look rebuilds that same village. Only the `keep` most recently visited places are remembered.
 // What you see depends on how well you know the province (fog of war on the world map).
 import type { GrandWorld, Snapshot, VisitView } from '@game/shared';
-import { botTurn, dehydrateProvince, forgetOldSites, hydrateProvince, villageSite, knowledgeMap, playerChar, tick, visitCfg, type ProvinceVillage, type World } from '@game/sim';
+import { sideLinks, SIDES, botTurn, dehydrateProvince, forgetOldSites, hydrateProvince, villageSite, knowledgeMap, playerChar, tick, visitCfg, type ProvinceVillage, type World } from '@game/sim';
 import { worldSnapshot } from './snapshot';
 
 interface Open {
@@ -32,7 +32,13 @@ export class Visits {
     const me = playerChar(grand, playerId);
     const know = knowledgeMap(grand, me)[province] ?? 0;
     const village = grand.villages?.[province];
-    const base = { province, name: village?.name ?? p.name, know, seeAt: c.seeAt, clearAt: c.clearAt };
+    const links = sideLinks(grand, province);
+    const edges: NonNullable<VisitView['edges']> = {};
+    for (const side of SIDES) {
+      const l = links[side];
+      if (l) edges[side] = { province: l.province, name: grand.villages?.[l.province]?.name ?? grand.provinces[l.province]!.name, joined: l.joined };
+    }
+    const base = { province, name: village?.name ?? p.name, know, seeAt: c.seeAt, clearAt: c.clearAt, edges };
     if (me?.village?.province === province) return { view: { ...base, mode: 'home', realmId: me.village.realmId ?? -1 } };
     // A village on the shared map: linked on the world map, or led by a player or computer neighbour who lives there.
     const leader = grand.characters.find((x) => x.alive && x.village?.province === province && x.village.realmId != null);

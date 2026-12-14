@@ -110,6 +110,8 @@ export interface VisitConfig {
   keep: number;
   /** Provinces within this many steps of a place someone is in are simulated in more detail ("near"); the rest are "far". */
   nearHops: number;
+  /** Tiles of land along each side of a province map that it shares with the province next door (the same strip on both maps, so the land runs on across the border). 0 turns it off. */
+  border?: number;
   /** Land by world-map terrain: share of water, forest and rock on the tile map. */
   land: Record<string, { water: number; forest: number; rock: number }>;
 }
@@ -160,6 +162,7 @@ export const VISIT_DEFAULTS: VisitConfig = {
   maxOpen: 12,
   keep: 24,
   nearHops: 1,
+  border: 6,
   land: {
     plains: { water: 0.08, forest: 0.15, rock: 0.05 },
     farmland: { water: 0.08, forest: 0.08, rock: 0.03 },

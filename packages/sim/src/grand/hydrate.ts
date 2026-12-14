@@ -12,6 +12,7 @@ import { botTurn } from '../bot';
 import { checkUnlocks } from '../unlocks';
 import { addBuilding, addRealm, buildingOn, buildingsOf, createWorld, footprintAt, fullStock, getRealm, housingOf, spawnVillager, villagersOf, type World } from '../world';
 import { villageSite } from './sites';
+import { joinBorders } from './borders';
 import { cfgOf } from './world';
 import { VISIT_DEFAULTS, type VisitConfig } from './villageConfig';
 
@@ -54,6 +55,8 @@ export function hydrateProvince(grand: GrandWorld, villageConfig: GameConfig, pr
   };
   const world = createWorld(provinceSeed(grand, province), config);
   world.tick = tick;
+  // The land along each side it shares with the province next door (before the village and lairs are placed).
+  joinBorders(grand, world, province, { ...c, border: c.border ?? VISIT_DEFAULTS.border });
   const realm = addRealm(world, { owner: '', name: v?.name ?? p.name, people: p.race, sub: p.sub });
   realm.computer = true;
   realm.hamlets = [];

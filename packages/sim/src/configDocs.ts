@@ -599,6 +599,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "villages.standing.successorKeeps": "What a new leader brings: share of the old standing kept.",
  "villages.standing.unrestTrust": "Monthly trust lost per point of unrest above 3, and per legitimacy point under 50 (scaled).",
  "villages.visit": "Looking inside any province (double-click it on the world map): a real tile village is built from its numbers while you look, and runs live. Missing on old saves (defaults are used).",
+ "villages.visit.border": "Tiles of land along each side of a province map that it shares with the province next door (the same strip on both maps, so the land runs on across the border). 0 turns it off.",
  "villages.visit.buildsPerVillager": "Buildings raised per villager shown, and extra per point of village wealth (workshops, stores).",
  "villages.visit.clearAt": "Knowledge (0..1) below which the whole view is hazed; at or above it the view is clear.",
  "villages.visit.keep": "How many visited places remember their people, buildings and stores; past this the longest-unvisited forget and are rebuilt from the numbers next time.",
@@ -773,6 +774,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "bonus": [
   "food, storage and coin"
+ ],
+ "border": [
+  "world map: borders",
+  "world map: hydrate"
  ],
  "boss": [
   "battle",
@@ -1427,6 +1432,7 @@ export const USED_IN: Record<string, string[]> = {
   "roads",
   "visitors",
   "walking",
+  "world map: borders",
   "world map: hydrate"
  ],
  "herbsPerPatient": [
@@ -1559,6 +1565,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "land": [
+  "world map: borders",
   "world map: hydrate",
   "world map: nations"
  ],
@@ -1644,6 +1651,7 @@ export const USED_IN: Record<string, string[]> = {
   "town hall, research and magic"
  ],
  "mapSize": [
+  "world map: borders",
   "world map: hydrate"
  ],
  "maxBuilds": [
@@ -2546,6 +2554,7 @@ export const USED_IN: Record<string, string[]> = {
   "tactics",
   "world map: actions",
   "world map: band",
+  "world map: borders",
   "world map: hydrate",
   "world map: mapgen",
   "world map: nations",
@@ -2899,6 +2908,7 @@ export const USED_IN: Record<string, string[]> = {
   "roads",
   "visitors",
   "walking",
+  "world map: borders",
   "world map: hydrate"
  ],
  "wild": [

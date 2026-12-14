@@ -24,12 +24,18 @@ const V = {
   tints: {} as Record<string, HTMLCanvasElement>,
   /** Live views: what the watched village sees (worked out once per server update). */
   sight: null as { snap: Snapshot; grid: Uint8Array } | null,
+  /** Walking on past an edge: the side we come in from in the next province, and where along it the view was. */
+  enter: null as { province: number; side: Side; along: number } | null,
 };
+type Side = 'n' | 'e' | 's' | 'w';
+const OPP: Record<Side, Side> = { n: 's', e: 'w', s: 'n', w: 'e' };
+const ARROW: Record<Side, string> = { n: '▲', e: '▶', s: '▼', w: '◀' };
+const SIDE_NAME: Record<Side, string> = { n: 'north', e: 'east', s: 'south', w: 'west' };
 
 const box = document.createElement('div');
 box.id = 'visit';
 box.className = 'hidden';
-box.innerHTML = `<canvas id="visit-canvas"></canvas><div class="vbar px-panel"><div class="vtitle"></div><div class="vbtns"><button class="px-btn" data-vback>Back</button></div></div><div class="vtip hidden"></div>`;
+box.innerHTML = `<canvas id="visit-canvas"></canvas><div class="vbar px-panel"><div class="vtitle"></div><div class="vbtns"><button class="px-btn" data-vback>Back</button></div></div><div class="vtip hidden"></div><div class="vedges"></div>`;
 document.body.appendChild(box);
 const style = document.createElement('style');
 style.textContent = `
@@ -42,6 +48,12 @@ style.textContent = `
 #visit button { font: bold 12px 'Courier New', monospace; color: #2a2014; background: #d6c494; padding: 4px 10px; cursor: pointer; border: 2px solid; border-color: #f4ead0 #5a4a2a #5a4a2a #f4ead0; border-radius: 0; white-space: nowrap; }
 #visit .vtip { position: absolute; pointer-events: none; background: #e6d8b0; color: #2a2014; padding: 2px 6px; font: bold 12px 'Courier New', monospace; border: 2px solid #5a4a2a; }
 #visit .vtip.hidden { display: none; }
+#visit .vedge { position: absolute; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+#visit .vedge:hover { opacity: 1; }
+#visit .vedge[data-side=n] { top: 64px; left: 50%; transform: translateX(-50%); }
+#visit .vedge[data-side=s] { bottom: 12px; left: 50%; transform: translateX(-50%); }
+#visit .vedge[data-side=w] { left: 8px; top: 50%; transform: translateY(-50%); }
+#visit .vedge[data-side=e] { right: 8px; top: 50%; transform: translateY(-50%); }
 `;
 document.head.appendChild(style);
 const canvas = box.querySelector<HTMLCanvasElement>('#visit-canvas')!;
@@ -65,6 +77,7 @@ export function closeVisit(to: 'back' | 'village' = 'back'): void {
   V.open = null;
   V.asked = null;
   V.sight = null;
+  V.enter = null;
   box.classList.add('hidden');
   tip.classList.add('hidden');
   if (to === 'village' || V.from === 'village') toggleMap(false);
@@ -84,6 +97,12 @@ export function onVisitMessage(msg: ServerMessage): void {
   if (!msg.view) {
     if (msg.error) toast(msg.error);
     if (V.asked !== null && !V.open) V.asked = null;
+    else if (V.open && V.asked !== V.open.view.province) {
+      // Could not walk on: keep watching where you are.
+      V.enter = null;
+      V.asked = V.open.view.province;
+      conn.send({ t: 'visit', province: V.asked });
+    }
     return;
   }
   const view = msg.view;
@@ -95,6 +114,7 @@ export function onVisitMessage(msg: ServerMessage): void {
     return toggleMap(false);
   }
   if (!S.welcome || !S.snap) return;
+  const same = V.open?.view.province === view.province;
   const live = view.mode === 'live';
   const width = live ? S.welcome.width : view.width!;
   const height = live ? S.welcome.height : view.height!;
@@ -104,8 +124,34 @@ export function onVisitMessage(msg: ServerMessage): void {
   V.sight = null;
   grandView.hide();
   box.classList.remove('hidden');
-  centre();
+  if (V.enter?.province === view.province && view.mode === 'sim') enterFrom(V.enter.side, V.enter.along);
+  else if (!same) centre();
+  V.enter = null;
   renderBar();
+}
+
+/** Walk on past one side of the map into the province next door, keeping your place along the border. */
+function walkOn(side: Side): void {
+  const o = V.open;
+  const next = o?.view.edges?.[side];
+  if (!o || !next) return;
+  size();
+  const along = side === 'n' || side === 's' ? (V.cam.x + canvas.width / 2 / V.cam.zoom) / TILE / o.width : (V.cam.y + canvas.height / 2 / V.cam.zoom) / TILE / o.height;
+  V.enter = { province: next.province, side: OPP[side], along: next.joined ? along : 0.5 };
+  openVisit(next.province, V.from);
+}
+
+/** Start at the side you walked in from, at the same place along it. */
+function enterFrom(side: Side, along: number): void {
+  const o = V.open!;
+  size();
+  V.cam.zoom = 2;
+  const vw = canvas.width / V.cam.zoom;
+  const vh = canvas.height / V.cam.zoom;
+  const cx = side === 'w' ? vw / 2 - TILE * 2 : side === 'e' ? o.width * TILE - vw / 2 + TILE * 2 : along * o.width * TILE;
+  const cy = side === 'n' ? vh / 2 - TILE * 2 : side === 's' ? o.height * TILE - vh / 2 + TILE * 2 : along * o.height * TILE;
+  V.cam.x = cx - vw / 2;
+  V.cam.y = cy - vh / 2;
 }
 
 function renderBar(): void {
@@ -116,6 +162,14 @@ function renderBar(): void {
   const who = whose ? (whose.bot ? 'a computer neighbour' : `${esc(whose.name)}'s village${whose.online ? ' (online)' : ''}`) : 'a village of the world';
   const sight = v.know >= v.seeAt ? (v.know >= v.clearAt ? 'You see it clearly.' : 'You see it through a haze.') : 'You know too little to see its people: only its buildings, by report.';
   box.querySelector('.vtitle')!.innerHTML = `Inside ${esc(v.name)} <small>${who} · ${esc(knowledgeWord(v.know))}. ${sight} Drag to look around, Esc to go back.</small>`;
+  const edges = v.mode === 'home' ? {} : (v.edges ?? {});
+  box.querySelector('.vedges')!.innerHTML = (Object.keys(edges) as Side[])
+    .map((side) => {
+      const e = edges[side]!;
+      const how = e.joined ? 'the land runs on across the border' : 'a road leads that way';
+      return `<button class="vedge" data-side="${side}" data-vwalk="${side}" title="Walk on ${SIDE_NAME[side]} into ${esc(e.name)}: ${how}.">${ARROW[side]} ${esc(e.name)}</button>`;
+    })
+    .join('');
   box.querySelector('.vbtns')!.innerHTML = `<button data-vback>${V.from === 'village' ? 'Back to your village' : 'Back to the world map'}</button>${V.from === 'map' ? '<button data-vhome>Your village</button>' : ''}`;
 }
 
@@ -255,6 +309,7 @@ box.addEventListener('click', (e) => {
   const t = e.target as HTMLElement;
   if (t.closest('[data-vback]')) closeVisit('back');
   else if (t.closest('[data-vhome]')) closeVisit('village');
+  else if (t.closest('[data-vwalk]')) walkOn(t.closest<HTMLElement>('[data-vwalk]')!.dataset.vwalk as Side);
 });
 // While looking inside, keys move the view or close it; they never reach the village or world map behind.
 window.addEventListener(
@@ -264,6 +319,7 @@ window.addEventListener(
     const k = e.key.toLowerCase();
     if (k === 'escape' || k === 'm') closeVisit('back');
     else if (k === 'h') closeVisit('village');
+    else if (e.shiftKey && k.startsWith('arrow')) walkOn(({ arrowup: 'n', arrowright: 'e', arrowdown: 's', arrowleft: 'w' } as Record<string, Side>)[k]!);
     else if (k === 'arrowleft') V.cam.x -= 48 / V.cam.zoom;
     else if (k === 'arrowright') V.cam.x += 48 / V.cam.zoom;
     else if (k === 'arrowup') V.cam.y -= 48 / V.cam.zoom;

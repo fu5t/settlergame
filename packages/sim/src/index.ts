@@ -73,5 +73,6 @@ export { dehydrateProvince, hydrateProvince, visitCfg, villagersFor, provinceSee
 export { FOLK_DEFAULTS, type FolkConfig } from './grand/villageConfig';
 export { leanFaction, rollPerson, ensureFolk } from './folkRoll';
 export { VISIT_DEFAULTS, type VisitConfig } from './grand/villageConfig';
+export { borderTile, joinBorders, OPPOSITE, sideLinks, SIDES, type Side, type SideLink } from './grand/borders';
 export { ensureSites, forgetOldSites, sitesDay, sitesIn, villageSite } from './grand/sites';
 export { slotOffset, unitsOf, frontUnit, pickTarget, type Unit } from './engage';

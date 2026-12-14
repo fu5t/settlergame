@@ -1174,6 +1174,11 @@ export interface VisitView {
   know: number;
   seeAt: number;
   clearAt: number;
+  /**
+   * What lies past each side of the map: the next land province (walk on into it). `joined`: the two maps share
+   * the land along that side, so it carries straight on.
+   */
+  edges?: Partial<Record<'n' | 'e' | 's' | 'w', { province: number; name: string; joined: boolean }>>;
   width?: number;
   height?: number;
   terrain?: TerrainCode[];
