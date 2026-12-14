@@ -1,6 +1,7 @@
 // Drawing the world on a canvas with placeholder pixel art.
 import { type Building, type Den, type Hamlet, type Snapshot, type Squad, type Tile, type VillagerView } from '@game/shared';
 import { drawBuildingArt, setBuildingEra } from './sprites';
+import { drawBuildingPicture, hasBuildingArt } from './buildingArt';
 import { drawOrderFx } from './orderFx';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
 import { diamond, diamondEdge, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
@@ -480,7 +481,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
 
 /**
  * A building: a packed-earth plot the size of its footprint, with the building standing on it.
- * Stand-in art: the small building sprite, never stretched (the real isometric buildings come next).
+ * Mine, quarry and woodcutter camp use the owner's own pictures (one per level, and one while going up);
+ * the rest still use the small stand-in sprite, never stretched.
  */
 function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, color: string, hall: number | undefined, knownOnly: boolean): void {
   const f = footprint(b);
@@ -491,12 +493,15 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, color: string,
   // The sprite is 16 px; its foot (8, 15) stands a little in front of the plot's middle.
   const ox = cx - 8;
   const oy = cy - 12;
+  // The owner's picture for this stage (0 = going up, else the level), or the stand-in while there is none.
+  const stage = b.built ? (b.level ?? 1) : 0;
   const art = (alpha: number) => {
     ctx.save();
     ctx.globalAlpha = alpha;
-    drawBuildingSprite(ctx, b, ox, oy, color, hall);
+    if (!drawBuildingPicture(ctx, b.type, stage, cx, cy)) drawBuildingSprite(ctx, b, ox, oy, color, hall);
     ctx.restore();
   };
+  const picture = hasBuildingArt(b.type);
   if (knownOnly) {
     // Known by report only: a faded outline of it, no detail of how it is doing.
     art(b.built ? 0.75 : 0.35);
@@ -507,23 +512,27 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, color: string,
       diamond(ctx, cx, cy, 16 * s - 2, '#6e5c3e');
       diamond(ctx, cx, cy, 16 * s - 4, '#8a7650');
     }
-    // A soft shadow to the lower right gives buildings some depth.
-    ctx.fillStyle = 'rgba(10,16,6,0.28)';
-    ctx.fillRect(ox + 3, oy + 13, 14, 4);
+    if (!picture) {
+      // A soft shadow to the lower right gives buildings some depth.
+      ctx.fillStyle = 'rgba(10,16,6,0.28)';
+      ctx.fillRect(ox + 3, oy + 13, 14, 4);
+    }
     art(1);
-    // Upgraded workplaces: one gold pip per level above 1.
-    for (let l = 1; l < (b.level ?? 1); l++) {
+    // Upgraded workplaces: one gold pip per level above 1 (the owner's pictures show the level themselves).
+    for (let l = 1; !picture && l < (b.level ?? 1); l++) {
       px(ctx, ox + 1 + (l - 1) * 4, oy + 17, 3, 3, '#1a1406');
       px(ctx, ox + 1 + (l - 1) * 4, oy + 17, 2, 2, '#f0c850');
     }
   } else {
     diamond(ctx, cx, cy, 16 * s, 'rgba(110,92,62,0.45)');
     diamondEdge(ctx, cx, cy, 16 * s, color, 2);
-    art(0.45);
+    // The owner's "going up" picture is a building site already, so it shows solid; stand-ins show faded.
+    art(picture ? 1 : 0.45);
     const p = b.workNeeded > 0 ? b.workDone / b.workNeeded : 0;
     const w = 16;
-    px(ctx, cx - 8, oy + 17, w, 2, '#000000aa');
-    px(ctx, cx - 8, oy + 17, Math.round(w * p), 2, '#7cc46a');
+    const barY = picture ? cy + 4 * s + 2 : oy + 17;
+    px(ctx, cx - 8, barY, w, 2, '#000000aa');
+    px(ctx, cx - 8, barY, Math.round(w * p), 2, '#7cc46a');
     if (b.damaged) {
       // Scorch marks and a red cross: needs repair.
       px(ctx, ox + 3, oy + 4, 3, 2, '#1a1a1a');

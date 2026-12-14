@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Your own art for the mine, quarry and woodcutter camp (2026-12-14)
+
+The first real building art is in: the Mine, Quarry and Woodcutter camp now use your own drawings instead of the small stand-in sprites.
+- **A picture per stage:** a building site picture while it is going up, then a bigger, busier picture for each level (1, 2 and 3), so you can see an upgrade on the map. The gold level pips are gone for these three, since the picture shows the level.
+- **Pixel-sharp:** the drawings are shrunk by a whole number (every 3 x 3 block of art pixels becomes one pixel at 1x zoom) so they sit on their 2 x 2 plot; zooming in shows them in whole-pixel steps, never blurred or stretched.
+- Every other building still uses its stand-in sprite until its art is made.
+
 ## The village is now isometric (2026-12-14)
 
 The village map is now seen from an angle: every tile is a diamond, and buildings, trees and people stand up on it. This is the base for the new art; for now buildings, trees and people are the old small sprites standing upright as stand-ins (your own art comes next).
