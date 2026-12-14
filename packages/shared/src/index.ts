@@ -210,6 +210,9 @@ export interface VillageWar {
   /** Buildings of theirs you raided, and of yours they raided. */
   raided?: number;
   wasRaided?: number;
+  /** Who declared this war (a realm id) and the reason given, for the alert the other side sees. */
+  by?: number;
+  why?: string;
   /** They offered peace (a white peace when there is no deal with it). */
   peaceOffer?: boolean;
   /** What they ask of you for that peace. */

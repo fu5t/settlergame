@@ -369,6 +369,8 @@ export interface War {
   /** Leaders of each side (first in the lists). */
   goal: { kind: string; province: number | null };
   started: number;
+  /** The reason given for the war (casus belli), shown in the alert the defenders get. */
+  why?: string;
   /** -100..100, positive favours the attackers. */
   score: number;
   /** Battles won per side, for the war score. */

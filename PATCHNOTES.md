@@ -4,6 +4,15 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## War declared on you now raises an alert (2026-12-14)
+
+- **A pop-up that stays until you dismiss it** appears when anyone declares war on you: a rival village, or a realm on the world map. It names who declared it and their reason (a grudge, a claim on a province, a holy quarrel, or no just cause).
+- **A red "At war" button** stays at the top of the screen for as long as the war lasts. Click it to read the card again. The card has **Peace talks** and **Look at them** buttons.
+- The village log (and the world chronicle) records the declaration with the reason.
+- Works the same in the village view and on the world map.
+
+---
+
 ## Every building in your art style, and the Farm is now the Field (2026-12-14)
 
 - **The Farm is now called the Field** everywhere: build menu, goals, tips, events and these notes. It works exactly as before.
