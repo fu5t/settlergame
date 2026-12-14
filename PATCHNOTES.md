@@ -4,6 +4,19 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Living monster camps and bandits (2026-12-14)
+
+Dens are no longer a dot with a number: real creatures live there, and you can watch what they do.
+- **Occupants you can see.** Every den has its own residents, each with a name and a role. Wolves keep pups and a guard at home; trolls and drowners keep guards at the cave mouth; bandits keep sentries and a chief. The den card (Soldiers tab and the tooltip) says who lives there and who is out right now.
+- **Daily routines.** Wolves hunt from dusk to dawn (7 pm to 5 am) and sleep by day. Trolls forage late at night (9 pm to 4 am). Drowners crawl the shore after midnight. Bandit patrols walk the roads by day (8 am to 6 pm). The ones going out walk a real loop that starts toward your village, so your scouts and soldiers may spot them. Sleepers lie down at the den.
+- **Pick your moment.** When you attack, only those at home fight, plus out-goers within 8 tiles who hear it and run back. Hit a wolf den late at night and you meet the pups and a guard, not the whole pack. The fight message says how many were out and missed it.
+- **Raiders are the camp's own.** A raid takes real occupants out of the den, so the den looks emptier while the raid is on. Raiders you kill, and defenders you kill at the den, are gone for good. A camp grows back one newcomer a day, up to the size its threat allows.
+- **Pressed camps move.** Beat a camp at its den three times and it packs up and moves 5 tiles or more farther from your village. You have to find it again.
+- **Bandits (new).** After the first winter (day 130), a bandit camp sets up on open grass near any village of 30 or more people. Their patrol robs trader carts it meets on the road (the cart turns back and the camp grows bolder), and in time they raid your stores like any den. Clear it and it becomes a Waystation that pays coin in tolls every day.
+Settings: `monsters.camps` (walking pace, growth, hearing range, when camps move, robbing) and each kind's `camp` (roles, hours, loop size, names).
+
+---
+
 ## Order feedback on the map (2026-12-13)
 
 You can now see what your squads were told and what they are doing.

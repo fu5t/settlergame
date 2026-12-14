@@ -10,6 +10,7 @@ import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { isWalkable } from './map';
 import { denLabel, denStrength, dropsText } from './monsters';
+import { campAway, campBeaten, campDefenders, campFallen, ensureCamp } from './camps';
 import { routeFor } from './roads';
 import { random, randomInt } from './rng';
 import { chaseTo, fallInBattle, freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
@@ -70,10 +71,17 @@ export function startBattle(world: World, realm: Realm, team: Squad[], denId: nu
   if (den.expedition?.realmId === realm.id) return startExpeditionBattle(world, realm, team, den);
   const cfg = world.config.squads.battle;
   const strength = denStrength(world, den);
-  const n = Math.max(2, Math.min(cfg.maxFoes, Math.round(strength / cfg.foePower)));
-  const each = strength / n;
-  const spots = spotsAround(world, den, n);
   const face = team[0] ? angleTo(den, team[0]) : 0;
+  // A living camp fights with whoever is home, plus out-goers near enough to hear (camps.ts).
+  const camp = ensureCamp(world, den);
+  const defenders = camp && !camp.away ? campDefenders(world, den) : [];
+  const size = camp?.occupants.length ?? 0;
+  const n = defenders.length ? defenders.length : Math.max(2, Math.min(cfg.maxFoes, Math.round(strength / cfg.foePower)));
+  const each = defenders.length ? strength / Math.max(size, 1) : strength / n;
+  const spots = spotsAround(world, den, n);
+  const foes = defenders.length ? defenders.map((d) => ({ ...newFoe(world, den.kind, d.at, each, face), occ: d.occ.id })) : spots.map((t) => newFoe(world, den.kind, t, each, face));
+  const missing = defenders.length ? size - defenders.length : 0;
+  const kindCamp = world.config.monsters.kinds[den.kind]?.camp;
   const battle: Battle = {
     id: world.nextId++,
     realmId: realm.id,
@@ -84,12 +92,14 @@ export function startBattle(world: World, realm: Realm, team: Squad[], denId: nu
     start: world.tick,
     total: n,
     lastContact: world.tick,
-    foes: spots.map((t) => newFoe(world, den.kind, t, each, face)),
+    foes,
     hits: [],
   };
   world.battles.push(battle);
+  campAway(den, battle);
   const names = team.map((s) => s.name).join(' and ');
-  log(world, realm.id, 'squad', `${names} reached ${denLabel(world, den)}: ${n} of them come out to fight (strength ${strength.toFixed(0)} against your ${Math.round(team.reduce((a, s) => a + squadPower(world, s), 0))}). Hit them from the side or behind for more damage; run in from 3 tiles away to charge.`, { x: den.x, y: den.y, denId });
+  const away = missing > 0 ? ` ${missing} more are ${kindCamp?.outText ?? 'away'} and miss the fight.` : '';
+  log(world, realm.id, 'squad', `${names} reached ${denLabel(world, den)}: ${n} of them come out to fight (strength ${(each * n).toFixed(0)} against your ${Math.round(team.reduce((a, s) => a + squadPower(world, s), 0))}).${away} Hit them from the side or behind for more damage; run in from 3 tiles away to charge.`, { x: den.x, y: den.y, denId });
   return battle;
 }
 
@@ -401,6 +411,7 @@ export function updateBattles(world: World): void {
       goHome(world, realm, s);
     }
     const ran = b.foes.filter((f) => f.fleeing && (f.fleeUntil ?? 0) <= world.tick).length;
+    if (den) campFallen(den, b.foes.flatMap((f) => (f.hp <= 0 && f.occ !== undefined ? [f.occ] : [])));
     b.foes = b.foes.filter((f) => f.hp > 0 && !(f.fleeing && (f.fleeUntil ?? 0) <= world.tick));
     b.hits = (b.hits ?? []).filter((h) => world.tick - h.tick <= t.hitShowTicks);
     if (raid) {
@@ -443,8 +454,11 @@ function win(world: World, realm: Realm, b: Battle, den: ReturnType<typeof world
     den.warnedFor = -1;
     den.raidAt = null;
     realm.grievance -= 3;
-    log(world, realm.id, 'squad', `You cleared ${denLabel(world, den)}${fled}! No raids from it for ${cfgM.quietDays} days.${got.text}`, { x: den.x, y: den.y, denId: den.id });
+    const label = denLabel(world, den);
+    log(world, realm.id, 'squad', `You cleared ${label}${fled}! No raids from it for ${cfgM.quietDays} days.${got.text}`, { x: den.x, y: den.y, denId: den.id });
     if (got.text) world.incidents.push({ kind: 'loot', realmId: realm.id, x: den.x, y: den.y, tick: world.tick, text: got.short });
+    // Beaten often enough, the camp moves farther away (camps.ts).
+    if (b.stage === undefined) campBeaten(world, den, realm);
   }
   for (const s of realm.squads) {
     if (!sentHere(s, b) && !(s.order.kind === 'move' && s.order.battleId === b.id)) continue;

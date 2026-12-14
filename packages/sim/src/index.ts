@@ -18,6 +18,7 @@ export { sicknessRisk, treatCapacity } from './sickness';
 export { canTrigger, openEvent, chooseEvent, safeOption, missingForOption, eventDef, applyEffects, resolveOverdue, eventsEndOfDay, eventText as villageEventText, caravanBuyAmount } from './events';
 export { createDens, raid, launchRaid, dealWithDen, defenceOf, defenceAt, raidStrength, denStrength, denName, denLabel, monstersName, threatLevel, soldiersNeeded, raidTarget, guardsOnDuty, damageBuilding, discoverDens, discoverDen, directionFrom } from './monsters';
 export { expeditionPlan, expeditionSquads, stageStrength, tierOf, tierNumber, relicMult, launchExpedition, cavesEndOfDay, type ExpeditionPlan } from './caves';
+export { campSpot, campSummary, campSize, ensureCamp, isOutRole, hourOf, type CampSpot, type CampState } from './camps';
 export { isSoldier, squadMembers, squadPower, soldierPower, isFit, postOf, syncSquads, orderSquad, freeSquad, updateSquads, setFormation } from './squads';
 export { atWar as villagesAtWar, warWith, enemiesOf, warAction, warProblem as villageWarProblem, botWarTurn, fieldPower, sackSpot, makePeace, warScore as villageWarScore, warCfg as villageWarCfg } from './villagewar';
 export { evaluateVillagePeace, proposeVillagePeace, signVillagePeace, takeOver, dealText as villageDealText, reparationsEndOfDay } from './villagepeace';

@@ -150,16 +150,37 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "market.spread": "Gap between buying and selling price (0.2 = buy 10% above, sell 10% below).",
  "monsters.awaken": "A deep warren opens up around day 70 of the village; its monsters first come up some 40 days later.",
  "monsters.bossFocus": "A cave boss lands all its blows on one soldier (the most hurt), at this share of what it would spread over the squad: it can kill.",
+ "monsters.camps": "Living camps: who lives at each den and what they do through the day.",
+ "monsters.camps.growDays": "New occupants join one per this many days while the camp is below its size (size follows den strength like the fight did).",
+ "monsters.camps.hearRange": "Out-goers within this many tiles come back to help when the den is attacked; farther ones miss the fight.",
+ "monsters.camps.moveAfter": "Beaten this many times, the camp moves farther from the village (and has to be found again). 0 = never.",
+ "monsters.camps.moveFarther": "How much farther away (tiles) a camp moves when pressed.",
+ "monsters.camps.robThreat": "Threat a camp gains each time it robs a trader cart.",
+ "monsters.camps.ticksPerTile": "Game ticks per route tile for occupants out on their loop.",
  "monsters.clearCalm": "Share of the village's grievance lifted when a cave is cleared for good, per tier.",
  "monsters.denBase": "Strength of a den when your squads attack it.",
  "monsters.discoverRadius": "A villager this close finds a den.",
  "monsters.firstRaidDay": "Roadmap default: the first raid around day 25, and weak.",
  "monsters.fleeRadius": "Villagers within this many tiles of a raid flee home.",
  "monsters.guardPower": "Fighting power of one healthy, fully trained soldier (proficiency adds up to +25%).",
+ "monsters.kinds.*.arrives": "Set for camps that turn up later instead of at the start: not before this day, and only near villages of at least minPop people.",
  "monsters.kinds.*.boss": "The master waiting at the bottom of an expedition.",
+ "monsters.kinds.*.camp": "How the camp lives: who stays and who goes out, and when (hours 0-23; from > to wraps past midnight).",
+ "monsters.kinds.*.camp.home": "Share of the occupants in each role, in order; the rest go out (outRole).",
+ "monsters.kinds.*.camp.names": "Names given to occupants (picked by a hash, no random draws).",
+ "monsters.kinds.*.camp.outFrom": "Hours the out-goers are away.",
+ "monsters.kinds.*.camp.outRole": "The role that walks the route while out.",
+ "monsters.kinds.*.camp.outText": "What the out-goers are doing, for the den card (\"out hunting\").",
+ "monsters.kinds.*.camp.radius": "How far from the den the route reaches (tiles).",
+ "monsters.kinds.*.camp.robRange": "Out-goers rob trader carts they come within this many tiles of (0 = never).",
+ "monsters.kinds.*.camp.sleepFrom": "Hours the home occupants sleep (drawn lying down; they still fight if attacked).",
  "monsters.kinds.*.drops": "Drops per point of raid or den strength.",
  "monsters.kinds.*.monsters": "Monsters' name in log lines.",
  "monsters.kinds.*.site": "What the den becomes once cleared for good: a site that yields goods every day (multiplied by the tier's siteMult).",
+ "monsters.kinds.bandits": "Bandits: turn up after the first winter near villages worth robbing. Sentries and a chief stay; a patrol walks the roads by day and robs trader carts.",
+ "monsters.kinds.drowners.camp": "Drowners crawl the shore in the dead of night; half stay in the nest.",
+ "monsters.kinds.trolls.camp": "Trolls forage at night and sleep through the day; a few always guard the cave mouth.",
+ "monsters.kinds.wolves.camp": "The pack hunts from dusk to dawn and leaves the pups with a guard; by day they sleep at the den.",
  "monsters.maxDeathShare": "Never more than this share of the village dies in one raid.",
  "monsters.minDistance": "Den distance from the hut.",
  "monsters.quietDays": "After clearing: quiet for this many days, threat back to 0.",
@@ -596,7 +617,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "wonders.*.power": "Extra affinity (on top of terrain) for that school, and other effects for the owner."
 };
 /** Paths whose children are entries of a list (any key), so their help is under "path.*". */
-export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.gear","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","laws.defs","laws.defs.*.approval","laws.defs.*.groupOutput","monsters.awaken","monsters.kinds","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","squads.roles.weapons","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","troops.tiers","unrest.labels","workforce.groups","workforce.start"];
+export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.gear","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","laws.defs","laws.defs.*.approval","laws.defs.*.groupOutput","monsters.awaken","monsters.kinds","monsters.kinds.*.camp.home","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","squads.roles.weapons","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","troops.tiers","unrest.labels","workforce.groups","workforce.start"];
 export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","villages.directives.cost","villages.directives.traits","villages.directives.traits.*","villages.events","villages.events.*.next.pool","villages.events.*.next.pool.*.after","villages.events.*.next.pool.*.traits","villages.folk.factions","villages.folk.factions.*.jobs","villages.folk.peopleLean","villages.folk.peopleLean.*","villages.folk.traits","villages.folk.traits.*.lean","villages.visit.land","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
@@ -664,6 +685,11 @@ export const USED_IN: Record<string, string[]> = {
  "armyScale": [
   "world map: village"
  ],
+ "arrives": [
+  "camps",
+  "caves",
+  "monsters and raids"
+ ],
  "attrition": [
   "world map: war"
  ],
@@ -716,6 +742,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "battle": [
   "battle",
+  "camps",
   "caves",
   "engage",
   "monsters and raids",
@@ -783,6 +810,7 @@ export const USED_IN: Record<string, string[]> = {
  "buildings": [
   "battle",
   "building status",
+  "camps",
   "caves",
   "discovery",
   "fog",
@@ -824,6 +852,13 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "calmDays": [
   "world map: war"
+ ],
+ "camp": [
+  "battle",
+  "camps"
+ ],
+ "camps": [
+  "camps"
  ],
  "capitalScore": [
   "world map: peace",
@@ -1303,6 +1338,9 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "unlocks"
  ],
+ "growDays": [
+  "camps"
+ ],
  "growth": [
   "daily cycle",
   "discovery",
@@ -1361,6 +1399,9 @@ export const USED_IN: Record<string, string[]> = {
  "healPerDay": [
   "soldiers"
  ],
+ "hearRange": [
+  "camps"
+ ],
  "height": [
   "fog",
   "map making",
@@ -1378,6 +1419,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "holdRadius": [
   "villagewar"
+ ],
+ "home": [
+  "camps"
  ],
  "homelands": [
   "world map: mapgen"
@@ -1637,6 +1681,7 @@ export const USED_IN: Record<string, string[]> = {
   "village events"
  ],
  "minDistance": [
+  "camps",
   "caves",
   "monsters and raids",
   "neighbour villages"
@@ -1645,6 +1690,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "minPop": [
+  "camps",
   "steward and computer players",
   "town hall, research and magic",
   "village events",
@@ -1675,6 +1721,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "monsters": [
   "battle",
+  "camps",
   "caves",
   "monsters and raids",
   "new villages",
@@ -1705,6 +1752,12 @@ export const USED_IN: Record<string, string[]> = {
   "world map: nations",
   "world map: war"
  ],
+ "moveAfter": [
+  "camps"
+ ],
+ "moveFarther": [
+  "camps"
+ ],
  "moves": [
   "jobs and skill",
   "stances"
@@ -1713,6 +1766,7 @@ export const USED_IN: Record<string, string[]> = {
   "village events"
  ],
  "names": [
+  "camps",
   "food, storage and coin",
   "neighbour villages",
   "yearly chronicle"
@@ -1780,6 +1834,9 @@ export const USED_IN: Record<string, string[]> = {
  "otherFaith": [
   "world map: village events"
  ],
+ "outFrom": [
+  "camps"
+ ],
  "output": [
   "laws",
   "town hall, research and magic",
@@ -1789,6 +1846,13 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "outputPerLevel": [
   "town hall, research and magic"
+ ],
+ "outRole": [
+  "camps"
+ ],
+ "outText": [
+  "battle",
+  "camps"
  ],
  "pactOpinion": [
   "neighbour villages"
@@ -1957,6 +2021,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events",
   "world map: war"
  ],
+ "radius": [
+  "camps"
+ ],
  "raid": [
   "raids",
   "world map: village"
@@ -1965,6 +2032,7 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids"
  ],
  "raidEvery": [
+  "camps",
   "monsters and raids"
  ],
  "raidMult": [
@@ -2059,6 +2127,12 @@ export const USED_IN: Record<string, string[]> = {
   "player orders",
   "roads",
   "work output"
+ ],
+ "robRange": [
+  "camps"
+ ],
+ "robThreat": [
+  "camps"
  ],
  "roles": [
   "engage",
@@ -2224,6 +2298,9 @@ export const USED_IN: Record<string, string[]> = {
   "world map: nations",
   "world map: peace",
   "world map: subjects"
+ ],
+ "sleepFrom": [
+  "camps"
  ],
  "smite": [
   "town hall, research and magic"
@@ -2422,6 +2499,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: subjects"
  ],
  "terrain": [
+  "camps",
   "caves",
   "job assignment",
   "map making",
@@ -2454,6 +2532,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "threat": [
   "battle",
+  "camps",
   "caves",
   "monsters and raids",
   "raids",
@@ -2478,6 +2557,7 @@ export const USED_IN: Record<string, string[]> = {
   "roads"
  ],
  "ticksPerDay": [
+  "camps",
   "daily cycle",
   "food, storage and coin",
   "gear",
@@ -2499,6 +2579,7 @@ export const USED_IN: Record<string, string[]> = {
   "stances"
  ],
  "ticksPerTile": [
+  "camps",
   "soldiers",
   "visitors",
   "work output"
@@ -2520,6 +2601,7 @@ export const USED_IN: Record<string, string[]> = {
   "troops"
  ],
  "time": [
+  "camps",
   "daily cycle",
   "food, storage and coin",
   "gear",
@@ -2706,6 +2788,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: sites"
  ],
  "visitors": [
+  "camps",
   "visitors"
  ],
  "war": [

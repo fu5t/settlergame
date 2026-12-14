@@ -483,6 +483,8 @@ export interface Foe {
   fleeUntil?: number;
   /** The cave's master, met at the bottom of an expedition: bigger, and never loses heart. */
   boss?: boolean;
+  /** The camp occupant this foe is (den defenders and raiders), so the camp loses those who fall. */
+  occ?: number;
   /** Where its current path leads (so it re-routes as soon as its goal moves). */
   goal?: Tile;
 }
@@ -655,6 +657,33 @@ export interface Den {
   expedition?: { realmId: number; stage: number; day: number } | null;
   /** Cleared for good: it raids no more and became a site that yields every day. */
   cleared?: { day: number; realmId: number; site: string } | null;
+  /** Who lives there and their routine (made on the den's first tick; missing in older saves until then). */
+  camp?: Camp;
+}
+
+/** What a camp dweller does: stays home (young, guard, sentry, chief) or goes out on the camp's route (hunter, patrol). */
+export type CampRole = 'young' | 'guard' | 'sentry' | 'chief' | 'hunter' | 'patrol';
+
+/** One creature or bandit living at a den. Where it is at any moment follows from its role, the hour and the camp's route (campSpot). */
+export interface Occupant {
+  /** Camp-local id. */
+  id: number;
+  name: string;
+  role: CampRole;
+}
+
+/** A den's living camp: its occupants, where the home ones stand and the loop the out-goers walk. */
+export interface Camp {
+  occupants: Occupant[];
+  /** Spots around the den the home occupants keep to (one per occupant slot, nearest first). */
+  spots: Tile[];
+  /** The hunting or patrol loop, starting and ending next to the den. */
+  route: Tile[];
+  nextId: number;
+  /** Times it was beaten since it last moved: pressed hard enough, the camp moves farther away. */
+  pressed: number;
+  /** Occupants away in a fight or raid (battle id), so the camp knows who came back. */
+  away: { battle: number; ids: number[] } | null;
 }
 
 /** A recent raid or fire, for the map. */

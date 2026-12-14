@@ -21,6 +21,7 @@ import { updateStatuses } from './status';
 import { updateVillager } from './villager';
 import { updateVisitors } from './visitors';
 import { updateBattles } from './battle';
+import { campsEndOfDay, updateCamps } from './camps';
 import { updateStances } from './stances';
 import { cavesEndOfDay } from './caves';
 import { troopsEndOfDay } from './troops';
@@ -46,6 +47,7 @@ export function tick(world: World): void {
   updateSquads(world);
   updateStances(world);
   updateBattles(world);
+  updateCamps(world);
   updateVisitors(world);
   world.tick += 1;
   if (world.tick % cfg.time.ticksPerDay === 0) endOfDay(world);
@@ -123,6 +125,7 @@ function endOfDay(world: World): void {
     realm.dayStartStock = { ...realm.stock };
   }
   monstersEndOfDay(world);
+  campsEndOfDay(world);
   cavesEndOfDay(world);
   marketEndOfDay(world);
   world.tick += 1;
