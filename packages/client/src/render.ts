@@ -2,6 +2,7 @@
 import { type Building, type Den, type Hamlet, type Snapshot, type Squad, type Tile, type VillagerView } from '@game/shared';
 import { drawBuildingArt, setBuildingEra } from './sprites';
 import { drawBuildingPicture, hasBuildingArt } from './buildingArt';
+import { drawFoeIntent } from './foeIntent';
 import { drawOrderFx } from './orderFx';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
 import { diamond, diamondEdge, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
@@ -397,7 +398,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   drawBattleFx(ctx, snap, squadAt, foeAt, nowTick, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]));
-  drawOrderFx(ctx, snap, squadAt, foeAt, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]), nowTick);
+  drawFoeIntent(ctx, snap, squadAt, foeAt, nowTick, myRealmId);
+  drawOrderFx(ctx, snap, squadAt, foeAt, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]), nowTick, sees);
   if (o.facingDrag) drawFacingDrag(ctx, o.facingDrag.from, o.facingDrag.to, o.facingDrag.spots);
 
   // Loot floating up, order markers flashing.

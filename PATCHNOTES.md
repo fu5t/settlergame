@@ -4,6 +4,17 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Clear fights: see what both sides are doing (2026-12-14)
+
+Fights now say on the map what your soldiers and the enemy are up to, so you can follow the battle instead of guessing.
+- **Your soldiers really go out.** When a raid goes for your workers out in the open (not a building), the squads the warning promised ("Squad 1 will go out to meet them") now do go once the raiders close in. Before, they could stay at home while the raid plundered.
+- **The enemy shows its intent in red.** Raiders on the way get a red dotted line to their target, which carries a red cross and the words RAID TARGET (it blinks PLUNDERING! once they get there). A monster going for one of your squads gets a red dotted arrow to that squad. Under each enemy group a red word says what it is doing: Raiding, Plundering, After Squad 1, Fighting Squad 1, Guarding den, Running home.
+- **Your squads say what they do.** Squads heading out to a raid read "To the fight!", and squads trading blows read "Fighting" (they used to read "Holding" during a raid fight).
+- **Enemy squads in village wars** you can see get a red "Enemy: Marching / Attacking / Fighting" label, with a red dotted line and flag to where they are going.
+- **Fight bar:** a new "Them:" line sums up the enemy ("1 fighting Squad 1, 2 heading for the Farm, 1 running home"), above the "You:" list of your squads. If raiders are plundering somewhere too far for your squads to go on their own, the bar now says so and tells you to send a squad.
+
+---
+
 ## Clickable danger markers (2026-12-14)
 
 Raids you can see coming are now easy to find and inspect for as long as they are active.

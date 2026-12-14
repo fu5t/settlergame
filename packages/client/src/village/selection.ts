@@ -1,4 +1,5 @@
 // Selection bar, inspector card (building, person, town hall ledger), and the live den-fight bar.
+import { intentSummary } from '../foeIntent';
 import { buildingHousing, campSummary, denLabel, groundOf, levelMaintenance, levelOutput, maxLevelOf, threatLevel, upgradeCost, upgradeProblem, type World } from '@game/sim';
 import { type Realm } from '@game/shared';
 import { footprint } from '../render';
@@ -207,7 +208,7 @@ export function renderBattleBar(world: World, realm: Realm): void {
   const boss = b.foes.find((f) => f.boss);
   const stage = b.stage !== undefined && b.stages ? ` <span class="good">Expedition stage ${b.stage + 1} of ${b.stages}${boss ? `: the boss, ${escapeHtml(S.config!.monsters.kinds[boss.kind]?.boss ?? 'the master')}, ${Math.round((boss.hp / boss.maxHp) * 100)}% health` : ''}</span>` : '';
   const contact = squads.some((s) => s.state === 'fighting' || nearFoe(s));
-  const html = `<b>${b.kind === 'raid' && !contact ? 'Raid:' : 'Fight with'} ${escapeHtml(label)}</b>${stage}: ${b.foes.length} of ${b.total} still standing${running ? `, ${running} running` : ''}.<br>${sqHtml}${noneAnswering(world, realm, b, squads)}${pickedSq ? `<div>${formationButtons(pickedSq.formation ?? 'line')}</div><div>${stanceButtons(pickedSq)} ${moveButtons(pickedSq)}</div>` : ''}<div class="small muted">Right-click a monster: go for that one. Right-drag: move and face that way. Side hits x1.5, from behind x2; run in from 3 tiles to charge. Shift-click to command several squads.</div>`;
+  const html = `<b>${b.kind === 'raid' && !contact ? 'Raid:' : 'Fight with'} ${escapeHtml(label)}</b>${stage}: ${b.foes.length} of ${b.total} still standing${running ? `, ${running} running` : ''}.<br><span class="bad">Them:</span> ${escapeHtml(intentSummary(b, realm.squads, new Map(realm.squads.map((q) => [q.id, { x: q.x, y: q.y }])), S.snap!.tick))}.<br><span class="good">You:</span> ${sqHtml}${noneAnswering(world, realm, b, squads)}${pickedSq ? `<div>${formationButtons(pickedSq.formation ?? 'line')}</div><div>${stanceButtons(pickedSq)} ${moveButtons(pickedSq)}</div>` : ''}<div class="small muted">Right-click a monster: go for that one. Right-drag: move and face that way. Side hits x1.5, from behind x2; run in from 3 tiles to charge. Shift-click to command several squads.</div>`;
   if (html === battleKey) return;
   battleKey = html;
   el.innerHTML = html;
@@ -238,6 +239,7 @@ function noneAnswering(world: World, realm: Realm, b: DenBattle, listed: Realm['
   else if (!realm.squads.length) why = 'You have no soldiers. Put villagers on the Soldiers job (People or Security tab).';
   else if (!fit.length) why = 'Your soldiers are too hurt to fight.';
   else if (!fit.some((s) => s.order.kind === 'post' || s.order.kind === 'guard')) why = 'Your squads have other orders. Select one and right-click a raider, or send it back to its post.';
+  else if (b.raid?.at !== undefined) why = `They are at ${b.raid.what}, too far from your squads' post for them to go on their own: select a squad and right-click a raider to send it.`;
   else why = 'The raiders are not in your land yet: your squads at their post or on Guard go out when they come near.';
   return `<span class="bad">Nobody is answering.</span> <span class="muted">${why}</span>`;
 }
