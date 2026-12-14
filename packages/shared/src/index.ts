@@ -216,14 +216,20 @@ export interface VillageWar {
   peaceDeal?: VillagePeaceDeal;
 }
 
-/** Terms of a peace between villages: coin paid by the loser, or the loser's whole village taken over. */
-export interface VillagePeaceDeal {
+/** One side's half of a village peace: coin it pays, or its whole village taken over, and other terms. */
+export interface VillageTerms {
   coin: number;
   takeover: boolean;
-  /** The loser pays coin every day until the truce ends. */
+  /** The payer pays coin every day until the truce ends. */
   reparations?: boolean;
-  /** The loser is shamed: its people grow angry (grievance). */
+  /** The payer is shamed: its people grow angry (grievance). */
   humiliate?: boolean;
+}
+
+/** Terms of a peace between villages, put by one village to the other: what it asks of them, and what it gives in return. */
+export interface VillagePeaceDeal extends VillageTerms {
+  /** What the village making the offer gives in return (same kinds of terms, the other way). */
+  give?: VillageTerms;
 }
 
 /** A kind of soldier the player designs: a name and the gear its soldiers should carry. */
@@ -911,6 +917,8 @@ export interface PeaceDealCommand {
   takeover: boolean;
   reparations?: boolean;
   humiliate?: boolean;
+  /** What you give them in return (two-sided deal). */
+  give?: VillageTerms;
 }
 export interface SchemeCommand {
   type: 'Scheme';
@@ -953,7 +961,7 @@ export interface AllianceCommand {
   actor: string;
   realmId: number;
   to: number;
-  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace';
+  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace' | 'refusePeace';
 }
 
 export interface GrowthCommand {

@@ -15,6 +15,7 @@ import { wire } from './input';
 import { nextRankHtml, myEvents, learnPane, youPane } from './paneYou';
 import { troopsPane, realmPane, provincePane, worldPane } from './paneRealm';
 import { fogImage } from './knowledge';
+import { refreshGrandTalks } from './peace';
 
 
 export interface GrandViewHost {
@@ -476,5 +477,6 @@ export class GrandView {
     const scroll = this.panel.scrollTop;
     this.panel.innerHTML = html;
     this.panel.scrollTop = scroll;
+    refreshGrandTalks(this);
   }
 }

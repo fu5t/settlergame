@@ -2,7 +2,7 @@
 // sieges, occupation, war score and peace. Computer rulers plan wars, hunt
 // monster lairs at peace and settle the land they clear.
 import type { Army, Battle, Character, GrandResult, GrandWorld, Nation, PeaceDeal, Province, Regiment, War } from '@game/shared';
-import { applyPeaceTerms, cleanDeal, evaluatePeaceDeal } from './peace';
+import { applyPeaceTerms, cleanDeal, counterDeal, dealWords, evaluatePeaceDeal, isEmptyDeal, mirrorDeal } from './peace';
 import { fightOut, fightRound, pursue, sideMen, type BattleSide } from './battle';
 import type { UnitDef } from './content/units';
 import { alliesOf, atWar, atWarWith } from './diplomacy';
@@ -370,32 +370,43 @@ export function aiTerms(world: GrandWorld, war: War, winner: 0 | 1): 'conquer' |
   return grandRandom(world) < land ? 'conquer' : 'tribute';
 }
 
-/** End a war. `winner` is 0 (attackers) or 1 (defenders) or null for a white peace. */
+/** One half of a signed deal: the leader of the other side than `side` hands over land, gold and terms. Returns the words for the peace message. */
+function signHalf(world: GrandWorld, war: War, side: 0 | 1, terms: PeaceDeal): string[] {
+  const w = world.nations[side === 0 ? war.attackers[0]! : war.defenders[0]!]!;
+  const l = world.nations[side === 0 ? war.defenders[0]! : war.attackers[0]!]!;
+  const take = terms.provinces.map((id) => world.provinces[id]).filter((p): p is Province => !!p && p.owner === l.id);
+  const theirs = world.provinces.filter((p) => p.owner === l.id);
+  if (take.some((p) => p.id === l.capital)) {
+    const next = theirs.filter((p) => !take.includes(p)).sort((a, b) => devOf(b) - devOf(a))[0];
+    if (next) l.capital = next.id;
+  }
+  for (const p of take) cede(world, p, w.id);
+  const gold = Math.min(Math.max(0, Math.floor(terms.gold)), Math.max(0, Math.floor(l.treasury)));
+  l.treasury -= gold;
+  w.treasury += gold;
+  const parts = [take.length ? `cedes ${take.map((p) => p.name).join(', ')} to ${w.name}` : '', gold ? `pays ${gold} gold to ${w.name}` : ''].filter(Boolean);
+  parts.push(...applyPeaceTerms(world, war, side, terms, cede));
+  return parts;
+}
+
+/** End a war. `winner` is 0 (attackers) or 1 (defenders) or null for a white peace. With a deal, `winner` is the side that made the offer. */
 export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, terms: 'white' | 'conquer' | 'tribute' | PeaceDeal): string {
   const cfg = cfgOf(world);
   const lead = [world.nations[war.attackers[0]!]!, world.nations[war.defenders[0]!]!];
   let text = 'white peace';
   if (winner !== null && typeof terms === 'object') {
-    // A deal the winner picked: exactly these provinces and this much gold.
+    // A deal the winner (the side that made the offer) picked: exactly this land, gold and terms, and what it gives back.
     const w = lead[winner]!;
     const l = lead[1 - winner]!;
-    const take = terms.provinces.map((id) => world.provinces[id]).filter((p): p is Province => !!p && p.owner === l.id);
-    const theirs = world.provinces.filter((p) => p.owner === l.id);
-    if (take.some((p) => p.id === l.capital)) {
-      const next = theirs.filter((p) => !take.includes(p)).sort((a, b) => devOf(b) - devOf(a))[0];
-      if (next) l.capital = next.id;
-    }
-    for (const p of take) cede(world, p, w.id);
-    const gold = Math.min(Math.max(0, Math.floor(terms.gold)), Math.max(0, Math.floor(l.treasury)));
-    l.treasury -= gold;
-    w.treasury += gold;
-    const parts = [take.length ? `cedes ${take.map((p) => p.name).join(', ')} to ${w.name}` : '', gold ? `pays ${gold} gold to ${w.name}` : ''].filter(Boolean);
-    parts.push(...applyPeaceTerms(world, war, winner, terms, cede));
-    text = parts.length ? `${l.name} ${parts.join(', ')}` : 'white peace';
-    if (parts.length) {
-      w.prestige = Math.min(100, w.prestige + 10);
-      l.prestige = Math.max(0, l.prestige - 10);
-      l.stability = Math.max(-3, l.stability - 1);
+    const got = signHalf(world, war, winner, terms);
+    const gave = terms.give ? signHalf(world, war, winner === 0 ? 1 : 0, terms.give) : [];
+    text = [got.length ? `${l.name} ${got.join(', ')}` : '', gave.length ? `${w.name} ${gave.join(', ')}` : ''].filter(Boolean).join('; ') || 'white peace';
+    // Prestige goes to the side that comes out ahead without giving anything back.
+    const up = got.length && !gave.length ? [w, l] : gave.length && !got.length ? [l, w] : null;
+    if (up) {
+      up[0]!.prestige = Math.min(100, up[0]!.prestige + 10);
+      up[1]!.prestige = Math.max(0, up[1]!.prestige - 10);
+      up[1]!.stability = Math.max(-3, up[1]!.stability - 1);
     }
   } else if (winner !== null && terms !== 'white') {
     const w = lead[winner]!;
@@ -472,19 +483,51 @@ export function makePeace(world: GrandWorld, war: War, winner: 0 | 1 | null, ter
   return text;
 }
 
-/** A player ruler's peace offer; computer leaders answer by the war score. */
-export function offerPeace(world: GrandWorld, n: Nation, warId: number, terms: 'white' | 'conquer' | 'tribute' | 'deal', deal?: PeaceDeal): GrandResult {
+/**
+ * A player ruler's peace offer. A computer leader signs, or counters with the nearest deal it would sign
+ * (kept on the war as an offer to answer). A player leader gets the offer to accept, refuse or counter.
+ * 'accept' and 'refuse' answer the offer waiting on the war.
+ */
+export function offerPeace(world: GrandWorld, n: Nation, warId: number, terms: 'white' | 'conquer' | 'tribute' | 'deal' | 'accept' | 'refuse', deal?: PeaceDeal): GrandResult {
   const war = world.wars.find((w) => w.id === warId);
   if (!war) return { ok: false, error: 'No such war.' };
   const side = sideIn(war, n.id);
   if (side === null || (side === 0 ? war.attackers[0] : war.defenders[0]) !== n.id) return { ok: false, error: 'Only the leader of a side can make peace.' };
+  const other = world.nations[side === 0 ? war.defenders[0]! : war.attackers[0]!]!;
+  if (terms === 'accept' || terms === 'refuse') {
+    const offer = war.offer;
+    if (!offer || offer.from !== other.id) return { ok: false, error: `${other.name} has not offered peace.` };
+    delete war.offer;
+    if (terms === 'refuse') {
+      glog(world, other.id, 'peace', `${n.name} turns down your peace offer. The war goes on.`);
+      return { ok: true, message: 'You turn down their offer. The war goes on.' };
+    }
+    const theirSide = side === 0 ? 1 : 0;
+    const v = evaluatePeaceDeal(world, war, theirSide, offer.deal);
+    if (v.problems.length) return { ok: false, error: `The offer no longer holds: ${v.problems.join(' ')}` };
+    const text = makePeace(world, war, isEmptyDeal(offer.deal) ? null : theirSide, offer.deal);
+    return { ok: true, message: `Peace: ${text}.` };
+  }
   if (terms === 'deal') {
     const d = cleanDeal(deal ?? {});
     const v = evaluatePeaceDeal(world, war, side, d);
     if (v.problems.length) return { ok: false, error: v.problems.join(' ') };
-    if (!v.accept) return { ok: true, message: `They refuse: ${v.reasons.filter((r) => r.value < 0).map((r) => r.text).join('; ') || 'not enough war score'}.` };
-    const text = makePeace(world, war, v.cost ? side : null, d);
-    return { ok: true, message: `Peace: ${text}.` };
+    // Making an offer answers theirs: an offer of theirs still waiting is set aside.
+    if (war.offer?.from === other.id) delete war.offer;
+    if (charOf(world, other.ruler)?.player) {
+      war.offer = { from: n.id, deal: d };
+      glog(world, other.id, 'peace', `${n.name} offers peace: ${dealWords(world, d)}. Answer in the war card (World tab).`);
+      return { ok: true, message: `You put your terms to ${other.name}. They answer when they can.` };
+    }
+    if (v.accept) {
+      const text = makePeace(world, war, isEmptyDeal(d) ? null : side, d);
+      return { ok: true, message: `Peace: ${text}.` };
+    }
+    const why = v.reasons.filter((r) => r.value < 0).map((r) => r.text).join('; ') || 'not enough war score';
+    const counter = counterDeal(world, war, side, d);
+    if (!counter) return { ok: true, message: `They refuse: ${why}.` };
+    war.offer = { from: other.id, deal: mirrorDeal(counter) };
+    return { ok: true, message: `They refuse (${why}) and counter: ${dealWords(world, war.offer.deal)}. Answer in the peace talks.` };
   }
   const mine = side === 0 ? war.score : -war.score;
   if (terms === 'white' && mine < -15) return { ok: true, message: 'They refuse: they are winning.' };

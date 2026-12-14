@@ -375,6 +375,8 @@ export interface War {
   battles: [number, number];
   /** Score built up by the attackers holding the war goal. */
   ticking: number;
+  /** A peace offer waiting for an answer: `from` (a side's leader) put `deal` (asks, and gives in return) to the other leader. */
+  offer?: { from: number; deal: PeaceDeal };
 }
 
 export interface Relation {
@@ -566,7 +568,7 @@ export type GrandCommand =
   | { type: 'Retrain'; actor: string; army: number; regiment: number; unit: string }
   | { type: 'DeclareWar'; actor: string; target: number; goal: string; province: number | null }
   /** terms 'deal': your own peace deal (provinces you hold of theirs, and gold). */
-  | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[]; gold?: number; returns?: number[]; liberate?: number[]; clauses?: string[] }
+  | { type: 'OfferPeace'; actor: string; war: number; terms: string; provinces: number[]; gold?: number; returns?: number[]; liberate?: number[]; clauses?: string[]; give?: PeaceDeal }
   | { type: 'EstateAction'; actor: string; estate: string; action: string; privilege?: string }
   | { type: 'ChooseEvent'; actor: string; uid: number; option: number }
   | { type: 'Decision'; actor: string; decision: string }
@@ -620,6 +622,8 @@ export interface PeaceDeal {
   liberate?: number[];
   /** Other terms (GrandConfig.peace.clauses keys): reparations, tolls, annul, humiliate. subjugate makes the loser your subject. */
   clauses?: string[];
+  /** What the side making the offer gives in return: the same kinds of terms, the other way (its own land the other side holds, gold, clauses). */
+  give?: PeaceDeal;
 }
 
 /** A term of a past peace that runs on: the payer sends a share of its income every month until `until`. */

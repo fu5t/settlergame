@@ -27,20 +27,20 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
 - **Village sim:** workforce/assign (jobs), villager (walking/working), economy, market, growth (hall, research,
   magic), unrest, sickness, events, goals, unlocks, monsters + battle (dens, fights), caves (tiers, expeditions,
   clearing dens for good, sites, relics), engage (combat engine: each soldier a unit in a formation slot; every fight uses it), squads + troops (soldiers,
-  gear), gear (items, quality tiers, Smithy orders, selling), gearwear (wear, repairs, loot, trader cart), tactics (facing, flanks, formations, morale), villagewar, hamlets/alliance/intel/schemes (neighbours),
+  gear), gear (items, quality tiers, Smithy orders, selling), gearwear (wear, repairs, loot, trader cart), tactics (facing, flanks, formations, morale), villagewar, villagepeace (two-sided peace deals, counters), counter (counter-offer search, shared with the world map), hamlets/alliance/intel/schemes (neighbours),
   fog (fog of war), roads/path/map, visitors, world (create, save/restore), tick (one tick), commands
   (validated player commands), bot (computer players), dev (creative mode), rng (seeded random).
 - **Village layer on the world map** (`sim/src/grand/`): `village.ts` (one Village per province, monthly life, leaders, owner keys `n<id>`/`c<id>`), `control.ts` (physical + leadership control, standing, leadership diplomacy), `directives.ts` (orders, pushback, enforce/ignore, spread), `villageEvents.ts` (stat-weighted events), numbers in `villageConfig.ts`. The layer uses a hash random (`vrand`), never the world's stream. Client: `client/src/grand/paneVillages.ts`.
 - **Sites** (`sim/src/grand/sites.ts`): every village/lair/ruin as one `Site` record (`GrandWorld.sites`, `Village.siteId`) with a saved roster (`PersonRec`), building/stock summary and live/near/far detail level (worked out daily).
 - **Looking inside any province:** `sim/src/grand/hydrate.ts` builds a live tile World from a province's numbers, or from its Site's memory (`dehydrateProvince` writes it back); `server/src/visits.ts` opens/ticks/drops them (or points at a friend's realm on the shared map); client overlay `client/src/village/visit.ts` (double-click on the world map). A player's war band standing in an open province is there as squads in its own camp realm (`sim/src/grand/bandsite.ts`, synced in `visits.ts`, orders via `vcmd`).
-- **Grand sim:** mapgen, nations, economy, characters, player (rank climb), actions, diplomacy, peace (deal terms),
+- **Grand sim:** mapgen, nations, economy, characters, player (rank climb), actions, diplomacy, peace (two-sided deal terms, counters, offers on `War.offer`),
   subjects (vassals, tribute demands, occupation income), intel (spies, schemes), war (armies,
   sieges, rebels), battle, band (player war band), events, tasks, intel, migrations (old saves), ai, mods, tick, world.
 - **Client village:** `main.ts` is only the entry (join, server messages, frame loop). Panels in `client/src/village/`:
   `state.ts` (shared mutable `S.*`), `core.ts` (connection, canvas, helpers), `hud.ts`, `tabs.ts`, `build.ts`,
   `people.ts`, `armoury.ts` + `gearArt.ts` (soldier gear pop-up), `expedition.ts` (cave expedition pop-up), `security.ts`, `economy.ts`, `diplomacy.ts`,
   `events.ts`, `selection.ts`, `tactics.ts`, `fog.ts`, `edges.ts`, `schemes.ts`, `town.ts`, `input.ts`, `sky.ts`.
-  Drawing: `render.ts` (isometric: `iso.ts` projection/picking/pixel diamonds, `terrain.ts` ground + trees, `isoFog.ts`; owner building art `buildingArt.ts` + `art/buildings/*.png`, made by `scripts/building-art.py`; people `peopleArt.ts` + `art/people` from `scripts/people-art.py`; pines `treeArt.ts` + `art/trees`), `sprites.ts`, `battlefx.ts`; inspector cards `inspect.ts`; helpers `ui.ts`; launcher
+  Drawing: `render.ts` (isometric: `iso.ts` projection/picking/pixel diamonds, `terrain.ts` ground + trees, `isoFog.ts`; owner building art `buildingArt.ts` + `art/buildings/*.png`, made by `scripts/building-art.py`; people `peopleArt.ts` + `art/people` from `scripts/people-art.py`; pines `treeArt.ts` + `art/trees`), `sprites.ts`, `battlefx.ts`; inspector cards `inspect.ts`; peace talks pop-up `peaceTalks.ts` (shell, filled by `village/peaceTalks.ts` and `grand/peace.ts`); helpers `ui.ts`; launcher
   `hub.ts`; creative tools `creative.ts`; sound `sound.ts`; connection `connection.ts`; game speed `speed.ts`.
 - **Client world map** (`client/src/grand/`): `view.ts` (GrandView: state, frame, tabs), `paneYou.ts`,
   `paneRealm.ts`, `knowledge.ts`, `draw.ts` (armies), `input.ts`, `map.ts` (painting, map modes), `sprites.ts`.

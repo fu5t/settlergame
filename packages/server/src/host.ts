@@ -259,6 +259,9 @@ export class GameHost {
     const result = this.join(name, undefined, people, sub);
     if (!result.ok) throw new Error(result.error);
     result.player.bot = true;
+    // Marked at once, so peace terms (takeover, instant answers) treat it as a computer village from the start.
+    const realm = this.world.realms.find((r) => r.id === result.player.realmId);
+    if (realm) realm.computer = true;
     if (this.hostPlayerId === result.player.id) this.hostPlayerId = null;
     return result.player;
   }
