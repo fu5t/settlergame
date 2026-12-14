@@ -4,6 +4,7 @@ import type { Den, DenBattle } from '@game/shared';
 import { addBuilding, applyCommand, hutOf, runTicks, serializeWorld, type World } from '../src/index';
 import { stepFoe } from '../src/battle';
 import { launchRaid } from '../src/monsters';
+import { inOwnLand, raidMeeters } from '../src/raids';
 import { calm, giveBuilding, newWorld } from './helpers';
 
 const realmOf = (w: World) => w.realms[0]!;
@@ -134,6 +135,26 @@ describe('monster raids are live fights', () => {
       struck = b.hits?.some((h) => h.by === 'squad' && h.from === sq.id) ?? false;
     }
     expect(b.raid!.answering).toContain(sq.id);
+    expect(struck).toBe(true);
+  });
+
+  it('a squad at its post goes out to a raid on workers out in the open that the warning said it would meet', () => {
+    const { w, r } = withSoldiers(5);
+    const sq = r.squads[0]!;
+    const [target, denAt] = lineOut(w, [15, 28]);
+    expect(dist(sq, target!)).toBeGreaterThan(w.config.monsters.raid.respond);
+    const den = addDen(w, denAt!, { threat: 1 });
+    den.raidAt = { x: target!.x, y: target!.y, what: 'your workers out in the open' };
+    w.config.monsters.raid.retargetTicks = 100000; // nobody really works there: keep the raiders on it
+    expect(raidMeeters(w, r, target!).map((s) => s.id)).toContain(sq.id);
+    expect(inOwnLand(w, r.id, target!)).toBe(false);
+    launchRaid(w, den);
+    const b = raids(w)[0]!;
+    let struck = false;
+    for (let i = 0; i < 1500 && !struck && raids(w).length; i++) {
+      runTicks(w, 1);
+      struck = b.hits?.some((h) => h.by === 'squad' && h.from === sq.id) ?? false;
+    }
     expect(struck).toBe(true);
   });
 

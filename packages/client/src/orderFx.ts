@@ -2,6 +2,7 @@
 // line from each squad to where it is going with a flag at the end, numbered queued stops, and a small
 // label over each squad saying what it is doing (Marching / Holding / Fighting / Routed).
 import type { Snapshot, Squad } from '@game/shared';
+import { answeringSquads, engagedSquads } from './foeIntent';
 import { groundRing, iso, pixelLine } from './iso';
 
 /** Iso pixel x / y of tile position p, plus a pixel offset (as on the old square map: 8 = the middle, 12 = the feet). */
@@ -25,13 +26,13 @@ export function pingOrder(x: number, y: number, attack = false): void {
 const STANCE_WORD: Record<string, string> = { hold: 'Hold', press: 'Press', skirmish: 'Skirmish', fallback: 'Fall back', rally: 'Rally' };
 
 /** What a squad is doing, in a word or two (and its colour). */
-export function squadActivity(sq: Squad, nowTick: number): { text: string; color: string } {
+export function squadActivity(sq: Squad, nowTick: number, engaged = false, answering = false): { text: string; color: string } {
   if ((sq.routUntil ?? -1) > nowTick) return { text: 'Routed!', color: '#e8402a' };
   if (sq.act) return { text: sq.act.move.toUpperCase(), color: '#ffffff' };
-  if (sq.state === 'fighting') return { text: `Fighting${sq.stance && sq.stance !== 'hold' ? ' · ' + (STANCE_WORD[sq.stance] ?? '') : ''}`, color: '#f08040' };
+  if (sq.state === 'fighting' || engaged) return { text: `Fighting${sq.stance && sq.stance !== 'hold' ? ' · ' + (STANCE_WORD[sq.stance] ?? '') : ''}`, color: '#f08040' };
   if (sq.state === 'marching') {
-    const attack = sq.order.kind === 'attack' || sq.order.kind === 'engage';
-    return { text: attack ? 'Attacking' : sq.order.kind === 'scout' ? 'Scouting' : 'Marching', color: attack ? '#f09080' : '#e8e0c0' };
+    const attack = answering || sq.order.kind === 'attack' || sq.order.kind === 'engage';
+    return { text: answering && !(sq.order.kind === 'attack' || sq.order.kind === 'engage') ? 'To the fight!' : attack ? 'Attacking' : sq.order.kind === 'scout' ? 'Scouting' : 'Marching', color: attack ? '#f09080' : '#e8e0c0' };
   }
   return { text: sq.order.kind === 'guard' ? 'Guarding' : 'Holding', color: '#a8c8a0' };
 }
@@ -44,13 +45,16 @@ function flag(ctx: CanvasRenderingContext2D, x: number, y: number, color: string
 }
 
 /** Draw order lines, flags, labels and click pulses for the player's squads. */
-export function drawOrderFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squadAt: Map<number, P>, foeAt: Map<number, P>, myRealmId: number, selected: Set<number>, nowTick: number): void {
+export function drawOrderFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squadAt: Map<number, P>, foeAt: Map<number, P>, myRealmId: number, selected: Set<number>, nowTick: number, sees: (x: number, y: number) => boolean = () => true): void {
   const mine = snap.realms.find((r) => r.id === myRealmId);
+  const engaged = engagedSquads(snap, squadAt, nowTick, myRealmId);
+  const answering = answeringSquads(snap, myRealmId);
   ctx.save();
   for (const sq of mine?.squads ?? []) {
     const at = squadAt.get(sq.id) ?? sq;
     const sel = selected.has(sq.id);
-    const act = squadActivity(sq, nowTick);
+    const busy = engaged.has(sq.id) || answering.has(sq.id);
+    const act = squadActivity(sq, nowTick, engaged.has(sq.id), answering.has(sq.id));
     const o = sq.order;
     const attack = o.kind === 'attack' || o.kind === 'engage';
     const color = attack ? '#e8402a' : '#f0e8c0';
@@ -87,7 +91,7 @@ export function drawOrderFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squad
       });
     }
     // Label over the squad: what it is doing. Selected squads always show it; others only when busy.
-    if (sel || sq.state !== 'holding') {
+    if (sel || busy || sq.state !== 'holding') {
       ctx.globalAlpha = sel ? 1 : 0.8;
       ctx.font = 'bold 5px ui-monospace, Menlo, Consolas, monospace';
       ctx.textAlign = 'center';
@@ -97,6 +101,30 @@ export function drawOrderFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squad
       ctx.fillText(act.text, x + 1, y + 1);
       ctx.fillStyle = act.color;
       ctx.fillText(act.text, x, y);
+    }
+  }
+  // Enemy squads (villages at war with you) that you can see: where they are marching, and what they are doing, in red.
+  const atWar = new Set((mine?.wars ?? []).map((w) => w.with));
+  for (const r of snap.realms) {
+    if (!atWar.has(r.id)) continue;
+    for (const sq of r.squads ?? []) {
+      const at = squadAt.get(sq.id) ?? sq;
+      if (!sees(Math.round(at.x), Math.round(at.y))) continue;
+      const goal = sq.state === 'marching' ? sq.path[sq.path.length - 1] : undefined;
+      if (goal) {
+        ctx.globalAlpha = 0.75;
+        pixelLine(ctx, sx(at, 8), sy(at, 12), sx(goal, 8), sy(goal, 12), '#e8402a', 2);
+        flag(ctx, sx(goal, 7), sy(goal, 12), '#e8402a');
+      }
+      const act = squadActivity(sq, nowTick);
+      ctx.globalAlpha = 1;
+      ctx.font = 'bold 5px ui-monospace, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      const text = `Enemy: ${act.text}`;
+      ctx.fillStyle = '#000';
+      ctx.fillText(text, sx(at, 9), sy(at, -11));
+      ctx.fillStyle = '#e8402a';
+      ctx.fillText(text, sx(at, 8), sy(at, -12));
     }
   }
   // Click pulses.

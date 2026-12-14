@@ -91,16 +91,27 @@ export function inOwnLand(world: World, realmId: number, at: Tile): boolean {
   return buildingsOf(world, realmId).some((b) => b.type !== 'road' && distance(b, at) <= land);
 }
 
-/** Squads that meet the raid: those sent at it, and those at their post or on guard with a raider near them or in your land. */
+/** Does this squad (at its post or on guard) cover a raid on this spot: the spot is in your land, or close to the squad? */
+function covers(world: World, realm: Realm, s: Squad, at: Tile): boolean {
+  return inOwnLand(world, realm.id, at) || distance(s, at) <= rc(world).respond + 4;
+}
+
+/**
+ * Squads that meet the raid: those sent at it, and those at their post or on guard with a raider
+ * near them or in your land, or (as the launch message promised) whose raid target they cover once
+ * the raiders close in on it. Workers out in the open count too, not only buildings.
+ */
 function responders(world: World, realm: Realm, b: Battle, squads: Squad[]): Squad[] {
   const r = rc(world);
   const live = b.foes.filter((f) => !f.fleeing);
   const landed = live.some((f) => inOwnLand(world, realm.id, f));
+  const target = { x: b.raid!.tx, y: b.raid!.ty };
+  const closing = live.some((f) => distance(f, target) <= r.respond);
   return squads.filter((s) => {
     if (isRouting(world, s)) return false;
     if ((s.order.kind === 'attack' || s.order.kind === 'engage') && s.order.battleId === b.id) return true;
     if (s.order.kind !== 'post' && s.order.kind !== 'guard') return false;
-    return landed || live.some((f) => distance(f, s) <= r.respond);
+    return landed || live.some((f) => distance(f, s) <= r.respond) || (closing && covers(world, realm, s, target));
   });
 }
 
@@ -275,6 +286,5 @@ function sendBack(world: World, realm: Realm, b: Battle): void {
 
 /** Squads that will go out to meet a raid on this spot, for the launch message. */
 export function raidMeeters(world: World, realm: Realm, at: Tile): Squad[] {
-  const landed = inOwnLand(world, realm.id, at);
-  return realm.squads.filter((s) => (s.order.kind === 'post' || s.order.kind === 'guard') && squadPower(world, s) > 0 && (landed || distance(s, at) <= rc(world).respond + 4));
+  return realm.squads.filter((s) => (s.order.kind === 'post' || s.order.kind === 'guard') && squadPower(world, s) > 0 && covers(world, realm, s, at));
 }
