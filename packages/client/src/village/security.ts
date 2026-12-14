@@ -28,7 +28,7 @@ export function renderSecurity(world: World, realm: Realm) {
   S.securityKey = key;
   const open = realm.unlocked.includes('job:guard');
   let html: string;
-  if (!open) html = '<div class="muted">Build a <b>Watchtower</b> to open Security. Then put people into Security on the People tab: every 5 soldiers form a squad that you command here.</div>';
+  if (!open) html = '<div class="muted">The Soldiers tab is open from the start so you can see what is coming. Build a <b>Watchtower</b> (Build tab, Defence) to raise soldiers. Then put people into Security on the People tab: every 5 soldiers form a squad that you command here.</div>';
   else if (soldiers.length === 0) html = '<div class="muted">No soldiers yet. Press + above: every 5 soldiers form a squad that you move yourself.</div>';
   else {
     const fit = soldiers.filter((v) => v.hp >= c.squads.fitHp && !v.sick).length;

@@ -6,8 +6,7 @@ import { TILE } from '../render';
 import { S } from './state';
 import { pxIcon } from '../pixelui/icons';
 import { $, cam, canvas, freshBuild, lit, store } from './core';
-import { myRealm } from '../main';
-import { escapeHtml, toast, updateHud } from './hud';
+import { escapeHtml, updateHud } from './hud';
 
 // ---- Tabs ----
 export function tabControls() {
@@ -21,11 +20,6 @@ export function tabControls() {
   openTab(saved && TABS.includes(saved) ? saved : 'build');
 }
 export function openTab(t: Tab) {
-  const mine = myRealm();
-  if (t === 'security' && mine && !mine.unlocked.includes('job:guard')) {
-    toast('Soldiers open when you build a Watchtower (Build tab, Defence).');
-    return;
-  }
   S.tab = t;
   store?.setItem('untitled-tab', t);
   lit.delete(t);
@@ -59,11 +53,6 @@ export function renderTabs(realm: Realm) {
       on = true;
       danger = true;
       text = '!';
-    }
-    if (t === 'security') {
-      const open = realm.unlocked.includes('job:guard');
-      b.style.display = open ? '' : 'none';
-      if (!open && S.tab === 'security') setTimeout(() => openTab('build'), 0);
     }
     b.classList.toggle('lit', on);
     badge.textContent = text;

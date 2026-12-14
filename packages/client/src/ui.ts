@@ -11,7 +11,7 @@ export const TAB_INFO: Record<Tab, { label: string; icon: string; key: string; h
   town: { label: 'Town', icon: '⌂', key: 't', help: 'Upgrade your town hall and buildings, town works and the steward (T)' },
   diplo: { label: 'Diplo', icon: '⚑', key: 'd', help: 'Every village around you: what you know of them, envoys, gifts, pacts, alliances. Click one to fly there (D)' },
   research: { label: 'Research', icon: '✎', key: 'r', help: 'What your scholars study, and the magic of this land (R)' },
-  security: { label: 'Soldiers', icon: '⚔', key: 's', help: 'Raise soldiers, command squads, find and attack monster dens (S). Opens when you build a Watchtower.' },
+  security: { label: 'Soldiers', icon: '⚔', key: 's', help: 'Raise soldiers, command squads, find and attack monster dens (S). Raising soldiers needs a Watchtower.' },
   economy: { label: 'Economy', icon: '⚖', key: 'e', help: 'All goods, storage and the market (E)' },
   events: { label: 'Story', icon: '!', key: 'v', help: 'Decisions waiting for you, stories in progress, all goals and recent events (V)' },
   log: { label: 'Log', icon: '≡', key: 'l', help: 'Everything that happened, with Locate buttons (L)' },
