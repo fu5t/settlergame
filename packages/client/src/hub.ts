@@ -177,7 +177,7 @@ const GUIDE: { id: string; title: string; body: string }[] = [
     body: `<p>You lead a small village of about 20 people. It sits inside one of the realms of a big fantasy world, and the realm is ruled by someone else. Your goal is to grow the village and climb: village elder, then reeve, lord, count, councillor, and perhaps one day the throne or a realm of your own.</p>
 <p><b>Your first ten minutes:</b></p>
 <ol>
-<li>Build a <b>Woodcutter</b> near a forest, 3 or 4 <b>Farms</b> and a <b>Fishing hut</b> (Build tab, B). A <b>Quarry</b> near rock.</li>
+<li>Build a <b>Woodcutter</b> near a forest, 3 or 4 <b>Fields</b> and a <b>Fishing hut</b> (Build tab, B). A <b>Quarry</b> near rock.</li>
 <li>Open the <b>People</b> tab (P). Everyone has one job. Use + and − to move people. A red pill at the top warns you when someone is idle or has no workplace: press <b>Put everyone to work</b>.</li>
 <li>Build <b>Houses</b> so the village can grow. Watch the <b>Food</b> number: it is how many days of food you have left.</li>
 <li>Before winter (day 91) fill a <b>Granary</b>. Winter has almost no harvest.</li>
@@ -312,7 +312,7 @@ export function showHub(opts: { standalone: boolean; hasLocalSave: boolean; rese
     const say = (n: number, more: string, less: string, why: string): [string, string] | null => (Math.abs(n - 1) < 0.005 ? null : [n > 1 ? more.replace('#', String(diff(n))) : less.replace('#', String(diff(n))), why]);
     const traits = [
       say(k.growth * (sub.growth ?? 1), 'Children come #% faster', 'Children come #% slower', 'How quickly new villagers are born when there is food and free housing.'),
-      say(k.appetite * (sub.appetite ?? 1), 'Eat #% more food', 'Eat #% less food', 'Food each person eats per day. Less is better: the same farms feed more people.'),
+      say(k.appetite * (sub.appetite ?? 1), 'Eat #% more food', 'Eat #% less food', 'Food each person eats per day. Less is better: the same Fields feed more people.'),
       say(k.cold * (sub.cold ?? 1), 'Burn #% more firewood in the cold', 'Burn #% less firewood in the cold', 'Firewood each person needs per day in autumn and winter. Without firewood, people get cold: unrest and sickness rise.'),
       say(k.frailty * (sub.frailty ?? 1), '#% more likely to fall sick', '#% less likely to fall sick', 'Chance of catching an illness each day. Sick people do not work; a Healer treats them.'),
       say(k.might * (sub.might ?? 1), 'Soldiers #% stronger', 'Soldiers #% weaker', 'Fighting power of each soldier against monsters and raiders.'),

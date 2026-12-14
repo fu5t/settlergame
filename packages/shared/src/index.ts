@@ -495,7 +495,7 @@ export interface Foe {
 
 /** A live raid: its target and how it is going. */
 export interface RaidInfo {
-  /** Target tile and what it is ("the Farm"). */
+  /** Target tile and what it is ("the Field"). */
   tx: number;
   ty: number;
   what: string;

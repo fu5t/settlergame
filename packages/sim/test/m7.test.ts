@@ -444,7 +444,7 @@ describe('monsters', () => {
     runTicks(w, DAY * 3);
     expect(farm.built).toBe(true);
     expect(farm.damaged).toBeNull();
-    expect(w.log.some((e) => e.message === 'Farm repaired.')).toBe(true);
+    expect(w.log.some((e) => e.message === 'Field repaired.')).toBe(true);
   });
 
   it('enough soldiers clear a den, which stops its raids for a while; too few come back hurt', () => {

@@ -233,7 +233,7 @@ export function updateHud() {
   const season = seasonOf(world, day);
   $('season').textContent = `${season.name} Y${season.year}`;
   const harvest = S.snap.harvestQuality === null ? 'Farmers will hint at the harvest a few days before autumn.' : `Farmers expect ${S.snap.harvestQuality >= 1 ? '+' : ''}${Math.round((S.snap.harvestQuality - 1) * 100)}% grain this harvest.`;
-  $('calendar').title = `Day ${season.dayOfSeason} of 30 of ${season.name}; ${season.daysLeft} days until ${S.config.seasons.names[(season.index + 1) % 4]}. ${harvest} Winter: farms make almost nothing, people eat ${Math.round((S.config.seasons.eatMultiplier[3]! - 1) * 100)}% more and burn firewood.`;
+  $('calendar').title = `Day ${season.dayOfSeason} of 30 of ${season.name}; ${season.daysLeft} days until ${S.config.seasons.names[(season.index + 1) % 4]}. ${harvest} Winter: Fields make almost nothing, people eat ${Math.round((S.config.seasons.eatMultiplier[3]! - 1) * 100)}% more and burn firewood.`;
   const people = S.snap.villagers.filter((v) => v.realmId === realm.id);
   const housing = S.snap.buildings.filter((b) => b.realmId === realm.id && b.built).reduce((s, b) => s + buildingHousing(S.config!, b), 0);
   const sick = people.filter((v) => v.sick).length;

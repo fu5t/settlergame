@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Every building in your art style, and the Farm is now the Field (2026-12-14)
+
+- **The Farm is now called the Field** everywhere: build menu, goals, tips, events and these notes. It works exactly as before.
+- **Your new pictures are in**: the Field (bare posts and seedlings while going up, then fuller wheat at levels 1-3), the Fishing hut (the run-down shack is the building site, then levels 1-3), the Chicken farm (small shelter going up, the fenced pen at level 1, the full farm at level 2) and the House (levels 1-3). Your biggest house, with the shingle roof, is now the village Hut at hall level 1.
+- **Every other building is redrawn in the same style**: isometric, thatch and shingle roofs, timber frames, stone bases, warm browns, one picture per level plus a building site (low walls, scaffold poles, timber and stone piles). Mill, bakery, sawmill, smelter, smithy, storehouse, granary, market, healer, well, school, guildhall, rune forge, moon grove, war pit, great pantry, tavern, monument, shrine, watchtower, barracks, cow farm, horse farm, hunter's lodge, and the Hut at hall levels 2-4 (a bigger hall, a stone hall with a bell tower, a keep). Higher levels add chimneys, signs, barrels, banners, an extra stall or a second storey.
+- Flags, banners and market awnings on these buildings show the owner's realm colour, so you can still tell whose building it is.
+- All buildings use the same pixel size as your art. Try it: start a single-player game and build anything; upgrade it to see the next picture.
+
 ## No more circles, and an honest fight bar (2026-12-14)
 
 - Every ring, oval and circle on the map is now a pixel diamond outline (selection, danger markers, target and order pulses, formation spots, village-edge marker) or a square (world-map progress markers). The village wall now runs round a diamond, not a circle.
@@ -41,7 +49,7 @@ Fights now say on the map what your soldiers and the enemy are up to, so you can
 - **The enemy shows its intent in red.** Raiders on the way get a red dotted line to their target, which carries a red cross and the words RAID TARGET (it blinks PLUNDERING! once they get there). A monster going for one of your squads gets a red dotted arrow to that squad. Under each enemy group a red word says what it is doing: Raiding, Plundering, After Squad 1, Fighting Squad 1, Guarding den, Running home.
 - **Your squads say what they do.** Squads heading out to a raid read "To the fight!", and squads trading blows read "Fighting" (they used to read "Holding" during a raid fight).
 - **Enemy squads in village wars** you can see get a red "Enemy: Marching / Attacking / Fighting" label, with a red dotted line and flag to where they are going.
-- **Fight bar:** a new "Them:" line sums up the enemy ("1 fighting Squad 1, 2 heading for the Farm, 1 running home"), above the "You:" list of your squads. If raiders are plundering somewhere too far for your squads to go on their own, the bar now says so and tells you to send a squad.
+- **Fight bar:** a new "Them:" line sums up the enemy ("1 fighting Squad 1, 2 heading for the Field, 1 running home"), above the "You:" list of your squads. If raiders are plundering somewhere too far for your squads to go on their own, the bar now says so and tells you to send a squad.
 
 ---
 
@@ -333,7 +341,7 @@ Events now often continue as multi-step stories, and what comes next depends on 
 ## Winter pop-up, baskets, neighbour lands fix (2026-12-09)
 
 - **Survived the winter.** When spring arrives a pop-up congratulates the village with the winter's figures: people at the start and end, deaths, food and firewood left, and the change in unrest. One button closes it. (`realm.winterReport`; old saves simply get their first report at the next spring.)
-- **Woven baskets (new study, Hall 1, cost 12).** Discovered by building a Farm or a Fishing hut. Farmers, fishers and gatherers then carry **twice as much per trip**, so they walk to storage half as often and spend more time producing. Output per day is unchanged except for the saved walking. Setting: `effects.carryFood` on the study (1 = double). Batches that fetch ingredients (bakery, chicken farm) are unaffected.
+- **Woven baskets (new study, Hall 1, cost 12).** Discovered by building a Field or a Fishing hut. Farmers, fishers and gatherers then carry **twice as much per trip**, so they walk to storage half as often and spend more time producing. Output per day is unchanged except for the saved walking. Setting: `effects.carryFood` on the study (1 = double). Batches that fetch ingredients (bakery, chicken farm) are unaffected.
 - **Neighbouring lands fix.** The lands past the village edges were cached for the whole session, so their owner, army and lair details never updated; they now read the latest world. Neighbours that no edge showed (diagonal ones) are now listed in the card of the side they lean towards, and a side with no neighbour of its own shows the leaning one, so every adjacent province can be inspected.
 
 ---
@@ -504,17 +512,17 @@ What you know about other villages and realms used to depend only on distance an
 - A study only appears in the School once you **discover** it. You discover studies by growing your village: build or upgrade the right buildings. Discovered studies stay known even if that building burns down or is pulled down.
 - Discovering a study does not grant it. You still **study it at the School** (you need a School to research at all). When it is done, the log says what it unlocks and the new buildings appear in the Build tab.
 - The Town tab lists only discovered studies, with what each one unlocks, and says how many are still undiscovered.
-- The old studies are discovered by owning the matching building: Crop rotation (Farm), Better nets (Fishing hut), Felling saws (Woodcutter camp), Ledgers (Market or School), Masonry (Quarry), Herb lore (Healer), Lesser mysteries (Shrine or Moon grove), Cellars (Storehouse or Granary), Bellows (Smelter), Brick ovens (Bakery), Village academy (School at level 2), Greater mysteries (Shrine at level 2). Saves: anything you had learned or were studying stays known.
+- The old studies are discovered by owning the matching building: Crop rotation (Field), Better nets (Fishing hut), Felling saws (Woodcutter camp), Ledgers (Market or School), Masonry (Quarry), Herb lore (Healer), Lesser mysteries (Shrine or Moon grove), Cellars (Storehouse or Granary), Bellows (Smelter), Brick ovens (Bakery), Village academy (School at level 2), Greater mysteries (Shrine at level 2). Saves: anything you had learned or were studying stays known.
 
 ### Livestock and hunting
-- **Animal husbandry**: discovered by a level-2 Farm. Unlocks the **Chicken farm** (2 herders, 2 meat per worker a day from 0.4 grain each, up to level 2).
+- **Animal husbandry**: discovered by a level-2 Field. Unlocks the **Chicken farm** (2 herders, 2 meat per worker a day from 0.4 grain each, up to level 2).
 - **Cattle herding**: discovered by a level-2 Chicken farm. Unlocks the **Cow farm** (3 herders, 2 meat per worker a day from 0.6 grain each, plus 0.3 hide per meat, up to level 2).
 - **Horse husbandry**: discovered by a level-2 Cow farm. Unlocks the **Horse farm** (2 herders, 0.3 horses per worker a day from 3 grain each, upkeep 0.5 coin; horses sell for about 25 coin).
-- **Hunter's craft**: discovered by a level-3 Farm **or** a level-2 Woodcutter camp. Unlocks the **Hunter's lodge** near forest (2 hunters, 1.5 meat per worker a day, best in autumn, plus hides and bone).
+- **Hunter's craft**: discovered by a level-3 Field **or** a level-2 Woodcutter camp. Unlocks the **Hunter's lodge** near forest (2 hunters, 1.5 meat per worker a day, best in autumn, plus hides and bone).
 - New goods: **Meat** (food, 1.5 nourishment, spoils fast) and **Horses** (trade good). New jobs in the Resources group: **Herding** and **Hunting**.
 
 ### Try it
-Build a School and a Farm, upgrade the Farm to level 2 (needs a Village hall), then open the Town tab: Animal husbandry is now there to study.
+Build a School and a Field, upgrade the Field to level 2 (needs a Village hall), then open the Town tab: Animal husbandry is now there to study.
 
 ---
 
@@ -856,7 +864,7 @@ The **Map button (M) now cycles**: your village → **your kingdom** (zoomed in 
 Everything built after 0.8 while you were out: the QA report's open items, the roadmap's first steps and a large visual upgrade.
 
 ### New: goals (top-left of the village map)
-- 21 goals in order, three shown at a time: Woodcutter → 3 Farms → Fishing hut → House → Watchtower → 5 soldiers → 25 people → clear a den → 150 food stored → Village hall → gift to a neighbour → survive the first winter → finish a study → trade pact → cast a spell → upgrade a workplace → 40 people → a hamlet joins → Town hall → all three hamlets → Keep.
+- 21 goals in order, three shown at a time: Woodcutter → 3 Fields → Fishing hut → House → Watchtower → 5 soldiers → 25 people → clear a den → 150 food stored → Village hall → gift to a neighbour → survive the first winter → finish a study → trade pact → cast a spell → upgrade a workplace → 40 people → a hamlet joins → Town hall → all three hamlets → Keep.
 - Each has a hint and a reward (e.g. Woodcutter: 10 stone; survive winter: 40 coin; Keep: 150 coin). Progress bars for counted goals.
 - **The tab you need glows** (gold pulse) and **clicking a goal opens that tab**. Click the GOALS header to fold the box away.
 - Old saves: goals you already met are ticked off without paying the reward again.

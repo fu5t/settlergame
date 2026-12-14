@@ -252,7 +252,7 @@ export function calendarStartOfDay(world: World): void {
     log(world, null, 'season', `Farmers expect ${word} harvest this ${cfg.names[cfg.harvestSeason]} (${pct >= 0 ? '+' : ''}${pct}% grain).`);
   }
   if (s.dayOfSeason === 1 && day > 0) {
-    const tip = s.index === 3 ? ' Farms make almost nothing now and people eat and burn more.' : s.index === cfg.harvestSeason ? ' Harvest time: farms yield the most.' : '';
+    const tip = s.index === 3 ? ' Fields make almost nothing now and people eat and burn more.' : s.index === cfg.harvestSeason ? ' Harvest time: Fields yield the most.' : '';
     log(world, null, 'season', `${s.name} of year ${s.year} begins.${tip}`);
   }
 }

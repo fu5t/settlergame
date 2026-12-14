@@ -75,7 +75,7 @@ export const VILLAGE_EVENTS: Record<string, EventDef> = {
     trigger: { seasons: [1, 2], buildings: ['farm'], notFlags: ['blight'] },
     options: [
       { label: 'Burn the sick fields', result: 'The sick fields were burned. The blight is stopped.', effects: { resources: { grain: -15 } }, safe: true },
-      { label: 'Hope it passes', result: 'The blight spread: farms yield less for 15 days.', effects: { setFlags: { blight: 15 } } },
+      { label: 'Hope it passes', result: 'The blight spread: Fields yield less for 15 days.', effects: { setFlags: { blight: 15 } } },
       { label: 'Hire a hedge-witch', result: 'The hedge-witch muttered over the fields, and the blight withered.', cost: { coin: 25 }, effects: {} },
     ],
   },
