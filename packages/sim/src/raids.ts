@@ -243,6 +243,18 @@ export function raidEnds(world: World, realm: Realm, b: Battle, ran: number): bo
     }
     const held = towers + growthDefence(world, realm) + help.total;
     const margin = left - held;
+    if (margin <= 0) {
+      log(
+        world,
+        realm.id,
+        'raid',
+        `${kindName}${from} reached ${raid.what}, but your towers, walls and wards held them off (raid strength left ${left.toFixed(0)} against defence ${held.toFixed(0)}). Nothing was lost.`,
+        den ? { x: target.x, y: target.y, denId: den.id } : target,
+      );
+      b.foes = [];
+      sendBack(world, realm, b);
+      return true;
+    }
     const losses = plunder(world, realm, target, margin, raid.warned);
     const advice =
       fought.length === 0
