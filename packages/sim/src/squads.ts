@@ -20,6 +20,7 @@ import { ensureTroops, gainXp, returnKit, soldierDefence, soldierEdge } from './
 import { squadStat, trainMult } from './training';
 import { lootFallen, wearGear } from './gearwear';
 import { nextWaypoint, queueWaypoint, stanceOnArrive, stanceOnOrder } from './stances';
+import { scoutCamp } from './campOptions';
 
 export function isSoldier(world: World, v: Villager): boolean {
   return !!v.role && !!world.config.jobs[v.role]?.soldier;
@@ -251,6 +252,7 @@ function arrive(world: World, realm: Realm, squad: Squad): void {
   }
   if (o.kind === 'scout') {
     const found = world.dens.filter((d) => d.discoveredBy.includes(realm.id) && distance(d, squad) <= world.config.squads.scoutRadius);
+    for (const d of found) scoutCamp(world, realm, d);
     log(world, realm.id, 'squad', `${squad.name} finished scouting: ${found.length ? `dens nearby: ${found.map((d) => denName(world, d)).join(', ')}` : 'no dens nearby'}.`, squad);
   } else if (o.kind === 'move' || o.kind === 'guard') {
     log(world, realm.id, 'squad', `${squad.name} arrived${o.kind === 'guard' ? ' and is guarding the area' : ''}.`, squad);

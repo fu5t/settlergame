@@ -18,6 +18,7 @@ import { EDGE_DIRS, edgeAt } from './edges';
 import { closeNeighbour, isNeighbourOpen } from './neighbour';
 import { closeArmoury, isArmouryOpen, openArmoury } from './armoury';
 import { closeExpedition, isExpeditionOpen } from './expedition';
+import { closeCamp, isCampOpen } from './camp';
 import { closeHut, isHutOpen, openHut } from './hutPanel';
 import { closeResearch, isResearchOpen, openResearch } from './researchWeb';
 
@@ -375,6 +376,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(k);
   if (e.key === 'Escape') {
     if (isArmouryOpen()) return closeArmoury();
+    if (isCampOpen()) return closeCamp();
     if (isExpeditionOpen()) return closeExpedition();
     if (isHutOpen()) return closeHut();
     if (isResearchOpen()) return closeResearch();

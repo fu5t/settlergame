@@ -4,6 +4,7 @@ import { type Realm } from '@game/shared';
 import { S } from './state';
 import { openArmoury } from './armoury';
 import { openExpedition } from './expedition';
+import { openCamp } from './camp';
 import { escapeHtml, updateHud } from './hud';
 import { $, jobsNow } from './core';
 import { send } from '../main';
@@ -94,7 +95,7 @@ export function renderSecurity(world: World, realm: Realm) {
           const details = isSel
             ? `<div class="rows">${activity}<br>${campSummary(world, d) ? `Camp: ${campSummary(world, d)}.<br>` : ''}A raid would send about ${Math.max(1, Math.round(raidStrength(world, d) / c.monsters.strengthPerMonster))} ${monstersName(world, d).toLowerCase()} (raid strength ${raidStrength(world, d).toFixed(0)}). Attack while some are out and fewer fight.<br>To clear it: strength ${denStrength(world, d).toFixed(0)}, about ${soldiersNeeded(world, d)} fully trained soldiers.<br>Reward: ${drops || 'nothing much'}, and no raids from it for ${c.monsters.quietDays} days.</div>`
             : `<div class="rows">${activity}</div>`;
-          const btns = `<span><button data-locate="${d.id}" title="Show it on the map">Locate</button> <button data-expedition="${d.id}" title="Plan an expedition to clear this ${escapeHtml(tier.name.toLowerCase())} for good: ${tier.stages} stages and a boss.">⚔ Expedition</button>${quiet || S.sel?.kind !== 'squad' ? '' : ` <button data-deal="${d.id}" title="Order the selected squad to march there and attack. You can also right-click the den on the map.">Attack with ${escapeHtml(realm.squads.find((s) => s.id === S.sel!.id)?.name ?? 'squad')}</button>`}</span>`;
+          const btns = `<span><button data-locate="${d.id}" title="Show it on the map">Locate</button> <button data-camp="${d.id}" title="Scout the camp and pick how to deal with it: wait, ambush, lure, pay off or trade.">Camp options</button> <button data-expedition="${d.id}" title="Plan an expedition to clear this ${escapeHtml(tier.name.toLowerCase())} for good: ${tier.stages} stages and a boss.">⚔ Expedition</button>${quiet || S.sel?.kind !== 'squad' ? '' : ` <button data-deal="${d.id}" title="Order the selected squad to march there and attack. You can also right-click the den on the map.">Attack with ${escapeHtml(realm.squads.find((s) => s.id === S.sel!.id)?.name ?? 'squad')}</button>`}</span>`;
           return `<div class="den${quiet ? ' quiet' : ''}${isSel ? ' sel' : ''}" data-den="${d.id}"><div class="top"><span><b>${escapeHtml(denName(world, d))}</b> ${tierTag} ${meter} ${quiet ? 'cleared' : level}</span>${btns}</div>${details}</div>`;
         })
         .join('')
@@ -138,6 +139,7 @@ $('dens').addEventListener('click', (e) => {
   if (t.closest('button[data-deal]') && S.sel?.kind === 'squad') send({ type: 'SquadOrder', realmId: S.welcome!.realmId, squadId: S.sel.id, order: { kind: 'attack', denId: den.id } });
   else if (t.closest('button[data-locate]')) locate(den.x, den.y, den.id);
   else if (t.closest('button[data-expedition]')) openExpedition(den.id);
+  else if (t.closest('button[data-camp]')) openCamp(den.id);
   else S.sel = S.sel?.kind === 'den' && S.sel.id === den.id ? null : { kind: 'den', id: den.id };
   S.securityKey = '';
   updateHud();

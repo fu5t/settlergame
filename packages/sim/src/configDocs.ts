@@ -155,6 +155,14 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "monsters.camps.hearRange": "Out-goers within this many tiles come back to help when the den is attacked; farther ones miss the fight.",
  "monsters.camps.moveAfter": "Beaten this many times, the camp moves farther from the village (and has to be found again). 0 = never.",
  "monsters.camps.moveFarther": "How much farther away (tiles) a camp moves when pressed.",
+ "monsters.camps.options": "Scouting and camp options (camps.ts, campOptions.ts).",
+ "monsters.camps.options.ambushHurt": "Ambush: how much of its strength the camp's out-goers lose to the surprise (0..1), and their starting spirit.",
+ "monsters.camps.options.bribePerHead": "Pay off: coin per occupant, and how many days the camp leaves you alone (it preys on others instead).",
+ "monsters.camps.options.lureBait": "Lure: bait paid in food, and the share of the home camp that comes out to it (the rest stay in).",
+ "monsters.camps.options.planDays": "A plan (ambush, lure) lasts this many days before it lapses.",
+ "monsters.camps.options.staleDays": "A scout report older than this many days is stale: the camp may have changed, and options that need a fresh report are off.",
+ "monsters.camps.options.tradeCost": "Trade: what you pay, the goods you get per kind of drop (3 + chance x this), how many days it is friendly, and the threat the camp gains from your coin.",
+ "monsters.camps.options.waitDays": "Wait for the patrol: the squads set out when the camp's out-goers leave, and give up after this many days.",
  "monsters.camps.robThreat": "Threat a camp gains each time it robs a trader cart.",
  "monsters.camps.ticksPerTile": "Game ticks per route tile for occupants out on their loop.",
  "monsters.clearCalm": "Share of the village's grievance lifted when a cave is cleared for good, per tier.",
@@ -617,7 +625,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "wonders.*.power": "Extra affinity (on top of terrain) for that school, and other effects for the owner."
 };
 /** Paths whose children are entries of a list (any key), so their help is under "path.*". */
-export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.gear","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","laws.defs","laws.defs.*.approval","laws.defs.*.groupOutput","monsters.awaken","monsters.kinds","monsters.kinds.*.camp.home","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","squads.roles.weapons","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","troops.tiers","unrest.labels","workforce.groups","workforce.start"];
+export const VILLAGE_LISTS: string[] = ["buildings","buildings.*.byproduct","buildings.*.cost","buildings.*.inputs","events.flagEffects","events.flagEffects.*.output","events.list","events.list.*.options","events.list.*.options.*.cost","events.list.*.options.*.effects.gear","events.list.*.options.*.effects.giveThem","events.list.*.options.*.effects.loseShare","events.list.*.options.*.effects.resources","events.list.*.options.*.effects.setFlags","events.list.*.options.*.effects.theirLoseShare","events.list.*.weightMods.ifBuilt","goals","goals.*.reward","growth.hall","growth.hall.*.cost","growth.research","growth.research.*.discover","growth.research.*.effects.jobOutput","growth.spells","growth.spells.*.jobOutput","growth.upgrade.extraCost","growth.upgrade.extraCost.*","growth.works","growth.works.*.levels","growth.works.*.levels.*","jobs","laws.defs","laws.defs.*.approval","laws.defs.*.groupOutput","monsters.awaken","monsters.camps.options.tradeCost","monsters.kinds","monsters.kinds.*.camp.home","monsters.kinds.*.drops","monsters.kinds.*.site.perDay","monsters.threatLevels","monsters.tiers","monsters.tiers.*.loot","monsters.tiers.*.supplies","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","resources","squads.roles.weapons","start.stock","troops.designs","troops.forgeCost","troops.gear","troops.gear.*.cost","troops.ranks","troops.tiers","unrest.labels","workforce.groups","workforce.start"];
 export const WORLD_LISTS: string[] = ["ages","ambitions","buildings","buildings.*.mods","buildings.*.needs","decisions","decisions.*.effects.estate","decisions.*.needs.levels","decisions.*.needs.maxPolicy","decisions.*.needs.minPolicy","decisions.*.shift","estates","estates.*.learning","estates.*.loyalMods","events","events.*.options","events.*.options.*.effects.estate","events.*.options.*.effects.flags","events.*.options.*.effects.policy","events.*.options.*.effects.research","events.*.options.*.needs","events.*.when.levels","events.*.when.maxPolicy","events.*.when.minPolicy","factionGoals","goods","governments","governments.*.mods","homelands","knowledge.fields","knowledge.fields.*","knowledge.fields.*.*.mods","lairs","peoples.kinds","peoples.kinds.*.learning","peoples.kinds.*.subraces","peoples.kinds.*.subraces.*.learning","peoples.kinds.*.subraces.*.work","peoples.kinds.*.work","personalities","personalities.*.values","policies","policies.*.estates","policies.*.mods","policies.*.raceLean","privileges","privileges.*.mods","raceGovernment","ranks","religions","religions.*.learning","religions.*.mods","schools","traits","traits.*.mods","units","units.*.needs","villages.directives.cost","villages.directives.traits","villages.directives.traits.*","villages.events","villages.events.*.next.pool","villages.events.*.next.pool.*.after","villages.events.*.next.pool.*.traits","villages.folk.factions","villages.folk.factions.*.jobs","villages.folk.peopleLean","villages.folk.peopleLean.*","villages.folk.traits","villages.folk.traits.*.lean","villages.visit.land","wonders","wonders.*.mods"];
 /** Parts of the game that read a setting, by the setting's own name. */
 export const USED_IN: Record<string, string[]> = {
@@ -631,6 +639,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: villageEvents"
  ],
  "age": [
+  "campOptions",
   "soldiers",
   "town hall, research and magic",
   "village events",
@@ -659,6 +668,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "allyOpinion": [
   "world map: diplomacy"
+ ],
+ "ambushHurt": [
+  "campOptions"
  ],
  "annulScore": [
   "world map: peace"
@@ -781,6 +793,9 @@ export const USED_IN: Record<string, string[]> = {
  "breakWall": [
   "stances"
  ],
+ "bribePerHead": [
+  "campOptions"
+ ],
  "build": [
   "building status",
   "new villages",
@@ -855,9 +870,11 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "camp": [
   "battle",
+  "campOptions",
   "camps"
  ],
  "camps": [
+  "campOptions",
   "camps"
  ],
  "capitalScore": [
@@ -1074,6 +1091,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: diplomacy"
  ],
  "drops": [
+  "campOptions",
   "monsters and raids"
  ],
  "duty": [
@@ -1607,6 +1625,9 @@ export const USED_IN: Record<string, string[]> = {
  "loyaltyStart": [
   "world map: subjects"
  ],
+ "lureBait": [
+  "campOptions"
+ ],
  "magic": [
   "new villages",
   "town hall, research and magic",
@@ -1721,6 +1742,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "monsters": [
   "battle",
+  "campOptions",
   "camps",
   "caves",
   "monsters and raids",
@@ -1801,6 +1823,9 @@ export const USED_IN: Record<string, string[]> = {
  "noClaimStability": [
   "world map: war"
  ],
+ "note": [
+  "battle"
+ ],
  "nourishment": [
   "food, storage and coin",
   "world map: hydrate"
@@ -1835,6 +1860,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "outFrom": [
+  "campOptions",
   "camps"
  ],
  "output": [
@@ -1852,6 +1878,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "outText": [
   "battle",
+  "campOptions",
   "camps"
  ],
  "pactOpinion": [
@@ -1900,6 +1927,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "perTenDev": [
   "world map: food, storage and coin"
+ ],
+ "planDays": [
+  "campOptions"
  ],
  "player": [
   "world map: ai",
@@ -2187,6 +2217,7 @@ export const USED_IN: Record<string, string[]> = {
   "villagewar"
  ],
  "scout": [
+  "campOptions",
   "fog"
  ],
  "scoutRadius": [
@@ -2286,6 +2317,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "size": [
   "battle",
+  "campOptions",
   "fog",
   "food, storage and coin",
   "new villages",
@@ -2300,6 +2332,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: subjects"
  ],
  "sleepFrom": [
+  "campOptions",
   "camps"
  ],
  "smite": [
@@ -2345,6 +2378,9 @@ export const USED_IN: Record<string, string[]> = {
   "caves",
   "steward and computer players"
  ],
+ "staleDays": [
+  "campOptions"
+ ],
  "stances": [
   "battle",
   "stances"
@@ -2378,6 +2414,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: intel"
  ],
  "stock": [
+  "campOptions",
   "caves",
   "chains",
   "daily cycle",
@@ -2532,6 +2569,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "threat": [
   "battle",
+  "campOptions",
   "camps",
   "caves",
   "monsters and raids",
@@ -2621,6 +2659,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "tollsShare": [
   "world map: peace"
+ ],
+ "tradeCost": [
+  "campOptions"
  ],
  "tradeOpinion": [
   "world map: diplomacy"
@@ -2790,6 +2831,10 @@ export const USED_IN: Record<string, string[]> = {
  "visitors": [
   "camps",
   "visitors"
+ ],
+ "waitDays": [
+  "campOptions",
+  "market and caravans"
  ],
  "war": [
   "steward and computer players",
