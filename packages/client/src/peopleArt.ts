@@ -1,6 +1,7 @@
 // The owner's people art: each sheet is 8 facings of 32 x 64 art pixels (made from the owner's sheets
-// by scripts/people-art.py). Farmers wear the Farmer art, the village's leader the VillageLeader art,
-// everyone else the Base art. Drawn shrunk by the same whole number as the buildings; no smoothing.
+// by scripts/people-art.py). Farmers wear the Farmer art, the village's leader the VillageLeader art;
+// everyone else (workers, soldiers, bandits, merchants) is the Base body dressed by peopleKit.ts.
+// Every sheet gets its people's skin and hair. Drawn shrunk by the same whole number as the buildings.
 import base_f from './art/people/base_f.png';
 import base_m from './art/people/base_m.png';
 import farmer1_f from './art/people/farmer1_f.png';
@@ -14,7 +15,8 @@ import leader1_m from './art/people/leader1_m.png';
 import leader2_f from './art/people/leader2_f.png';
 import leader3_f from './art/people/leader3_f.png';
 import leader3_m from './art/people/leader3_m.png';
-import { ART_SHRINK, shrinkPixels } from './buildingArt';
+import { ART_SHRINK } from './buildingArt';
+import { dressFrame, FH, FW, type Outfit, outfitKey, shrinkPerson } from './peopleKit';
 
 export type PersonKind = 'base' | 'farmer' | 'leader';
 
@@ -40,67 +42,85 @@ export function sheetOf(kind: PersonKind, female: boolean, id: number): string {
 }
 
 /**
- * Which of the 8 facings to show when walking by (dx, dy) tiles. Sheet order: 0 front (toward the
- * viewer), 1 front-left, 2 left, 3 back-left, 4 back, 5 back-right, 6 right, 7 front-right.
- * Tile +x goes down-right on screen, tile +y goes down-left.
+ * Which of the 8 facings to show when walking by (dx, dy) tiles. Sheet order (as seen on screen):
+ * 0 front (down the screen), 1 down-right, 2 right, 3 up-right, 4 back (up the screen), 5 up-left,
+ * 6 left, 7 down-left. Tile +x goes down-right on screen, tile +y goes down-left.
  */
 export function facingOf(dx: number, dy: number): number {
   const sx = (dx - dy) * 2;
   const sy = dx + dy;
   if (sx === 0 && sy === 0) return 0;
   const k = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8; // 0 right, 2 down, 4 left, 6 up
-  return (k + 6) % 8;
+  return (10 - k) % 8;
 }
 
-/** A frame is padded to 33 x 66 so it shrinks by 3 without losing a column: 11 x 22 px, feet on the last row. */
-const FW = 33;
-const FH = 66;
-export const PERSON_W = Math.floor(FW / ART_SHRINK);
+/** A dressed frame is FW x FH art pixels (see peopleKit), shrunk by 3 and outlined: 14 x 24 px, feet on the last rows. */
+export const PERSON_W = Math.floor(FW / ART_SHRINK) + 2;
 export const PERSON_H = Math.floor(FH / ART_SHRINK);
 
-type Loaded = { frames: HTMLCanvasElement[] | null };
-const cache = new Map<string, Loaded>();
-
-function load(url: string): Loaded {
-  const entry: Loaded = { frames: null };
-  cache.set(url, entry);
+/** Every sheet's pixels once loaded (null while loading). */
+const sheets = new Map<string, Uint8ClampedArray | null>();
+function sheetPixels(url: string): Uint8ClampedArray | null {
+  if (sheets.has(url)) return sheets.get(url)!;
+  sheets.set(url, null);
   const im = new Image();
   im.onload = () => {
-    const frames: HTMLCanvasElement[] = [];
-    for (let f = 0; f < 8; f++) {
-      const c = document.createElement('canvas');
-      c.width = FW;
-      c.height = FH;
-      const g = c.getContext('2d')!;
-      g.drawImage(im, f * 32, 0, 32, 64, 0, FH - 64, 32, 64);
-      const s = shrinkPixels(g.getImageData(0, 0, FW, FH).data, FW, FH, ART_SHRINK);
-      const out = document.createElement('canvas');
-      out.width = s.w;
-      out.height = s.h;
-      out.getContext('2d')!.putImageData(new ImageData(s.data, s.w, s.h), 0, 0);
-      frames.push(out);
-    }
-    entry.frames = frames;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const g = c.getContext('2d')!;
+    g.drawImage(im, 0, 0);
+    sheets.set(url, g.getImageData(0, 0, 256, 64).data);
   };
   im.src = url;
-  return entry;
+  return null;
+}
+
+/** Dressed and shrunk frames, by sheet and outfit. */
+const dressedCache = new Map<string, HTMLCanvasElement[]>();
+/** The 8 small frames for a sheet in an outfit (null while the sheet loads). `dressed`: Farmer/Leader art. */
+export function personFrames(url: string, outfit: Outfit, dressed: boolean, scale = ART_SHRINK): HTMLCanvasElement[] | null {
+  const key = `${url}|${scale}|${outfitKey(outfit)}`;
+  const hit = dressedCache.get(key);
+  if (hit) return hit;
+  const src = sheetPixels(url);
+  if (!src) return null;
+  const frames: HTMLCanvasElement[] = [];
+  for (let f = 0; f < 8; f++) {
+    const s = scale > 1 ? shrinkPerson(dressFrame(src, 256, f, outfit, dressed), FW, FH, scale) : { data: dressFrame(src, 256, f, outfit, dressed), w: FW, h: FH };
+    const out = document.createElement('canvas');
+    out.width = s.w;
+    out.height = s.h;
+    out.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(s.data), s.w, s.h), 0, 0);
+    frames.push(out);
+  }
+  if (dressedCache.size > 600) dressedCache.clear();
+  dressedCache.set(key, frames);
+  return frames;
 }
 
 /** Start loading every sheet now, so people show in their art from the first frames. */
 export function preloadPeople(): void {
-  for (const k of Object.values(SHEETS)) for (const url of [...k.f, ...k.m]) if (!cache.has(url)) load(url);
+  for (const k of Object.values(SHEETS)) for (const url of [...k.f, ...k.m]) sheetPixels(url);
 }
 
 /**
  * Draw a person with their feet's middle at (fx, fy). Returns false while the art is still loading,
  * so the caller draws the stand-in instead.
  */
-export function drawPerson(ctx: CanvasRenderingContext2D, url: string, facing: number, fx: number, fy: number): boolean {
-  const e = cache.get(url) ?? load(url);
-  const img = e.frames?.[facing];
+export function drawPerson(ctx: CanvasRenderingContext2D, url: string, outfit: Outfit, facing: number, fx: number, fy: number): boolean {
+  const img = personFrames(url, outfit, !isBase(url))?.[facing];
   if (!img) return false;
   ctx.drawImage(img, Math.round(fx - PERSON_W / 2), Math.round(fy - PERSON_H + 1));
   return true;
+}
+
+/** The plain base body (dressed in code) for a woman or a man. */
+export function baseSheet(female: boolean): string {
+  return female ? base_f : base_m;
+}
+function isBase(url: string): boolean {
+  return url === base_f || url === base_m;
 }
 
 /**
