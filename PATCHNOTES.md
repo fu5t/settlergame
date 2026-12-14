@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Clickable danger markers (2026-12-14)
+
+Raids you can see coming are now easy to find and inspect for as long as they are active.
+- A red "Raid" strip at the top of the map lists every raid that is gathering or on the march. It stays until the threat is gone.
+- Click a button in the strip, or the red warning sign on the map, to highlight it: the sign stays lit, a dotted line runs to what it is going for, and the target is ringed. Click again (or Close) to let go.
+- The card tells you what is coming, roughly how many (a few, a small band, a big band, a horde: never exact numbers), which way it comes from, what it goes for, and roughly when.
+- Raids on the march keep a red sign over their leader.
+
+---
+
 ## Pixel-only HUD and pop-ups (2026-12-14)
 
 The side panels, top bar and pop-ups now follow the same hard-edged pixel look as the map. Layout and behaviour are unchanged.

@@ -253,7 +253,11 @@ function warn(world: World, den: Den): void {
   const target = raidTarget(world, den, realm);
   // The raid's target is chosen now, so the warning is honest and soldiers can wait there.
   den.raidAt = { x: target.at.x, y: target.at.y, what: target.what };
-  world.incidents.push({ kind: 'warning', realmId: realm.id, x: at.x, y: at.y, tick: world.tick, text: `Raid in ~${days}d`, denId: den.id });
+  const count = Math.max(1, Math.min(8, Math.round(raidStrength(world, den) / world.config.monsters.strengthPerMonster)));
+  world.incidents.push({
+    kind: 'warning', realmId: realm.id, x: at.x, y: at.y, tick: world.tick, text: `Raid in ~${days}d`, denId: den.id,
+    due: den.nextRaidDay * world.config.time.ticksPerDay, count, who: monstersName(world, den), what: target.what, tx: target.at.x, ty: target.at.y, from: directionFrom(hut, den),
+  });
   const what = monstersName(world, den);
   const where = known ? `near ${denLabel(world, den)}` : `to the ${directionFrom(hut, den)} (den not found yet)`;
   log(world, realm.id, 'raid', `Warning: ${what} gathering ${where}, raid likely in ~${days} day${days === 1 ? '' : 's'} (threat ${threatLevel(world, den)}). They will probably go for ${target.what}. Put a squad on Guard there or clear the den.`, known ? { x: den.x, y: den.y, denId: den.id } : at);

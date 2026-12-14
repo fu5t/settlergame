@@ -3,6 +3,7 @@ import { pingOrder } from '../orderFx';
 import { along } from '../render';
 import { centerCam, iso, screenToTile } from '../iso';
 import { type Den, type Hamlet, type Squad, type SquadOrderCommand } from '@game/shared';
+import { dangerAt, pickDanger } from './dangers';
 import { covers, denLabel, denName, monstersName, placementProblem, threatLevel } from '@game/sim';
 import { TAB_INFO, TABS } from '../ui';
 import { S } from './state';
@@ -262,6 +263,11 @@ window.addEventListener('mouseup', (e) => {
   if (vis && vis.eventUid !== null) {
     laterEvents.delete(vis.eventUid);
     S.popupKey = '#';
+    return updateHud();
+  }
+  const dg = dangerAt(t);
+  if (dg) {
+    pickDanger(S.dangerKey === dg.key ? null : dg.key);
     return updateHud();
   }
   const picked = thingAt(t, exactAt(e.clientX, e.clientY));
