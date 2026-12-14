@@ -4,14 +4,16 @@
 import type { Realm, VillagePeaceDeal, VillageTerms } from '@game/shared';
 import { cleanVillageDeal, evaluateVillagePeace, mirrorVillageDeal, villageCounter, villageWarCfg, villageWarScore, type World } from '@game/sim';
 import { myRealm, send, worldView } from '../main';
-import { closeTalks, showTalks, type TalkCol, type TalkView } from '../peaceTalks';
+import { closeTalks, showTalks, showTalksDone, type TalkAnswer, type TalkCol, type TalkView } from '../peaceTalks';
 import { S } from './state';
 
-const T: { to: number; deal: VillagePeaceDeal } = { to: -1, deal: { coin: 0, takeover: false } };
+const T: { to: number; name: string; deal: VillagePeaceDeal; answer?: TalkAnswer; signed?: string } = { to: -1, name: '', deal: { coin: 0, takeover: false } };
 
 export function openVillageTalks(to: number): void {
   T.to = to;
+  T.name = worldView()?.realms.find((r) => r.id === to)?.name ?? 'them';
   T.deal = { coin: 0, takeover: false };
+  T.answer = T.signed = undefined;
   refreshVillageTalks();
 }
 
@@ -25,10 +27,26 @@ export function refreshVillageTalks(): void {
   const w = worldView();
   const realm = myRealm();
   const other = w?.realms.find((r) => r.id === T.to);
-  if (!w || !realm || !other || !realm.wars?.some((x) => x.with === T.to)) return closeTalks();
-  showTalks(view(w, realm, other), act, () => {
+  const gone = () => {
     T.to = -1;
-  });
+  };
+  if (!w || !realm) return closeTalks();
+  // The war is over (peace signed, by you or by them): say so instead of vanishing.
+  if (!other || !realm.wars?.some((x) => x.with === T.to)) {
+    return showTalksDone(`Peace with ${T.name}`, { tone: 'good', text: T.signed ?? `The war with ${T.name} is over.` }, act, gone);
+  }
+  showTalks(view(w, realm, other), act, gone);
+}
+
+/** What the other side will say to `d`, worked out with the same rules the server uses. */
+function predict(w: World, realm: Realm, other: Realm, d: VillagePeaceDeal): { answer: TalkAnswer; signed?: string } {
+  if (!other.computer) return { answer: { tone: 'wait', text: `Sent to ${other.name}. A player answers when they can: you will see it here.` } };
+  const v = evaluateVillagePeace(w, realm, other, d);
+  if (v.problems.length) return { answer: { tone: 'bad', text: v.problems.join(' ') } };
+  if (v.accept) return { answer: { tone: 'good', text: `${other.name} accepts.` }, signed: `${other.name} accepts: peace is signed (${counterWords(w, d, realm, other)}).` };
+  const why = v.reasons.filter((r) => r.value < 0).map((r) => r.text).join('; ') || 'not enough war score';
+  if (villageCounter(w, realm, other, d)) return { answer: { tone: 'wait', text: `${other.name} refuses (${why}) and counters. Their offer is in the gold box below: accept, refuse or change it.` } };
+  return { answer: { tone: 'bad', text: `${other.name} refuses: ${why}. They want about ${Math.ceil(v.want * villageWarCfg(w).peaceCoinPerScore)} more coin's worth.` } };
 }
 
 function termsList(w: World, t: VillageTerms, payer: string): string[] {
@@ -73,6 +91,7 @@ function view(w: World, realm: Realm, other: Realm): TalkView {
     offer: mine.peaceOffer ? { from: other.name, give: ask(mine.peaceDeal ?? { coin: 0, takeover: false }), get: mine.peaceDeal?.give ? termsList(w, mine.peaceDeal.give, other.name) : [] } : undefined,
     waiting: theirs?.peaceOffer ? 'Your offer is waiting for their answer. Sending a new one replaces it.' : other.computer ? 'Computer villages answer at once: they sign or counter.' : 'A player answers when they can: accept, refuse or counter.',
     verdict: { ok: v.accept, head, reasons: v.reasons, problems: v.problems },
+    answer: T.answer,
     counter: counter ? counterWords(w, counter, realm, other) : undefined,
     send: { label: isEmpty(d) ? 'Offer white peace' : 'Offer this deal', off: v.problems.join(' ') || undefined },
   };
@@ -94,12 +113,25 @@ function act(a: string): void {
   const other = w?.realms.find((r) => r.id === T.to);
   if (!w || !realm || !other) return;
   if (a === 'accept' || a === 'refuse') {
-    send({ type: 'Alliance', realmId, to: T.to, action: a === 'accept' ? 'acceptPeace' : 'refusePeace' });
+    const offer = realm.wars?.find((x) => x.with === T.to)?.peaceDeal;
+    T.answer = { tone: 'wait', text: a === 'accept' ? 'Accepting their offer...' : 'Turning their offer down...' };
+    if (a === 'accept') T.signed = `You accept ${other.name}'s offer: peace is signed (${offer ? counterWords(w, mirrorVillageDeal(offer), realm, other) : 'a white peace'}).`;
+    send({ type: 'Alliance', realmId, to: T.to, action: a === 'accept' ? 'acceptPeace' : 'refusePeace' }, (ok, error) => {
+      T.answer = !ok ? { tone: 'bad', text: error ?? 'That did not work.' } : a === 'refuse' ? { tone: 'bad', text: `You turn down ${other.name}'s offer. The war goes on.` } : { tone: 'good', text: 'Peace is signed.' };
+      refreshVillageTalks();
+    });
+    refreshVillageTalks();
     return;
   }
   if (a === 'send') {
     const d = cleanVillageDeal(T.deal);
-    send({ type: 'PeaceDeal', realmId, to: T.to, coin: d.coin, takeover: d.takeover, reparations: d.reparations, humiliate: d.humiliate, give: d.give });
+    const p = predict(w, realm, other, d);
+    T.answer = { tone: 'wait', text: `Offer sent to ${other.name}...` };
+    T.signed = p.signed;
+    send({ type: 'PeaceDeal', realmId, to: T.to, coin: d.coin, takeover: d.takeover, reparations: d.reparations, humiliate: d.humiliate, give: d.give }, (ok, error) => {
+      T.answer = ok ? p.answer : { tone: 'bad', text: error ?? 'That did not work.' };
+      refreshVillageTalks();
+    });
     T.deal = { coin: 0, takeover: false };
   } else if (a === 'clear') T.deal = { coin: 0, takeover: false };
   else if (a === 'counter') {

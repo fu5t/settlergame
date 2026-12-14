@@ -4,7 +4,7 @@
 // their counter and their offers come from the sim (evaluatePeaceDeal, peaceCounter), as on the server.
 import type { Nation, PeaceDeal, War } from '@game/shared';
 import { evaluatePeaceDeal, mirrorPeaceDeal, PEACE_CLAUSES, peaceCounter, peaceDemandable, peaceLiberateProblem, peaceReturnTo, type ClauseCtx } from '@game/sim';
-import { closeTalks, showTalks, type TalkCol, type TalkRow, type TalkView } from '../peaceTalks';
+import { closeTalks, showTalks, showTalksDone, type TalkAnswer, type TalkCol, type TalkRow, type TalkView } from '../peaceTalks';
 import type { GrandView } from './view';
 
 /** What happens to a province: the other side takes it, it goes back to an ally with a core, or it is set free. */
@@ -15,7 +15,7 @@ interface Half {
   clauses: Set<string>;
 }
 const empty = (): Half => ({ provinces: new Map(), gold: 0, clauses: new Set() });
-const T: { war: number; ask: Half; give: Half; gv: GrandView | null } = { war: -1, ask: empty(), give: empty(), gv: null };
+const T: { war: number; name: string; ask: Half; give: Half; gv: GrandView | null; answer?: TalkAnswer; signed?: string } = { war: -1, name: '', ask: empty(), give: empty(), gv: null };
 
 function toHalf(h: Half): PeaceDeal {
   const of = (m: Mode) => [...h.provinces].filter(([, x]) => x === m).map(([id]) => id);
@@ -49,8 +49,10 @@ export function openGrandTalks(gv: GrandView, warId: number): void {
   if (T.war !== warId) {
     T.ask = empty();
     T.give = empty();
+    T.answer = T.signed = undefined;
   }
   T.war = warId;
+  T.name = gv.world?.wars.find((x) => x.id === warId)?.name ?? 'the war';
   refreshGrandTalks(gv);
 }
 
@@ -60,13 +62,29 @@ export function refreshGrandTalks(gv: GrandView): void {
   const w = gv.world;
   const n = gv.myNation();
   const war = w?.wars.find((x) => x.id === T.war);
-  if (!w || !n || !war || (war.attackers[0] !== n.id && war.defenders[0] !== n.id)) {
+  const gone = () => {
     T.war = -1;
+  };
+  if (!w || !n) {
+    gone();
     return closeTalks();
   }
-  showTalks(view(gv, war, n), act, () => {
-    T.war = -1;
-  });
+  // The war is over: say so (and on what terms, when it was our deal) instead of vanishing.
+  if (!war || (!war.attackers.includes(n.id) && !war.defenders.includes(n.id))) return showTalksDone(`Peace: ${T.name}`, { tone: 'good', text: T.signed ?? `${T.name} is over.` }, act, gone);
+  showTalks(view(gv, war, n), act, gone);
+}
+
+/** Why you cannot make peace in this war yourself, or undefined when you can. */
+function lockedWhy(gv: GrandView, war: War, n: Nation): string | undefined {
+  const w = gv.world!;
+  const me = gv.me();
+  const leader = w.nations[war.attackers.includes(n.id) ? war.attackers[0]! : war.defenders[0]!]!;
+  if (leader.id !== n.id) return `${leader.name} leads your side of this war: only its ruler can make peace. You can see the terms here.`;
+  if (!me || n.ruler !== me.id) {
+    const ruler = w.characters.find((c) => c.id === n.ruler);
+    return `Only the ruler of ${n.name}${ruler ? ` (${ruler.name})` : ''} can make peace. Climb the ranks to rule, or press them in the You tab.`;
+  }
+  return undefined;
 }
 
 /** One column: land, gold and terms that `payer` hands to the leader of `side`. */
@@ -110,8 +128,10 @@ function halfList(gv: GrandView, d: PeaceDeal | undefined): string[] {
   ].filter(Boolean);
 }
 
-function view(gv: GrandView, war: War, n: Nation): TalkView {
+function view(gv: GrandView, war: War, n0: Nation): TalkView {
   const w = gv.world!;
+  // Talks are between the two leaders: a member of a side looks at its leader's war.
+  const n = w.nations[war.attackers.includes(n0.id) ? war.attackers[0]! : war.defenders[0]!]!;
   const side: 0 | 1 = war.attackers[0] === n.id ? 0 : 1;
   const other = w.nations[lead(war, side === 0 ? 1 : 0)]!;
   const deal = toDeal();
@@ -133,6 +153,8 @@ function view(gv: GrandView, war: War, n: Nation): TalkView {
     waiting: war.offer?.from === n.id ? 'Your offer is waiting for their answer. Sending a new one replaces it.' : human ? 'A player rules there: they answer when they can.' : 'Computer rulers answer at once: they sign or counter.',
     verdict: { ok: v.accept, head, reasons: v.reasons, problems: v.problems },
     counter: counterText,
+    answer: T.answer,
+    locked: lockedWhy(gv, war, n0),
     send: { label: deal.provinces.length || deal.gold || deal.clauses!.length || deal.returns!.length || deal.liberate!.length || deal.give ? 'Offer this deal' : 'Offer white peace', off: v.problems.join(' ') || undefined },
   };
 }
@@ -143,14 +165,23 @@ function act(a: string): void {
   const war = w?.wars.find((x) => x.id === T.war);
   const n = gv?.myNation();
   if (!gv || !w || !war || !n) return;
-  const side: 0 | 1 = war.attackers[0] === n.id ? 0 : 1;
+  const side: 0 | 1 = war.attackers.includes(n.id) ? 0 : 1;
+  // The server's answer, shown at the top of the pop-up (and kept as the last word if the war ends).
+  const answered = (ok: boolean, error?: string, message?: string) => {
+    T.answer = ok ? { tone: message?.startsWith('Peace') ? 'good' : /refuse|turn down/i.test(message ?? '') ? 'bad' : 'wait', text: message ?? 'Done.' } : { tone: 'bad', text: error ?? 'That did not work.' };
+    if (ok && message?.startsWith('Peace')) T.signed = message;
+    refreshGrandTalks(gv);
+  };
   if (a === 'accept' || a === 'refuse') {
-    gv.command({ type: 'OfferPeace', war: war.id, terms: a, provinces: [] } as Parameters<GrandView['command']>[0]);
+    T.answer = { tone: 'wait', text: a === 'accept' ? 'Accepting their offer...' : 'Turning their offer down...' };
+    gv.command({ type: 'OfferPeace', war: war.id, terms: a, provinces: [] } as Parameters<GrandView['command']>[0], answered);
+    refreshGrandTalks(gv);
     return;
   }
   if (a === 'send') {
     const d = toDeal();
-    gv.command({ type: 'OfferPeace', war: war.id, terms: 'deal', provinces: d.provinces, gold: d.gold, returns: d.returns, liberate: d.liberate, clauses: d.clauses, give: d.give } as Parameters<GrandView['command']>[0]);
+    T.answer = { tone: 'wait', text: 'Offer sent...' };
+    gv.command({ type: 'OfferPeace', war: war.id, terms: 'deal', provinces: d.provinces, gold: d.gold, returns: d.returns, liberate: d.liberate, clauses: d.clauses, give: d.give } as Parameters<GrandView['command']>[0], answered);
     T.ask = empty();
     T.give = empty();
   } else if (a === 'clear') {

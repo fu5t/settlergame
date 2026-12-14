@@ -150,3 +150,47 @@ describe('world map peace talks', () => {
     expect(b.treasury).toBe(90);
   });
 });
+
+describe('peace is always within reach (reported: offers did nothing)', () => {
+  it('a fair offer to a computer village ends the war at once', () => {
+    const { world, r1, r2 } = villageWar();
+    expect(applyCommand(world, { type: 'PeaceDeal', actor: r1.owner, realmId: r1.id, to: r2.id, coin: 0, takeover: false }).ok).toBe(true);
+    expect(warWith(r1, r2.id)).toBeUndefined();
+    expect(warWith(r2, r1.id)).toBeUndefined();
+  });
+
+  it('a village sacked again and again can still buy peace by giving all it has', () => {
+    for (const coin of [0, 50]) {
+      const { world, r1, r2 } = villageWar();
+      warWith(r2, r1.id)!.sacked = 3;
+      warWith(r1, r2.id)!.wasSacked = 3;
+      expect(warScore(world, r1, r2.id)).toBeLessThanOrEqual(-90);
+      r1.stock.coin = coin;
+      // Too little on its own: refused, but a counter they would sign exists.
+      const small = { coin: 0, takeover: false, give: { coin: 0, takeover: false } };
+      expect(evaluateVillagePeace(world, r1, r2, small).accept).toBe(false);
+      const counter = villageCounter(world, r1, r2, small);
+      expect(counter).not.toBeNull();
+      expect(counter!.give).toMatchObject({ coin, reparations: true, humiliate: true });
+      expect(evaluateVillagePeace(world, r1, r2, counter!).accept).toBe(true);
+      // Sending the small offer leaves their counter waiting; accepting it ends the war.
+      expect(applyCommand(world, { type: 'PeaceDeal', actor: r1.owner, realmId: r1.id, to: r2.id, coin: 0, takeover: false }).ok).toBe(true);
+      expect(warWith(r1, r2.id)!.peaceOffer).toBe(true);
+      expect(applyCommand(world, { type: 'Alliance', actor: r1.owner, realmId: r1.id, to: r2.id, action: 'acceptPeace' }).ok).toBe(true);
+      expect(warWith(r1, r2.id)).toBeUndefined();
+    }
+  });
+
+  it('a beaten realm with no gold is countered with land it has lost, and that deal ends the war', () => {
+    const { w, a, b, war, lost } = grandWar();
+    war.score = -60;
+    a.treasury = 0;
+    const counter = counterDeal(w, war, 0, { provinces: [], gold: 0 });
+    expect(counter).not.toBeNull();
+    expect(counter!.give?.provinces).toContain(lost.id);
+    expect(offerPeace(w, a, war.id, 'deal', { provinces: [], gold: 0 }).ok).toBe(true);
+    expect(war.offer?.from).toBe(b.id);
+    expect(offerPeace(w, a, war.id, 'accept').message).toMatch(/Peace/);
+    expect(w.wars.find((x) => x.id === war.id)).toBeUndefined();
+  });
+});

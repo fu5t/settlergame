@@ -38,6 +38,15 @@ export interface TalkView {
   counter?: string;
   /** Label of the send button, and why it is off. */
   send: { label: string; off?: string };
+  /** Their answer to the offer you last sent (or the server's reason it did not go), shown at the top. */
+  answer?: TalkAnswer;
+  /** Why you cannot make peace here at all (you look, but cannot send or answer). */
+  locked?: string;
+}
+
+export interface TalkAnswer {
+  tone: 'good' | 'bad' | 'wait';
+  text: string;
 }
 
 const box = document.createElement('div');
@@ -75,6 +84,13 @@ style.textContent = `
 #peacetalks .offer .good, #peacetalks .offer .bad { color: inherit; }
 #peacetalks .foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 8px; }
 #peacetalks button.go { font-weight: bold; padding: 4px 14px; }
+#peacetalks .answer { margin-bottom: 8px; padding: 8px 10px; border: 4px solid #1e1a12; font-size: 14px; }
+#peacetalks .answer.good { background: #3e5a22; color: #fff6d8; border-color: #8ab04a; }
+#peacetalks .answer.bad { background: #5a2216; color: #fff6d8; border-color: #c8603a; }
+#peacetalks .answer.wait { background: #2a2010; color: #fff6d8; border-color: #c8a040; }
+#peacetalks .locked { margin-bottom: 8px; padding: 6px 8px; border: 4px solid #8a6a3a; background: #2a2010; color: #fff6d8; font-size: 13px; }
+#peacetalks .done { text-align: center; }
+#peacetalks .done .answer { font-size: 16px; margin: 10px 0; }
 `;
 document.head.appendChild(style);
 
@@ -109,6 +125,19 @@ export function isTalksOpen(): boolean {
 
 /** Show (or refresh) the pop-up. `act` gets every click; `close` runs when it is shut. */
 export function showTalks(view: TalkView, act: (a: string) => void, close?: () => void): void {
+  paint(render(view), act, close);
+}
+
+/** The talks are over (peace signed): one line saying so, and a Close button. */
+export function showTalksDone(title: string, answer: TalkAnswer, act: (a: string) => void, close?: () => void): void {
+  paint(
+    `<div class="win px-panel done"><div class="head"><h2 class="px-title">${esc(title)}</h2><button data-talk="close" title="Close (Esc)">✕</button></div><div class="answer ${answer.tone}"><b>${esc(answer.text)}</b></div><button class="go" data-talk="close">Close</button></div>`,
+    act,
+    close,
+  );
+}
+
+function paint(html: string, act: (a: string) => void, close?: () => void): void {
   // Another war's talks take the pop-up over: the old owner hears it is closed.
   if (onAct && onAct !== act) {
     const c = onClose;
@@ -119,7 +148,6 @@ export function showTalks(view: TalkView, act: (a: string) => void, close?: () =
   onAct = act;
   onClose = close ?? null;
   box.classList.remove('hidden');
-  const html = render(view);
   if (html !== lastHtml) {
     const scroll = box.firstElementChild?.scrollTop ?? 0;
     box.innerHTML = html;
@@ -152,11 +180,12 @@ function column(c: TalkCol): string {
 }
 
 function render(v: TalkView): string {
+  const lock = v.locked ? ' disabled' : '';
   const s = Math.max(-100, Math.min(100, v.score));
   const fill = s >= 0 ? `left:50%;width:${s / 2}%;background:#6a9a3a` : `left:${50 + s / 2}%;width:${-s / 2}%;background:#b8402a`;
   const offer = v.offer
     ? `<div class="offer"><b>${esc(v.offer.from)} offers peace.</b>${v.offer.give.length || v.offer.get.length ? `<div class="cols"><div>You give:<ul>${v.offer.give.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>nothing</li>'}</ul></div><div>You get:<ul>${v.offer.get.map((x) => `<li>${esc(x)}</li>`).join('') || '<li>nothing</li>'}</ul></div></div>` : '<div class="small" style="margin:4px 0 6px">A white peace: nothing changes hands.</div>'}
-      <button class="go" data-talk="accept">Accept</button> <button data-talk="refuse">Refuse</button> <button data-talk="counter" title="Load their offer below to change it and send it back.">Counter</button></div>`
+      <button class="go" data-talk="accept"${lock}>Accept</button> <button data-talk="refuse"${lock}>Refuse</button> <button data-talk="counter" title="Load their offer below to change it and send it back."${lock}>Counter</button></div>`
     : '';
   const reasons = v.verdict.reasons.map((r) => `<div class="r"><span>${esc(r.text)}</span><b class="${r.value >= 0 ? 'good' : 'bad'}">${r.value > 0 ? '+' : ''}${Math.round(r.value)}</b></div>`).join('');
   const problems = v.verdict.problems.map((p) => `<div class="bad small">${esc(p)}</div>`).join('');
@@ -164,9 +193,11 @@ function render(v: TalkView): string {
   const waiting = v.waiting ? `<div class="muted small" style="margin-top:6px">${esc(v.waiting)}</div>` : '';
   return `<div class="win px-panel"><div class="head"><h2 class="px-title">${esc(v.title)}</h2><button data-talk="close" title="Close (Esc)">✕</button></div>
     <div class="score"><span>War score <b>${s > 0 ? '+' : ''}${s}</b></span><div class="sbar"><u></u><i style="${fill}"></i></div><span class="muted small">${esc(v.scoreNote)}</span></div>
+    ${v.answer ? `<div class="answer ${v.answer.tone}" role="status"><b>${esc(v.answer.text)}</b></div>` : ''}
+    ${v.locked ? `<div class="locked">${esc(v.locked)}</div>` : ''}
     ${offer}
     <div class="cols">${column(v.cols[0])}${column(v.cols[1])}</div>
     <div class="verdict px-parchment"><div class="big ${v.verdict.ok ? 'good' : 'bad'}"><b>${esc(v.verdict.head)}</b></div>${reasons}${problems}</div>
     ${counter}${waiting}
-    <div class="foot"><button data-talk="clear">Clear</button><button class="go" data-talk="send"${v.send.off ? ` disabled title="${esc(v.send.off)}"` : ''}>${esc(v.send.label)}</button></div></div>`;
+    <div class="foot"><button data-talk="clear">Clear</button><button class="go" data-talk="send"${v.locked || v.send.off ? ` disabled title="${esc(v.locked ?? v.send.off ?? '')}"` : ''}>${esc(v.send.label)}</button></div></div>`;
 }

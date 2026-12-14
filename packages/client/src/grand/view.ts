@@ -154,12 +154,21 @@ export class GrandView {
     return c && c.nation !== null ? this.world!.nations[c.nation] : undefined;
   }
 
-  command(cmd: Omit<GrandCommand, 'actor'> & { type: GrandCommand['type'] }): void {
-    this.host.send(this.nextId++, { ...cmd, actor: '' } as GrandCommand);
+  /** Send a command; `onResult` (if given) hears the answer instead of the usual toast. */
+  command(cmd: Omit<GrandCommand, 'actor'> & { type: GrandCommand['type'] }, onResult?: (ok: boolean, error?: string, message?: string) => void): void {
+    const id = this.nextId++;
+    if (onResult) this.onResults.set(id, onResult);
+    this.host.send(id, { ...cmd, actor: '' } as GrandCommand);
   }
 
-  onResult(ok: boolean, error?: string, message?: string): void {
-    this.toast(ok ? message ?? 'Done.' : error ?? 'That did not work.', ok);
+  private onResults = new Map<number, (ok: boolean, error?: string, message?: string) => void>();
+
+  onResult(ok: boolean, error?: string, message?: string, id?: number): void {
+    const cb = id !== undefined ? this.onResults.get(id) : undefined;
+    if (cb) {
+      this.onResults.delete(id!);
+      cb(ok, error, message);
+    } else this.toast(ok ? message ?? 'Done.' : error ?? 'That did not work.', ok);
     this.panelDirty = true;
   }
 
