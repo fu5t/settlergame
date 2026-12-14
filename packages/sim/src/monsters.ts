@@ -274,7 +274,7 @@ export function launchRaid(world: World, den: Den): void {
   campRaiders(world, den, startLiveRaid(world, realm, den, target, strength, count));
   const meet = raidMeeters(world, realm, target.at);
   const eta = Math.max(1, Math.round((distance(den, target.at) * cfg.squads.battle.foeTicksPerTile * 24) / cfg.time.ticksPerDay));
-  log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} ${eta === 1 ? 'hour' : 'hours'}).${meet.length ? ` ${meet.map((s) => s.name).join(' and ')} will go out to meet them.` : ' No squad is near enough to meet them: right-click the raiders with a squad selected.'}`, { x: den.x, y: den.y, denId: den.id });
+  log(world, realm.id, 'raid', `${count} ${monstersName(world, den).toLowerCase()} are coming out of ${denLabel(world, den)}, heading for ${target.what} (about ${eta} ${eta === 1 ? 'hour' : 'hours'}).${meet.length ? ` ${meet.map((s) => s.name).join(' and ')} will go out to meet them.` : ' No squad will meet them: raise soldiers (Soldiers job) and keep a squad at its post or on Guard, or right-click the raiders with a squad selected.'}`, { x: den.x, y: den.y, denId: den.id });
 }
 
 /** What a raid that got through costs: stores, the buildings nearest the attack and the people caught there. Returns the summary. */

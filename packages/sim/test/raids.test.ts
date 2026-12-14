@@ -1,7 +1,7 @@
 // Monster raids are live fights: raiders chase and engage, squads go out to meet them, den monsters keep to a leash.
 import { describe, expect, it } from 'vitest';
 import type { Den, DenBattle } from '@game/shared';
-import { applyCommand, hutOf, runTicks, serializeWorld, type World } from '../src/index';
+import { addBuilding, applyCommand, hutOf, runTicks, serializeWorld, type World } from '../src/index';
 import { stepFoe } from '../src/battle';
 import { launchRaid } from '../src/monsters';
 import { calm, giveBuilding, newWorld } from './helpers';
@@ -115,6 +115,26 @@ describe('monster raids are live fights', () => {
     for (let i = 0; i < 3000 && raids(w).length; i++) runTicks(w, 1);
     expect(raids(w)).toHaveLength(0);
     expect(w.log.some((e) => /driven off/.test(e.message))).toBe(true);
+  });
+
+  it('a squad at its post goes out to a raid anywhere in your land, however far from its post', () => {
+    const { w, r } = withSoldiers(5);
+    const sq = r.squads[0]!;
+    const post = { x: sq.x, y: sq.y };
+    const [target, denAt] = lineOut(w, [16, 28]);
+    addBuilding(w, r.id, 'farm', target!.x, target!.y, true);
+    const den = addDen(w, denAt!, { threat: 1 });
+    den.raidAt = { x: target!.x, y: target!.y, what: 'the far farm' };
+    expect(dist(target!, post)).toBeGreaterThan(w.config.monsters.raid.respond + 2);
+    launchRaid(w, den);
+    const b = raids(w)[0]!;
+    let struck = false;
+    for (let i = 0; i < 1500 && !struck && raids(w).length; i++) {
+      runTicks(w, 1);
+      struck = b.hits?.some((h) => h.by === 'squad' && h.from === sq.id) ?? false;
+    }
+    expect(b.raid!.answering).toContain(sq.id);
+    expect(struck).toBe(true);
   });
 
   it('raiders turn on a squad standing in their way instead of walking past it', () => {

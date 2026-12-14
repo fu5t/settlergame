@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Soldiers answer every monster raid in your land (2026-12-14)
+
+Soldiers could sit at home while the fight bar said a raid was on: squads at their post only went out to raiders who came within 10 tiles of them, so a raid on an outlying farm or woodcutter went unanswered.
+- **Fixed:** squads at their post or on Guard now go out to any raider inside your land (up to 6 tiles past your outermost buildings), however far that is from their post. They still meet raiders within 10 tiles of them as before, and go back to their post when the raid is over.
+- **Honest fight bar:** during a raid the bar says "Raid:" until one of your squads is actually fighting, and marks each squad as fighting, "on the way" or "staying put". If nobody is going it says so in red and why: no soldiers, soldiers too hurt, squads busy with other orders, or the raiders not in your land yet. When the last raiders are running home it says that instead.
+- The warning when a raid sets out now names every squad that will meet it, or tells you how to get one.
+- Setting: `monsters.raid.land` (6) in creative mode.
+
 ## Jobs back to the simple list; factions and laws in the People tab (2026-12-14)
 
 Placing single people in jobs is gone again. It made the village fiddly to run, so jobs work as before: the People tab's Workforce list, with + and − per job, decides how many people do each job, and the village picks who.

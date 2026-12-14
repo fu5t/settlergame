@@ -439,8 +439,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     repairShare: 0.5,
     warnDays: 3,
     strengthPerMonster: 3,
-    /** Raids are live fights: raiders go for squads within 5 tiles, squads at their post or on guard meet raiders within 10. */
-    raid: { sight: 5, respond: 10, retargetTicks: 30, plunderTicks: 60, maxTicks: 1500 },
+    /** Raids are live fights: raiders go for squads within 5 tiles; squads at their post or on guard meet raiders within 10 of them, or anywhere in your land (6 tiles past your buildings). */
+    raid: { sight: 5, respond: 10, land: 6, retargetTicks: 30, plunderTicks: 60, maxTicks: 1500 },
     threatLevels: [
       { name: 'Low', below: 9 },
       { name: 'Medium', below: 14 },
