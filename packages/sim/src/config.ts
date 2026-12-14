@@ -393,7 +393,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   monsters: {
     /** Living camps: who lives at each den and what they do through the day. */
-    camps: { ticksPerTile: 12, growDays: 1, hearRange: 8, moveAfter: 3, moveFarther: 5, robThreat: 2 },
+    camps: { ticksPerTile: 12, growDays: 1, hearRange: 8, moveAfter: 3, moveFarther: 5, robThreat: 2,
+      options: { staleDays: 6, bribePerHead: 6, bribeDays: 12, tradeCost: { coin: 20 }, tradeGoods: 10, tradeDays: 8, tradeThreat: 1.5, lureBait: 8, lureShare: 0.4, ambushHurt: 0.25, ambushMorale: 0.7, waitDays: 3, planDays: 3 } },
     densPerRealm: 2,
     kinds: {
       wolves: { name: 'Wolf den', monsters: 'Dire wolves', terrain: 'forest', drops: { hide: 0.4, bone: 0.2 }, boss: 'the Grey Matriarch', site: { name: 'Hunting grounds', desc: 'The woods are safe: hunters bring in hides and bone every day.', perDay: { hide: 0.6, bone: 0.3 } },

@@ -659,6 +659,26 @@ export interface Den {
   cleared?: { day: number; realmId: number; site: string } | null;
   /** Who lives there and their routine (made on the den's first tick; missing in older saves until then). */
   camp?: Camp;
+  /** What a realm's scouts last saw of the camp (a snapshot: it goes stale as the camp changes). */
+  scout?: CampScout;
+  /** A deal in force: the camp leaves this realm alone until the day (paid off), or trades with it (and grows bolder). */
+  truce?: { realmId: number; until: number; kind: 'paid' | 'trade' };
+  /** A plan for the next fight at the den: wait for the patrol to leave, ambush the patrol on its route, or lure part of the camp out. */
+  plan?: { realmId: number; kind: 'wait' | 'ambush' | 'lure'; until: number };
+}
+
+/** A scout report on a living camp. */
+export interface CampScout {
+  realmId: number;
+  day: number;
+  /** Headcount, how many are out-goers, the leader's name and the daily routine (hours). */
+  size: number;
+  outers: number;
+  chief: string | null;
+  outFrom: number;
+  outTo: number;
+  sleepFrom: number;
+  sleepTo: number;
 }
 
 /** What a camp dweller does: stays home (young, guard, sentry, chief) or goes out on the camp's route (hunter, patrol). */
@@ -950,6 +970,15 @@ export interface GrowthCommand {
   denId?: number;
 }
 
+/** Dealing with a living camp: scout it, pay it off, trade, or pick how to fight it (wait / ambush / lure). */
+export interface CampOptionCommand {
+  type: 'CampOption';
+  actor: string;
+  realmId: number;
+  denId: number;
+  option: string;
+}
+
 export interface ClearDenCommand {
   type: 'ClearDen';
   actor: string;
@@ -980,7 +1009,7 @@ export interface TroopsCommand {
   stat?: string;
 }
 
-export type Command = SetLawCommand | AssignPersonCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
+export type Command = CampOptionCommand | SetLawCommand | AssignPersonCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -1000,6 +1029,7 @@ export type ClientCommand =
   | Omit<SetPolicyCommand, 'actor'>
   | Omit<ChooseEventCommand, 'actor'>
   | Omit<ClearDenCommand, 'actor'>
+  | Omit<CampOptionCommand, 'actor'>
   | Omit<GrowthCommand, 'actor'>
   | Omit<HamletCommand, 'actor'>
   | Omit<AllianceCommand, 'actor'>

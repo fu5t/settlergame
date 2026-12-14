@@ -8,6 +8,7 @@
 // and where an occupant stands is worked out from its role, the hour and the route (campSpot).
 import type { DenBattle as Battle, Camp, CampRole, Den, Occupant, Realm, Tile } from '@game/shared';
 import type { DenCampKind } from './configTypes';
+import { truceActive } from './campOptions';
 import { dayNumber } from './economy';
 import { log } from './log';
 import { distance, isWalkable, tilesWithin } from './map';
@@ -253,7 +254,7 @@ export function updateCamps(world: World): void {
       if (!b || !b.foes.some((f) => f.occ !== undefined) || !camp.away.ids.length) camp.away = null;
     }
     const kind = campKind(world, den);
-    if (rob && !den.cleared && kind && kind.robRange > 0) robCarts(world, den, camp, kind);
+    if (rob && !den.cleared && kind && kind.robRange > 0 && !truceActive(world, den, den.realmId)) robCarts(world, den, camp, kind);
   }
 }
 

@@ -4,6 +4,19 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Scouting and camp options (2026-12-14)
+
+Living camps now have more ways to deal with them than "march in".
+- **Real scouting.** Send a squad to scout a camp (Camp options button on a den card in the Soldiers tab, or the Scout order near it). It reports how many live there, who leads them, when they go out and when they sleep. The report is a snapshot: after 6 days it is stale and the options that depend on it close until you scout again.
+- **Wait for the patrol.** Your squads set out only once the camp's out-goers have left, so fewer defend it. Gives up after 3 days.
+- **Ambush.** Catch the out-goers on their route: only they fight, hurt by the surprise (25% weaker) and shaken. If nobody is out when you arrive, the whole camp turns out.
+- **Lure.** Leave bait (8 food): about 40% of the home camp comes out to it and the rest stay inside.
+- **Pay them off.** Coin per camp member buys 12 days of peace: no raids and no robbed carts (they prey on others instead).
+- **Trade.** Pay 20 coin for their goods and 8 days of peace. Your coin makes them stronger.
+- Attacking a camp you made a deal with breaks the deal. Cave expeditions work as before, and the pop-up links to them.
+
+---
+
 ## Living monster camps and bandits (2026-12-14)
 
 Dens are no longer a dot with a number: real creatures live there, and you can watch what they do.

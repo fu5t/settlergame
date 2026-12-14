@@ -22,6 +22,7 @@ import { updateVillager } from './villager';
 import { updateVisitors } from './visitors';
 import { updateBattles } from './battle';
 import { campsEndOfDay, updateCamps } from './camps';
+import { updatePlans } from './campOptions';
 import { updateStances } from './stances';
 import { cavesEndOfDay } from './caves';
 import { troopsEndOfDay } from './troops';
@@ -48,6 +49,7 @@ export function tick(world: World): void {
   updateStances(world);
   updateBattles(world);
   updateCamps(world);
+  updatePlans(world);
   updateVisitors(world);
   world.tick += 1;
   if (world.tick % cfg.time.ticksPerDay === 0) endOfDay(world);

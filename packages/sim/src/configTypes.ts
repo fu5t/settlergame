@@ -574,6 +574,29 @@ export interface GameConfig {
       moveFarther: number;
       /** Threat a camp gains each time it robs a trader cart. */
       robThreat: number;
+      /** Scouting and camp options (camps.ts, campOptions.ts). */
+      options: {
+        /** A scout report older than this many days is stale: the camp may have changed, and options that need a fresh report are off. */
+        staleDays: number;
+        /** Pay off: coin per occupant, and how many days the camp leaves you alone (it preys on others instead). */
+        bribePerHead: number;
+        bribeDays: number;
+        /** Trade: what you pay, the goods you get per kind of drop (3 + chance x this), how many days it is friendly, and the threat the camp gains from your coin. */
+        tradeCost: Record<string, number>;
+        tradeGoods: number;
+        tradeDays: number;
+        tradeThreat: number;
+        /** Lure: bait paid in food, and the share of the home camp that comes out to it (the rest stay in). */
+        lureBait: number;
+        lureShare: number;
+        /** Ambush: how much of its strength the camp's out-goers lose to the surprise (0..1), and their starting spirit. */
+        ambushHurt: number;
+        ambushMorale: number;
+        /** Wait for the patrol: the squads set out when the camp's out-goers leave, and give up after this many days. */
+        waitDays: number;
+        /** A plan (ambush, lure) lasts this many days before it lapses. */
+        planDays: number;
+      };
     };
     densPerRealm: number;
     kinds: Record<string, DenKind>;

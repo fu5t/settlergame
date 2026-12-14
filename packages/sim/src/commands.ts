@@ -10,6 +10,7 @@ import { chooseEvent } from './events';
 import { sendCaravan, trade } from './market';
 import { schemeAction } from './schemes';
 import { dealWithDen } from './monsters';
+import { campOption } from './campOptions';
 import { orderSquad, setFormation } from './squads';
 import { setStance, useMove } from './stances';
 import { troopsAction } from './troops';
@@ -165,6 +166,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'Troops': {
       const error = troopsAction(world, realm, command);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'CampOption': {
+      const error = campOption(world, realm, command.denId, command.option, playerName(world, command.actor));
       return error ? fail(error) : { ok: true };
     }
     case 'ClearDen': {

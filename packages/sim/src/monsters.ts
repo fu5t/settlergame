@@ -227,6 +227,8 @@ export function monstersEndOfDay(world: World): void {
   for (const den of world.dens) {
     if (day < den.quietUntil) continue;
     den.threat = Math.min(cfg.maxThreat, den.threat + cfg.threatPerDay);
+    // A deal in force (paid off, trading) holds the raid back until it ends.
+    if (den.truce && day < den.truce.until) den.nextRaidDay = Math.max(den.nextRaidDay, den.truce.until);
     // The raid comes at the end of day nextRaidDay: warn warnDays before.
     if (den.warnedFor !== den.nextRaidDay && den.nextRaidDay - day <= cfg.warnDays && den.nextRaidDay > day) warn(world, den);
     if (day >= den.nextRaidDay) {

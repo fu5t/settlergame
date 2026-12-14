@@ -10,6 +10,7 @@ import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { isWalkable } from './map';
 import { denLabel, denStrength, dropsText } from './monsters';
+import { applySurprise, shapeFight } from './campOptions';
 import { campAway, campBeaten, campDefenders, campFallen, ensureCamp } from './camps';
 import { routeFor } from './roads';
 import { random, randomInt } from './rng';
@@ -74,7 +75,10 @@ export function startBattle(world: World, realm: Realm, team: Squad[], denId: nu
   const face = team[0] ? angleTo(den, team[0]) : 0;
   // A living camp fights with whoever is home, plus out-goers near enough to hear (camps.ts).
   const camp = ensureCamp(world, den);
-  const defenders = camp && !camp.away ? campDefenders(world, den) : [];
+  let defenders: { occ: { id: number }; at: { x: number; y: number } }[] = camp && !camp.away ? campDefenders(world, den) : [];
+  // A deal in force breaks; a plan (ambush, lure) picks who fights (campOptions.ts).
+  const shaped = shapeFight(world, den, realm, defenders);
+  defenders = shaped.defenders;
   const size = camp?.occupants.length ?? 0;
   const n = defenders.length ? defenders.length : Math.max(2, Math.min(cfg.maxFoes, Math.round(strength / cfg.foePower)));
   const each = defenders.length ? strength / Math.max(size, 1) : strength / n;
@@ -96,10 +100,11 @@ export function startBattle(world: World, realm: Realm, team: Squad[], denId: nu
     hits: [],
   };
   world.battles.push(battle);
+  if (shaped.surprise) applySurprise(world, battle);
   campAway(den, battle);
   const names = team.map((s) => s.name).join(' and ');
   const away = missing > 0 ? ` ${missing} more are ${kindCamp?.outText ?? 'away'} and miss the fight.` : '';
-  log(world, realm.id, 'squad', `${names} reached ${denLabel(world, den)}: ${n} of them come out to fight (strength ${(each * n).toFixed(0)} against your ${Math.round(team.reduce((a, s) => a + squadPower(world, s), 0))}).${away} Hit them from the side or behind for more damage; run in from 3 tiles away to charge.`, { x: den.x, y: den.y, denId });
+  log(world, realm.id, 'squad', `${names} reached ${denLabel(world, den)}: ${n} of them come out to fight (strength ${(each * n).toFixed(0)} against your ${Math.round(team.reduce((a, s) => a + squadPower(world, s), 0))}).${away} Hit them from the side or behind for more damage; run in from 3 tiles away to charge.${shaped.note}`, { x: den.x, y: den.y, denId });
   return battle;
 }
 

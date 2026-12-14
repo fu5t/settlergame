@@ -22,6 +22,7 @@ const VILLAGE: Record<string, Record<string, Field>> = {
   ChooseEvent: { uid: 'int', option: 'int' },
   Growth: { action: 'str', rules: 'obj?', buildingId: 'int?', id: 'str?', denId: 'int?' },
   ClearDen: { denId: 'int' },
+  CampOption: { denId: 'int', option: 'str' },
   Troops: { action: 'str', squadId: 'int?', designId: 'int?', design: 'obj?', gear: 'str?' },
   Give: { to: 'int', resource: 'str', amount: 'num' },
   Caravan: { resource: 'str', amount: 'num' },
