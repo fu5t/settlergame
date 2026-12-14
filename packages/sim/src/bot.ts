@@ -307,7 +307,7 @@ function planWorkforce(c: Ctx, profile: BotProfile): void {
   const cur = currentCounts(c.world, c.realm);
   const send = (jobs: Headcounts) => {
     const same = Object.keys({ ...jobs, ...current }).every((j) => (jobs[j] ?? 0) === (current[j] ?? 0));
-    if (!same) applyCommand(c.world, { type: 'SetWorkforce', actor: c.realm.owner, realmId: c.realm.id, jobs });
+    if (!same) applyCommand(c.world, { type: 'SetWorkforce', actor: c.realm.owner, realmId: c.realm.id, jobs, autoAssign: c.realm.workforce.autoAssign ?? 'resources' });
   };
   const full =
     (mode === 'seasonal' && (seasonStart || s.dayOfSeason === 16 || (s.index === 3 && foodDays(c) < 10 && c.day % 5 === 0))) ||

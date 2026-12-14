@@ -38,3 +38,10 @@ describe('resource flow ledger', () => {
     expect(all.some((k) => k === 'Eaten by villagers')).toBe(true);
   });
 });
+
+describe('new village default', () => {
+  it('new villagers start in the idle pool', () => {
+    const w = newWorld(3, 2, calm);
+    for (const r of w.realms) expect(r.workforce.autoAssign).toBeNull();
+  });
+});
