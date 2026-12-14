@@ -42,8 +42,8 @@ export function enemiesOf(world: World, realm: Realm): Realm[] {
   return (realm.wars ?? []).map((w) => world.realms.find((r) => r.id === w.with)).filter((r): r is Realm => !!r);
 }
 
-function newWar(world: World, other: number): VillageWar {
-  return { with: other, since: dayNumber(world), kills: 0, losses: 0, sacked: 0, wasSacked: 0, lastSack: -99 };
+function newWar(world: World, other: number, by?: number, why?: string): VillageWar {
+  return { with: other, since: dayNumber(world), kills: 0, losses: 0, sacked: 0, wasSacked: 0, lastSack: -99, ...(by !== undefined ? { by, why: why ?? 'They gave no reason.' } : {}) };
 }
 
 /** Where attackers stand to sack a village: next to its town hall. */
@@ -81,7 +81,7 @@ export function warProblem(world: World, realm: Realm, other: Realm, action: 'wa
   return null;
 }
 
-export function warAction(world: World, realm: Realm, otherId: number, action: 'war' | 'peace' | 'acceptPeace'): string | null {
+export function warAction(world: World, realm: Realm, otherId: number, action: 'war' | 'peace' | 'acceptPeace', why?: string): string | null {
   const other = world.realms.find((r) => r.id === otherId);
   if (!other) return 'Pick another village.';
   const problem = warProblem(world, realm, other, action);
@@ -89,13 +89,13 @@ export function warAction(world: World, realm: Realm, otherId: number, action: '
   realm.wars ??= [];
   other.wars ??= [];
   if (action === 'war') {
-    realm.wars.push(newWar(world, other.id));
-    other.wars.push(newWar(world, realm.id));
+    realm.wars.push(newWar(world, other.id, realm.id, why));
+    other.wars.push(newWar(world, realm.id, realm.id, why));
     realm.allyOffers = (realm.allyOffers ?? []).filter((x) => x !== other.id);
     other.allyOffers = (other.allyOffers ?? []).filter((x) => x !== realm.id);
     realm.grievance += warCfg(world).warUnrest;
     log(world, realm.id, 'squad', `You declared war on ${other.name}. Select a squad and right-click their town hall to attack. Your squads at their posts will meet any raiders.`);
-    log(world, other.id, 'raid', `${realm.name} declared war on you! Their soldiers may march on your village. Keep squads at their posts or on guard, or march on them yourself (Diplomacy tab).`);
+    log(world, other.id, 'raid', `${realm.name} declared war on you${why ? ` (${why})` : ''}! Their soldiers may march on your village. Keep squads at their posts or on guard, or march on them yourself (Diplomacy tab).`);
     for (const id of [realm.id, other.id]) world.incidents.push({ kind: 'warning', realmId: id, x: hutOf(world, id === realm.id ? other : realm).x, y: hutOf(world, id === realm.id ? other : realm).y, tick: world.tick, text: 'War!' });
     return null;
   }
@@ -510,7 +510,7 @@ export function botWarTurn(world: World, realm: Realm): void {
   // Start a war: only well after the start, only on a much weaker village that is not an ally, and rarely.
   if (day < wc.botDeclareFromDay || (realm.wars ?? []).length || random(world) >= wc.botDeclareChance) return;
   const weak = world.realms.filter((r) => r.id !== realm.id && !(realm.allies ?? []).includes(r.id) && fieldPower(world, r) * wc.botDeclareRatio < mine && mine > 20);
-  if (weak.length) warAction(world, realm, weak[randomInt(world, 0, weak.length - 1)]!.id, 'war');
+  if (weak.length) warAction(world, realm, weak[randomInt(world, 0, weak.length - 1)]!.id, 'war', 'they think your village is weak and ripe for the taking');
 }
 
 const wc2 = (world: World) => world.config.troops.wear.loot;

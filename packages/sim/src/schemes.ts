@@ -157,5 +157,5 @@ export function botGrudgeTurn(world: World, bot: Realm): void {
   if (!hated.length || random(world) >= c.grudgeWarChance) return;
   const target = hated.sort((a, b) => regardOf(a, bot.id) - regardOf(b, bot.id))[0]!;
   if (fieldPower(world, bot) < fieldPower(world, target) * 0.8) return;
-  if (!warAction(world, bot, target.id, 'war')) log(world, target.id, 'raid', `${bot.name} has had enough of you: they remember every insult.`);
+  if (!warAction(world, bot, target.id, 'war', 'a long grudge: stolen grain, burnt fields and insults')) log(world, target.id, 'raid', `${bot.name} has had enough of you: they remember every insult.`);
 }

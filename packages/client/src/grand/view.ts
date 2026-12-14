@@ -1,5 +1,6 @@
 // The world map screen: the continent, its realms, and you (a village leader
 // inside one of them). Everything here is display plus requests to the server.
+import { syncGrandWars } from './warAlerts';
 import type { Character, GrandCommand, GrandState, GrandWorld, Nation, Village } from '@game/shared';
 import { calendar, devOf, type GrandConfig } from '@game/sim';
 import { drawSprite, LAIR_SPRITE } from './sprites';
@@ -64,6 +65,7 @@ export class GrandView {
     this.world = world;
     this.cfg = world.config as GrandConfig;
     this.playerId = playerId;
+    syncGrandWars(this);
     this.baseKey = '';
     const me = this.me();
     const home = me?.village ? world.provinces[me.village.province] : undefined;
@@ -127,6 +129,7 @@ export class GrandView {
   setState(state: GrandState): void {
     if (!this.world) return;
     Object.assign(this.world, state);
+    syncGrandWars(this);
     this.panelDirty = true;
     this.renderTabs();
   }

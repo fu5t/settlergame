@@ -242,6 +242,14 @@ export function warGoalFor(world: GrandWorld, a: Nation, b: Nation): Province | 
   return pool.sort((x, y) => devOf(y) - devOf(x))[0];
 }
 
+function casusBelli(world: GrandWorld, a: Nation, b: Nation, goal: Province, justified: boolean): string {
+  if (goal.cores.includes(a.id)) return `${goal.name} is a core land of ${a.name}`;
+  if (goal.claims.includes(a.id)) return `${a.name} claims ${goal.name}`;
+  if (relationOf(a, b.id).rival) return `${a.name} names ${b.name} its rival`;
+  if (a.religion !== b.religion) return `a holy quarrel over faith`;
+  return justified ? `a quarrel over ${goal.name}` : `no just cause: they simply want ${goal.name}`;
+}
+
 export function declareWar(world: GrandWorld, a: Nation, b: Nation, goalProvince?: number): GrandResult {
   const problem = warProblem(world, a, b);
   if (problem) return { ok: false, error: problem };
@@ -253,7 +261,7 @@ export function declareWar(world: GrandWorld, a: Nation, b: Nation, goalProvince
     a.stability = Math.max(-3, a.stability - cfg.war.noClaimStability);
     a.prestige = Math.max(0, a.prestige - 5);
   }
-  const war: War = { id: world.nextId++, name: warName(world, a, b), attackers: [a.id], defenders: [b.id], goal: { kind: 'conquest', province: goal.id }, started: world.day, score: 0, battles: [0, 0], ticking: 0 };
+  const war: War = { id: world.nextId++, name: warName(world, a, b), attackers: [a.id], defenders: [b.id], goal: { kind: 'conquest', province: goal.id }, started: world.day, score: 0, battles: [0, 0], ticking: 0, why: casusBelli(world, a, b, goal, justified) };
   world.wars.push(war);
   relationOf(b, a.id).opinion -= 60;
   for (const x of [a, b]) {

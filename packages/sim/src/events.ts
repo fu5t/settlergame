@@ -298,7 +298,7 @@ function applyOtherEffects(world: World, realm: Realm, eff: EventEffects, ctx?: 
     if (err) log(world, realm.id, 'people', `Could not do it: ${err}`);
   }
   if (eff.war) {
-    const err = warAction(world, realm, other.id, 'war');
+    const err = warAction(world, realm, other.id, 'war', 'the quarrel of the day got out of hand');
     if (err) log(world, realm.id, 'squad', `No war: ${err}`);
   }
 }

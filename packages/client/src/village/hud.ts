@@ -15,6 +15,7 @@ import { isExpeditionOpen, renderExpedition } from './expedition';
 import { isVillageTalksOpen, refreshVillageTalks } from './peaceTalks';
 import { renderCamp } from './camp';
 import { renderDangers } from './dangers';
+import { syncVillageWars } from './warAlerts';
 import { isResearchOpen, renderResearch } from './researchWeb';
 import { renderFolk } from './folkPane';
 import { renderTown } from './town';
@@ -291,6 +292,7 @@ export function updateHud() {
   if (isVillageTalksOpen()) refreshVillageTalks();
   renderCamp(world, realm);
   renderDangers();
+  syncVillageWars();
   if (isResearchOpen()) renderResearch(world, realm);
   if (S.tab === 'town' || S.tab === 'research') renderTown(world, realm);
   if (S.tab === 'economy') {
