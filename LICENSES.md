@@ -8,6 +8,8 @@ allows use in this game. List each one here before it goes in.
 | World map sprites (castle, beasts, crystal, soldier, swords, house) | packages/client/src/grand/sprites.ts | Drawn for this game as text grids | Our own |
 | Map painting (terrain relief, borders, stripes) | packages/client/src/grand/map.ts | Generated in code | Our own |
 | Village buildings: mine, quarry, woodcutter camp (building site + levels 1-3) | packages/client/src/art/buildings/*.png, drawn by packages/client/src/buildingArt.ts | Drawn by the game's owner for this game (converted from their 2048 px pictures by packages/client/scripts/building-art.py) | Our own |
+| Village people: base, farmer (3 looks) and village leader (3 looks), women and men, 8 facings | packages/client/src/art/people/*.png, drawn by packages/client/src/peopleArt.ts | Drawn by the game's owner for this game (converted from their 4096 px sheets by packages/client/scripts/people-art.py) | Our own |
+| Village pine trees (4 pictures) | packages/client/src/art/trees/*.png, drawn by packages/client/src/treeArt.ts | Drawn by the game's owner for this game (converted from their 2048 px pictures by packages/client/scripts/building-art.py) | Our own |
 | Village view tiles and people | packages/client/src (canvas drawing) | Generated in code | Our own |
 | HUD pixel icons (resources, tabs) and panel frames | packages/client/src/pixelui/icons.ts, pixel.css | Drawn for this game as text grids | Our own |
 | Pixelify Sans font | packages/client/src/pixelui/fonts | The Pixelify Sans Project Authors, via Fontsource | SIL Open Font License 1.1 (OFL-PixelifySans.txt) |

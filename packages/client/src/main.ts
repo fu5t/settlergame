@@ -8,6 +8,7 @@ import { adminKey, CreativePanel } from './creative';
 import { campSpot, defaultConfig, type GameConfig, placementProblem, type World } from '@game/sim';
 import { type ClientCommand, type Den, type GameInfo, type Realm, type ServerMessage, type Snapshot, Terrain } from '@game/shared';
 import { drawWorld, type Ghost, paintTerrain, RESOURCE_COLORS, setEra, setPeopleLooks } from './render';
+import { preloadPeople } from './peopleArt';
 import { musicOn, play, setMusic, setSound, soundOn, unlockSound } from './sound';
 import { S } from './village/state';
 import { isVisitOpen, onVisitMessage, visitFrame } from './village/visit';
@@ -112,6 +113,7 @@ conn.onMessage((msg: ServerMessage) => {
       store?.setItem(tokenKey, msg.token);
       if (gameId && msg.game) rememberGame({ id: msg.game.id, name: msg.game.name, solo: msg.game.solo, code: msg.game.code, at: Date.now() });
       gameInfo = msg.game ?? null;
+      preloadPeople();
       S.terrainImage = paintTerrain(msg.width, msg.height, msg.terrain);
       setSnapshot(msg.snapshot);
       $('join').classList.add('hidden');

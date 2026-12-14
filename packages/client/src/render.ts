@@ -7,6 +7,7 @@ import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx
 import { diamond, diamondEdge, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
 import { drawIsoFog } from './isoFog';
 import { terrainOrigin } from './terrain';
+import { drawPerson, facingOf, PERSON_H, personKindOf, sheetOf, villageLeaders } from './peopleArt';
 
 export const TILE = 16;
 
@@ -267,11 +268,12 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   // Villagers, smoothly walking along their next few tiles. Soldiers stand with their squad.
+  const leaders = villageLeaders(snap.villagers);
   for (const v of snap.villagers) {
     if (v.realmId !== myRealmId && !sees(v.x, v.y)) continue;
     const sq = v.squadId !== null ? squadAt.get(v.squadId) : undefined;
     const at = v.role === 'guard' ? (sq && v.hp >= 0.3 ? sq : { x: v.x, y: v.y }) : along(v.x, v.y, v.path, v.mt, ticksSinceSnapshot, v.tpt ?? ticksPerTile);
-    layer.push({ k: at.x + at.y + 0.2, draw: () => lifted(ctx, at.x, at.y, () => drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, sq && v.hp >= 0.3 ? sq : undefined, slotOf.get(v.id))) });
+    layer.push({ k: at.x + at.y + 0.2, draw: () => lifted(ctx, at.x, at.y, () => drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, leaders.has(v.id), sq && v.hp >= 0.3 ? sq : undefined, slotOf.get(v.id))) });
   }
 
   // Visitors: a merchant with his mule cart, a trader's wagon at the market.
@@ -594,11 +596,12 @@ export function lookOf(v: { people: string; looks: number }): { skin: string; ha
   };
 }
 
-function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, squadAt?: { x: number; y: number }, slot?: { x: number; y: number }) {
+function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, leader: boolean, squadAt?: { x: number; y: number }, slot?: { x: number; y: number }) {
   if (v.role === 'guard') return drawSoldier(ctx, v, color, squadAt, squadAt ? slot : undefined);
-  // Where along the path are we now?
+  // Where along the path are we now, and which way are we facing?
   let fx = v.x;
   let fy = v.y;
+  let facing = [0, 1, 7][v.id % 3]!;
   if (v.path.length > 0) {
     let progress = (v.mt + sinceTicks) / ticksPerTile;
     let cx = v.x;
@@ -612,6 +615,7 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
         progress -= 1;
         continue;
       }
+      facing = facingOf(nx - cx, ny - cy);
       cx = cx + (nx - cx) * progress;
       cy = cy + (ny - cy) * progress;
       break;
@@ -635,6 +639,20 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   const legs = 3 - (short ? 1 : 0);
   const body = v.sick ? '#7aa860' : color;
   const dark = 'rgba(14,12,10,0.85)';
+  // The owner's art when loaded: feet where the stand-in's feet are, a strip in the realm's colour under them.
+  const footX = x + 3;
+  const footY = y + short - tall + 11;
+  if (drawPerson(ctx, sheetOf(personKindOf(v.job ?? v.role, leader), !!v.female, v.id), facing, footX, footY - step)) {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(footX - 4, footY + 1, 9, 1);
+    px(ctx, footX - 1, footY + 1, 3, 1, body);
+    villagerExtras(ctx, v, x, footY - 14, 1, sinceTicks, walking);
+    const top = footY - PERSON_H - 1;
+    if (mine && v.state !== 'resting') px(ctx, footX - 1, top, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
+    if (v.striking) px(ctx, footX + 6, top + 4, 2, 5, '#e06a5a'); // a raised fist
+    ctx.globalAlpha = 1;
+    return;
+  }
   // Shadow, then a dark outline so people read against grass and buildings.
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.fillRect(x, y + 8 + legs, 6 + wide, 1);
@@ -668,6 +686,14 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
     px(ctx, x + 1, y + 3, 1, 1, '#f4efe0');
     px(ctx, x + 4, y + 3, 1, 1, '#f4efe0');
   } else if (look.beard) px(ctx, x + 1, y + 3, 4, 2, look.hair);
+  villagerExtras(ctx, v, x, y, wide, sinceTicks, walking);
+  if (mine && v.state !== 'resting') px(ctx, x + 2, y - 3, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
+  if (v.striking) px(ctx, x + 7, y - 2, 2, 5, '#e06a5a'); // a raised fist
+  ctx.globalAlpha = 1;
+}
+
+/** What a villager carries home on their back, and the tool for their job (swinging while working). */
+function villagerExtras(ctx: CanvasRenderingContext2D, v: VillagerView, x: number, y: number, wide: number, sinceTicks: number, walking: boolean): void {
   // What they carry home, on their back.
   // A sack (or bundle) big enough to read: dark outline, the goods' colour, a light top.
   if (v.carrying) {
@@ -703,9 +729,6 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
       px(ctx, hx, hy + 1, 1, 3, '#e7e3d8');
     }
   }
-  if (mine && v.state !== 'resting') px(ctx, x + 2, y - 3, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
-  if (v.striking) px(ctx, x + 7, y - 2, 2, 5, '#e06a5a'); // a raised fist
-  ctx.globalAlpha = 1;
 }
 
 /** The one colour used for danger: monsters, dens, raids and warnings. */
