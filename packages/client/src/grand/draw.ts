@@ -3,10 +3,13 @@ import { armyMen, type GrandConfig } from '@game/sim';
 import { drawSprite, soldierSprite } from './sprites';
 import type { GrandView } from './view';
 import { knowOf } from './knowledge';
+import { pxFrame, pxPath, pxRing } from './pixdraw';
 
-export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: number) => number, sy: (y: number) => number, m: number, now: number): void {
+export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: number) => number, sy: (y: number) => number, P: number, now: number): void {
   const w = gv.world!;
-  const z = gv.cam.zoom;
+  // P: screen pixels per art pixel; m: marker size, as on the rest of the map.
+  const m = 5 * P;
+  const bob = () => (Math.floor(now / 300) % 2) * P;
   // Where each army stands, part way along its march.
   const stacks = new Map<number, number>();
   for (const a of w.armies) {
@@ -24,14 +27,7 @@ export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: n
       y += (next.cy - here.cy) * t;
       // The planned march, dashed.
       if (a.id === gv.army || a.nation === gv.myNation()?.id) {
-        g.strokeStyle = a.retreating ? 'rgba(224,106,90,0.8)' : 'rgba(255,255,255,0.7)';
-        g.setLineDash([4, 4]);
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.moveTo(sx(x), sy(y));
-        for (const id of a.path) g.lineTo(sx(w.provinces[id]!.cx), sy(w.provinces[id]!.cy));
-        g.stroke();
-        g.setLineDash([]);
+        pxPath(g, [[sx(x), sy(y)], ...a.path.map((id): [number, number] => [sx(w.provinces[id]!.cx), sy(w.provinces[id]!.cy)])], P, a.retreating ? 'rgba(224,106,90,0.8)' : 'rgba(255,255,255,0.7)');
       }
     }
     const k = stacks.get(a.at) ?? 0;
@@ -51,11 +47,7 @@ export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: n
       g.fillStyle = 'rgba(0,0,0,0.45)';
       g.fillRect(px, py, bw, bh);
     }
-    if (a.id === gv.army) {
-      g.strokeStyle = '#fff';
-      g.lineWidth = 2;
-      g.strokeRect(px - 2.5, py - 2.5, bw + 5, bh + 5);
-    }
+    if (a.id === gv.army) pxFrame(g, px - 2, py - 2, bw + 4, bh + 4, 2, '#fff');
     g.font = 'bold 10px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -67,14 +59,10 @@ export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: n
     // A little pole down to a soldier in the realm's colours.
     g.fillStyle = '#120e0a';
     g.fillRect(Math.round(sx(x)) - 1, py + bh, 2, Math.max(2, m * 2.2 - k * (bh + 2)));
-    if (k === 0) drawSprite(g, soldierSprite(w.age), sx(x), sy(y) - 2, z < 4 ? 1 : 2, n.color);
+    if (k === 0) drawSprite(g, soldierSprite(w.age), sx(x), sy(y) - P, P, n.color);
     if (a.siege) {
       const t = a.siege.progress / Math.max(1, a.siege.days);
-      g.strokeStyle = '#e8c252';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.arc(sx(x), sy(y), m * 1.2, -Math.PI / 2, -Math.PI / 2 + t * Math.PI * 2);
-      g.stroke();
+      pxRing(g, sx(x), sy(y), m * 1.2, P, '#e8c252', t);
     }
   }
   // Your war band (and other players' bands): a small banner over a soldier.
@@ -92,14 +80,7 @@ export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: n
       x += (next.cx - here.cx) * t;
       y += (next.cy - here.cy) * t;
       if (mine) {
-        g.strokeStyle = 'rgba(255,230,120,0.85)';
-        g.setLineDash([3, 3]);
-        g.lineWidth = 1.5;
-        g.beginPath();
-        g.moveTo(sx(x), sy(y));
-        for (const id of band.path) g.lineTo(sx(w.provinces[id]!.cx), sy(w.provinces[id]!.cy));
-        g.stroke();
-        g.setLineDash([]);
+        pxPath(g, [[sx(x), sy(y)], ...band.path.map((id): [number, number] => [sx(w.provinces[id]!.cx), sy(w.provinces[id]!.cy)])], P, 'rgba(255,230,120,0.85)');
       }
     }
     const label = `${band.men}`;
@@ -111,23 +92,18 @@ export function drawArmies(gv: GrandView, g: CanvasRenderingContext2D, sx: (x: n
     g.fillRect(px - 1, py - 1, bw + 2, bh + 2);
     g.fillStyle = mine ? '#e8c252' : '#a0a0a0';
     g.fillRect(px, py, bw, bh);
-    if (mine && gv.bandSel) {
-      g.strokeStyle = '#fff';
-      g.lineWidth = 2;
-      g.strokeRect(px - 2.5, py - 2.5, bw + 5, bh + 5);
-    }
+    if (mine && gv.bandSel) pxFrame(g, px - 2, py - 2, bw + 4, bh + 4, 2, '#fff');
     g.font = 'bold 10px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#120e0a';
     g.fillText(`⚑${label}`, px + bw / 2, py + bh / 2 + 1);
-    drawSprite(g, soldierSprite(gv.world!.age), sx(x) + m * 1.2, sy(y), z < 4 ? 1 : 2, mine ? '#e8c252' : '#a0a0a0');
-    if (band.fighting) drawSprite(g, 'swords', sx(here.cx), sy(here.cy) - Math.round(Math.sin(now / 150) * 2), z < 4 ? 2 : 3);
+    drawSprite(g, soldierSprite(gv.world!.age), sx(x) + m * 1.2, sy(y), P, mine ? '#e8c252' : '#a0a0a0');
+    if (band.fighting) drawSprite(g, 'swords', sx(here.cx), sy(here.cy) - bob(), P);
   }
   // Battles: crossed swords that bob.
-  const bsc = z < 4 ? 2 : 3;
   for (const b of w.battles) {
     const p = w.provinces[b.province]!;
-    drawSprite(g, 'swords', sx(p.cx), sy(p.cy) - Math.round(Math.sin(now / 150) * 2), bsc);
+    drawSprite(g, 'swords', sx(p.cx), sy(p.cy) - bob(), P);
   }
 }

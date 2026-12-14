@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## One pixel size everywhere: no more smooth lines or stretched sprites (2026-12-14)
+
+Everything on the village and world maps is now drawn in whole art pixels of one size, so nothing looks blurry, stretched or "vector".
+- **Village:** the red danger triangle is a pixel picture now; raid warnings blink instead of swelling. The cave boss and camp chiefs/young are no longer stretched bigger or smaller (the boss keeps its wide gold health bar), and sleeping beasts are not squashed: they dim and show a little pixel "z". Rain, snow and leaves fall in whole pixels, and window glow at night is stepped pixel bands instead of a soft blur.
+- **World map:** zoom moves in whole steps (each scroll notch is one pixel size bigger or smaller), and the map is never smoothed. Castles, lairs, wagons, soldiers and battle swords are drawn at the map's own pixel size, so a lair no longer grows with its threat and rebels bob instead of swelling. March paths, migration trails, siege progress rings and your village's ring are made of pixel dots instead of smooth lines. Realm names show when zoomed out; province names when zoomed in.
+- **Neighbour view:** its sky is flat pixel bands instead of a smooth gradient.
+
 ## Your own art for villagers and pine forests (2026-12-14)
 
 Villagers and forests now use your own drawings instead of the small stand-ins.

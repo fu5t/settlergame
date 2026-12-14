@@ -26,6 +26,12 @@ export const RACE_COLORS: Record<string, string> = {
 
 /** Pixels per cell in the painted picture. */
 export const S = 6;
+/** Most screen pixels per art pixel on the world map. Zoom moves in whole art pixels: zoom = pixel * S. */
+export const MAX_PIXEL = 4;
+/** The art-pixel size (whole screen pixels) for a zoom, at least `min`. */
+export function pixelOf(zoom: number, min = 1): number {
+  return Math.max(min, Math.min(Math.max(MAX_PIXEL, min), Math.round(zoom / S)));
+}
 
 export interface MapCamera {
   /** Top-left, in cells. */
