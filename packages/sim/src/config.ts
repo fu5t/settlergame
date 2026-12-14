@@ -56,7 +56,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   start: {
     villagers: 20,
-    /** CHANGED food 40 -> 80 (M1; now grain): with 40 the first farms came too late.
+    /** CHANGED food 40 -> 80 (M1; now grain): with 40 the first Fields came too late.
      *  Coin 50 (roadmap default). Tools: one each, so they wear out around day 30. */
     stock: { grain: 80, wood: 30, stone: 10, coin: 50, tools: 20 },
   },
@@ -108,7 +108,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     coin: { name: 'Coin', nourishment: 0, spoilPerDay: 0, storage: 'none', basePrice: 0, color: '#f0d060' },
   },
   jobs: {
-    food: { name: 'Farming', group: 'Food', help: 'Farm workers. With no free farm, they forage berries near the hut (poor in winter).', gather: { terrain: ['grass', 'forest'], output: 'berries', perDay: 1, season: 'forage' } },
+    food: { name: 'Farming', group: 'Food', help: 'Field workers. With no free Field, they forage berries near the hut (poor in winter).', gather: { terrain: ['grass', 'forest'], output: 'berries', perDay: 1, season: 'forage' } },
     fishing: { name: 'Fishing', group: 'Food', help: 'Fishing hut workers. With no free hut, they fish by hand from the shore.', gather: { terrain: ['shore'], output: 'fish', perDay: 0.7, season: 'fish' } },
     wood: { name: 'Wood', group: 'Materials', help: 'Woodcutter camp workers, or chopping forest by hand.', gather: { terrain: ['forest'], output: 'wood', perDay: 1, season: null } },
     stone: { name: 'Stone', group: 'Materials', help: 'Quarry workers, or picking stone from rock by hand.', gather: { terrain: ['rock'], output: 'stone', perDay: 0.5, season: null } },
@@ -150,8 +150,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     hut: b({ name: 'Hut', group: 'Civic', desc: 'Your first home and the village store.', cost: {}, buildDays: 0, housing: 20, placeable: false, size: 3 }),
     road: b({ name: 'Road', group: 'Civic', desc: 'People walk twice as fast on it and prefer it. Costs 1 wood a tile. Click and drag to lay a line of road.', cost: { wood: 1 }, buildDays: 0.1, size: 1, fireRisk: 0, sicknessRisk: 1 }),
     house: b({ name: 'House', group: 'Civic', desc: '+6 housing, so the village can grow. Upgrade for 10, then 15, on the same tile.', cost: { wood: 20, stone: 5 }, buildDays: 3, housing: 6, housingLevels: [6, 10, 15], maxLevel: 3 }),
-    /** CHANGED output 2 -> 3 grain (M6): with seasons a farm yields almost nothing for a quarter of the year. */
-    farm: b({ name: 'Farm', group: 'Food', desc: 'Grain. Strong in autumn, almost nothing in winter.', cost: { wood: 15 }, buildDays: 2, workers: 3, job: 'food', output: { resource: 'grain', perDay: 3, season: 'farm' } }),
+    /** CHANGED output 2 -> 3 grain (M6): with seasons a Field yields almost nothing for a quarter of the year. */
+    farm: b({ name: 'Field', group: 'Food', desc: 'Grain. Strong in autumn, almost nothing in winter.', cost: { wood: 15 }, buildDays: 2, workers: 3, job: 'food', output: { resource: 'grain', perDay: 3, season: 'farm' } }),
     fishinghut: b({ name: 'Fishing hut', group: 'Food', desc: 'Fish all year, less in winter. Next to water.', cost: { wood: 12 }, buildDays: 1, workers: 2, job: 'fishing', output: { resource: 'fish', perDay: 2, season: 'fish' }, needsNearby: 'water' }),
     woodcutter: b({ name: 'Woodcutter camp', group: 'Materials', desc: 'Wood. Near forest.', cost: { wood: 10 }, buildDays: 1, workers: 3, job: 'wood', output: { resource: 'wood', perDay: 2, season: null }, needsNearby: 'forest' }),
     quarry: b({ name: 'Quarry', group: 'Materials', desc: 'Stone. Near rock.', cost: { wood: 20 }, buildDays: 2, workers: 3, job: 'stone', output: { resource: 'stone', perDay: 1.5, season: null }, needsNearby: 'rock' }),
@@ -473,7 +473,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     /** CHANGED (upgrades and discovery): a new level-1 building is always cheaper than an upgrade; each upgrade costs more than the last, plus coin; upgraded buildings cost coin every day. */
     upgrade: { maxLevel: 3, costMult: [0, 1.5, 2.5], extraCost: [{}, { coin: 10, stone: 10 }, { coin: 30, planks: 15, stone: 20 }], outputPerLevel: 0.4, maintenance: [0, 0.5, 1.5] },
     research: {
-      rotation: { name: 'Crop rotation', desc: 'Rest a field every third year: farms give +20%.', cost: 20, hall: 2, requires: [], effects: { jobOutput: { food: 0.2 } }, discover: [{ building: 'farm' }] },
+      rotation: { name: 'Crop rotation', desc: 'Rest a field every third year: Fields give +20%.', cost: 20, hall: 2, requires: [], effects: { jobOutput: { food: 0.2 } }, discover: [{ building: 'farm' }] },
       baskets: { name: 'Woven baskets', desc: 'Farmers and gatherers carry twice as much per trip: fewer walks to storage, more time at work.', cost: 12, hall: 1, requires: [], effects: { carryFood: 1 }, discover: [{ building: 'farm' }, { building: 'fishinghut' }] },
       nets: { name: 'Better nets', desc: 'Fishing +25%.', cost: 15, hall: 2, requires: [], effects: { jobOutput: { fishing: 0.25 } }, discover: [{ building: 'fishinghut' }] },
       felling: { name: 'Felling saws', desc: 'Wood and sawmills +20%.', cost: 20, hall: 2, requires: [], effects: { jobOutput: { wood: 0.2, sawing: 0.2 } }, discover: [{ building: 'woodcutter' }] },
@@ -496,12 +496,12 @@ export const DEFAULT_CONFIG: GameConfig = {
     manaByPower: [0.5, 1, 1.6, 2.4],
     manaCap: 150,
     spells: {
-      bless: { name: 'Bless the fields', desc: 'Farms, fishing and herbs +40% for 15 days.', mana: 30, days: 15, jobOutput: { food: 0.4, fishing: 0.4, herbs: 0.4 } },
+      bless: { name: 'Bless the fields', desc: 'Fields, fishing and herbs +40% for 15 days.', mana: 30, days: 15, jobOutput: { food: 0.4, fishing: 0.4, herbs: 0.4 } },
       ward: { name: 'Ward the village', desc: 'A ring of old signs: +12 defence against raids for 20 days.', mana: 40, days: 20, defence: 12 },
       mend: { name: 'Healing light', desc: 'Every sick villager is healed at once.', mana: 25, days: 0, heal: true },
       smite: { name: 'Curse the den', desc: 'Halve the threat of the nearest monster den you know of.', mana: 50, days: 0, smite: 0.5 },
       haste: { name: 'Quickening', desc: 'Builders and crafters +30% for 10 days.', mana: 35, days: 10, jobOutput: { build: 0.3, milling: 0.3, baking: 0.3, sawing: 0.3, smelting: 0.3, smithing: 0.3 } },
-      greenwake: { name: 'Greenwake', desc: 'The land wakes green: farms, herbs and woodcutters +50% for 15 days.', mana: 45, days: 15, school: 'Verdant magic', jobOutput: { food: 0.5, herbs: 0.5, wood: 0.5 } },
+      greenwake: { name: 'Greenwake', desc: 'The land wakes green: Fields, herbs and woodcutters +50% for 15 days.', mana: 45, days: 15, school: 'Verdant magic', jobOutput: { food: 0.5, herbs: 0.5, wood: 0.5 } },
       deeprunes: { name: 'Runes of the deep', desc: 'Runes cut into the rock: quarries and mines +60% for 15 days.', mana: 45, days: 15, school: 'Rune magic', jobOutput: { stone: 0.6, mining: 0.6 } },
       gears: { name: 'Tireless gears', desc: 'Clever little engines help in every workshop: crafting +50% for 12 days.', mana: 45, days: 12, school: 'Artifice', jobOutput: { milling: 0.5, baking: 0.5, sawing: 0.5, smelting: 0.5, smithing: 0.5 } },
       grace: { name: 'Day of grace', desc: 'A holy day: the sick are healed and the village is calmer (unrest -12).', mana: 45, days: 0, school: 'Divine magic', heal: true, unrest: -12 },
@@ -536,7 +536,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   goals: [
     { id: 'wood', text: 'Build a Woodcutter camp', hint: 'Build tab (B), Materials. Place it next to forest.', check: { kind: 'build', type: 'woodcutter', count: 1 }, reward: { stone: 10 } },
-    { id: 'farms', text: 'Build 3 Farms', hint: 'Build tab, Food. Farms give most in autumn: start early.', check: { kind: 'build', type: 'farm', count: 3 }, reward: { grain: 20 } },
+    { id: 'farms', text: 'Build 3 Fields', hint: 'Build tab, Food. Fields give most in autumn: start early.', check: { kind: 'build', type: 'farm', count: 3 }, reward: { grain: 20 } },
     { id: 'fish', text: 'Build a Fishing hut', hint: 'Build tab, Food. It must touch water. Fish all year, even in winter.', check: { kind: 'build', type: 'fishinghut', count: 1 }, reward: { wood: 15 } },
     { id: 'house', text: 'Build a House', hint: 'Build tab, Civic. More homes, more children.', check: { kind: 'build', type: 'house', count: 1 }, reward: { coin: 10 } },
     { id: 'tower', text: 'Build a Watchtower', hint: 'Build tab, Defence. It opens the Soldiers tab.', check: { kind: 'build', type: 'watchtower', count: 1 }, reward: { coin: 10 } },
@@ -550,7 +550,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     { id: 'study', text: 'Finish a study', hint: 'Build a School (Civic), put Scholars in it (People, Crafting), pick a study (Town tab).', check: { kind: 'study', count: 1 }, reward: { coin: 20 } },
     { id: 'pact', text: 'Make an alliance with another village', hint: 'Diplomacy tab (D): offer an alliance. Allies send riders against raids and study faster together.', check: { kind: 'pact' }, reward: { coin: 20 } },
     { id: 'spell', text: 'Cast a spell', hint: 'Build a Shrine, put Mystics in it, then cast from the Town tab.', check: { kind: 'spell' }, reward: { herbs: 10 } },
-    { id: 'upgrade', text: 'Upgrade a workplace', hint: 'Click a farm, woodcutter or workshop on the map and press Upgrade.', check: { kind: 'upgrade' }, reward: { coin: 20 } },
+    { id: 'upgrade', text: 'Upgrade a workplace', hint: 'Click a Field, woodcutter or workshop on the map and press Upgrade.', check: { kind: 'upgrade' }, reward: { coin: 20 } },
     { id: 'pop40', text: 'Grow to 40 people', hint: 'More houses, bread and a steady food supply.', check: { kind: 'pop', count: 40 }, reward: { coin: 40 } },
     { id: 'hamlet', text: 'Have two allies', hint: 'Diplomacy tab (D): offer alliances to more villages.', check: { kind: 'hamlets', count: 2 }, reward: { coin: 50 } },
     { id: 'hall3', text: 'Upgrade to a Town hall', hint: 'Town tab: 40 people, planks, stone, coin and tools.', check: { kind: 'hall', level: 3 }, reward: { metal: 10 } },

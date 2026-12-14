@@ -1,6 +1,6 @@
 // What the enemy is doing, shown on the map and in the fight bar: a red dotted line from each raider or
 // monster to what it is going for (one of your squads, or the raid's target with a red cross on it), and
-// a red word under each enemy group ("Raiding the Farm", "Fighting Squad 1", "Running home"). Also works
+// a red word under each enemy group ("Raiding the Field", "Fighting Squad 1", "Running home"). Also works
 // out which of your squads are really in the thick of it, so their own label says "Fighting" (not "Holding").
 import type { DenBattle, Foe, Snapshot, Squad } from '@game/shared';
 import { iso, pixelLine } from './iso';
@@ -26,7 +26,7 @@ export function intentOf(f: Foe, b: DenBattle, squadAt: Map<number, P>, nowTick:
   return f.path.length ? { kind: 'coming' } : { kind: 'guarding' };
 }
 
-/** "2 fighting Squad 1, 1 going for the Farm, 1 running home": the fight bar's line about the enemy. */
+/** "2 fighting Squad 1, 1 going for the Field, 1 running home": the fight bar's line about the enemy. */
 export function intentSummary(b: DenBattle, squads: Squad[], squadAt: Map<number, P>, nowTick: number): string {
   const name = (id?: number) => squads.find((s) => s.id === id)?.name ?? 'a squad';
   const what = b.raid?.what ?? 'the village';

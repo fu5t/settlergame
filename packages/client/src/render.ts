@@ -503,8 +503,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
 
 /**
  * A building: a packed-earth plot the size of its footprint, with the building standing on it.
- * Mine, quarry and woodcutter camp use the owner's own pictures (one per level, and one while going up);
- * the rest still use the small stand-in sprite, never stretched.
+ * Every type has a picture per stage (buildingArt.ts): the owner's own art or one drawn in its style; the small
+ * stand-in sprite only shows while a picture is loading or for a type with no picture.
  */
 function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, color: string, hall: number | undefined, knownOnly: boolean): void {
   const f = footprint(b);
@@ -520,7 +520,7 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, color: string,
   const art = (alpha: number) => {
     ctx.save();
     ctx.globalAlpha = alpha;
-    if (!drawBuildingPicture(ctx, b.type, stage, cx, cy)) drawBuildingSprite(ctx, b, ox, oy, color, hall);
+    if (!drawBuildingPicture(ctx, b.type, stage, cx, cy, color, hall)) drawBuildingSprite(ctx, b, ox, oy, color, hall);
     ctx.restore();
   };
   const picture = hasBuildingArt(b.type);
