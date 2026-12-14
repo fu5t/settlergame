@@ -95,6 +95,10 @@ export interface WarBand {
   army?: number;
   /** Hired swords in the band (counted in men; they fall first and leave when the band stands down). */
   mercs?: number;
+  /** The province it last marched in from (it comes in at that side of the map). */
+  from?: number;
+  /** Last world-map day it stood on the ground as real squads in a province someone was looking inside: that day and the next it fights there live, not by the numbers. */
+  onSite?: number;
 }
 
 export interface Character {

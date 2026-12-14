@@ -443,6 +443,9 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         }
       } else if (msg.t === 'visit') {
         send(ws, host.visit(playerId, typeof msg.province === 'number' ? msg.province : null));
+      } else if (msg.t === 'vcmd') {
+        const r = host.visitCommand(playerId, msg.cmd);
+        send(ws, { t: 'vresult', id: msg.id, ok: r.ok, ...(r.error ? { error: r.error } : {}) });
       } else if (msg.t === 'setSpeed') {
         const r = host.setSpeed(playerId, msg.speed);
         // Always answer, so the button can confirm or undo its instant highlight.

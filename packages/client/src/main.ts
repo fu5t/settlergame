@@ -128,6 +128,7 @@ conn.onMessage((msg: ServerMessage) => {
       break;
     case 'visit':
     case 'vstate':
+    case 'vresult':
       onVisitMessage(msg);
       break;
     case 'gstate':

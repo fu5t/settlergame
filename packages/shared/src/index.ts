@@ -1048,6 +1048,8 @@ export type ClientMessage =
   | { t: 'chat'; text: string }
   /** Look inside a province (its tile village), or stop looking (null). */
   | { t: 'visit'; province: number | null }
+  /** An order for your war band's squads in the province you are looking inside. */
+  | { t: 'vcmd'; id: number; cmd: ClientCommand }
   /** Creative mode (owner and people they gave a key): the server checks the key on every message. */
   | { t: 'dev'; id: number; key: string; action: string; args?: Record<string, unknown> };
 
@@ -1179,6 +1181,8 @@ export interface VisitView {
    * the land along that side, so it carries straight on.
    */
   edges?: Partial<Record<'n' | 'e' | 's' | 'w', { province: number; name: string; joined: boolean }>>;
+  /** Your war band's camp realm here, when it stands in this province as squads you can order. */
+  band?: number;
   width?: number;
   height?: number;
   terrain?: TerrainCode[];
@@ -1216,7 +1220,8 @@ export type ServerMessage =
   /** Answer to a visit: what you are looking at, or null (closed or refused, with a reason). */
   | { t: 'visit'; view: VisitView | null; error?: string }
   /** The village you are looking inside, as it is now (only for a province with its own tile map). */
-  | { t: 'vstate'; province: number; snapshot: Snapshot }
+  | { t: 'vstate'; province: number; snapshot: Snapshot; /** Your war band's camp realm here (squads you can order), if it is here. */ band?: number }
+  | { t: 'vresult'; id: number; ok: boolean; error?: string }
   /** Answer to a creative-mode message. */
   | { t: 'devresult'; id: number; ok: boolean; error?: string; message?: string; data?: unknown }
   /** A setting changed in creative mode: the new village and world map settings for this game. */

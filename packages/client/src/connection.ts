@@ -126,6 +126,9 @@ export function connectLocal(): Connection {
         host.submitGrand(me, msg.cmd, (r) => deliver({ t: 'gresult', id, ok: r.ok, error: r.error, message: r.message }));
       } else if (msg.t === 'visit') {
         deliver(host.visit(me, msg.province));
+      } else if (msg.t === 'vcmd') {
+        const r = host.visitCommand(me, msg.cmd);
+        deliver({ t: 'vresult', id: msg.id, ok: r.ok, ...(r.error ? { error: r.error } : {}) });
       } else if (msg.t === 'setSpeed') {
         const r = host.setSpeed(me, msg.speed);
         deliver({ t: 'speed', id: msg.id, ok: r.ok, speed: host.speed, error: r.error });

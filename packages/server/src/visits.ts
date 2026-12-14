@@ -4,14 +4,21 @@
 // when the last one leaves it is written back into the province's Site (people, buildings, stores) and dropped;
 // the next look rebuilds that same village. Only the `keep` most recently visited places are remembered.
 // What you see depends on how well you know the province (fog of war on the world map).
-import type { GrandWorld, Snapshot, VisitView } from '@game/shared';
-import { sideLinks, SIDES, botTurn, dehydrateProvince, forgetOldSites, hydrateProvince, villageSite, knowledgeMap, playerChar, tick, visitCfg, type ProvinceVillage, type World } from '@game/sim';
+// A player's war band standing in an open province is there as real squads in its own war camp (bandsite.ts):
+// the player orders them from the visit, and men who fall there come off the band.
+import type { ClientCommand, Command, GrandWorld, Snapshot, VisitView } from '@game/shared';
+import { applyCommand, bandStandsIn, countBandLosses, pitchBandCamp, strikeBandCamp, type BandCamp, sideLinks, SIDES, botTurn, dehydrateProvince, forgetOldSites, hydrateProvince, villageSite, knowledgeMap, playerChar, tick, visitCfg, type ProvinceVillage, type World } from '@game/sim';
 import { worldSnapshot } from './snapshot';
 
 interface Open {
   pv: ProvinceVillage;
   viewers: Set<string>;
+  /** War bands on the ground here, by leader (character id). */
+  camps: Map<number, BandCamp>;
 }
+
+/** Orders a player may give their band in a province they look inside. */
+const BAND_ORDERS = new Set(['SquadOrder', 'SquadStance', 'SquadMove', 'SquadFormation']);
 
 export class Visits {
   private open = new Map<number, Open>();
@@ -30,7 +37,8 @@ export class Visits {
     if (p.sea) return { view: null, error: 'Nobody lives out at sea.' };
     const c = visitCfg(grand);
     const me = playerChar(grand, playerId);
-    const know = knowledgeMap(grand, me)[province] ?? 0;
+    // Your own band on the ground sees the land for you.
+    const know = me && bandStandsIn(me, province) ? Math.max(c.clearAt, knowledgeMap(grand, me)[province] ?? 0) : (knowledgeMap(grand, me)[province] ?? 0);
     const village = grand.villages?.[province];
     const links = sideLinks(grand, province);
     const edges: NonNullable<VisitView['edges']> = {};
@@ -50,15 +58,17 @@ export class Visits {
       if (this.open.size >= c.maxOpen) return { view: null, error: 'Too many villages are being looked at in this game right now. Try again in a moment.' };
       const pv = hydrateProvince(grand, world.config, province, world.tick);
       if (!pv) return { view: null, error: 'There is no village there to look at.' };
-      o = { pv, viewers: new Set() };
+      o = { pv, viewers: new Set(), camps: new Map() };
       this.open.set(province, o);
       const site = villageSite(grand, province);
       if (site) site.watched = true;
     }
     o.viewers.add(playerId);
     this.watching.set(playerId, province);
+    this.syncBands(province, o);
     const w = o.pv.world;
-    return { view: { ...base, mode: 'sim', realmId: o.pv.realmId, width: w.width, height: w.height, terrain: w.terrain, snapshot: this.snapshotOf(o, know, c.seeAt) } };
+    const band = me ? o.camps.get(me.id)?.realmId : undefined;
+    return { view: { ...base, mode: 'sim', realmId: o.pv.realmId, width: w.width, height: w.height, terrain: w.terrain, snapshot: this.snapshotOf(o, know, c.seeAt), ...(band !== undefined ? { band } : {}) } };
   }
 
   stop(playerId: string): void {
@@ -71,6 +81,10 @@ export class Visits {
     if (o.viewers.size) return;
     this.open.delete(province);
     const { grand } = this.game;
+    // The band's camp is struck first (its men are not the village's people); it is numbers again.
+    this.syncBands(province, o);
+    for (const camp of o.camps.values()) strikeBandCamp(o.pv.world, camp);
+    o.camps.clear();
     dehydrateProvince(grand, province, o.pv);
     const site = villageSite(grand, province);
     if (site) site.watched = false;
@@ -84,22 +98,60 @@ export class Visits {
 
   /** One tick for every village someone is looking inside, at the game's pace (its builder keeps it going). */
   step(): void {
-    for (const o of this.open.values()) {
+    for (const [province, o] of this.open) {
       const w = o.pv.world;
       const realm = w.realms.find((r) => r.id === o.pv.realmId);
       if (realm && w.tick % w.config.work.reassignEveryTicks === 0) botTurn(w, realm);
       tick(w);
+      this.syncBands(province, o);
     }
   }
 
+  /** War bands in an open province: pitch a camp for each that stands here, count the fallen, strike camps of bands that left. */
+  private syncBands(province: number, o: Open): void {
+    const { grand } = this.game;
+    const w = o.pv.world;
+    for (const [charId, camp] of o.camps) {
+      const c = grand.characters.find((x) => x.id === charId);
+      if (c) countBandLosses(grand, w, c, camp);
+      if (c && bandStandsIn(c, province) && camp.men > 0) {
+        c.band!.onSite = grand.day;
+        continue;
+      }
+      strikeBandCamp(w, camp);
+      o.camps.delete(charId);
+    }
+    for (const c of grand.characters) {
+      if (o.camps.has(c.id) || !bandStandsIn(c, province)) continue;
+      o.camps.set(c.id, pitchBandCamp(grand, w, c, province));
+      c.band!.onSite = grand.day;
+    }
+  }
+
+  /** An order for the player's own war band in the province they are looking inside. */
+  command(playerId: string, cmd: ClientCommand): { ok: boolean; error?: string } {
+    const province = this.watching.get(playerId);
+    const o = province !== undefined ? this.open.get(province) : undefined;
+    const me = playerChar(this.game.grand, playerId);
+    const camp = o && me ? o.camps.get(me.id) : undefined;
+    if (!o || !camp) return { ok: false, error: 'Your war band is not here.' };
+    if (!cmd || typeof cmd !== 'object' || !BAND_ORDERS.has(String((cmd as { type?: unknown }).type))) return { ok: false, error: 'Your band only takes squad orders here.' };
+    const r = applyCommand(o.pv.world, { ...cmd, actor: playerId, realmId: camp.realmId } as Command);
+    return r.ok ? { ok: true } : { ok: false, error: r.error };
+  }
+
   /** The village this player is looking inside, as it is now (null when they are not looking at a tile village). */
-  stateFor(playerId: string, speed: number): { province: number; snapshot: Snapshot } | null {
+  stateFor(playerId: string, speed: number): { province: number; snapshot: Snapshot; band?: number } | null {
     const province = this.watching.get(playerId);
     const o = province !== undefined ? this.open.get(province) : undefined;
     if (province === undefined || !o) return null;
     const { grand } = this.game;
-    const know = knowledgeMap(grand, playerChar(grand, playerId))[province] ?? 0;
-    return { province, snapshot: this.snapshotOf(o, know, visitCfg(grand).seeAt, speed) };
+    const me = playerChar(grand, playerId);
+    const camp = me ? o.camps.get(me.id) : undefined;
+    // Your own band on the ground sees the land for you.
+    const know = Math.max(camp ? visitCfg(grand).clearAt : 0, knowledgeMap(grand, me)[province] ?? 0);
+    const snapshot = this.snapshotOf(o, know, visitCfg(grand).seeAt, speed, camp?.realmId);
+    return camp ? { province, snapshot, band: camp.realmId } : { province, snapshot };
   }
 
   /** How many provinces are open now (for tests and the server log). */
@@ -108,10 +160,10 @@ export class Visits {
   }
 
   /** What one viewer may see: everything when they know the land well enough, else the buildings only. */
-  private snapshotOf(o: Open, know: number, seeAt: number, speed = 1): Snapshot {
+  private snapshotOf(o: Open, know: number, seeAt: number, speed = 1, mine?: number): Snapshot {
     const s = worldSnapshot(o.pv.world, speed, []);
-    // The village's store and plans are not yours to read from outside.
-    s.realms = s.realms.map((r) => ({ ...r, stock: {}, dayStartStock: {}, events: [], agents: [] }));
+    // The village's store and plans are not yours to read from outside (your own band's camp is yours).
+    s.realms = s.realms.map((r) => (r.id === mine ? r : { ...r, stock: {}, dayStartStock: {}, events: [], agents: [] }));
     if (know >= seeAt) return s;
     return { ...s, villagers: [], battles: [], log: [], visitors: [] };
   }

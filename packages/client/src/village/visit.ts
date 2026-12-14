@@ -1,7 +1,9 @@
 // Looking inside any province: double-click it on the world map (or "Look inside" in its card). You see its real
 // tile village, live: the same map, buildings and people as your own village. A friend's or a computer
 // neighbour's village is watched on the shared village map; any other province's village is built by the server
-// while you look. Read-only for now. How much you see depends on how well you know the land (world-map fog).
+// while you look. Read-only, except for your own war band: when it stands in the province it is there as squads
+// (click one, right-click to move it or attack a den, Shift queues stops). How much you see depends on how well
+// you know the land (world-map fog); your band on the ground sees it for you.
 import { Terrain, type ServerMessage, type Snapshot, type VisitView } from '@game/shared';
 import { knowledgeWord, seasonOf, sightGrid, seesTile, type World } from '@game/sim';
 import { drawWorld, footprint, paintTerrain, tintTerrain, TILE, type Camera } from '../render';
@@ -26,6 +28,10 @@ const V = {
   sight: null as { snap: Snapshot; grid: Uint8Array } | null,
   /** Walking on past an edge: the side we come in from in the next province, and where along it the view was. */
   enter: null as { province: number; side: Side; along: number } | null,
+  /** Your war band's camp realm here (null when it is not here), the squad you picked, and the last order id. */
+  band: null as number | null,
+  squad: null as number | null,
+  orderId: 0,
 };
 type Side = 'n' | 'e' | 's' | 'w';
 const OPP: Record<Side, Side> = { n: 's', e: 'w', s: 'n', w: 'e' };
@@ -86,10 +92,15 @@ export function closeVisit(to: 'back' | 'village' = 'back'): void {
 
 /** The server's answers: what you are looking at, and the village as it is now. */
 export function onVisitMessage(msg: ServerMessage): void {
+  if (msg.t === 'vresult') {
+    if (!msg.ok && msg.error) toast(msg.error);
+    return;
+  }
   if (msg.t === 'vstate') {
     if (V.open?.view.mode === 'sim' && V.open.view.province === msg.province) {
       V.open.snap = msg.snapshot;
       V.open.snapAt = performance.now();
+      setBand(msg.band ?? null);
     }
     return;
   }
@@ -124,10 +135,50 @@ export function onVisitMessage(msg: ServerMessage): void {
   V.sight = null;
   grandView.hide();
   box.classList.remove('hidden');
+  V.band = null;
+  setBand(view.band ?? null);
   if (V.enter?.province === view.province && view.mode === 'sim') enterFrom(V.enter.side, V.enter.along);
   else if (!same) centre();
   V.enter = null;
   renderBar();
+}
+
+/** Your band came or went: the bar says so, and a lost squad is no longer picked. */
+function setBand(band: number | null): void {
+  const was = V.band;
+  V.band = band;
+  const squads = bandSquads();
+  if (V.squad !== null && !squads.some((s) => s.id === V.squad)) V.squad = null;
+  if (V.squad === null && squads[0]) V.squad = squads[0].id;
+  if (was !== band) renderBar();
+}
+
+function bandSquads() {
+  const o = V.open;
+  if (!o || V.band === null) return [];
+  return o.snap.realms.find((r) => r.id === V.band)?.squads ?? [];
+}
+
+function tileAt(e: MouseEvent): { x: number; y: number } {
+  return { x: Math.floor((e.clientX / V.cam.zoom + V.cam.x) / TILE), y: Math.floor((e.clientY / V.cam.zoom + V.cam.y) / TILE) };
+}
+
+/** Left click: pick one of your band's squads under the pointer. */
+function pickSquad(e: MouseEvent): boolean {
+  const t = tileAt(e);
+  const hit = bandSquads().find((s) => Math.abs(s.x - t.x) <= 1 && Math.abs(s.y - t.y) <= 1);
+  if (hit) V.squad = hit.id;
+  return !!hit;
+}
+
+/** Right click: the picked squad attacks a den there, or walks there (Shift: one more stop). */
+function orderSquad(e: MouseEvent): void {
+  const o = V.open;
+  if (!o || V.band === null || V.squad === null) return;
+  const t = tileAt(e);
+  const den = o.snap.dens.find((d) => Math.abs(d.x - t.x) <= 1 && Math.abs(d.y - t.y) <= 1);
+  const order = den ? { kind: 'attack' as const, denId: den.id } : { kind: 'move' as const, x: t.x, y: t.y, ...(e.shiftKey ? { queue: true } : {}) };
+  conn.send({ t: 'vcmd', id: ++V.orderId, cmd: { type: 'SquadOrder', realmId: V.band, squadId: V.squad, order } });
 }
 
 /** Walk on past one side of the map into the province next door, keeping your place along the border. */
@@ -161,7 +212,8 @@ function renderBar(): void {
   const whose = v.mode === 'live' ? (S.snap?.players.find((p) => p.realmId === v.realmId) ?? null) : null;
   const who = whose ? (whose.bot ? 'a computer neighbour' : `${esc(whose.name)}'s village${whose.online ? ' (online)' : ''}`) : 'a village of the world';
   const sight = v.know >= v.seeAt ? (v.know >= v.clearAt ? 'You see it clearly.' : 'You see it through a haze.') : 'You know too little to see its people: only its buildings, by report.';
-  box.querySelector('.vtitle')!.innerHTML = `Inside ${esc(v.name)} <small>${who} · ${esc(knowledgeWord(v.know))}. ${sight} Drag to look around, Esc to go back.</small>`;
+  const band = V.band !== null ? ' <b>Your war band is here:</b> click one of its squads, right-click to move it or attack a den (Shift adds a stop).' : '';
+  box.querySelector('.vtitle')!.innerHTML = `Inside ${esc(v.name)} <small>${who} · ${esc(knowledgeWord(v.know))}. ${sight}${band} Drag to look around, Esc to go back.</small>`;
   const edges = v.mode === 'home' ? {} : (v.edges ?? {});
   box.querySelector('.vedges')!.innerHTML = (Object.keys(edges) as Side[])
     .map((side) => {
@@ -238,8 +290,8 @@ export function visitFrame(now: number): void {
     ticksPerDay: S.config.time.ticksPerDay,
     ghost: null,
     // Seen through their eyes when you know them well; otherwise as a stranger.
-    myRealmId: clear ? o.view.realmId : S.welcome.realmId,
-    selectedSquad: null,
+    myRealmId: V.band ?? (clear ? o.view.realmId : S.welcome.realmId),
+    selectedSquad: V.band !== null ? V.squad : null,
     selectedDen: null,
     selectedHamlet: null,
     selectedBuilding: null,
@@ -276,7 +328,13 @@ function hoverTip(e: MouseEvent): void {
   }
 }
 
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  orderSquad(e);
+});
 canvas.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  if (pickSquad(e)) return;
   V.drag = { x: e.clientX, y: e.clientY, cx: V.cam.x, cy: V.cam.y };
   canvas.style.cursor = 'grabbing';
 });
