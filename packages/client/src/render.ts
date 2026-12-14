@@ -651,8 +651,9 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   const wide = look.def && look.def.build >= 1.25 ? 1 : 0;
   const x = Math.round(fx * TILE + 5 + (v.path.length ? 0 : jx));
   const y = Math.round(fy * TILE + 2 + (v.path.length ? 0 : jy)) + short - tall;
+  // Resting people used to be drawn see-through, which turned the owner's art into grey ghosts over buildings;
+  // now only the old stand-in figure fades (the art is always solid).
   const resting = v.state === 'resting';
-  ctx.globalAlpha = resting ? 0.55 : 1;
   const walking = v.path.length > 0;
   const step = walking ? Math.floor((v.mt + sinceTicks) * 2) % 2 : 0;
   const legs = 3 - (short ? 1 : 0);
@@ -669,13 +670,14 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(footX - 4, footY + 1, 9, 1);
     px(ctx, footX - 1, footY + 1, 3, 1, body);
-    villagerExtras(ctx, v, x, footY - 14, 1, sinceTicks, walking);
+    villagerExtras(ctx, v, footX - 3, footY - 20, 3, sinceTicks, walking);
     const top = footY - PERSON_H - 1;
     if (mine && v.state !== 'resting') px(ctx, footX - 1, top, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
     if (v.striking) px(ctx, footX + 6, top + 4, 2, 5, '#e06a5a'); // a raised fist
     ctx.globalAlpha = 1;
     return;
   }
+  ctx.globalAlpha = resting ? 0.55 : 1;
   // Shadow, then a dark outline so people read against grass and buildings.
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.fillRect(x, y + 8 + legs, 6 + wide, 1);
@@ -997,7 +999,6 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   const y = Math.round(base.y * TILE + 2 + off.y);
   const wounded = v.hp < 0.3;
   const look = lookOf(v);
-  ctx.globalAlpha = wounded ? 0.55 : 1;
   const dark = 'rgba(14,12,10,0.85)';
   const era = ERA >= 4 ? 2 : ERA >= 2 ? 1 : 0;
   const kit = v.kit ?? { weapon: 'club', armour: '', shield: '' };
@@ -1018,6 +1019,7 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
     ctx.globalAlpha = 1;
     return;
   }
+  ctx.globalAlpha = wounded ? 0.55 : 1; // the art stays solid; its health bar shows wounds
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.fillRect(x - 1, y + 11, 8, 1);
   px(ctx, x, y - 2, 6, 7, dark);
@@ -1111,51 +1113,58 @@ const SQUAD_FACING = new Map<number, number>();
  * size as the body. (fx, fy) is the middle of the feet.
  */
 function soldierGear(ctx: CanvasRenderingContext2D, kit: { weapon: string; shield: string }, era: number, color: string, facing: number, fx: number, fy: number): void {
+  // Gear was drawn for the old 24 px figure: heights grow with the bigger figure (whole pixels), and the
+  // hands sit a little further out.
+  const k = PERSON_H / 24;
+  const gp = (x: number, y: number, w: number, h: number, c: string): void => {
+    const y0 = fy + Math.round((y - fy) * k), y1 = fy + Math.round((y + h - fy) * k);
+    px(ctx, x, y0, w, Math.max(1, y1 - y0), c);
+  };
   const side = facing >= 5 ? -1 : 1;
-  const hx = fx + side * 5;
+  const hx = fx + side * 7;
   const hy = fy - 10;
   const away = facing >= 3 && facing <= 5;
   const shield = (): void => {
-    const sx = fx - side * 5 - (side > 0 ? 2 : 1);
+    const sx = fx - side * 7 - (side > 0 ? 2 : 1);
     if (kit.shield === 'kite') {
-      px(ctx, sx, hy - 5, 4, 8, '#16120e');
-      px(ctx, sx + 1, hy - 4, 2, 6, away ? '#7a5a3a' : color);
-      if (!away) px(ctx, sx + 1, hy - 4, 2, 1, '#c8ccd4');
+      gp(sx, hy - 5, 4, 8, '#16120e');
+      gp(sx + 1, hy - 4, 2, 6, away ? '#7a5a3a' : color);
+      if (!away) gp(sx + 1, hy - 4, 2, 1, '#c8ccd4');
     } else if (kit.shield === 'buckler') {
-      px(ctx, sx, hy - 2, 4, 4, '#16120e');
-      px(ctx, sx + 1, hy - 1, 2, 2, '#9a6a3a');
+      gp(sx, hy - 2, 4, 4, '#16120e');
+      gp(sx + 1, hy - 1, 2, 2, '#9a6a3a');
     }
   };
   if (era === 0 && !away) shield();
   if (era === 1) {
-    px(ctx, hx, hy - 14, 1, 14, '#2e2e30'); // musket
-    px(ctx, hx, hy, 1, 3, '#7a5030');
+    gp(hx, hy - 14, 1, 14, '#2e2e30'); // musket
+    gp(hx, hy, 1, 3, '#7a5030');
   } else if (era === 2) {
-    px(ctx, hx, hy - 12, 1, 13, '#2a2a2c'); // rifle and bayonet
-    px(ctx, hx, hy + 1, 1, 2, '#7a5030');
-    px(ctx, hx, hy - 15, 1, 3, '#e8e8f0');
+    gp(hx, hy - 12, 1, 13, '#2a2a2c'); // rifle and bayonet
+    gp(hx, hy + 1, 1, 2, '#7a5030');
+    gp(hx, hy - 15, 1, 3, '#e8e8f0');
   } else {
     const w = kit.weapon;
     if (w === 'spear') {
-      px(ctx, hx, hy - 13, 1, 16, '#c8b088');
-      px(ctx, hx, hy - 15, 1, 2, '#e8e8f0');
+      gp(hx, hy - 13, 1, 16, '#c8b088');
+      gp(hx, hy - 15, 1, 2, '#e8e8f0');
     } else if (w === 'sword') {
-      px(ctx, hx, hy - 7, 1, 7, '#e8e8f0');
-      px(ctx, hx - 1, hy, 3, 1, '#c8a040');
+      gp(hx, hy - 7, 1, 7, '#e8e8f0');
+      gp(hx - 1, hy, 3, 1, '#c8a040');
     } else if (w === 'axe') {
-      px(ctx, hx, hy - 8, 1, 10, '#8a5a30');
-      px(ctx, side > 0 ? hx + 1 : hx - 2, hy - 8, 2, 3, '#c8ccd4');
+      gp(hx, hy - 8, 1, 10, '#8a5a30');
+      gp(side > 0 ? hx + 1 : hx - 2, hy - 8, 2, 3, '#c8ccd4');
     } else if (w === 'bow') {
-      px(ctx, hx, hy - 9, 1, 11, '#9a6a3a');
-      px(ctx, hx + side, hy - 10, 1, 1, '#9a6a3a');
-      px(ctx, hx + side, hy + 2, 1, 1, '#9a6a3a');
-      px(ctx, hx - side, hy - 8, 1, 9, 'rgba(240,240,220,0.6)');
+      gp(hx, hy - 9, 1, 11, '#9a6a3a');
+      gp(hx + side, hy - 10, 1, 1, '#9a6a3a');
+      gp(hx + side, hy + 2, 1, 1, '#9a6a3a');
+      gp(hx - side, hy - 8, 1, 9, 'rgba(240,240,220,0.6)');
     } else if (w === 'crossbow') {
-      px(ctx, side > 0 ? hx - 1 : hx - 2, hy - 2, 4, 1, '#6a4a2a');
-      px(ctx, hx + side, hy - 4, 1, 5, '#a8aeb8');
+      gp(side > 0 ? hx - 1 : hx - 2, hy - 2, 4, 1, '#6a4a2a');
+      gp(hx + side, hy - 4, 1, 5, '#a8aeb8');
     } else {
-      px(ctx, hx, hy - 6, 1, 7, '#7a5030'); // club
-      px(ctx, hx - (side < 0 ? 1 : 0), hy - 7, 2, 2, '#7a5030');
+      gp(hx, hy - 6, 1, 7, '#7a5030'); // club
+      gp(hx - (side < 0 ? 1 : 0), hy - 7, 2, 2, '#7a5030');
     }
   }
   if (era === 0 && away) shield();
@@ -1183,8 +1192,8 @@ function drawBandit(ctx: CanvasRenderingContext2D, id: number, fx: number, fy: n
   const facing = [0, 1, 7, 2, 6][id % 5]!;
   if (!drawPerson(ctx, baseSheet(id % 4 === 0), banditOutfit(bodyOf(LOOKS['humans'] ?? Object.values(LOOKS)[0], undefined, id * 13, id % 4 === 0)), facing, fx, fy - step)) return false;
   const side = facing >= 5 ? -1 : 1;
-  px(ctx, fx + side * 5, fy - 12, 1, 3, '#c8ccd4'); // the knife
-  px(ctx, fx + side * 5, fy - 9, 1, 1, '#5a3a1e');
+  px(ctx, fx + side * 7, fy - 18, 1, 5, '#c8ccd4'); // the knife
+  px(ctx, fx + side * 7, fy - 13, 1, 2, '#5a3a1e');
   return true;
 }
 

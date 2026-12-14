@@ -7,7 +7,7 @@ export const ART_W = 32;
 export const ART_H = 64;
 /** Rows added above the head so hats and plumes fit. */
 const TOP = 6;
-/** A dressed frame, padded so it shrinks by 3 without losing a row or column: 36 x 72 -> 12 x 24 px. */
+/** A dressed frame, padded so it shrinks by 2 or 3 without losing a row or column: 36 x 72 -> 18 x 36 px. */
 export const FW = 36;
 export const FH = 72;
 
@@ -96,7 +96,7 @@ function tone(t: RGB, L: number, ref: number): RGB {
   const u = Math.min(1, (k - 1) / (255 / ref - 1)) * 0.6;
   return [t[0] + (255 - t[0]) * u, t[1] + (255 - t[1]) * u, t[2] + (255 - t[2]) * u];
 }
-const REF = { [SKIN]: 128, [HAIR]: 105, [CLOTH]: 92, [OTHER]: 110 } as Record<number, number>;
+const REF = { [SKIN]: 112, [HAIR]: 100, [CLOTH]: 84, [OTHER]: 110 } as Record<number, number>;
 
 /** Leftmost and rightmost solid column of a row (or null). */
 function span(px: Uint8ClampedArray, w: number, y: number): [number, number] | null {
@@ -285,10 +285,15 @@ export function outfitKey(o: Outfit): string {
   return JSON.stringify(o);
 }
 
+/** Outline colour of the small figures: a warm near-black like the owner's own outline, not pure black. */
+const LINE: RGB = [38, 24, 20];
+
 /**
- * Shrink a dressed frame by k for the village view: each k x k block takes the average of its coloured
- * (non-outline) pixels, so thin outlines do not muddy the colours, then a fresh one-pixel dark outline goes
- * round the small figure. The result is one pixel wider on each side than w / k.
+ * Shrink a dressed frame by k for the village view. Each k x k block keeps one of its own pixels (the coloured
+ * pixel closest to the block's average), so the owner's colours and shading stay crisp instead of being
+ * blended to mud; a block that is mostly the owner's dark lines stays a dark line (keeps arms apart from the
+ * body). Then a fresh one-pixel warm outline goes round the small figure. The result is one pixel wider on
+ * each side than w / k.
  */
 export function shrinkPerson(src: Uint8ClampedArray, w: number, h: number, k: number): { data: Uint8ClampedArray; w: number; h: number } {
   const iw = Math.floor(w / k), ih = Math.floor(h / k);
@@ -297,18 +302,28 @@ export function shrinkPerson(src: Uint8ClampedArray, w: number, h: number, k: nu
   const solid = new Uint8Array(ow * oh);
   for (let y = 0; y < ih; y++) {
     for (let x = 0; x < iw; x++) {
-      let n = 0, m = 0, r = 0, g = 0, b = 0, R = 0, G = 0, B = 0;
+      let n = 0, m = 0, r = 0, g = 0, b = 0;
+      const cols: number[] = [];
       for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) {
         const i = ((y * k + dy) * w + x * k + dx) * 4;
         if ((src[i + 3] ?? 0) < 128) continue;
         n++;
         const pr = src[i]!, pg = src[i + 1]!, pb = src[i + 2]!;
-        R += pr; G += pg; B += pb;
-        if (lum(pr, pg, pb) >= 34) { m++; r += pr; g += pg; b += pb; }
+        if (lum(pr, pg, pb) >= 34) { m++; r += pr; g += pg; b += pb; cols.push(i); }
       }
       if (n * 2 < k * k) continue;
       const o = (y * ow + x + 1) * 4;
-      if (m > 0) { out[o] = r / m; out[o + 1] = g / m; out[o + 2] = b / m; } else { out[o] = R / n; out[o + 1] = G / n; out[o + 2] = B / n; }
+      if (m === 0 || (n - m) * 4 >= k * k * 3) {
+        out[o] = LINE[0]; out[o + 1] = LINE[1]; out[o + 2] = LINE[2];
+      } else {
+        r /= m; g /= m; b /= m;
+        let best = cols[0]!, bd = Infinity;
+        for (const i of cols) {
+          const d = (src[i]! - r) ** 2 * 0.3 + (src[i + 1]! - g) ** 2 * 0.59 + (src[i + 2]! - b) ** 2 * 0.11;
+          if (d < bd) { bd = d; best = i; }
+        }
+        out[o] = src[best]!; out[o + 1] = src[best + 1]!; out[o + 2] = src[best + 2]!;
+      }
       out[o + 3] = 255;
       solid[y * ow + x + 1] = 1;
     }
@@ -318,7 +333,7 @@ export function shrinkPerson(src: Uint8ClampedArray, w: number, h: number, k: nu
     const near = (x > 0 && solid[y * ow + x - 1]) || (x < ow - 1 && solid[y * ow + x + 1]) || (y > 0 && solid[(y - 1) * ow + x]) || (y < oh - 1 && solid[(y + 1) * ow + x]);
     if (!near) continue;
     const o = (y * ow + x) * 4;
-    out[o] = 16; out[o + 1] = 12; out[o + 2] = 12; out[o + 3] = 255;
+    out[o] = LINE[0]; out[o + 1] = LINE[1]; out[o + 2] = LINE[2]; out[o + 3] = 255;
   }
   return { data: out, w: ow, h: oh };
 }
