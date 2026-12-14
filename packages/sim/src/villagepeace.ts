@@ -58,9 +58,14 @@ export function evaluateVillagePeace(world: World, from: Realm, to: Realm, deal:
   for (const i of ask.items) reasons.push({ text: i.text, value: -i.value });
   for (const i of give.items) reasons.push({ text: `You give: ${i.text}`, value: i.value });
   const cost = ask.cost - give.cost;
-  const allowance = score > 0 ? score : Math.min(0, score + wc.peaceWhiteMax);
+  // A beaten village can always end the war by handing over all it can: every coin, reparations and
+  // humiliation, asking nothing back. Without this a village sacked a few times could never buy peace.
+  const g = deal.give ?? NOTHING;
+  const surrender = score < 0 && isEmpty(deal) && !g.takeover && !!g.reparations && !!g.humiliate && g.coin >= Math.floor(from.stock.coin ?? 0);
+  const allowance = surrender ? Math.max(cost, Math.min(0, score + wc.peaceWhiteMax)) : score > 0 ? score : Math.min(0, score + wc.peaceWhiteMax);
   const accept = cost <= allowance;
-  if (accept) reasons.push({ text: 'They would sign', value: allowance - cost });
+  if (surrender) reasons.push({ text: 'You give all you have: they take it', value: allowance - cost });
+  else if (accept) reasons.push({ text: 'They would sign', value: allowance - cost });
   else if (cost <= 0 && isEmpty(deal.give)) reasons.push({ text: `They take a white peace only if they lead by ${wc.peaceWhiteMax} or less`, value: allowance - cost });
   else reasons.push({ text: score > 0 ? 'Asks for more than your war score' : 'They want more for peace', value: allowance - cost });
   return { cost, score, accept: accept && !problems.length, want: Math.max(0, cost - allowance), reasons, problems };

@@ -153,14 +153,18 @@ conn.onMessage((msg: ServerMessage) => {
       addChat(msg.lines);
       break;
     case 'gresult':
-      grandView.onResult(msg.ok, msg.error, msg.message);
+      grandView.onResult(msg.ok, msg.error, msg.message, msg.id);
       break;
     case 'state':
       setSnapshot(msg.snapshot);
       break;
-    case 'result':
-      if (!msg.ok) toast(msg.error ?? 'That did not work.');
+    case 'result': {
+      const cb = onResults.get(msg.id);
+      onResults.delete(msg.id);
+      if (cb) cb(msg.ok, msg.error);
+      else if (!msg.ok) toast(msg.error ?? 'That did not work.');
       break;
+    }
     case 'speed': {
       const error = speed.onReply(msg);
       if (error) toast(error);
@@ -230,8 +234,12 @@ function setSnapshot(s: Snapshot) {
 export function myRealm(): Realm | undefined {
   return S.snap?.realms.find((r) => r.id === S.welcome?.realmId);
 }
-export function send(cmd: ClientCommand) {
-  conn.send({ t: 'cmd', id: S.nextCmdId++, cmd });
+const onResults = new Map<number, (ok: boolean, error?: string) => void>();
+/** Send a command; `onResult` hears whether the server took it (and why not). */
+export function send(cmd: ClientCommand, onResult?: (ok: boolean, error?: string) => void) {
+  const id = S.nextCmdId++;
+  if (onResult) onResults.set(id, onResult);
+  conn.send({ t: 'cmd', id, cmd });
 }
 // ---- Facade so the client can preview placement with the sim's own rules ----
 export function worldView(): World | null {

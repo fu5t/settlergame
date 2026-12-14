@@ -305,6 +305,11 @@ export function counterDeal(world: GrandWorld, war: War, side: 0 | 1, deal: Peac
     const more = Math.min(Math.max(0, Math.floor(me.treasury)), g.gold + Math.ceil(want * cfg.war.peaceGoldPerScore) + 1);
     if (more > g.gold) out.push({ ...d, give: { ...g, gold: more } });
     for (const k of ['reparations', 'tolls']) if (!g.clauses?.includes(k) && !d.clauses?.includes(k)) out.push({ ...d, give: { ...g, clauses: [...(g.clauses ?? []), k] } });
+    // Out of gold and terms: hand over land they could take, so a beaten realm can always find a deal.
+    if (!out.length) {
+      const used = new Set([...g.provinces, ...(g.returns ?? []), ...(g.liberate ?? []), ...d.provinces, ...(d.returns ?? []), ...(d.liberate ?? [])]);
+      for (const p of demandable(world, war, side === 0 ? 1 : 0)) if (!used.has(p.id)) out.push({ ...d, give: { ...g, provinces: [...g.provinces, p.id] } });
+    }
     return out.map((x) => cleanDeal(x));
   };
   return counterSearch(cleanDeal(deal), judge, drops, adds);

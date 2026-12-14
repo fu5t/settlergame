@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Peace talks always answer you (2026-12-14)
+
+- **Fixed: sending a peace offer seemed to do nothing.** The pop-up cleared itself and the answer only went into the log. Now the answer shows at the top of the Peace talks pop-up straight away: green when they accept, gold when they counter (their offer appears below it to accept, refuse or change), red when they refuse, with the reason and roughly how much more they want.
+- **When peace is signed the pop-up says so** ("peace is signed", and on what terms) instead of vanishing. Close it with the button or Esc.
+- **A beaten village can always buy peace.** After being sacked a few times, no offer you could afford was ever enough, so computer villages refused everything and the war never ended. Now handing over everything you can (all your coin, reparations and humiliation, asking nothing back) is always accepted, and their counter-offer points you to it.
+- **World map:** a beaten realm with no gold left is now countered with land the enemy holds, so there is always a deal. If you are not the ruler (or your realm only joined someone else's war), the talks open but say plainly who can make peace, instead of closing again or failing silently. Answers from the server show in the pop-up instead of a toast you might not see.
+
 ## Villagers look like the character art again (2026-12-14)
 
 - People are drawn at half the size of the original art instead of a third, so faces, hair and clothes are readable. They now stand a little taller next to the houses.
