@@ -3,15 +3,15 @@ import { facingOf, personKindOf, sheetOf, villageLeaders } from '../src/peopleAr
 import { groundMiddle } from '../src/treeArt';
 
 describe('people art', () => {
-  it('faces the way they walk (sheet order front, front-left, left, back-left, back, back-right, right, front-right)', () => {
+  it('faces the way they walk (sheet order as seen: front, down-right, right, up-right, back, up-left, left, down-left)', () => {
     expect(facingOf(1, 1)).toBe(0); // straight down the screen
-    expect(facingOf(0, 1)).toBe(1); // down-left
-    expect(facingOf(-1, 1)).toBe(2); // left
-    expect(facingOf(-1, 0)).toBe(3); // up-left
+    expect(facingOf(1, 0)).toBe(1); // down-right
+    expect(facingOf(1, -1)).toBe(2); // right: the owner's frame 2 looks right
+    expect(facingOf(0, -1)).toBe(3); // up-right
     expect(facingOf(-1, -1)).toBe(4); // up
-    expect(facingOf(0, -1)).toBe(5); // up-right
-    expect(facingOf(1, -1)).toBe(6); // right
-    expect(facingOf(1, 0)).toBe(7); // down-right
+    expect(facingOf(-1, 0)).toBe(5); // up-left
+    expect(facingOf(-1, 1)).toBe(6); // left
+    expect(facingOf(0, 1)).toBe(7); // down-left
   });
 
   it('farmers wear Farmer art, the leader VillageLeader art, others the base', () => {

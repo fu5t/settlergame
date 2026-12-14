@@ -4,6 +4,19 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Everyone is built from your character base (2026-12-14)
+
+Every person in the village now uses your own 8-direction character base, dressed in the same pixel style.
+- **Workers wear work clothes by job**: blue for fishers with a straw cap, green for woodcutters, flour-white for millers and bakers, a cap for builders and miners, hoods for hunters and herb gatherers, long robes for healers, scholars and mystics. People without a job wear their folk's own dress colour (Lowlanders blue, Highlanders green and so on). Women wear a skirt.
+- **Farmers and the village leader keep your Farmer and VillageLeader art**, now in their people's skin and hair colours.
+- **Every people looks like itself**: skin and hair from their race and folk (green orcs with tusks, pale elves with pointed ears and taller bodies, short broad dwarves with long beards, small halflings). Beards come and go per person.
+- **Soldiers** are your base in armour: tunic, padded coat, mail or plate from their kit, a tabard in the realm's colour and a grey helmet with a nose guard; in later ages a leather coat with a sash and a broad steel hat, then a coat in the realm's colour with a white cross-belt and a tall shako with a plume. Weapons and shields are drawn in the hand on the side they face. Rank pips sit under their feet.
+- **Bandits** are hooded figures in dark rags with a knife; **merchants** walk beside their cart in a coat in the cart's colours.
+- People now face the way they walk (before, they could look the wrong way when walking left or right), and soldiers face where their squad faces.
+- Small figures get a clean dark outline so they read well against grass and buildings.
+
+---
+
 ## Peace talks: a two-sided peace deal pop-up (2026-12-14)
 
 Making peace is now a real negotiation in its own window, for wars between villages and wars on the world map.

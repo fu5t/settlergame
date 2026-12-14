@@ -8,7 +8,9 @@ import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx
 import { diamond, diamondEdge, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
 import { drawIsoFog } from './isoFog';
 import { terrainOrigin } from './terrain';
-import { drawPerson, facingOf, PERSON_H, personKindOf, sheetOf, villageLeaders } from './peopleArt';
+import { baseSheet, drawPerson, facingOf, PERSON_H, personKindOf, sheetOf, villageLeaders } from './peopleArt';
+import { banditOutfit, bodyOf, dressedOutfit, type LookDef, merchantOutfit, soldierOutfit, workerOutfit } from './peopleLooks';
+export type { LookDef } from './peopleLooks';
 
 export const TILE = 16;
 
@@ -262,6 +264,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       for (const sq of realm.squads ?? []) {
         const members = (bySquad.get(sq.id) ?? []).sort((a, b) => a.id - b.id);
         const lunge = lungeOf(snap.battles, sq, foeAt, nowTick);
+        SQUAD_FACING.set(sq.id, sq.facing === undefined ? 0 : facingOf(Math.cos(sq.facing), Math.sin(sq.facing)));
         members.forEach((v, i) => {
           const p = formationSlot(sq.formation, sq.facing, i, members.length);
           slotOf.set(v.id, { x: p.x + lunge.x, y: p.y + lunge.y });
@@ -587,7 +590,6 @@ function drawRoad(ctx: CanvasRenderingContext2D, x: number, y: number, built: bo
 }
 
 /** How each people looks (set from the game config on joining). */
-export interface LookDef { skin: string[]; hair: string[]; height: number; build: number; ears: string; tusks: boolean; beard: number }
 let LOOKS: Record<string, LookDef> = {};
 let ERA = 0;
 /** The age of the world, for how soldiers look. */
@@ -655,8 +657,12 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   const dark = 'rgba(14,12,10,0.85)';
   // The owner's art when loaded: feet where the stand-in's feet are, a strip in the realm's colour under them.
   const footX = x + 3;
-  const footY = y + short - tall + 11;
-  if (drawPerson(ctx, sheetOf(personKindOf(v.job ?? v.role, leader), !!v.female, v.id), facing, footX, footY - step)) {
+  const footY = y - short + tall + 11;
+  const female = !!v.female;
+  const bd = bodyOf(look.def, v.sub, v.looks, female);
+  const kind = personKindOf(v.job ?? v.role, leader);
+  const outfit = kind === 'base' ? workerOutfit(bd, v.job ?? v.role, female) : dressedOutfit(bd);
+  if (drawPerson(ctx, kind === 'base' ? baseSheet(female) : sheetOf(kind, female, v.id), outfit, facing, footX, footY - step)) {
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(footX - 4, footY + 1, 9, 1);
     px(ctx, footX - 1, footY + 1, 3, 1, body);
@@ -855,11 +861,15 @@ function drawCart(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, k
   px(ctx, x + 16, y + 2 + bob, 1, 2, '#5a4a3a');
   px(ctx, x + 11, y + 9 + bob, 1, 3, '#3a2a1a');
   px(ctx, x + 15, y + 9 + bob, 1, 3, '#3a2a1a');
-  // the driver
-  px(ctx, x - 2, y - 3, 4, 5, '#1c140e');
-  px(ctx, x - 1, y - 2, 2, 2, '#e0b090');
-  px(ctx, x - 1, y, 2, 2, stripe);
   ctx.restore();
+  // The merchant walks beside the cart (the owner's base body in a coat), or sits on it while the art loads.
+  const walkX = faceLeft ? x + 15 : x + 1;
+  if (!drawPerson(ctx, baseSheet(false), merchantOutfit(bodyOf(undefined, undefined, 0, false), stripe), faceLeft ? 6 : 2, walkX, y + 15 - bob)) {
+    const dx = faceLeft ? x * 2 + 16 - x : x;
+    px(ctx, dx - 2, y - 3, 4, 5, '#1c140e');
+    px(ctx, dx - 1, y - 2, 2, 2, '#e0b090');
+    px(ctx, dx - 1, y, 2, 2, stripe);
+  }
   if (waiting) {
     // A small gold coin bubble: "I am here to trade".
     const t = Math.floor(now / 400) % 2;
@@ -992,6 +1002,25 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   const look = lookOf(v);
   ctx.globalAlpha = wounded ? 0.55 : 1;
   const dark = 'rgba(14,12,10,0.85)';
+  const era = ERA >= 4 ? 2 : ERA >= 2 ? 1 : 0;
+  const kit = v.kit ?? { weapon: 'club', armour: '', shield: '' };
+  // The owner's base body in armour; weapon and shield drawn over it in the same pixel size.
+  const facing = squadAt && v.squadId !== null ? (SQUAD_FACING.get(v.squadId) ?? 0) : 0;
+  const footX = x + 3;
+  const footY = y + 11;
+  if (drawPerson(ctx, baseSheet(!!v.female), soldierOutfit(bodyOf(look.def, v.sub, v.looks, !!v.female), era, kit.armour, color), facing, footX, footY)) {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(footX - 4, footY + 1, 9, 1);
+    soldierGear(ctx, kit, era, color, facing, footX, footY);
+    for (let i = 0; i < (v.rank ?? 0); i++) px(ctx, footX - 3 + i * 2, footY + 2, 1, 1, '#f0d060');
+    if (v.hp < 1) {
+      const top = footY - PERSON_H - 1;
+      px(ctx, footX - 4, top, 8, 1, '#000');
+      px(ctx, footX - 4, top, Math.max(1, Math.round(8 * v.hp)), 1, v.hp < 0.3 ? DANGER : '#7cc46a');
+    }
+    ctx.globalAlpha = 1;
+    return;
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.fillRect(x - 1, y + 11, 8, 1);
   px(ctx, x, y - 2, 6, 7, dark);
@@ -999,8 +1028,6 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   px(ctx, x + 1, y + 8, 1, 3, '#2a2a2a'); // legs
   px(ctx, x + 4, y + 8, 1, 3, '#2a2a2a');
   // The age of the world changes the kit: spear, helmet and shield; then a broad steel hat and a musket; then a shako and a rifle.
-  const era = ERA >= 4 ? 2 : ERA >= 2 ? 1 : 0;
-  const kit = v.kit ?? { weapon: 'club', armour: '', shield: '' };
   if (era === 0) {
     // Armour shows on the body: tunic, padded coat, mail or plate; the tabard is always the realm's colour.
     const body = kit.armour === 'plate' ? '#d0d4dc' : kit.armour === 'mail' ? '#6a6e76' : kit.armour === 'padded' ? '#8a6a48' : '#7a6a58';
@@ -1079,6 +1106,64 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   ctx.globalAlpha = 1;
 }
 
+/** Each squad's facing as one of the 8 art facings (filled while drawing). */
+const SQUAD_FACING = new Map<number, number>();
+
+/**
+ * A soldier's weapon in the hand on the side they face, the shield on the other arm, at the same pixel
+ * size as the body. (fx, fy) is the middle of the feet.
+ */
+function soldierGear(ctx: CanvasRenderingContext2D, kit: { weapon: string; shield: string }, era: number, color: string, facing: number, fx: number, fy: number): void {
+  const side = facing >= 5 ? -1 : 1;
+  const hx = fx + side * 5;
+  const hy = fy - 10;
+  const away = facing >= 3 && facing <= 5;
+  const shield = (): void => {
+    const sx = fx - side * 5 - (side > 0 ? 2 : 1);
+    if (kit.shield === 'kite') {
+      px(ctx, sx, hy - 5, 4, 8, '#16120e');
+      px(ctx, sx + 1, hy - 4, 2, 6, away ? '#7a5a3a' : color);
+      if (!away) px(ctx, sx + 1, hy - 4, 2, 1, '#c8ccd4');
+    } else if (kit.shield === 'buckler') {
+      px(ctx, sx, hy - 2, 4, 4, '#16120e');
+      px(ctx, sx + 1, hy - 1, 2, 2, '#9a6a3a');
+    }
+  };
+  if (era === 0 && !away) shield();
+  if (era === 1) {
+    px(ctx, hx, hy - 14, 1, 14, '#2e2e30'); // musket
+    px(ctx, hx, hy, 1, 3, '#7a5030');
+  } else if (era === 2) {
+    px(ctx, hx, hy - 12, 1, 13, '#2a2a2c'); // rifle and bayonet
+    px(ctx, hx, hy + 1, 1, 2, '#7a5030');
+    px(ctx, hx, hy - 15, 1, 3, '#e8e8f0');
+  } else {
+    const w = kit.weapon;
+    if (w === 'spear') {
+      px(ctx, hx, hy - 13, 1, 16, '#c8b088');
+      px(ctx, hx, hy - 15, 1, 2, '#e8e8f0');
+    } else if (w === 'sword') {
+      px(ctx, hx, hy - 7, 1, 7, '#e8e8f0');
+      px(ctx, hx - 1, hy, 3, 1, '#c8a040');
+    } else if (w === 'axe') {
+      px(ctx, hx, hy - 8, 1, 10, '#8a5a30');
+      px(ctx, side > 0 ? hx + 1 : hx - 2, hy - 8, 2, 3, '#c8ccd4');
+    } else if (w === 'bow') {
+      px(ctx, hx, hy - 9, 1, 11, '#9a6a3a');
+      px(ctx, hx + side, hy - 10, 1, 1, '#9a6a3a');
+      px(ctx, hx + side, hy + 2, 1, 1, '#9a6a3a');
+      px(ctx, hx - side, hy - 8, 1, 9, 'rgba(240,240,220,0.6)');
+    } else if (w === 'crossbow') {
+      px(ctx, side > 0 ? hx - 1 : hx - 2, hy - 2, 4, 1, '#6a4a2a');
+      px(ctx, hx + side, hy - 4, 1, 5, '#a8aeb8');
+    } else {
+      px(ctx, hx, hy - 6, 1, 7, '#7a5030'); // club
+      px(ctx, hx - (side < 0 ? 1 : 0), hy - 7, 2, 2, '#7a5030');
+    }
+  }
+  if (era === 0 && away) shield();
+}
+
 /** A camp occupant: the same beast as in a fight; asleep it is dimmed with a little pixel "z" over it. */
 const Z_ROWS = ['www', '..w', '.w.', 'w..', 'www'];
 function drawOccupant(ctx: CanvasRenderingContext2D, kind: string, c: { id: number; role: string; x: number; y: number; state: string }, now: number) {
@@ -1096,6 +1181,16 @@ function drawOccupant(ctx: CanvasRenderingContext2D, kind: string, c: { id: numb
   }
 }
 
+/** A bandit on the owner's base body, feet at (fx, fy). False while the art loads. */
+function drawBandit(ctx: CanvasRenderingContext2D, id: number, fx: number, fy: number, step: number): boolean {
+  const facing = [0, 1, 7, 2, 6][id % 5]!;
+  if (!drawPerson(ctx, baseSheet(id % 4 === 0), banditOutfit(bodyOf(LOOKS['humans'] ?? Object.values(LOOKS)[0], undefined, id * 13, id % 4 === 0)), facing, fx, fy - step)) return false;
+  const side = facing >= 5 ? -1 : 1;
+  px(ctx, fx + side * 5, fy - 12, 1, 3, '#c8ccd4'); // the knife
+  px(ctx, fx + side * 5, fy - 9, 1, 1, '#5a3a1e');
+  return true;
+}
+
 /** Monsters: dark beasts with red eyes, each kind with its own shape. */
 function drawMonster(ctx: CanvasRenderingContext2D, m: { id: number; kind: string }, at: { x: number; y: number }, now: number) {
   const slot = m.id % 6;
@@ -1111,8 +1206,10 @@ function drawMonster(ctx: CanvasRenderingContext2D, m: { id: number; kind: strin
     px(ctx, x + 6, y + 1, 1, 4, '#4a5a3a');
     px(ctx, x, y + 6, 2, 2 - step, '#2a3020');
     px(ctx, x + 3, y + 6, 2, 1 + step, '#2a3020');
+  } else if (m.kind === 'bandits' && drawBandit(ctx, m.id, x + 3, y + 7, step)) {
+    // Bandit: the owner's base body, hooded and in dark rags, a knife out.
   } else if (m.kind === 'bandits') {
-    // Bandit: hooded, cloaked, a knife out.
+    // Bandit stand-in while the art loads: hooded, cloaked, a knife out.
     px(ctx, x + 1, y - 3, 4, 3, '#3a3228');
     px(ctx, x + 2, y - 1, 2, 1, '#c89a70');
     px(ctx, x + 2, y - 1, 1, 1, DANGER);

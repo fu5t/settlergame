@@ -109,7 +109,7 @@ conn.onMessage((msg: ServerMessage) => {
     case 'welcome':
       S.welcome = msg;
       S.config = msg.config as GameConfig;
-      setPeopleLooks(Object.fromEntries(Object.entries(S.config.peoples.kinds).map(([k, p]) => [k, p.look])));
+      setPeopleLooks(Object.fromEntries(Object.entries(S.config.peoples.kinds).map(([k, p]) => [k, { ...p.look, subs: Object.fromEntries(Object.entries(p.subraces).map(([sk, sr]) => [sk, { dress: sr.dress, skin: sr.skin, hair: sr.hair }])) }])));
       for (const [r, def] of Object.entries(S.config.resources)) RESOURCE_COLORS[r] = def.color;
       store?.setItem(tokenKey, msg.token);
       if (gameId && msg.game) rememberGame({ id: msg.game.id, name: msg.game.name, solo: msg.game.solo, code: msg.game.code, at: Date.now() });
