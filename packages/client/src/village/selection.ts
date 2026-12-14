@@ -191,7 +191,9 @@ export function renderBattleBar(world: World, realm: Realm): void {
   const den = b.kind === 'pack' ? undefined : S.snap!.dens.find((d) => d.id === b.denId);
   const pickedSq = realm.squads.find((s) => S.sel?.kind === 'squad' && (s.id === S.sel.id || S.group.includes(s.id)));
   const answering = new Set(b.raid?.answering ?? []);
-  const squads = realm.squads.filter((s) => answering.has(s.id) || Math.hypot(s.x - b.x, s.y - b.y) <= 12 || s.order.battleId === b.id || (s.order.kind === 'attack' && s.order.denId === b.denId && b.kind !== 'pack'));
+  const nearby = realm.squads.filter((s) => answering.has(s.id) || Math.hypot(s.x - b.x, s.y - b.y) <= 12 || s.order.battleId === b.id || (s.order.kind === 'attack' && s.order.denId === b.denId && b.kind !== 'pack'));
+  // If none of your squads is near the fight, still list them all so the bar shows what they are doing.
+  const squads = nearby.length ? nearby : realm.squads;
   const nearFoe = (s: { x: number; y: number }) => b.foes.some((f) => Math.hypot(f.x - s.x, f.y - s.y) <= 4);
   const picked = new Set(S.sel?.kind === 'squad' ? [S.sel.id, ...S.group] : []);
   const sqHtml = squads
@@ -235,7 +237,10 @@ function noneAnswering(world: World, realm: Realm, b: DenBattle, listed: Realm['
   if (b.foes.length && b.foes.every((f) => f.fleeing)) return '<span class="good">The rest are running home.</span>';
   const fit = realm.squads.filter((s) => S.snap!.villagers.some((v) => v.squadId === s.id && !v.sick && v.hp >= world.config.squads.fitHp));
   let why: string;
-  if (b.kind !== 'raid') why = fit.length ? 'Select a squad and right-click the enemy to send it.' : 'You have no soldiers fit to fight.';
+  if (b.kind !== 'raid') {
+    const far = Math.round(Math.min(...listed.map((s) => Math.hypot(s.x - b.x, s.y - b.y))));
+    why = !fit.length ? 'You have no soldiers fit to fight.' : `Your squads are not in this fight${Number.isFinite(far) ? ` (the nearest is ${far} tiles away)` : ''}. Select a squad and right-click the enemy to send it.`;
+  }
   else if (!realm.squads.length) why = 'You have no soldiers. Put villagers on the Soldiers job (People or Security tab).';
   else if (!fit.length) why = 'Your soldiers are too hurt to fight.';
   else if (!fit.some((s) => s.order.kind === 'post' || s.order.kind === 'guard')) why = 'Your squads have other orders. Select one and right-click a raider, or send it back to its post.';

@@ -4,6 +4,11 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## No more circles, and an honest fight bar (2026-12-14)
+
+- Every ring, oval and circle on the map is now a pixel diamond outline (selection, danger markers, target and order pulses, formation spots, village-edge marker) or a square (world-map progress markers). The village wall now runs round a diamond, not a circle.
+- Fight bar: when none of your squads is near a den fight, it now lists your squads ("staying put") and says how far the nearest one is, instead of an empty "You:" with "Nobody is answering". Try it: attack a den, then look at the bar with your squad at home.
+
 ## Everyone is built from your character base (2026-12-14)
 
 Every person in the village now uses your own 8-direction character base, dressed in the same pixel style.

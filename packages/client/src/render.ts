@@ -5,7 +5,7 @@ import { drawBuildingPicture, hasBuildingArt } from './buildingArt';
 import { drawFoeIntent } from './foeIntent';
 import { drawOrderFx } from './orderFx';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
-import { diamond, diamondEdge, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
+import { diamond, diamondEdge, diamondOutline, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
 import { drawIsoFog } from './isoFog';
 import { terrainOrigin } from './terrain';
 import { baseSheet, drawPerson, facingOf, PERSON_H, personKindOf, sheetOf, villageLeaders } from './peopleArt';
@@ -165,11 +165,14 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       // The wall hugs the village: just outside its farthest building.
       const far = snap.buildings.reduce((m, b) => (b.realmId === r.id && b.built && Math.hypot(b.x - hut.x, b.y - hut.y) <= 14 ? Math.max(m, Math.hypot(b.x - hut.x, b.y - hut.y)) : m), 3);
       const rad = far + 1.6;
-      const steps = Math.round((2 * Math.PI * rad * TILE) / 5);
+      const steps = Math.round((8 * rad * TILE) / 5);
       for (let i = 0; i < steps; i++) {
-        const a = (i / steps) * Math.PI * 2;
-        const tx = hut.x + Math.cos(a) * rad;
-        const ty = hut.y + Math.sin(a) * rad;
+        // Walk round a square (a diamond on screen), not a circle.
+        const u = ((i / steps) * 4) % 4;
+        const side = Math.floor(u);
+        const f = (u - side) * 2 - 1;
+        const tx = hut.x + (side === 0 ? rad : side === 2 ? -rad : f * rad * (side === 1 ? -1 : 1));
+        const ty = hut.y + (side === 1 ? rad : side === 3 ? -rad : f * rad * (side === 0 ? 1 : -1));
         if (o.walkable && !o.walkable(Math.round(tx), Math.round(ty))) continue;
         const p = iso(tx, ty);
         const x = Math.round(p.x);
@@ -814,13 +817,7 @@ function selectionRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: n
 
 /** The same dotted ring around a pixel point, rx pixels across (half as tall: it lies on the ground). */
 function ringPx(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number) {
-  const n = Math.max(12, Math.round(rx * 2.2));
-  const turn = (performance.now() / 900) % 1;
-  ctx.fillStyle = '#f0e8c0';
-  for (let i = 0; i < n; i += 2) {
-    const a = ((i + turn * 2) / n) * Math.PI * 2;
-    ctx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * rx * 0.5), 1, 1);
-  }
+  diamondOutline(ctx, cx, cy, rx, '#f0e8c0', 2);
 }
 
 function healthBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, share: number, color: string): void {
