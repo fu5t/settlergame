@@ -2,7 +2,7 @@
 import type { GrandCommand, Province } from '@game/shared';
 import { armyMen, devOf } from '@game/sim';
 import { openVisit } from '../village/visit';
-import { MAP_MODES, provinceAt, type MapMode } from './map';
+import { MAP_MODES, pixelOf, provinceAt, S, type MapMode } from './map';
 import type { GrandView } from './view';
 import { GTab, esc } from './common';
 import { guess, knowOf } from './knowledge';
@@ -70,7 +70,8 @@ export function wire(gv: GrandView): void {
     (e) => {
       e.preventDefault();
       const before = gv.toCell(e);
-      const z = Math.max(2, Math.min(24, gv.cam.zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+      // One whole art-pixel step per notch (the frame keeps it within the map's limits).
+      const z = S * pixelOf(gv.cam.zoom + (e.deltaY < 0 ? S : -S));
       gv.cam.zoom = z;
       const r = c.getBoundingClientRect();
       gv.cam.x = before.x - (e.clientX - r.left) / z;

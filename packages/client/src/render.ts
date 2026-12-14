@@ -297,7 +297,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     if (inc.realmId !== myRealmId) continue;
     const c = iso(inc.x, inc.y);
     if (inc.kind === 'warning') {
-      drawDanger(ctx, c.x, c.y - 14, 1 + pulse * 0.15);
+      // Blinks instead of swelling: one pixel size everywhere.
+      if (pulse < 0.75) drawDanger(ctx, c.x, c.y - 14);
       ctx.globalAlpha = 0.6 * (1 - pulse);
       groundRing(ctx, inc.x, inc.y, (8 + pulse * 10) / TILE, DANGER);
       ctx.globalAlpha = 1;
@@ -358,14 +359,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
           ctx.translate((at.x * TILE + 8) * 2, 0);
           ctx.scale(-1, 1);
         }
-        if (f.boss) {
-          // The cave's boss: half again as big, grown from its feet.
-          const fx = at.x * TILE + 8;
-          const fy = at.y * TILE + 15;
-          ctx.translate(fx, fy);
-          ctx.scale(1.5, 1.5);
-          ctx.translate(-fx, -fy);
-        }
+        // The cave's boss is told apart by its wide gold health bar, not by stretching its pixels.
         drawMonster(ctx, f, at, now);
       });
       const p = iso(at.x, at.y);
@@ -734,26 +728,28 @@ function villagerExtras(ctx: CanvasRenderingContext2D, v: VillagerView, x: numbe
 /** The one colour used for danger: monsters, dens, raids and warnings. */
 export const DANGER = '#e8402a';
 
-/** Red warning triangle with "!" (dens, raiding monsters, raid warnings). */
-function drawDanger(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale = 1) {
-  const s = 6 * scale;
-  ctx.fillStyle = '#000';
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - s - 1);
-  ctx.lineTo(cx + s + 1, cy + s * 0.8 + 1);
-  ctx.lineTo(cx - s - 1, cy + s * 0.8 + 1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = DANGER;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - s);
-  ctx.lineTo(cx + s, cy + s * 0.8);
-  ctx.lineTo(cx - s, cy + s * 0.8);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(Math.round(cx) - 0.5, cy - s * 0.4, 1, s * 0.6);
-  ctx.fillRect(Math.round(cx) - 0.5, cy + s * 0.35, 1, 1);
+/** Red warning triangle with "!" (dens, raiding monsters, raid warnings), drawn pixel by pixel at one art pixel. */
+const DANGER_ROWS = [
+  '....o....',
+  '...oro...',
+  '...oro...',
+  '..orwro..',
+  '..orwro..',
+  '.orrwrro.',
+  '.orrrrro.',
+  'orrrwrrro',
+  'ooooooooo',
+];
+function drawDanger(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  const x0 = Math.round(cx) - 4;
+  const y0 = Math.round(cy) - 5;
+  DANGER_ROWS.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === '.') continue;
+      px(ctx, x0 + x, y0 + y, 1, 1, ch === 'o' ? '#000' : ch === 'w' ? '#fff' : DANGER);
+    }
+  });
 }
 
 /** Pixel corner brackets around a box (a crisp selection frame). */
@@ -891,7 +887,7 @@ function drawDen(ctx: CanvasRenderingContext2D, d: Den, quiet: boolean, selected
   if (quiet) {
     // Cleared: a grey marker, no danger.
     px(ctx, ox + 7, oy - 3, 3, 3, '#8a8a8a');
-  } else drawDanger(ctx, ox + 8, oy - 4, 0.9);
+  } else drawDanger(ctx, ox + 8, oy - 4);
 }
 
 /** A den cleared for good: the cave mouth propped with timber, your banner over it, and what it yields piled in front. */
@@ -1063,23 +1059,20 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   ctx.globalAlpha = 1;
 }
 
-/** A camp occupant: the same beast as in a fight, small for young, big for a chief, lying down asleep. */
+/** A camp occupant: the same beast as in a fight; asleep it is dimmed with a little pixel "z" over it. */
+const Z_ROWS = ['www', '..w', '.w.', 'w..', 'www'];
 function drawOccupant(ctx: CanvasRenderingContext2D, kind: string, c: { id: number; role: string; x: number; y: number; state: string }, now: number) {
-  const scale = c.role === 'young' ? 0.6 : c.role === 'chief' ? 1.25 : 1;
   const sleep = c.state === 'sleep';
-  const fx = c.x * TILE + 8;
-  const fy = c.y * TILE + 15;
+  const fx = Math.round(c.x * TILE + 8);
+  const fy = Math.round(c.y * TILE + 15);
   ctx.save();
   if (sleep) ctx.globalAlpha = 0.8;
-  ctx.translate(fx, fy);
-  ctx.scale(scale, sleep ? scale * 0.6 : scale);
-  ctx.translate(-fx, -fy);
   drawMonster(ctx, { id: c.id, kind }, c, sleep ? 0 : now);
   ctx.restore();
   if (sleep && Math.floor(now / 40 + c.id) % 3 === 0) {
-    ctx.fillStyle = 'rgba(230,230,255,0.8)';
-    ctx.font = '6px monospace';
-    ctx.fillText('z', fx + 4, fy - 12);
+    Z_ROWS.forEach((row, y) => {
+      for (let x = 0; x < 3; x++) if (row[x] === 'w') px(ctx, fx + 4 + x, fy - 17 + y, 1, 1, 'rgba(230,230,255,0.8)');
+    });
   }
 }
 

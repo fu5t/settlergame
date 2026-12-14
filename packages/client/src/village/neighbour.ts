@@ -63,11 +63,11 @@ function paint(c: HTMLCanvasElement, p: Province, know: number): void {
   const men = v ? v.men : pop * 0.18;
   const food = v ? v.food : 60;
   g.imageSmoothingEnabled = false;
-  const sky = g.createLinearGradient(0, 0, 0, 50);
-  sky.addColorStop(0, '#6a8fb8');
-  sky.addColorStop(1, '#b8d0e0');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, W, 50);
+  // Sky in flat pixel bands, darker overhead.
+  ['#6a8fb8', '#7e9fc4', '#92afcc', '#a6c0d6', '#b8d0e0'].forEach((c, i) => {
+    g.fillStyle = c;
+    g.fillRect(0, i * 10, W, 10);
+  });
   g.fillStyle = cfg.terrains[p.terrain]?.color ?? '#5a7a3a';
   g.fillRect(0, 50, W, H - 50);
   g.fillStyle = 'rgba(0,0,0,.15)';

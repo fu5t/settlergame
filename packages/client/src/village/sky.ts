@@ -29,23 +29,43 @@ export function drawDaylight(sinceTicks: number): void {
   if (dark < 0.3) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const r = Math.max(7, 8 * cam.zoom);
+  // Window glow: three stepped bands of whole art pixels (no smooth gradient), lit additively so the middle is brightest.
+  const p = pixelSize();
+  const r = 8 * p;
   for (const b of S.snap.buildings) {
     if (!b.built || !LIT.has(b.type)) continue;
-    const p = tileToScreen(cam, b.x, b.y);
-    const x = p.x;
-    const y = p.y - 6 * cam.zoom;
+    const at = tileToScreen(cam, b.x, b.y);
+    const x = snapX(at.x);
+    const y = snapY(at.y - 6 * cam.zoom);
     if (x < -r || y < -r || x > w + r || y > h + r) continue;
     // A slow flicker per house so the village feels lived in.
     const flick = 0.85 + 0.15 * Math.sin(performance.now() / 300 + b.id * 1.7);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255,200,110,${0.6 * dark * flick})`);
-    g.addColorStop(1, 'rgba(255,170,80,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.fillStyle = `rgba(255,185,95,${0.2 * dark * flick})`;
+    for (const R of [8, 5, 3]) {
+      const c = Math.max(1, Math.round(R / 3)); // cut corners
+      ctx.fillRect(x - R * p, y - (R - c) * p, 2 * R * p, 2 * (R - c) * p);
+      ctx.fillRect(x - (R - c) * p, y - R * p, 2 * (R - c) * p, c * p);
+      ctx.fillRect(x - (R - c) * p, y + (R - c) * p, 2 * (R - c) * p, c * p);
+    }
   }
   ctx.restore();
 }
+/** One art pixel on screen: the village camera's whole-number zoom. */
+function pixelSize(): number {
+  return Math.max(1, Math.round(cam.zoom));
+}
+/** Snap a screen position onto the art-pixel grid of the village map. */
+function snapX(v: number): number {
+  const p = pixelSize();
+  const o = (((-Math.round(cam.x * cam.zoom)) % p) + p) % p;
+  return Math.round((v - o) / p) * p + o;
+}
+function snapY(v: number): number {
+  const p = pixelSize();
+  const o = (((-Math.round(cam.y * cam.zoom)) % p) + p) % p;
+  return Math.round((v - o) / p) * p + o;
+}
+
 export function drawWeather(now: number): void {
   const realm = myRealm();
   const season = seasonOf({ tick: S.snap!.tick, config: S.config! } as unknown as World).index;
@@ -57,6 +77,7 @@ export function drawWeather(now: number): void {
   const h = canvas.height;
   const count = kind === 'rain' ? 200 : kind === 'snow' ? 220 : 40;
   const t = now / 1000;
+  const p = pixelSize();
   for (let i = 0; i < count; i++) {
     // Each particle has a fixed lane and speed from its index: smooth, endless, no memory.
     const a = Math.sin(i * 12.9898) * 43758.5453;
@@ -67,24 +88,22 @@ export function drawWeather(now: number): void {
       const speed = 500 + r2 * 300;
       const y = (r1 * h + t * speed) % (h + 20);
       const x = (r2 * w + y * 0.25) % w;
-      ctx.strokeStyle = 'rgba(180,200,230,0.45)';
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - 3, y - 12);
-      ctx.stroke();
+      // A short streak of whole art pixels, slanting like the wind.
+      ctx.fillStyle = 'rgba(180,200,230,0.45)';
+      for (let k = 0; k < 3; k++) ctx.fillRect(snapX(x - k * p), snapY(y - k * 3 * p), p, 3 * p);
     } else if (kind === 'snow') {
       const speed = 25 + r2 * 35;
       const y = (r1 * h + t * speed) % h;
       const x = (r2 * w + Math.sin(t * 0.8 + i) * 12) % w;
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      const size = r2 > 0.6 ? 4 : 3;
-      ctx.fillRect(Math.round(x), Math.round(y), size, size);
+      const size = r2 > 0.6 ? 2 * p : p;
+      ctx.fillRect(snapX(x), snapY(y), size, size);
     } else {
       const speed = 30 + r2 * 30;
       const y = (r1 * h + t * speed) % h;
       const x = (r2 * w + Math.sin(t * 1.2 + i) * 30 + t * 15) % w;
       ctx.fillStyle = ['#c8742a', '#d8a040', '#a8502a'][i % 3]!;
-      ctx.fillRect(Math.round(x), Math.round(y), 4, 3);
+      ctx.fillRect(snapX(x), snapY(y), 2 * p, p);
     }
   }
 }

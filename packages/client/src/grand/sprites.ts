@@ -238,7 +238,8 @@ export function sprite(name: string, tint = '#c0c0c0', scale = 2): HTMLCanvasEle
 /** Draw a sprite centred on (x, y) with its feet at y + lift. */
 export function drawSprite(g: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, tint?: string): void {
   const c = sprite(name, tint, scale);
-  g.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
+  // Land on the art-pixel grid (whole multiples of the scale), centred on (x, y).
+  g.drawImage(c, Math.round((x - c.width / 2) / scale) * scale, Math.round((y - c.height / 2) / scale) * scale);
 }
 
 /** The foot soldier drawn for an army, by the age of the world. */

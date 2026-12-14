@@ -3,7 +3,8 @@
 import type { Character, GrandCommand, GrandState, GrandWorld, Nation, Village } from '@game/shared';
 import { calendar, devOf, type GrandConfig } from '@game/sim';
 import { drawSprite, LAIR_SPRITE } from './sprites';
-import { nationLabels, paintDim, paintHighlight, paintMap, RACE_COLORS, S, shortName, type MapCamera, type MapMode } from './map';
+import { MAX_PIXEL, nationLabels, paintDim, paintHighlight, paintMap, pixelOf, RACE_COLORS, S, shortName, type MapCamera, type MapMode } from './map';
+import { pxPath, pxRing } from './pixdraw';
 import { type GTab, TABS, esc } from './common';
 import { drawArmies } from './draw';
 import { pxIcon } from '../pixelui/icons';
@@ -198,7 +199,7 @@ export class GrandView {
     const h = this.canvas.parentElement?.clientHeight || this.canvas.clientHeight || 600;
     const n = this.myNation();
     if (scope === 'world' || !n) {
-      this.cam.zoom = 2; // clamped up to "whole map fits" when drawn
+      this.cam.zoom = S; // clamped up to "map fills the screen" when drawn
       this.cam.x = 0;
       this.cam.y = 0;
       return;
@@ -207,7 +208,7 @@ export class GrandView {
     const xs = mine.map((p) => p.cx);
     const ys = mine.map((p) => p.cy);
     const [x0, x1, y0, y1] = [Math.min(...xs) - 6, Math.max(...xs) + 6, Math.min(...ys) - 6, Math.max(...ys) + 6];
-    this.cam.zoom = Math.max(4, Math.min(22, 0.95 * Math.min(w / (x1 - x0), h / (y1 - y0))));
+    this.cam.zoom = S * Math.max(1, Math.min(MAX_PIXEL, Math.floor((0.95 * Math.min(w / (x1 - x0), h / (y1 - y0))) / S)));
     this.centerOn((x0 + x1) / 2, (y0 + y1) / 2);
     this.setTab('realm');
   }
@@ -275,17 +276,21 @@ export class GrandView {
       this.labels = nationLabels(world);
     }
     const g = this.ctx;
-    const z = this.cam.zoom;
-    // Keep the map in view, and never smaller than the screen.
+    // Keep the map in view, never smaller than the screen, and zoomed in whole art pixels (P screen pixels each).
     const minZoom = Math.max(this.canvas.width / world.map.w, this.canvas.height / world.map.h);
-    if (this.cam.zoom < minZoom) this.cam.zoom = minZoom;
-    this.cam.x = Math.max(0, Math.min(world.map.w - this.canvas.width / this.cam.zoom, this.cam.x));
-    this.cam.y = Math.max(0, Math.min(world.map.h - this.canvas.height / this.cam.zoom, this.cam.y));
+    const P = pixelOf(this.cam.zoom, Math.ceil(minZoom / S - 1e-9));
+    this.cam.zoom = P * S;
+    const z = this.cam.zoom;
+    this.cam.x = Math.max(0, Math.min(world.map.w - this.canvas.width / z, this.cam.x));
+    this.cam.y = Math.max(0, Math.min(world.map.h - this.canvas.height / z, this.cam.y));
     g.fillStyle = this.cfg.terrains.ocean?.color ?? '#0b1622';
     g.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    g.imageSmoothingEnabled = z < S;
-    const sx = (cx: number) => (cx - this.cam.x) * z;
-    const sy = (cy: number) => (cy - this.cam.y) * z;
+    g.imageSmoothingEnabled = false;
+    // Everything lands on the art-pixel grid of the map, so sprites and map pixels line up.
+    const ox = Math.round((this.cam.x * z) / P) * P;
+    const oy = Math.round((this.cam.y * z) / P) * P;
+    const sx = (cx: number) => Math.round((cx * z - ox) / P) * P;
+    const sy = (cy: number) => Math.round((cy * z - oy) / P) * P;
     g.drawImage(this.base!, sx(0), sy(0), world.map.w * z, world.map.h * z);
     if (this.selected !== null) {
       if (this.highlight?.id !== this.selected) this.highlight = { id: this.selected, img: paintHighlight(world, new Set([this.selected]), '#fff6d0') };
@@ -294,19 +299,14 @@ export class GrandView {
     const myN = this.myNation();
     // Fog of war: lands you know little of are darker.
     const fog = this.scope === 'kingdom' && myN ? null : fogImage(world, this.me());
-    if (fog) {
-      g.imageSmoothingEnabled = true;
-      g.drawImage(fog, sx(0), sy(0), world.map.w * z, world.map.h * z);
-      g.imageSmoothingEnabled = z < S;
-    }
+    if (fog) g.drawImage(fog, sx(0), sy(0), world.map.w * z, world.map.h * z);
     if (this.scope === 'kingdom' && myN) {
       const dk = `${myN.id}|${world.provinces.map((p) => (p.owner === myN.id ? 1 : 0)).join('')}`;
       if (this.dimImg?.key !== dk) this.dimImg = { key: dk, img: paintDim(world, new Set(world.provinces.filter((p) => p.owner === myN.id).map((p) => p.id))) };
       g.drawImage(this.dimImg.img, sx(0), sy(0), world.map.w * z, world.map.h * z);
     }
-    g.imageSmoothingEnabled = false;
-    // Realm names.
-    if (this.mode === 'political' && z < 11) {
+    // Realm names (zoomed out).
+    if (this.mode === 'political' && P <= 2) {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       // Biggest realms first; a name that would sit on top of another is left out.
@@ -358,12 +358,12 @@ export class GrandView {
       }
     }
     // Province names when close.
-    if (z >= 11) {
+    if (P >= 3) {
       g.font = `${Math.min(13, Math.round(z * 0.9))}px Pixelify Sans, ui-monospace, Menlo, Consolas, monospace`;
       g.textAlign = 'center';
       g.textBaseline = 'top';
       for (const p of world.provinces) {
-        if (p.sea && z < 16) continue;
+        if (p.sea && P < 4) continue;
         if (this.scope === 'kingdom' && myN && p.owner === myN.id) continue;
         const x = sx(p.cx);
         const y = sy(p.cy) + z * 0.9;
@@ -376,8 +376,9 @@ export class GrandView {
       }
     }
     // Markers: capitals, places of power, lairs, your village, as little pixel sprites.
-    const m = Math.max(4, Math.round(z * 0.9));
-    const sc = z < 4 ? 1 : z < 10 ? 2 : 3;
+    // Every map sprite is drawn at the map's own art-pixel size.
+    const m = 5 * P;
+    const sc = P;
     for (const n of world.nations) {
       if (!n.alive) continue;
       const p = world.provinces[n.capital]!;
@@ -386,38 +387,25 @@ export class GrandView {
     for (const p of world.provinces) {
       if (p.site) drawSprite(g, 'crystal', sx(p.cx) + 6 * sc, sy(p.cy) - 4 * sc, sc, this.cfg.schools[this.cfg.wonders[p.site]?.school ?? '']?.color ?? '#b07cff');
       if (p.lair) {
-        // Bigger threat, bigger beast.
-        const big = p.lair.threat >= 8 && sc < 3 ? sc + 1 : sc;
-        drawSprite(g, LAIR_SPRITE[p.lair.kind] ?? 'skull', sx(p.cx), sy(p.cy), big);
+        drawSprite(g, LAIR_SPRITE[p.lair.kind] ?? 'skull', sx(p.cx), sy(p.cy), sc);
       }
-      if (p.revolt) drawSprite(g, p.revolt.kind === 'horde' ? (LAIR_SPRITE[p.revolt.lair ?? ''] ?? 'skull') : 'rebels', sx(p.cx) - 6 * sc, sy(p.cy) + 2 * sc, sc + (Math.floor(now / 400) % 2));
+      if (p.revolt) drawSprite(g, p.revolt.kind === 'horde' ? (LAIR_SPRITE[p.revolt.lair ?? ''] ?? 'skull') : 'rebels', sx(p.cx) - 6 * sc, sy(p.cy) + 2 * sc - (Math.floor(now / 400) % 2) * sc, sc);
     }
     // Peoples on the move: a wagon, and a dotted trail to where they mean to settle.
     for (const mg of world.migrations ?? []) {
       const at = world.provinces[mg.at]!;
-      g.save();
-      g.setLineDash([3, 4]);
-      g.strokeStyle = RACE_COLORS[mg.race] ?? '#f2eee2';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(sx(at.cx), sy(at.cy));
-      for (const id of mg.path) g.lineTo(sx(world.provinces[id]!.cx), sy(world.provinces[id]!.cy));
-      g.stroke();
-      g.restore();
-      drawSprite(g, 'wagon', sx(at.cx) + 5 * sc, sy(at.cy) - 6 * sc + (Math.floor(now / 500) % 2), sc);
+      const trail: [number, number][] = [[sx(at.cx), sy(at.cy)], ...mg.path.map((id): [number, number] => [sx(world.provinces[id]!.cx), sy(world.provinces[id]!.cy)])];
+      pxPath(g, trail, P, RACE_COLORS[mg.race] ?? '#f2eee2', 3);
+      drawSprite(g, 'wagon', sx(at.cx) + 5 * sc, sy(at.cy) - 6 * sc + (Math.floor(now / 500) % 2) * sc, sc);
     }
-    drawArmies(this, g, sx, sy, m, now);
+    drawArmies(this, g, sx, sy, P, now);
     const me = this.me();
     if (me?.village) {
       const p = world.provinces[me.village.province]!;
       const x = sx(p.cx);
       const y = sy(p.cy);
-      const pulse = 1 + Math.sin(now / 300) * 0.15;
-      g.strokeStyle = '#fff';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(x, y, m * 1.4 * pulse, 0, Math.PI * 2);
-      g.stroke();
+      // A white pixel ring that breathes by one art pixel.
+      pxRing(g, x, y, m * 1.4 + (Math.floor(now / 400) % 2) * P, P, '#fff');
       // Your village: a little house (beside the castle if you share the province with the capital).
       const isCap = world.nations.some((o) => o.alive && o.capital === p.id);
       drawSprite(g, 'house', x + (isCap ? 8 * sc : 0), y + (isCap ? 3 * sc : 0), sc);
