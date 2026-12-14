@@ -4,6 +4,11 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Soldiers tab from day one (2026-12-14)
+
+The Soldiers tab no longer hides until you build a Watchtower. It is there from the start and explains what you need (a Watchtower, then people on the Security job), so you can see where the village is heading and find dens early. Raising soldiers and the armoury still need a Watchtower. Talking to neighbouring villages, hamlets, spies and the world-map village actions were already open from day one.
+- Hooks left for later: the automation-as-research gate is still not added (sliders work from day one so old saves keep them), and town/realm politics stay behind rank on the world map.
+
 ## Your war band on the ground (2026-12-14)
 
 Your war band is no longer only a number on the world map once it gets somewhere: in the province it stands in, it is there as real soldiers.
