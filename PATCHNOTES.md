@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Drawn buildings now match the hand-drawn ones (2026-12-14)
+
+- **Every building without a hand-drawn picture was redrawn** (watchtower, mill, bakery, smithy, tavern, storehouse, granary, school, barracks, guild hall and the rest, every level and building site, plus the Hall at levels 2-4). They now sit naturally next to the hand-drawn house, field, fishing hut, chicken farm, mine, quarry and woodcutter.
+- **How:** each picture is drawn three times finer and then shrunk the same way the game shrinks the hand-drawn art, so the shading is just as soft. Colours were sampled from the hand-drawn pictures (deeper golden thatch, darker timber, creamy plaster, warm grey stone).
+- **Thatch** is now thick rounded bundles in rows with shadows underneath, a ragged straw fringe at the eaves and a dark ridge roll with sticks poking out. Wood shingle and slate roofs have separate tiles with a bit of moss.
+- **Walls:** bolder timber frames with grain, cloudy plaster, plank and log walls with gaps and log ends, stones of different sizes with lit tops, and a soft shadow under the eaves. Windows have sills and a glint of light.
+- **Details:** the windmill has real lattice sails, the watchtower has a ladder and sturdier braces, the bakery has a stone bread oven with a glowing mouth, the barracks has a spear rack, trees and the halfling hill have rounded shading, and barrels, crates, sacks, logs and the anvil were redrawn.
+
+---
+
 ## Peace talks always answer you (2026-12-14)
 
 - **Fixed: sending a peace offer seemed to do nothing.** The pop-up cleared itself and the answer only went into the log. Now the answer shows at the top of the Peace talks pop-up straight away: green when they accept, gold when they counter (their offer appears below it to accept, refuse or change), red when they refuse, with the reason and roughly how much more they want.
