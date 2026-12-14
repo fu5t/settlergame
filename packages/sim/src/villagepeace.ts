@@ -1,64 +1,155 @@
-// Peace deals between villages: coin from the loser, or (for computer villages) the whole village
-// taken over. Priced in war score; computer villages answer at once, players answer in Diplomacy.
-import type { Realm, VillagePeaceDeal } from '@game/shared';
+// Peace deals between villages, two-sided: each side can pay coin, reparations or shame, or (computer
+// villages) hand over the whole village. Priced in war score; computer villages sign or counter at once,
+// players accept, refuse or counter in the peace talks pop-up.
+import type { Realm, VillagePeaceDeal, VillageTerms } from '@game/shared';
+import { counterSearch } from './counter';
 import { dayNumber } from './economy';
 import { log } from './log';
 import { makePeace, warCfg, warScore, warWith } from './villagewar';
 import { villagersOf, type World } from './world';
 
 export interface VillagePeaceVerdict {
+  /** Net war score the deal costs them: what you ask, less what you give. */
   cost: number;
   score: number;
   accept: boolean;
+  /** War score the deal is short of being signed (0 when they would sign). */
+  want: number;
   reasons: { text: string; value: number }[];
   problems: string[];
 }
 
-/** What `from` asking `to` for `deal` costs in war score, and whether `to` would sign. */
+const NOTHING: VillageTerms = { coin: 0, takeover: false };
+const isEmpty = (t: VillageTerms | undefined) => !t || (!t.takeover && !t.coin && !t.reparations && !t.humiliate);
+
+/** What one side's terms are worth in war score when `payer` hands them to `payee` (whose war score is `score`). */
+function priceTerms(world: World, payee: Realm, payer: Realm, t: VillageTerms, score: number): { cost: number; items: { text: string; value: number }[]; problems: string[] } {
+  const wc = warCfg(world);
+  const problems: string[] = [];
+  if (t.takeover) {
+    if (!payer.computer) problems.push('Only computer-run villages can be taken over (for now).');
+    if (score < wc.takeoverScore) problems.push(`Taking over ${payer.name} needs a war score of ${wc.takeoverScore} (${payee.name} has ${score}).`);
+    return { cost: wc.takeoverScore, items: [{ text: `The whole village of ${payer.name}`, value: wc.takeoverScore }], problems };
+  }
+  const coin = Math.max(0, Math.floor(t.coin || 0));
+  if (coin > Math.floor(payer.stock.coin ?? 0)) problems.push(`${payer.name} has only ${Math.floor(payer.stock.coin ?? 0)} coin.`);
+  const items: { text: string; value: number }[] = [];
+  if (coin) items.push({ text: `${coin} coin`, value: Math.round(coin / Math.max(0.1, wc.peaceCoinPerScore)) });
+  if (t.reparations) items.push({ text: `Reparations (${wc.reparationsPerDay} coin a day for ${wc.truceDays} days)`, value: wc.reparationsScore });
+  if (t.humiliate) items.push({ text: 'Humiliation', value: wc.humiliateScore });
+  return { cost: items.reduce((n, i) => n + i.value, 0), items, problems };
+}
+
+/**
+ * What `from` asking `to` for `deal` (and giving `deal.give` in return) costs in war score, and whether
+ * `to` would sign. They sign when the net cost (asked less given) fits the war score: a side that is
+ * winning gives up to its war score, a side that is losing wants about its lead paid back.
+ */
 export function evaluateVillagePeace(world: World, from: Realm, to: Realm, deal: VillagePeaceDeal): VillagePeaceVerdict {
   const wc = warCfg(world);
   const score = warScore(world, from, to.id);
   const problems: string[] = [];
   if (!warWith(from, to.id)) problems.push(`You are not at war with ${to.name}.`);
-  const coin = Math.max(0, Math.floor(deal.coin || 0));
-  if (!deal.takeover && coin > Math.floor(to.stock.coin ?? 0)) problems.push(`${to.name} has only ${Math.floor(to.stock.coin ?? 0)} coin.`);
-  if (deal.takeover && !to.computer) problems.push('Only computer-run villages can be taken over (for now).');
-  if (deal.takeover && score < wc.takeoverScore) problems.push(`Taking over ${to.name} needs a war score of ${wc.takeoverScore} (you have ${score}).`);
-  const extra = deal.takeover ? 0 : (deal.reparations ? wc.reparationsScore : 0) + (deal.humiliate ? wc.humiliateScore : 0);
-  const cost = (deal.takeover ? wc.takeoverScore : Math.round(coin / Math.max(0.1, wc.peaceCoinPerScore))) + extra;
+  const ask = priceTerms(world, from, to, deal, score);
+  const give = priceTerms(world, to, from, deal.give ?? NOTHING, -score);
+  problems.push(...ask.problems, ...give.problems.map((p) => `You give: ${p}`));
+  if ((deal.takeover && !isEmpty(deal.give)) || (deal.give?.takeover && !isEmpty(deal))) problems.push('A village taken over is gone: nothing else can be traded with it.');
   const reasons = [{ text: score >= 0 ? 'Your war score' : 'They are winning', value: score }];
-  if (deal.takeover) reasons.push({ text: `Their whole village`, value: -cost });
-  else {
-    if (coin) reasons.push({ text: `${coin} coin`, value: -Math.round(coin / Math.max(0.1, wc.peaceCoinPerScore)) });
-    if (deal.reparations) reasons.push({ text: `Reparations (${wc.reparationsPerDay} coin a day for ${wc.truceDays} days)`, value: -wc.reparationsScore });
-    if (deal.humiliate) reasons.push({ text: 'Humiliate them', value: -wc.humiliateScore });
-  }
-  let accept: boolean;
-  if (!cost) {
-    accept = score >= -wc.peaceWhiteMax;
-    if (!accept) reasons.push({ text: `They take a white peace only if they lead by ${wc.peaceWhiteMax} or less`, value: score + wc.peaceWhiteMax });
-  } else {
-    accept = score > 0 && cost <= score;
-    reasons.push({ text: accept ? 'They would sign' : 'Asks for more than your war score', value: score - cost });
-  }
-  return { cost, score, accept: accept && !problems.length, reasons, problems };
+  for (const i of ask.items) reasons.push({ text: i.text, value: -i.value });
+  for (const i of give.items) reasons.push({ text: `You give: ${i.text}`, value: i.value });
+  const cost = ask.cost - give.cost;
+  const allowance = score > 0 ? score : Math.min(0, score + wc.peaceWhiteMax);
+  const accept = cost <= allowance;
+  if (accept) reasons.push({ text: 'They would sign', value: allowance - cost });
+  else if (cost <= 0 && isEmpty(deal.give)) reasons.push({ text: `They take a white peace only if they lead by ${wc.peaceWhiteMax} or less`, value: allowance - cost });
+  else reasons.push({ text: score > 0 ? 'Asks for more than your war score' : 'They want more for peace', value: allowance - cost });
+  return { cost, score, accept: accept && !problems.length, want: Math.max(0, cost - allowance), reasons, problems };
 }
 
-/** Put a deal to the enemy: a computer village answers now; a player gets it in their Diplomacy tab. */
+/** Clean terms from a command: whole coin, flags only when set; takeover leaves nothing else. */
+export function cleanTerms(t: Partial<VillageTerms> | undefined): VillageTerms {
+  const out: VillageTerms = { coin: Math.max(0, Math.floor(Number(t?.coin) || 0)), takeover: t?.takeover === true };
+  if (out.takeover) out.coin = 0;
+  else {
+    if (t?.reparations === true) out.reparations = true;
+    if (t?.humiliate === true) out.humiliate = true;
+  }
+  return out;
+}
+
+export function cleanVillageDeal(d: Partial<VillagePeaceDeal>): VillagePeaceDeal {
+  const out: VillagePeaceDeal = cleanTerms(d);
+  const give = cleanTerms(d.give);
+  if (!isEmpty(give)) out.give = give;
+  return out;
+}
+
+/** The same deal seen from the other side: what was asked is now given, and the other way round. */
+export function mirrorVillageDeal(d: VillagePeaceDeal): VillagePeaceDeal {
+  const out: VillagePeaceDeal = cleanTerms(d.give);
+  const give = cleanTerms(d);
+  if (!isEmpty(give)) out.give = give;
+  return out;
+}
+
+/** The deal `to` would sign that stays closest to `deal`: ask less, then give coin or terms in return. Null when none. */
+export function villageCounter(world: World, from: Realm, to: Realm, deal: VillagePeaceDeal): VillagePeaceDeal | null {
+  const wc = warCfg(world);
+  const judge = (d: VillagePeaceDeal) => evaluateVillagePeace(world, from, to, d);
+  const drops = (d: VillagePeaceDeal): VillagePeaceDeal[] => {
+    const out: VillagePeaceDeal[] = [];
+    const v = judge(d);
+    if (d.takeover) out.push({ ...d, takeover: false });
+    if (d.coin) {
+      const cut = Math.ceil(v.want * wc.peaceCoinPerScore) + 1;
+      out.push({ ...d, coin: Math.max(0, d.coin - cut) }, { ...d, coin: 0 });
+    }
+    if (d.reparations) out.push({ ...d, reparations: false });
+    if (d.humiliate) out.push({ ...d, humiliate: false });
+    return out.map(cleanVillageDeal);
+  };
+  const adds = (d: VillagePeaceDeal, want: number): VillagePeaceDeal[] => {
+    const g = d.give ?? NOTHING;
+    if (g.takeover) return [];
+    const purse = Math.floor(from.stock.coin ?? 0);
+    const out: VillagePeaceDeal[] = [];
+    const more = Math.min(purse, g.coin + Math.ceil(want * wc.peaceCoinPerScore) + 1);
+    if (more > g.coin) out.push({ ...d, give: { ...g, coin: more } });
+    if (!g.reparations) out.push({ ...d, give: { ...g, reparations: true } });
+    if (!g.humiliate) out.push({ ...d, give: { ...g, humiliate: true } });
+    return out.map(cleanVillageDeal);
+  };
+  return counterSearch(cleanVillageDeal(deal), judge, drops, adds);
+}
+
+/**
+ * Put a deal to the enemy. A player gets it in their Diplomacy tab to accept, refuse or counter. A
+ * computer village answers at once: it signs, or it counters with the nearest deal it would sign.
+ */
 export function proposeVillagePeace(world: World, from: Realm, toId: number, deal: VillagePeaceDeal): string | null {
   const to = world.realms.find((r) => r.id === toId);
   if (!to || to.id === from.id) return 'Pick another village.';
-  const clean: VillagePeaceDeal = { coin: Math.max(0, Math.floor(deal.coin || 0)), takeover: !!deal.takeover };
-  if (!clean.takeover && deal.reparations) clean.reparations = true;
-  if (!clean.takeover && deal.humiliate) clean.humiliate = true;
+  const clean = cleanVillageDeal(deal);
   const v = evaluateVillagePeace(world, from, to, clean);
   if (v.problems.length) return v.problems.join(' ');
+  // Making an offer answers theirs: an offer of theirs still waiting is set aside.
+  const mine = warWith(from, to.id)!;
+  delete mine.peaceOffer;
+  delete mine.peaceDeal;
   if (to.computer) {
-    if (!v.accept) {
-      log(world, from.id, 'trade', `${to.name} refuses your terms: ${v.reasons.filter((r) => r.value < 0).map((r) => r.text).join('; ') || 'not enough war score'}.`);
+    if (v.accept) {
+      signVillagePeace(world, from, to, clean);
       return null;
     }
-    signVillagePeace(world, from, to, clean);
+    const counter = villageCounter(world, from, to, clean);
+    const why = v.reasons.filter((r) => r.value < 0).map((r) => r.text).join('; ') || 'not enough war score';
+    if (!counter) {
+      log(world, from.id, 'trade', `${to.name} refuses your terms: ${why}.`);
+      return null;
+    }
+    mine.peaceOffer = true;
+    mine.peaceDeal = mirrorVillageDeal(counter);
+    log(world, from.id, 'trade', `${to.name} refuses your terms and counters: ${dealText(world, mine.peaceDeal)}. Answer in the peace talks (Diplomacy tab).`);
     return null;
   }
   const theirs = warWith(to, from.id)!;
@@ -69,38 +160,70 @@ export function proposeVillagePeace(world: World, from: Realm, toId: number, dea
   return null;
 }
 
-export function dealText(world: World, d: VillagePeaceDeal): string {
-  if (d.takeover) return 'your village becomes theirs';
-  const wc = warCfg(world);
-  const parts = [d.coin ? `you pay ${d.coin} coin` : '', d.reparations ? `you pay ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days` : '', d.humiliate ? 'you are humiliated' : ''].filter(Boolean);
-  return parts.length ? parts.join(', ') : 'a white peace';
+/** Turn down the peace offer waiting from `otherId`: the war goes on. */
+export function refuseVillagePeace(world: World, realm: Realm, otherId: number): string | null {
+  const w = warWith(realm, otherId);
+  const other = world.realms.find((r) => r.id === otherId);
+  if (!w || !other) return 'You are not at war with that village.';
+  if (!w.peaceOffer) return `${other.name} has not offered peace.`;
+  delete w.peaceOffer;
+  delete w.peaceDeal;
+  log(world, realm.id, 'trade', `You turn down the peace ${other.name} offered.`);
+  log(world, other.id, 'trade', `${realm.name} turns down your peace offer. The war goes on.`);
+  return null;
 }
 
-/** Peace on these terms: `winner` gets the coin (or the whole village), and both get a truce. */
+function termsText(world: World, t: VillageTerms, you: boolean): string {
+  if (t.takeover) return you ? 'your village becomes theirs' : 'their village becomes yours';
+  const wc = warCfg(world);
+  const who = you ? 'you pay' : 'they pay you';
+  return [t.coin ? `${who} ${t.coin} coin` : '', t.reparations ? `${who} ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days` : '', t.humiliate ? (you ? 'you are humiliated' : 'they are humiliated') : ''].filter(Boolean).join(', ');
+}
+
+/** An offer in words, for the village it was put to. */
+export function dealText(world: World, d: VillagePeaceDeal): string {
+  const ask = termsText(world, d, true);
+  const give = d.give ? termsText(world, d.give, false) : '';
+  if (ask && give) return `${ask}; in return ${give}`;
+  return ask || give || 'a white peace';
+}
+
+/** One side hands its terms over: coin now, reparations and shame after the peace. */
+function payTerms(world: World, payer: Realm, payee: Realm, t: VillageTerms, until: number): void {
+  const wc = warCfg(world);
+  const coin = Math.min(Math.max(0, Math.floor(t.coin)), Math.floor(payer.stock.coin ?? 0));
+  if (coin) {
+    payer.stock.coin = (payer.stock.coin ?? 0) - coin;
+    payee.stock.coin = (payee.stock.coin ?? 0) + coin;
+    log(world, payee.id, 'trade', `${payer.name} pays you ${coin} coin for peace.`);
+    log(world, payer.id, 'trade', `You pay ${payee.name} ${coin} coin for peace.`);
+  }
+  if (t.reparations) {
+    payer.reparations = (payer.reparations ?? []).filter((r) => r.to !== payee.id);
+    payer.reparations.push({ to: payee.id, perDay: wc.reparationsPerDay, until });
+    log(world, payer.id, 'trade', `You must pay ${payee.name} ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days in war reparations.`);
+  }
+  if (t.humiliate) {
+    payer.grievance += wc.humiliateGrievance;
+    log(world, payer.id, 'unrest', `Your people are shamed by the peace with ${payee.name}.`);
+  }
+}
+
+/** Peace on these terms, put by `winner` (the side that made the offer) to `loser`: both halves are carried out, and both get a truce. */
 export function signVillagePeace(world: World, winner: Realm, loser: Realm, deal: VillagePeaceDeal): void {
   const wc = warCfg(world);
   if (deal.takeover) {
     takeOver(world, winner, loser);
     return;
   }
-  const coin = Math.min(Math.max(0, Math.floor(deal.coin)), Math.floor(loser.stock.coin ?? 0));
-  if (coin) {
-    loser.stock.coin = (loser.stock.coin ?? 0) - coin;
-    winner.stock.coin = (winner.stock.coin ?? 0) + coin;
-    log(world, winner.id, 'trade', `${loser.name} pays you ${coin} coin for peace.`);
-    log(world, loser.id, 'trade', `You pay ${winner.name} ${coin} coin for peace.`);
+  if (deal.give?.takeover) {
+    takeOver(world, loser, winner);
+    return;
   }
   makePeace(world, winner, loser);
   const until = dayNumber(world) + wc.truceDays;
-  if (deal.reparations) {
-    loser.reparations = (loser.reparations ?? []).filter((r) => r.to !== winner.id);
-    loser.reparations.push({ to: winner.id, perDay: wc.reparationsPerDay, until });
-    log(world, loser.id, 'trade', `You must pay ${winner.name} ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days in war reparations.`);
-  }
-  if (deal.humiliate) {
-    loser.grievance += wc.humiliateGrievance;
-    log(world, loser.id, 'unrest', `Your people are shamed by the peace with ${winner.name}.`);
-  }
+  payTerms(world, loser, winner, deal, until);
+  if (deal.give) payTerms(world, winner, loser, deal.give, until);
   for (const [a, b] of [
     [winner, loser],
     [loser, winner],

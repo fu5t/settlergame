@@ -22,7 +22,7 @@ export { campOptions, campOption, scoutReport, scoutLine, reportText, truceActiv
 export { campSpot, campSummary, campSize, ensureCamp, isOutRole, hourOf, type CampSpot, type CampState } from './camps';
 export { isSoldier, squadMembers, squadPower, soldierPower, isFit, postOf, syncSquads, orderSquad, freeSquad, updateSquads, setFormation } from './squads';
 export { atWar as villagesAtWar, warWith, enemiesOf, warAction, warProblem as villageWarProblem, botWarTurn, fieldPower, sackSpot, makePeace, warScore as villageWarScore, warCfg as villageWarCfg } from './villagewar';
-export { evaluateVillagePeace, proposeVillagePeace, signVillagePeace, takeOver, dealText as villageDealText, reparationsEndOfDay } from './villagepeace';
+export { evaluateVillagePeace, proposeVillagePeace, signVillagePeace, takeOver, dealText as villageDealText, reparationsEndOfDay, villageCounter, mirrorVillageDeal, cleanVillageDeal, refuseVillagePeace, type VillagePeaceVerdict } from './villagepeace';
 export { ensureTroops, kitOf, rankOf, rankName, soldierEdge, soldierDefence, isRanged, isRangedSquad, readyToPromote, designOf, gearProblem, equipPlan, costLabel, promoteCost, forgeCost, troopsAction, weaponReach } from './troops';
 export { autoRepairOn, repairQuote, traderPrice } from './gearwear';
 export { armouryItems, armouryCount, itemValue, itemCost, tierDef, tierName, orderProblem, craftTier } from './gear';
@@ -48,7 +48,7 @@ export type { VillageConfig } from './grand/villageConfig';
 export { syncVillage, villageOf, ensureVillages, leaderOf } from './grand/village';
 export { acceptance, alliesOf, atWar, atWarWith, baseOpinion, DIPLO_ACTIONS, diplomacy } from './grand/diplomacy';
 export { armiesOf, armyMen, armyPower, controllerOf, retrainCost, retrainOptions, findPath as findArmyPath, forceLimit, nationPower, peaceCost, regimentCount, unitsFor, warGoalFor, warProblem, warsOf, warScore } from './grand/war';
-export { evaluatePeaceDeal, demandable as peaceDemandable, landCost, CLAUSES as PEACE_CLAUSES, cleanDeal as cleanPeaceDeal, returnTo as peaceReturnTo, liberateProblem as peaceLiberateProblem, type DealVerdict, type PeaceClause, type ClauseCtx } from './grand/peace';
+export { evaluatePeaceDeal, demandable as peaceDemandable, landCost, CLAUSES as PEACE_CLAUSES, cleanDeal as cleanPeaceDeal, returnTo as peaceReturnTo, liberateProblem as peaceLiberateProblem, counterDeal as peaceCounter, mirrorDeal as mirrorPeaceDeal, dealWords as peaceDealWords, isEmptyDeal as isEmptyPeaceDeal, type DealVerdict, type PeaceClause, type ClauseCtx } from './grand/peace';
 export { festivalProblem, hallName, hallProblem, upgradeCost, upgradeProblem, maxLevelOf, levelOutput, levelMaintenance, studyProblem, castProblem, growthMultiplier, workProblem, workLevel, worksEffect } from './growth';
 export { isDiscovered, checkDiscoveries, buildingsUnlockedBy } from './discovery';
 export { bandPath, bandPower, bandProblem, botBandTurn } from './grand/band';

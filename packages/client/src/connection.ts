@@ -123,7 +123,10 @@ export function connectLocal(): Connection {
         host.submit(me, msg.cmd, (ok, error) => deliver({ t: 'result', id, ok, error }));
       } else if (msg.t === 'gcmd') {
         const id = msg.id;
-        host.submitGrand(me, msg.cmd, (r) => deliver({ t: 'gresult', id, ok: r.ok, error: r.error, message: r.message }));
+        host.submitGrand(me, msg.cmd, (r) => {
+          deliver({ t: 'gresult', id, ok: r.ok, error: r.error, message: r.message });
+          if (r.ok) grandSentDay = -1;
+        });
       } else if (msg.t === 'visit') {
         deliver(host.visit(me, msg.province));
       } else if (msg.t === 'vcmd') {

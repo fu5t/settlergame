@@ -434,7 +434,11 @@ export function startServer(opts: ServerOptions): Promise<RunningServer> {
         host.submit(playerId, msg.cmd, (ok, error) => send(ws, { t: 'result', id, ok, error }));
       } else if (msg.t === 'gcmd') {
         const id = msg.id;
-        host.submitGrand(playerId, msg.cmd, (r) => send(ws, { t: 'gresult', id, ok: r.ok, error: r.error, message: r.message }));
+        host.submitGrand(playerId, msg.cmd, (r) => {
+          send(ws, { t: 'gresult', id, ok: r.ok, error: r.error, message: r.message });
+          // Show what the command changed at the next broadcast, even while the game is paused.
+          if (r.ok) room.grandSentDay = -1;
+        });
       } else if (msg.t === 'chat') {
         const line = host.say(playerId, msg.text);
         if (line) {

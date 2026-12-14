@@ -4,6 +4,18 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Peace talks: a two-sided peace deal pop-up (2026-12-14)
+
+Making peace is now a real negotiation in its own window, for wars between villages and wars on the world map.
+- **Open it** with the new **Peace talks** button: in the Diplomacy tab on the card of a village you are at war with, or in a war card on the world map (Realm tab, for the ruler leading a side). Esc or ✕ closes it.
+- **Two columns: "You give" and "They give".** Every peace term the game already had now works both ways. Villages: coin now, reparations (coin a day until the truce ends), humiliation, or a whole computer-run village. World map: land the other side holds (taken, handed back to an ally with a claim, or set free), gold now, war reparations, trade and toll rights, annulling alliances, humiliation, becoming a subject. So you can pay coin to end a war you are losing, hand back one province to keep another, or grant tolls in exchange for land.
+- **Their answer, live.** The war score bar sits on top, and below the columns they say "They would sign this" or "They would refuse: they want about 40 more gold, or other terms", with every term's weight in war score. A winning side gives up to its war score; a losing side wants roughly its lead paid back.
+- **Counter-offers.** When they would refuse, the window shows what they would rather sign ("They would rather: ...") and a **Use their counter** button. If you send a deal they refuse anyway, a computer village or ruler answers with that counter-offer at once; it waits in the window with **Accept**, **Refuse** and **Counter** (counter loads their offer so you can change it and send it back).
+- **Players answer players.** An offer to another player's village or realm waits for them in the same window. They can accept, refuse or counter; a new offer replaces the one waiting.
+- Fixes: computer neighbours in single-player count as computer-run from the first moment (so they answer peace offers at once), and world-map actions show their result straight away even while the game is paused.
+
+---
+
 ## Clear fights: see what both sides are doing (2026-12-14)
 
 Fights now say on the map what your soldiers and the enemy are up to, so you can follow the battle instead of guessing.

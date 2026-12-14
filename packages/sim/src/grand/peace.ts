@@ -2,11 +2,13 @@
 // gold, and other terms (reparations, tolls, broken alliances, humiliation). See what it costs in war
 // score and whether they would sign, at any point in the war. Pure: the UI previews with the same numbers.
 // Terms are a small registry (CLAUSES) so later systems (subjects/vassals) can add their own.
+// Deals are two-sided: `give` holds what the side making the offer hands over in return.
 import type { GrandWorld, Nation, PeaceDeal, Province, Treaty, War } from '@game/shared';
 import { relationOf } from './nations';
 import { cfgOf, devOf, glog } from './world';
 import { makeSubject, subjugateCost, subjugateProblem } from './subjects';
 import type { GrandConfig } from './config';
+import { counterSearch } from '../counter';
 
 export interface DealVerdict {
   /** War score the deal costs, and the war score the asking side has. */
@@ -17,6 +19,8 @@ export interface DealVerdict {
   reasons: { text: string; value: number }[];
   /** Things that make the deal impossible (not theirs to give, and so on). */
   problems: string[];
+  /** War score the deal is short of being signed (0 when they would sign). */
+  want: number;
 }
 
 /** What a clause needs to know: the world, the winner and the loser of the deal. */
@@ -32,6 +36,8 @@ export interface ClauseCtx {
 export interface PeaceClause {
   /** Short name for the deal editor, and a line on what it does. */
   label: string;
+  /** The same term seen by the side that hands it over (for the "You give" column). */
+  giveLabel: string;
   help: (c: ClauseCtx) => string;
   /** War score it costs, or a reason it cannot be asked for. */
   cost: (c: ClauseCtx) => number | string;
@@ -58,6 +64,7 @@ function addTreaty(c: ClauseCtx, kind: string, share: number): void {
 export const CLAUSES: Record<string, PeaceClause> = {
   subjugate: {
     label: 'Make them your subject',
+    giveLabel: 'Become their subject',
     help: (c) => `${c.loser.name} becomes your subject: it pays you ${Math.round(c.cfg.subjects.tribute * 100)}% of its income, joins your wars and opens its roads. Later you can integrate it or let it go.`,
     cost: (c) => subjugateProblem(c.world, c.winner, c.loser) ?? subjugateCost(c.world, c.winner, c.loser),
     apply: (c) => {
@@ -67,6 +74,7 @@ export const CLAUSES: Record<string, PeaceClause> = {
   },
   reparations: {
     label: 'War reparations',
+    giveLabel: 'Pay war reparations',
     help: (c) => `They pay you ${Math.round(c.cfg.peace.reparationsShare * 100)}% of their income every month until the truce ends.`,
     cost: (c) => c.cfg.peace.reparationsScore,
     apply: (c) => {
@@ -76,6 +84,7 @@ export const CLAUSES: Record<string, PeaceClause> = {
   },
   tolls: {
     label: 'Trade and toll rights',
+    giveLabel: 'Grant trade and toll rights',
     help: (c) => `Your merchants trade freely in their lands and take ${Math.round(c.cfg.peace.tollsShare * 100)}% of their goods and trade income every month until the truce ends.`,
     cost: (c) => c.cfg.peace.tollsScore,
     apply: (c) => {
@@ -86,6 +95,7 @@ export const CLAUSES: Record<string, PeaceClause> = {
   },
   annul: {
     label: 'Annul alliances, end rivalry',
+    giveLabel: 'Annul your alliances, end rivalry',
     help: () => 'They break every alliance they have and drop any rivalry with you.',
     cost: (c) => {
       const t = ties(c);
@@ -105,6 +115,7 @@ export const CLAUSES: Record<string, PeaceClause> = {
   },
   humiliate: {
     label: 'Humiliate',
+    giveLabel: 'Be humiliated',
     help: (c) => `You gain ${c.cfg.peace.humiliatePrestige} prestige and they lose it; their people grow weary and restless.`,
     cost: (c) => c.cfg.peace.humiliateScore,
     apply: (c) => {
@@ -146,20 +157,42 @@ export function liberateProblem(world: GrandWorld, loser: Nation, p: Province): 
 const ids = (world: GrandWorld, list: number[] | undefined) =>
   [...new Set(list ?? [])].map((id) => world.provinces[id]).filter((p): p is Province => !!p);
 
-/** A clean copy of a deal: whole numbers, known clauses, no doubles. */
-export function cleanDeal(d: Partial<PeaceDeal>): PeaceDeal {
+/** Nothing asked and nothing given: a white peace. */
+export const isEmptyDeal = (d: PeaceDeal | undefined): boolean => !d || (!d.provinces.length && !d.gold && !d.returns?.length && !d.liberate?.length && !d.clauses?.length && isEmptyDeal(d.give));
+
+/** A clean copy of a deal: whole numbers, known clauses, no doubles. What is given in return is cleaned the same way. */
+export function cleanDeal(d: Partial<PeaceDeal>, nested = false): PeaceDeal {
   const list = (l: unknown) => (Array.isArray(l) ? [...new Set(l.filter((x): x is number => Number.isInteger(x)))] : []);
-  return {
+  const out: PeaceDeal = {
     provinces: list(d.provinces),
     gold: Math.max(0, Math.floor(Number(d.gold) || 0)),
     returns: list(d.returns),
     liberate: list(d.liberate),
     clauses: Array.isArray(d.clauses) ? [...new Set(d.clauses.filter((k): k is string => typeof k === 'string' && Object.hasOwn(CLAUSES, k)))] : [],
   };
+  if (!nested && d.give && typeof d.give === 'object') {
+    const give = cleanDeal(d.give, true);
+    if (!isEmptyDeal(give)) out.give = give;
+  }
+  return out;
 }
 
-/** What `side` (0 attackers, 1 defenders) asking for `deal` would cost, and whether the other side would sign. */
-export function evaluatePeaceDeal(world: GrandWorld, war: War, side: 0 | 1, deal: PeaceDeal): DealVerdict {
+/** The same deal seen from the other side: what was asked is now given, and the other way round. */
+export function mirrorDeal(d: PeaceDeal): PeaceDeal {
+  const out = cleanDeal(d.give ?? { provinces: [], gold: 0 }, true);
+  const give = cleanDeal({ ...d, give: undefined }, true);
+  if (!isEmptyDeal(give)) out.give = give;
+  return out;
+}
+
+interface Priced {
+  cost: number;
+  items: { text: string; value: number }[];
+  problems: string[];
+}
+
+/** What `side` asking the other leader for one half of a deal (land, gold, terms) costs in war score, and what makes it impossible. */
+function priceHalf(world: GrandWorld, war: War, side: 0 | 1, deal: PeaceDeal): Priced {
   const cfg = cfgOf(world);
   const score = side === 0 ? war.score : -war.score;
   const loserId = side === 0 ? war.defenders[0]! : war.attackers[0]!;
@@ -193,11 +226,11 @@ export function evaluatePeaceDeal(world: GrandWorld, war: War, side: 0 | 1, deal
   const back = returns.length ? Math.round(landCost(returns, loserDev) * cfg.peace.returnCost) : 0;
   const free = freed.length ? Math.round(landCost(freed, loserDev) * cfg.peace.liberateCost) : 0;
   const coin = Math.round(gold / Math.max(0.1, cfg.war.peaceGoldPerScore));
-  const reasons: { text: string; value: number }[] = [{ text: score >= 0 ? 'Your war score' : 'They are winning', value: score }];
-  if (land) reasons.push({ text: `Land: ${provinces.map((p) => p.name).join(', ')}`, value: -land });
-  if (back) reasons.push({ text: `Return to allies: ${returns.map((p) => p.name).join(', ')}`, value: -back });
-  if (free) reasons.push({ text: `Set free: ${freed.map((p) => p.name).join(', ')}`, value: -free });
-  if (coin) reasons.push({ text: `${gold} gold`, value: -coin });
+  const items: { text: string; value: number }[] = [];
+  if (land) items.push({ text: `Land: ${provinces.map((p) => p.name).join(', ')}`, value: land });
+  if (back) items.push({ text: `Return to allies: ${returns.map((p) => p.name).join(', ')}`, value: back });
+  if (free) items.push({ text: `Set free: ${freed.map((p) => p.name).join(', ')}`, value: free });
+  if (coin) items.push({ text: `${gold} gold`, value: coin });
   let terms = 0;
   for (const k of deal.clauses ?? []) {
     const cl = CLAUSES[k];
@@ -209,22 +242,88 @@ export function evaluatePeaceDeal(world: GrandWorld, war: War, side: 0 | 1, deal
     if (typeof c === 'string') problems.push(c);
     else {
       terms += c;
-      reasons.push({ text: cl.label, value: -c });
+      items.push({ text: cl.label, value: c });
     }
   }
-  const cost = land + back + free + coin + terms;
-  let accept: boolean;
-  if (!cost) {
-    accept = score >= -cfg.war.peaceWhiteMax;
-    if (!accept) reasons.push({ text: `They take a white peace only if they lead by ${cfg.war.peaceWhiteMax} or less`, value: score + cfg.war.peaceWhiteMax });
-  } else {
-    // A war-weary loser gives a little more than the war score alone says.
-    const give = score > 0 ? Math.round(loser.weariness * cfg.peace.wearinessGive) : 0;
-    if (give) reasons.push({ text: 'They are tired of war', value: give });
-    accept = score > 0 && cost <= score + give;
-    reasons.push({ text: accept ? 'They would sign' : 'Asks for more than your war score', value: score + give - cost });
+  return { cost: land + back + free + coin + terms, items, problems };
+}
+
+/**
+ * What `side` (0 attackers, 1 defenders) asking for `deal`, and giving `deal.give` in return, costs in
+ * war score, and whether the other side would sign. They sign when the net cost (asked less given) fits
+ * the war score: a winning side gives up to its war score (more when war-weary), a losing side wants
+ * about its lead paid back (a white peace is fine while it leads by peaceWhiteMax or less).
+ */
+export function evaluatePeaceDeal(world: GrandWorld, war: War, side: 0 | 1, deal: PeaceDeal): DealVerdict {
+  const cfg = cfgOf(world);
+  const score = side === 0 ? war.score : -war.score;
+  const loser = world.nations[side === 0 ? war.defenders[0]! : war.attackers[0]!]!;
+  const ask = priceHalf(world, war, side, deal);
+  const give = deal.give ? priceHalf(world, war, side === 0 ? 1 : 0, deal.give) : { cost: 0, items: [], problems: [] };
+  const problems = [...ask.problems, ...give.problems.map((p) => `You give: ${p.replace('your side does not hold it', 'they do not hold it')}`)];
+  if (deal.give) {
+    const mine = new Set([...deal.provinces, ...(deal.returns ?? []), ...(deal.liberate ?? [])]);
+    if ([...deal.give.provinces, ...(deal.give.returns ?? []), ...(deal.give.liberate ?? [])].some((id) => mine.has(id))) problems.push('A province cannot be both asked for and given.');
+    for (const k of deal.give.clauses ?? []) if (deal.clauses?.includes(k)) problems.push(`${CLAUSES[k]?.label ?? k} cannot go both ways.`);
   }
-  return { cost, score, accept: accept && !problems.length, reasons, problems };
+  const reasons: { text: string; value: number }[] = [{ text: score >= 0 ? 'Your war score' : 'They are winning', value: score }];
+  for (const i of ask.items) reasons.push({ text: i.text, value: -i.value });
+  for (const i of give.items) reasons.push({ text: `You give: ${i.text}`, value: i.value });
+  const cost = ask.cost - give.cost;
+  // A war-weary loser gives a little more than the war score alone says.
+  const weary = score > 0 && cost > 0 ? Math.round(loser.weariness * cfg.peace.wearinessGive) : 0;
+  if (weary) reasons.push({ text: 'They are tired of war', value: weary });
+  const allowance = score > 0 ? score + weary : Math.min(0, score + cfg.war.peaceWhiteMax);
+  const accept = cost <= allowance;
+  if (accept) reasons.push({ text: 'They would sign', value: allowance - cost });
+  else if (cost <= 0 && !deal.give) reasons.push({ text: `They take a white peace only if they lead by ${cfg.war.peaceWhiteMax} or less`, value: allowance - cost });
+  else reasons.push({ text: score > 0 ? 'Asks for more than your war score' : 'They want more for peace', value: allowance - cost });
+  return { cost, score, accept: accept && !problems.length, want: Math.max(0, cost - allowance), reasons, problems };
+}
+
+/** The deal the other side would sign that stays closest to `deal`: ask less, then give gold or terms in return. Null when none. */
+export function counterDeal(world: GrandWorld, war: War, side: 0 | 1, deal: PeaceDeal): PeaceDeal | null {
+  const cfg = cfgOf(world);
+  const me = world.nations[side === 0 ? war.attackers[0]! : war.defenders[0]!]!;
+  const judge = (d: PeaceDeal) => evaluatePeaceDeal(world, war, side, d);
+  const without = (l: number[] | undefined, id: number) => (l ?? []).filter((x) => x !== id);
+  const drops = (d: PeaceDeal): PeaceDeal[] => {
+    const out: PeaceDeal[] = [];
+    for (const id of d.provinces) out.push({ ...d, provinces: without(d.provinces, id) });
+    for (const id of d.returns ?? []) out.push({ ...d, returns: without(d.returns, id) });
+    for (const id of d.liberate ?? []) out.push({ ...d, liberate: without(d.liberate, id) });
+    for (const k of d.clauses ?? []) out.push({ ...d, clauses: (d.clauses ?? []).filter((x) => x !== k) });
+    if (d.gold) {
+      const cut = Math.ceil(judge(d).want * cfg.war.peaceGoldPerScore) + 1;
+      out.push({ ...d, gold: Math.max(0, d.gold - cut) }, { ...d, gold: 0 });
+    }
+    return out.map((x) => cleanDeal(x));
+  };
+  const adds = (d: PeaceDeal, want: number): PeaceDeal[] => {
+    const g = d.give ?? { provinces: [], gold: 0 };
+    const out: PeaceDeal[] = [];
+    const more = Math.min(Math.max(0, Math.floor(me.treasury)), g.gold + Math.ceil(want * cfg.war.peaceGoldPerScore) + 1);
+    if (more > g.gold) out.push({ ...d, give: { ...g, gold: more } });
+    for (const k of ['reparations', 'tolls']) if (!g.clauses?.includes(k) && !d.clauses?.includes(k)) out.push({ ...d, give: { ...g, clauses: [...(g.clauses ?? []), k] } });
+    return out.map((x) => cleanDeal(x));
+  };
+  return counterSearch(cleanDeal(deal), judge, drops, adds);
+}
+
+/** A deal in words, for the side it is put to ("you" = the side that would sign it). */
+export function dealWords(world: GrandWorld, d: PeaceDeal): string {
+  const half = (h: PeaceDeal, you: boolean) => {
+    const names = (l: number[] | undefined) => (l ?? []).map((id) => world.provinces[id]?.name ?? '?').join(', ');
+    return [
+      h.provinces.length ? `${you ? 'you cede' : 'they cede'} ${names(h.provinces)}` : '',
+      h.returns?.length ? `${you ? 'you return' : 'they return'} ${names(h.returns)}` : '',
+      h.liberate?.length ? `${you ? 'you set' : 'they set'} ${names(h.liberate)} free` : '',
+      h.gold ? `${you ? 'you pay' : 'they pay'} ${h.gold} gold` : '',
+      ...(h.clauses ?? []).map((k) => `${you ? 'a term on you' : 'a term on them'}: ${CLAUSES[k]?.label.toLowerCase() ?? k}`),
+    ].filter(Boolean);
+  };
+  const parts = [...half(d, true), ...(d.give ? half(d.give, false) : [])];
+  return parts.length ? parts.join('; ') : 'a white peace';
 }
 
 /**

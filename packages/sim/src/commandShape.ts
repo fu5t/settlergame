@@ -28,7 +28,7 @@ const VILLAGE: Record<string, Record<string, Field>> = {
   Scheme: { to: 'int', kind: 'str' },
   Alliance: { to: 'int', action: 'str' },
   Hamlet: { hamletId: 'int', action: 'str' },
-  PeaceDeal: { to: 'int', coin: 'num', takeover: 'bool', reparations: 'bool?', humiliate: 'bool?' },
+  PeaceDeal: { to: 'int', coin: 'num', takeover: 'bool', reparations: 'bool?', humiliate: 'bool?', give: 'obj?' },
 };
 const ORDER: Record<string, Field> = { kind: 'str', x: 'num?', y: 'num?', denId: 'int?', hamletId: 'int?', targetRealm: 'int?', battleId: 'int?', foeId: 'int?', face: 'num?', queue: 'bool?' };
 const POLICY: Record<string, Field> = { tax: 'int', rations: 'int', workHours: 'int' };
@@ -47,7 +47,7 @@ const GRAND: Record<string, Record<string, Field>> = {
   Diplomacy: { action: 'str', target: 'int' },
   Retrain: { army: 'int', regiment: 'int', unit: 'str' },
   DeclareWar: { target: 'int', goal: 'str', province: 'int|null' },
-  OfferPeace: { war: 'int', terms: 'str', provinces: 'arr', gold: 'num?', returns: 'arr?', liberate: 'arr?', clauses: 'arr?' },
+  OfferPeace: { war: 'int', terms: 'str', provinces: 'arr', gold: 'num?', returns: 'arr?', liberate: 'arr?', clauses: 'arr?', give: 'obj?' },
   EstateAction: { estate: 'str', action: 'str', privilege: 'str?' },
   ChooseEvent: { uid: 'int', option: 'int' },
   Decision: { decision: 'str' },
