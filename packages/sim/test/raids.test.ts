@@ -256,3 +256,32 @@ describe('den monsters keep to a leash', () => {
     expect(dist(end, c!)).toBeLessThanOrEqual(1.5);
   });
 });
+
+describe('plunder losses', () => {
+  it('a raid that defences out-match takes nothing (negative margin once damaged every building)', async () => {
+    const { plunder } = await import('../src/monsters');
+    const w = newWorld(3, 1, calm);
+    const realm = realmOf(w);
+    for (let i = 0; i < 5; i++) giveBuilding(w, realm, 'house', 3 + i * 2, -4);
+    const builtBefore = w.buildings.filter((b) => b.built).length;
+    const people = w.villagers.length;
+    const grain = realm.stock.grain ?? 0;
+    const text = plunder(w, realm, hutOf(w, realm), -2, true);
+    expect(w.buildings.filter((b) => b.built).length).toBe(builtBefore);
+    expect(w.villagers.length).toBe(people);
+    expect(realm.stock.grain ?? 0).toBe(grain);
+    expect(text).toContain('0% of stores lost');
+    expect(text).toContain('no buildings damaged');
+  });
+
+  it('a raid that gets through damages at most a couple of buildings and says so in counts', async () => {
+    const { plunder } = await import('../src/monsters');
+    const w = newWorld(3, 1, calm);
+    const realm = realmOf(w);
+    for (let i = 0; i < 6; i++) giveBuilding(w, realm, 'house', 3 + i * 2, -4);
+    const builtBefore = w.buildings.filter((b) => b.built).length;
+    const text = plunder(w, realm, hutOf(w, realm), 100, false);
+    expect(builtBefore - w.buildings.filter((b) => b.built).length).toBe(w.config.monsters.maxDamage);
+    expect(text).toMatch(/2 buildings damaged \(/);
+  });
+});

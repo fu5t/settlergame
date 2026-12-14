@@ -225,12 +225,14 @@ export function monstersEndOfDay(world: World): void {
   const day = dayNumber(world);
   world.incidents = world.incidents.filter((i) => world.tick - i.tick < world.config.time.ticksPerDay * (i.kind === 'warning' ? cfg.warnDays + 1 : 1));
   for (const den of world.dens) {
-    if (day < den.quietUntil) continue;
-    den.threat = Math.min(cfg.maxThreat, den.threat + cfg.threatPerDay);
+    const quiet = day < den.quietUntil;
+    if (!quiet) den.threat = Math.min(cfg.maxThreat, den.threat + cfg.threatPerDay);
     // A deal in force (paid off, trading) holds the raid back until it ends.
     if (den.truce && day < den.truce.until) den.nextRaidDay = Math.max(den.nextRaidDay, den.truce.until);
-    // The raid comes at the end of day nextRaidDay: warn warnDays before.
-    if (den.warnedFor !== den.nextRaidDay && den.nextRaidDay - day <= cfg.warnDays && den.nextRaidDay > day) warn(world, den);
+    // The raid comes at the end of day nextRaidDay: warn warnDays before, even while the den is still quiet
+    // (a raid due right after a quiet spell used to be announced only on the day it came).
+    if (den.warnedFor !== den.nextRaidDay && den.nextRaidDay - day <= cfg.warnDays && den.nextRaidDay > day && den.nextRaidDay >= den.quietUntil) warn(world, den);
+    if (quiet) continue;
     if (day >= den.nextRaidDay) {
       if (den.warnedFor !== den.nextRaidDay) warn(world, den);
       launchRaid(world, den);
@@ -282,8 +284,10 @@ export function launchRaid(world: World, den: Den): void {
 }
 
 /** What a raid that got through costs: stores, the buildings nearest the attack and the people caught there. Returns the summary. */
-export function plunder(world: World, realm: Realm, target: Tile, margin: number, warned: boolean): string {
+export function plunder(world: World, realm: Realm, target: Tile, rawMargin: number, warned: boolean): string {
   const cfg = world.config.monsters;
+  // Defences that out-match what is left of the raid mean nothing is lost (a negative margin once damaged every building).
+  const margin = Math.max(0, rawMargin);
   const warnFactor = warned ? cfg.warnedLossFactor : 1;
   // Stolen and spoiled stores
   const share = Math.min(cfg.maxSteal, margin * cfg.stealPerPoint) * warnFactor;
@@ -305,7 +309,8 @@ export function plunder(world: World, realm: Realm, target: Tile, margin: number
   const who = removePeople(world, realm, victims);
   realm.deaths += victims.length;
   realm.grievance += world.config.unrest.perDeath * victims.length + 3;
-  return [`${Math.round(share * 100)}% of stores lost`, damaged.length ? `${damaged.map((b) => buildingName(world, b.type)).join(' and ')} damaged` : '', victims.length ? `${victims.length} killed (${who})` : 'nobody killed'].filter(Boolean).join(', ');
+  const hit = damaged.length ? `${damaged.length} building${damaged.length === 1 ? '' : 's'} damaged (${damaged.map((b) => buildingName(world, b.type)).join(', ')})` : 'no buildings damaged';
+  return [`${Math.round(share * 100)}% of stores lost`, hit, victims.length ? `${victims.length} killed (${who})` : 'nobody killed'].join(', ');
 }
 
 /** Instant raid, kept for tests and tools: launch and play it out at once (liveStep runs one whole game tick). */

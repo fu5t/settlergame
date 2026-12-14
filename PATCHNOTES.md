@@ -4,6 +4,15 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Monster raids no longer wreck the whole village (2026-12-14)
+
+- **Fixed: a raid your defences beat still damaged almost every building.** When towers, walls and wards were stronger than what was left of the raid, a sign mix-up turned "nothing gets through" into "damage every building but one" (and a tiny store *gain* shown as "-2% of stores lost"). That is what made one Drowner raid seem to kill everything: every damaged building stops working until builders repair it.
+- **When your defences hold, the log now says so**: the raiders reached their target but were held off, and nothing was lost.
+- **When a raid does get through, the loss line is short**: stores lost as a percentage, how many buildings were damaged (at most 2, named), and how many people died.
+- **Earlier warning after a quiet spell**: a den that had just been beaten used to announce its next raid only on the day it came. The usual warning about 3 days ahead now comes even while the den is still licking its wounds.
+
+---
+
 ## War declared on you now raises an alert (2026-12-14)
 
 - **A pop-up that stays until you dismiss it** appears when anyone declares war on you: a rival village, or a realm on the world map. It names who declared it and their reason (a grudge, a claim on a province, a holy quarrel, or no just cause).
