@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify, CLOTH, dressFrame, FH, FW, HAIR, hexRgb, OUTLINE, ROW, SKIN } from '../src/peopleKit';
+import { classify, CLOTH, dressFrame, FH, FW, HAIR, hexRgb, OUTLINE, ROW, shrinkPerson, SKIN } from '../src/peopleKit';
 import { bodyOf, soldierOutfit, workerOutfit } from '../src/peopleLooks';
 
 /** A tiny stand-in sheet: 8 facings of a block figure in the base's colours (skin, hair, grey shorts, outline). */
@@ -65,5 +65,24 @@ describe('dressing the character base', () => {
     expect(workerOutfit(b, 'scholar', false).robe).toBe(true);
     expect(workerOutfit(b, null, true).robe).toBe(true); // women wear a skirt
     expect(hexRgb('#ff8000')).toEqual([255, 128, 0]);
+  });
+});
+
+describe('shrinking a person', () => {
+  it('keeps real colours (no blending) and puts a one-pixel outline round the figure', () => {
+    // 4 x 4 art pixels: a 2 x 2 block of two colours, the rest solid red.
+    const w = 4, h = 4;
+    const src = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) src.set([200, 40, 40, 255], i * 4);
+    src.set([40, 200, 40, 255], 0);
+    src.set([40, 200, 40, 255], 4);
+    const s = shrinkPerson(src, w, h, 2);
+    expect(s.w).toBe(4);
+    expect(s.h).toBe(2);
+    const at = (x: number, y: number): number[] => Array.from(s.data.slice((y * s.w + x) * 4, (y * s.w + x) * 4 + 3));
+    const top = at(1, 0);
+    expect([[40, 200, 40], [200, 40, 40]]).toContainEqual(top); // one of its own colours, not a mix
+    expect(at(2, 1)).toEqual([200, 40, 40]);
+    expect(at(0, 0)).toEqual([38, 24, 20]); // the outline
   });
 });

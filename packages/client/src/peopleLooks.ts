@@ -46,26 +46,26 @@ export function bodyOf(def: LookDef | undefined, sub: string | undefined, looks:
   return b;
 }
 
-const LEGS = '#4a3e32';
-const BOOTS = '#3a2a1e';
+const LEGS = '#6a5844';
+const BOOTS = '#54402c';
 const BELT = '#2e2218';
 
 /** Work clothes by job: tunic colour, hat, long robes for the learned. Missing = the people's own dress. */
 const JOB_CLOTHES: Record<string, Partial<Outfit>> = {
   fishing: { top: '#3a6a8a', hat: { kind: 'cap', color: '#c8b070' } },
-  wood: { top: '#5a6a3a' },
+  wood: { top: '#6a8040' },
   stone: { top: '#8a8478', hat: { kind: 'cap', color: '#6a6258' } },
   mining: { top: '#6a5a48', hat: { kind: 'cap', color: '#9a7a3a' } },
-  hunting: { top: '#4a5a32', hat: { kind: 'hood', color: '#3e4a2a' } },
+  hunting: { top: '#5e7240', hat: { kind: 'hood', color: '#3e4a2a' } },
   herbs: { top: '#7a8a4a', hat: { kind: 'hood', color: '#5e6e38' } },
   milling: { top: '#d8d0c0', hat: { kind: 'cap', color: '#e8e0d0' } },
   baking: { top: '#e8e0d0', hat: { kind: 'kerchief', color: '#f0ece0' } },
   sawing: { top: '#8a6a3a' },
-  smelting: { top: '#5a4a40' },
-  smithing: { top: '#4a3a30' },
+  smelting: { top: '#7a6250' },
+  smithing: { top: '#6a5040' },
   build: { top: '#a8784a', hat: { kind: 'cap', color: '#c89a3a' } },
   healing: { top: '#d8d4c8', hem: 50, robe: true },
-  scholar: { top: '#3a4a7a', hem: 52, robe: true },
+  scholar: { top: '#4a5e9a', hem: 52, robe: true },
   mystic: { top: '#5a3a7a', hem: 54, robe: true, hat: { kind: 'hood', color: '#4a2a6a' } },
 };
 

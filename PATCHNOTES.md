@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Villagers look like the character art again (2026-12-14)
+
+- People are drawn at half the size of the original art instead of a third, so faces, hair and clothes are readable. They now stand a little taller next to the houses.
+- Shrinking keeps the art's own colours and shading instead of blending them into a muddy average.
+- A thinner, warm dark outline replaces the heavy black one.
+- Resting villagers and wounded soldiers are no longer drawn see-through (that made them look like grey ghosts over buildings). Wounds still show on the soldier's health bar.
+- Work clothes, trousers and boots are a shade brighter. Tools, sacks, weapons and shields moved to fit the bigger figures.
+
 ## Monster raids no longer wreck the whole village (2026-12-14)
 
 - **Fixed: a raid your defences beat still damaged almost every building.** When towers, walls and wards were stronger than what was left of the raid, a sign mix-up turned "nothing gets through" into "damage every building but one" (and a tiny store *gain* shown as "-2% of stores lost"). That is what made one Drowner raid seem to kill everything: every damaged building stops working until builders repair it.

@@ -1,7 +1,7 @@
 // The owner's people art: each sheet is 8 facings of 32 x 64 art pixels (made from the owner's sheets
 // by scripts/people-art.py). Farmers wear the Farmer art, the village's leader the VillageLeader art;
 // everyone else (workers, soldiers, bandits, merchants) is the Base body dressed by peopleKit.ts.
-// Every sheet gets its people's skin and hair. Drawn shrunk by the same whole number as the buildings.
+// Every sheet gets its people's skin and hair. Drawn at half size (see PEOPLE_SHRINK).
 import base_f from './art/people/base_f.png';
 import base_m from './art/people/base_m.png';
 import farmer1_f from './art/people/farmer1_f.png';
@@ -15,7 +15,6 @@ import leader1_m from './art/people/leader1_m.png';
 import leader2_f from './art/people/leader2_f.png';
 import leader3_f from './art/people/leader3_f.png';
 import leader3_m from './art/people/leader3_m.png';
-import { ART_SHRINK } from './buildingArt';
 import { dressFrame, FH, FW, type Outfit, outfitKey, shrinkPerson } from './peopleKit';
 
 export type PersonKind = 'base' | 'farmer' | 'leader';
@@ -54,9 +53,14 @@ export function facingOf(dx: number, dy: number): number {
   return (10 - k) % 8;
 }
 
-/** A dressed frame is FW x FH art pixels (see peopleKit), shrunk by 3 and outlined: 14 x 24 px, feet on the last rows. */
-export const PERSON_W = Math.floor(FW / ART_SHRINK) + 2;
-export const PERSON_H = Math.floor(FH / ART_SHRINK);
+/**
+ * People are shrunk by 2, not by the buildings' 3: at a third of the owner's 32 x 64 art the face, hair and
+ * clothes melted into a 12 px smudge. Half size keeps them readable (a little big next to the houses, on
+ * purpose). A dressed frame is FW x FH art pixels (see peopleKit), shrunk and outlined: 20 x 36 px.
+ */
+export const PEOPLE_SHRINK = 2;
+export const PERSON_W = Math.floor(FW / PEOPLE_SHRINK) + 2;
+export const PERSON_H = Math.floor(FH / PEOPLE_SHRINK);
 
 /** Every sheet's pixels once loaded (null while loading). */
 const sheets = new Map<string, Uint8ClampedArray | null>();
@@ -79,7 +83,7 @@ function sheetPixels(url: string): Uint8ClampedArray | null {
 /** Dressed and shrunk frames, by sheet and outfit. */
 const dressedCache = new Map<string, HTMLCanvasElement[]>();
 /** The 8 small frames for a sheet in an outfit (null while the sheet loads). `dressed`: Farmer/Leader art. */
-export function personFrames(url: string, outfit: Outfit, dressed: boolean, scale = ART_SHRINK): HTMLCanvasElement[] | null {
+export function personFrames(url: string, outfit: Outfit, dressed: boolean, scale = PEOPLE_SHRINK): HTMLCanvasElement[] | null {
   const key = `${url}|${scale}|${outfitKey(outfit)}`;
   const hit = dressedCache.get(key);
   if (hit) return hit;
