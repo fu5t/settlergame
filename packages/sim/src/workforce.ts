@@ -9,7 +9,6 @@ import type { GameConfig } from './config';
 import { dayNumber } from './economy';
 import { log } from './log';
 import { unlockedJobs } from './unlocks';
-import { jobCapacity } from './assign';
 import { buildingsOf, villagersOf, type World } from './world';
 
 /** The "new villagers join" choice that fills empty workplaces anywhere in the economy instead of one group. */
@@ -157,12 +156,10 @@ export function reconcile(world: World, realm: Realm): Move[] {
   for (const [job, list] of byJob) {
     const extra = list.length - (target[job] ?? 0);
     if (extra <= 0) continue;
-    // People the player placed by hand stay where they are.
-    const movable = list.filter((v) => !v.pinned);
-    movable.sort((a, b) => proficiency(world, a) - proficiency(world, b) || b.id - a.id);
-    surplus.push(...movable.slice(0, extra));
+    list.sort((a, b) => proficiency(world, a) - proficiency(world, b) || b.id - a.id);
+    surplus.push(...list.slice(0, extra));
   }
-  const idle = people.filter((v) => v.role === null && !v.pinned);
+  const idle = people.filter((v) => v.role === null);
   const moves = new Map<string, Move>();
   const record = (v: Villager, job: string | null) => {
     const was = lastJob(v);
@@ -399,37 +396,3 @@ export function stuckWorkers(world: World, realm: Realm): Record<string, number>
   return out;
 }
 
-/**
- * Put one person in a job by hand (player command) and keep them there. Job null = the idle pool.
- * The job's headcount follows them, so the sliders and the roster always agree. Moving costs retraining as usual.
- */
-export function assignPerson(world: World, realm: Realm, villagerId: number, job: string | null, pin: boolean): string | null {
-  const c = world.config;
-  const v = villagersOf(world, realm.id).find((x) => x.id === villagerId);
-  if (!v) return 'No such person.';
-  if (job !== null && !groupOfJob(c, job)) return 'Unknown job.';
-  if (c.jobs[job ?? '']?.soldier || c.jobs[v.role ?? '']?.soldier) return 'Soldiers are managed in the Security tab and the Armoury.';
-  if (!pin && job === v.role) {
-    v.pinned = false;
-    return null;
-  }
-  if (job !== v.role) {
-    if (job !== null) {
-      if (!new Set(unlockedJobs(world, realm)).has(job)) return `${c.jobs[job]?.name ?? job} is not available yet.`;
-      const room = jobCapacity(world, realm, new Map())[job] ?? 0;
-      if ((currentCounts(world, realm)[job] ?? 0) >= room) return `Every place for ${c.jobs[job]?.name ?? job} is taken.`;
-    }
-    const was = v.role;
-    assignRole(world, realm, v, job);
-    // The headcounts follow the move (the sliders show what the roster says).
-    const jobs = { ...realm.workforce.jobs };
-    if (was) jobs[was] = Math.max(0, (jobs[was] ?? 0) - 1);
-    if (job) jobs[job] = (jobs[job] ?? 0) + 1;
-    realm.workforce.jobs = jobs;
-    const day = dayNumber(world);
-    for (const g of new Set([groupOfJob(c, was), groupOfJob(c, job)])) if (g) realm.workforce.lockedUntil[g] = day + c.workforce.lockDays;
-    log(world, realm.id, 'work', `${v.name ?? 'A villager'} now ${job ? `works as ${c.jobs[job]?.name.toLowerCase() ?? job}` : 'rests in the idle pool'}.`);
-  }
-  v.pinned = pin;
-  return null;
-}

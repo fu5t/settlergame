@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Jobs back to the simple list; factions and laws in the People tab (2026-12-14)
+
+Placing single people in jobs is gone again. It made the village fiddly to run, so jobs work as before: the People tab's Workforce list, with + and − per job, decides how many people do each job, and the village picks who.
+- **Removed:** the Hut screen pop-up (clicking your Hut just selects it again), choosing a job for one person, and "placed by you" people the sliders could not move.
+- **Kept:** villagers' traits and factions (shown on each person's card), the world-map estates, and the village laws.
+- **Moved:** faction sizes and moods, and the laws with their Enact / Repeal buttons, are now in a "Factions and laws" section in the People tab, under Policies.
+
 ## Soldiers tab from day one (2026-12-14)
 
 The Soldiers tab no longer hides until you build a Watchtower. It is there from the start and explains what you need (a Watchtower, then people on the Security job), so you can see where the village is heading and find dens early. Raising soldiers and the armoury still need a Watchtower. Talking to neighbouring villages, hamlets, spies and the world-map village actions were already open from day one.
