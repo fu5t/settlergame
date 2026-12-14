@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Neighbouring provinces join up (2026-12-14)
+
+Province villages you look inside are no longer islands: each one now sits in a land that carries on into the next province.
+- **Shared borders.** The 6 tiles along each side of a province's tile map are laid from the border itself, so the forest, rocks and open crossing you see at the east edge of one province are the same ones at the west edge of the next. Every border has an open crossing (3 tiles wide) at the same spot on both sides. Only sides where the two provinces face each other line up; other sides still lead on, but the land does not match.
+- **Walk on.** While looking inside a province, signposts at the edges of the screen name the province past each side (sea leads nowhere). Click one, or press Shift + an arrow key, to walk on into it: you arrive at the matching edge, at the same place along the border. The place you left is written back into its memory as before.
+- Setting: `villages.visit.border` (world map config, default 6; 0 turns it off).
+- Not yet: your own village and your friends' still live on the shared village map; moving them into their own province worlds and troops travelling between provinces come next.
+
+---
+
 ## Scouting and camp options (2026-12-14)
 
 Living camps now have more ways to deal with them than "march in".

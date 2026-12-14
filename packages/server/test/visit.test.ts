@@ -40,6 +40,35 @@ describe('looking inside provinces', () => {
     expect('sites' in host.grandState()).toBe(false);
   });
 
+  it('tells you what lies past each side, and walking on opens the next province and lets the last one go', () => {
+    const host = newHost();
+    const a = host.join('Anna');
+    if (!a.ok) throw new Error(a.error);
+    const home = playerChar(host.grand, a.player.id)!.village!.province;
+    const free = (id: number) => id !== home && host.grand.villages?.[id]?.realmId == null && !host.grand.characters.some((x) => x.village?.province === id);
+    let from = -1;
+    let next = -1;
+    for (const p of host.grand.provinces) {
+      if (p.sea || !free(p.id)) continue;
+      const m = host.visit(a.player.id, p.id);
+      if (m.t !== 'visit' || !m.view) continue;
+      const e = Object.values(m.view.edges ?? {}).find((x) => x.joined && free(x.province));
+      if (e) {
+        expect(e.name.length).toBeGreaterThan(0);
+        from = p.id;
+        next = e.province;
+        break;
+      }
+    }
+    expect(next).toBeGreaterThanOrEqual(0);
+    const m = host.visit(a.player.id, next);
+    if (m.t !== 'visit' || !m.view) throw new Error('no view');
+    expect(m.view.mode).toBe('sim');
+    expect(Object.values(m.view.edges ?? {}).some((x) => x.province === from && x.joined)).toBe(true);
+    expect(host.visits.openCount).toBe(1);
+    expect(villageSite(host.grand, from)!.roster!.length).toBeGreaterThan(0);
+  });
+
   it("shows your own village as home and a friend's village live on the shared map", () => {
     const host = newHost();
     const a = host.join('Anna');
