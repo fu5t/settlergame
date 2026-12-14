@@ -290,9 +290,9 @@ details.cat[open] summary::before { content: '- '; }
 #evpop .card .opts .c { color: #6e5634; }
 
 /* ---------- Launcher and join screen ---------- */
-#hub { background: radial-gradient(ellipse at top, #3a2a16 0%, #120d09 65%); }
+#hub { background: #1c140c; }
 .hub-head h1, #join h1 { font-family: var(--px-font); font-weight: 600; color: var(--px-gold); text-shadow: 3px 3px 0 var(--px-ink); }
-.hub-head h1 { font-size: 56px; letter-spacing: 6px; line-height: 1; text-shadow: 4px 4px 0 var(--px-ink), 0 0 24px rgba(242, 193, 78, 0.25); }
+.hub-head h1 { font-size: 56px; letter-spacing: 6px; line-height: 1; text-shadow: 4px 4px 0 var(--px-ink); }
 #join h1 { font-size: 34px; letter-spacing: 4px; }
 .hub-card { border-width: 8px; background-color: rgba(43, 33, 23, 0.96); }
 .hub-card h2 { font-weight: 600; font-size: 16px; color: var(--px-gold); text-shadow: 2px 2px 0 var(--px-ink); }
@@ -325,3 +325,10 @@ body #armoury h3 { font-family: var(--px-font); font-weight: 600; font-size: 13p
 body #armoury h3::before { display: none; }
 body #armoury button, body #armoury input { font-family: var(--px-font); font-weight: 600; text-shadow: none; }
 body #armoury .head { border-bottom: 2px solid var(--px-ink); box-shadow: 0 2px 0 var(--px-hi); }
+
+/* ---- Pixel-only guard: no rounding, no blur, no smooth fonts anywhere in the HUD ---- */
+*, *::before, *::after { border-radius: 0 !important; }
+body, body *:not(canvas):not(.px-title):not(h1) { font-family: var(--px-font) !important; }
+body h1.px-title, body .px-title { font-family: var(--px-title-font) !important; }
+.px-ic, canvas, img, svg { image-rendering: pixelated; }
+svg { shape-rendering: crispEdges; }

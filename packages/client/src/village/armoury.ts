@@ -37,7 +37,7 @@ style.textContent = `
   --ink: #2a2014; --parch: #e6d8b0; --parch2: #d6c494; --frame: #1e1a12; --edge: #8a7448; --slot: #2c2618; --hi: #f4ead0; }
 #armoury.hidden { display: none; }
 #armoury .inv { width: 840px; max-width: calc(100vw - 20px); max-height: calc(100vh - 30px); overflow-y: auto; background: var(--frame); color: var(--parch); padding: 6px;
-  border: 2px solid var(--edge); outline: 2px solid var(--frame); box-shadow: inset 0 0 0 2px var(--frame), inset 0 0 0 3px var(--edge), 0 12px 40px rgba(0,0,0,.8);
+  border: 2px solid var(--edge); outline: 2px solid var(--frame); box-shadow: inset 0 0 0 2px var(--frame), inset 0 0 0 3px var(--edge);
   font: bold 12px/1.35 'Courier New', ui-monospace, monospace; image-rendering: pixelated; }
 #armoury .parch { background: var(--parch); color: var(--ink); border: 2px solid var(--edge); box-shadow: inset 0 0 0 1px var(--hi), inset 0 0 0 3px var(--parch2); padding: 8px; }
 #armoury h2 { margin: 0; font: bold 16px Georgia, 'Times New Roman', serif; color: var(--parch); letter-spacing: 2px; text-transform: uppercase; text-shadow: 2px 2px 0 #000; }
@@ -59,7 +59,7 @@ style.textContent = `
 #armoury .slotbox.on { background: #4a3c1c; box-shadow: inset 0 0 0 2px #e0b040; }
 #armoury .slotbox img { width: 32px; height: 32px; image-rendering: pixelated; }
 #armoury .slotbox span { position: absolute; bottom: -1px; left: 2px; font-size: 9px; color: var(--parch); text-shadow: 1px 1px 0 #000; }
-#armoury .fig { background: linear-gradient(#3a5a7a 0%, #7a9ab0 55%, #4a6a32 56%, #2e4a22 100%); border: 2px solid; border-color: #0e0c08 var(--edge) var(--edge) #0e0c08; display: flex; align-items: center; justify-content: center; height: 170px; }
+#armoury .fig { background: #5a7a8a; border: 2px solid; border-color: #0e0c08 var(--edge) var(--edge) #0e0c08; display: flex; align-items: center; justify-content: center; height: 170px; }
 #armoury .fig img { width: 160px; height: 192px; image-rendering: pixelated; margin-top: 10px; }
 #armoury .stats { margin-top: 8px; padding: 6px 8px; background: var(--slot); color: var(--parch); border: 2px solid; border-color: #0e0c08 var(--edge) var(--edge) #0e0c08; }
 #armoury .stats div { display: flex; justify-content: space-between; gap: 6px; }

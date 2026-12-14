@@ -19,7 +19,7 @@ const style = document.createElement('style');
 style.textContent = `
 #nbview { position: fixed; inset: 0; z-index: 13; display: flex; align-items: center; justify-content: center; background: rgba(8,9,12,.6); }
 #nbview.hidden { display: none; }
-#nbview .win { width: min(520px, 94vw); max-height: 92vh; overflow-y: auto; background: #1e1a12; border: 2px solid #8a7448; padding: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.8); color: #2a2014; font: bold 12px/1.35 'Courier New', monospace; }
+#nbview .win { width: min(520px, 94vw); max-height: 92vh; overflow-y: auto; background: #1e1a12; border: 2px solid #8a7448; padding: 8px;  color: #2a2014; font: bold 12px/1.35 'Courier New', monospace; }
 #nbview .head { display: flex; justify-content: space-between; align-items: center; color: #e6d8b0; padding: 2px 4px 6px; }
 #nbview canvas { width: 100%; image-rendering: pixelated; border: 2px solid #8a7448; display: block; }
 #nbview .parch { background: #e6d8b0; padding: 8px; margin-top: 6px; }
