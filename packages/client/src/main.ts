@@ -21,6 +21,7 @@ import { centerOnHut, keys } from './village/input';
 import { focusOf } from './village/selection';
 import { facingDragView } from './village/tactics';
 import { drawDaylight, drawWeather } from './village/sky';
+import { dangerFocus } from './village/dangers';
 import { fogCanvas, sees, shows, updateFog } from './village/fog';
 import { drawEdges } from './village/edges';
 import './pixelui/theme';
@@ -309,6 +310,7 @@ function frame(now: number) {
       selectedVillager: S.sel?.kind === 'villager' ? S.sel.id : null,
       focus: focusOf(),
       flash: S.flash,
+      danger: dangerFocus(),
       walkable: (x, y) => {
         const t = S.welcome!.terrain[y * S.welcome!.width + x];
         return t !== undefined && t !== Terrain.Water;

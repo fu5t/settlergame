@@ -74,6 +74,8 @@ export interface DrawOptions {
   focus?: { x: number; y: number; w: number; h: number; people: number[] } | null;
   /** A "look here" marker after Locate, until this time (performance.now()). */
   flash: { x: number; y: number; until: number } | null;
+  /** The picked raid danger: where it sits and what it goes for (highlighted with a dotted line). */
+  danger?: { x: number; y: number; tx: number; ty: number } | null;
   /** Land you can stand on (walls are not drawn over water). */
   walkable?: (tx: number, ty: number) => boolean;
   /** Fog of war: is this map spot in your sight now? Missing = you see everything (creative mode, old callers). */
@@ -309,6 +311,22 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     ctx.globalAlpha = 1 - pulse;
     groundRing(ctx, inc.x, inc.y, (6 + pulse * 18) / TILE, color);
     ctx.globalAlpha = 1;
+  }
+
+  // A raid on the march keeps a red sign over its leader (clickable, see village/dangers.ts).
+  for (const b of snap.battles ?? []) {
+    const lead = b.kind === 'raid' && b.realmId === myRealmId ? b.foes[0] : undefined;
+    if (lead) drawDanger(ctx, iso(lead.x, lead.y).x, iso(lead.x, lead.y).y - 22);
+  }
+  // The picked danger: its sign stays lit, a dotted line runs to what it goes for, and the target is ringed.
+  if (o.danger) {
+    const a = iso(o.danger.x, o.danger.y);
+    const b = iso(o.danger.tx, o.danger.ty);
+    const n = Math.max(2, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 6));
+    for (let i = 1; i < n; i++) if (i % 2 === 0) px(ctx, Math.round(a.x + ((b.x - a.x) * i) / n), Math.round(a.y + ((b.y - a.y) * i) / n), 2, 2, DANGER);
+    groundRing(ctx, o.danger.tx, o.danger.ty, 1.4, DANGER);
+    groundRing(ctx, o.danger.x, o.danger.y, 1.0, '#ffffff');
+    drawDanger(ctx, a.x, a.y - 14);
   }
 
   // Status dots on your own buildings.

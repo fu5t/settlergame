@@ -713,6 +713,14 @@ export interface Incident {
   text?: string;
   /** The den a raid warning is about (removed when the raid sets off). */
   denId?: number;
+  /** Raid warnings: the tick the raid sets off, how many are coming, who, what they go for, where, and which way they come from. */
+  due?: number;
+  count?: number;
+  who?: string;
+  what?: string;
+  tx?: number;
+  ty?: number;
+  from?: string;
   realmId: number;
   x: number;
   y: number;

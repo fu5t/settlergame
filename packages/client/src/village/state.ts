@@ -23,6 +23,8 @@ export const S = {
   orderMode: null as ('move' | 'guard' | 'scout' | null),
   hover: null as ({ x: number; y: number } | null),
   nextCmdId: 1,
+  /** The raid danger picked on the map or in the danger strip (village/dangers.ts). */
+  dangerKey: null as (string | null),
   flash: null as ({ x: number; y: number; until: number } | null),
   tab: 'build' as Tab,
   skipConfirm: false,
