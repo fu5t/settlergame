@@ -4,6 +4,18 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Your own art for villagers and pine forests (2026-12-14)
+
+Villagers and forests now use your own drawings instead of the small stand-ins.
+- **People:** farmers (Farming and Herding jobs) wear one of your three Farmer outfits, everyone else wears the Base look, and each village's leader (its eldest person who is not a soldier) wears one of your Village Leader outfits. Women and men use their own sheets, and each person keeps the same outfit.
+- **They face where they walk:** your 8 facings are used, so someone walking toward the top of the screen shows their back, someone walking left shows their left side. Standing people face roughly toward you. Walking adds a one-pixel bob (your sheets have no walking frames yet).
+- **Whose villager:** a small strip in the village's colour sits under each person's feet (green when they are sick). Your own people still have the white mark above their head, and tools and carried goods still show.
+- **Pine forests:** every 2 x 2 patch of forest that is mostly forest gets one of your four pine pictures (picked at random but always the same for that spot). Thin edges of forest (one or two forest tiles in a patch) keep the small stand-in trees.
+- **Same scale as the buildings:** people and pines are shrunk by the same whole number as your building art (3 x 3 art pixels become one pixel at 1x zoom), so nothing is blurred or stretched and a person stands about a quarter as tall as a woodcutter camp.
+- Soldiers, monsters, visitors and other buildings still use stand-ins until their art is made. Race looks (skin, ears, height) are not shown on the new art yet.
+
+---
+
 ## Your own art for the mine, quarry and woodcutter camp (2026-12-14)
 
 The first real building art is in: the Mine, Quarry and Woodcutter camp now use your own drawings instead of the small stand-in sprites.

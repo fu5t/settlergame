@@ -2,6 +2,7 @@
 // diamonds (pixel by pixel, no smoothing), with trees and the map's earth edge drawn upright on top.
 import { Terrain, type TerrainCode } from '@game/shared';
 import { HH, HW, iso, unIso } from './iso';
+import { drawPine, PINE_COUNT, PINE_REACH, pinesReady, whenPinesLoaded } from './treeArt';
 
 const TILE = 16;
 
@@ -142,6 +143,15 @@ export function tintTerrain(base: HTMLCanvasElement, season: 'autumn' | 'winter'
   c.height = base.height;
   ORIGIN.set(c, terrainOrigin(base));
   const g = c.getContext('2d')!;
+  tint(g, base, season);
+  // The base gets its trees once the pine art loads: tint again then.
+  if (!pinesReady()) whenPinesLoaded(() => tint(g, base, season));
+  return c;
+}
+
+function tint(g: CanvasRenderingContext2D, base: HTMLCanvasElement, season: 'autumn' | 'winter'): void {
+  const c = g.canvas;
+  g.clearRect(0, 0, c.width, c.height);
   g.drawImage(base, 0, 0);
   const img = g.getImageData(0, 0, c.width, c.height);
   const d = img.data;
@@ -185,11 +195,10 @@ export function tintTerrain(base: HTMLCanvasElement, season: 'autumn' | 'winter'
     }
   }
   g.putImageData(img, 0, 0);
-  return c;
 }
 
 /** Room above the map's top corner for trees, and below its bottom edge for the earth bank. */
-const TOP = 24;
+const TOP = Math.max(24, PINE_REACH);
 const BANK = 8;
 
 /** Where each iso terrain canvas sits in iso pixels (its top-left corner). */
@@ -255,25 +264,54 @@ export function paintTerrain(width: number, height: number, terrain: TerrainCode
     }
   }
   g.putImageData(img, 0, 0);
-  // Trees: upright, drawn from the back of the map to the front so nearer trees overlap farther ones.
+  // Trees go on once the owner's pine art has loaded (the same canvas, so callers need do nothing).
+  whenPinesLoaded(() => {
+    g.save();
+    g.translate(-ox, -oy);
+    drawTrees(g, width, height, terrain);
+    g.restore();
+  });
+  return c;
+}
+
+/**
+ * Trees, upright, from the back of the map to the front so nearer ones overlap farther ones. A 2 x 2 block
+ * with at least 3 forest tiles gets one of the owner's pine pictures; other forest tiles get stand-in trees.
+ */
+function drawTrees(g: CanvasRenderingContext2D, width: number, height: number, terrain: TerrainCode[]): void {
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= width || y >= height ? Terrain.Water : terrain[y * width + x]);
-  g.translate(-ox, -oy);
-  for (let s = 0; s < width + height - 1; s++) {
-    for (let tx = Math.max(0, s - height + 1); tx <= Math.min(width - 1, s); tx++) {
-      const ty = s - tx;
-      if (at(tx, ty) !== Terrain.Forest) continue;
-      const n = 2 + Math.floor(hash(tx, ty, 5) * 2);
-      const spots: { a: number; b: number; i: number }[] = [];
-      for (let i = 0; i < n; i++) spots.push({ a: 0.15 + hash(tx, ty, i + 100) * 0.7, b: 0.15 + hash(tx, ty, i + 200) * 0.7, i });
-      spots.sort((p, q) => p.a + p.b - (q.a + q.b));
-      const leafy = noise(tx * TILE, ty * TILE, 60, 9) > 0.55;
-      for (const sp of spots) {
-        const p = iso(tx - 0.5 + sp.a, ty - 0.5 + sp.b);
-        drawTree(g, Math.round(p.x) - 4, Math.round(p.y) - 11, leafy);
+  const forest = (x: number, y: number) => at(x, y) === Terrain.Forest;
+  const items: { k: number; draw: () => void }[] = [];
+  const art = pinesReady();
+  for (let by = 0; by < height; by += 2) {
+    for (let bx = 0; bx < width; bx += 2) {
+      const cells = [[bx, by], [bx + 1, by], [bx, by + 1], [bx + 1, by + 1]] as const;
+      const n = cells.filter(([x, y]) => forest(x, y)).length;
+      if (n === 0) continue;
+      if (art && n >= 3) {
+        const p = iso(bx + 0.5, by + 0.5);
+        const pick = Math.floor(hash(bx, by, 7) * PINE_COUNT);
+        items.push({ k: bx + by + 1, draw: () => drawPine(g, pick, p.x, p.y) });
+        continue;
       }
+      for (const [tx, ty] of cells) if (forest(tx, ty)) items.push({ k: tx + ty, draw: () => standInTrees(g, tx, ty) });
     }
   }
-  return c;
+  items.sort((a, b) => a.k - b.k);
+  for (const it of items) it.draw();
+}
+
+/** Two or three stand-in trees spread over one forest tile. */
+function standInTrees(g: CanvasRenderingContext2D, tx: number, ty: number): void {
+  const n = 2 + Math.floor(hash(tx, ty, 5) * 2);
+  const spots: { a: number; b: number; i: number }[] = [];
+  for (let i = 0; i < n; i++) spots.push({ a: 0.15 + hash(tx, ty, i + 100) * 0.7, b: 0.15 + hash(tx, ty, i + 200) * 0.7, i });
+  spots.sort((p, q) => p.a + p.b - (q.a + q.b));
+  const leafy = noise(tx * TILE, ty * TILE, 60, 9) > 0.55;
+  for (const sp of spots) {
+    const p = iso(tx - 0.5 + sp.a, ty - 0.5 + sp.b);
+    drawTree(g, Math.round(p.x) - 4, Math.round(p.y) - 11, leafy);
+  }
 }
 
 /** One stand-in tree, its trunk foot at (cx + 4, cy + 11). */
