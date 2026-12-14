@@ -20,11 +20,11 @@ style.textContent = `
   --ink: #2a2014; --parch: #e6d8b0; --parch2: #d6c494; --frame: #1e1a12; --edge: #8a7448; --hi: #f4ead0; }
 #resweb.hidden { display: none; }
 #resweb .win { width: calc(100vw - 60px); height: calc(100vh - 60px); display: flex; flex-direction: column; background: var(--frame); color: var(--parch); padding: 6px;
-  border: 2px solid var(--edge); box-shadow: inset 0 0 0 2px var(--frame), inset 0 0 0 3px var(--edge), 0 12px 40px rgba(0,0,0,.8); font: bold 12px/1.35 'Courier New', ui-monospace, monospace; }
+  border: 2px solid var(--edge); box-shadow: inset 0 0 0 2px var(--frame), inset 0 0 0 3px var(--edge); font: bold 12px/1.35 'Courier New', ui-monospace, monospace; }
 #resweb .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 6px 8px; border-bottom: 2px solid var(--edge); }
 #resweb h2 { margin: 0; font: bold 16px Georgia, serif; letter-spacing: 2px; text-transform: uppercase; text-shadow: 2px 2px 0 #000; }
 #resweb .body { flex: 1; display: flex; gap: 6px; min-height: 0; margin-top: 6px; }
-#resweb .web { flex: 1; min-width: 0; background: radial-gradient(circle at center, #2c2618 0%, #15120c 75%); border: 2px solid var(--edge); }
+#resweb .web { flex: 1; min-width: 0; background: #1c1810; border: 2px solid var(--edge); }
 #resweb .web svg { width: 100%; height: 100%; display: block; }
 #resweb .side { width: 270px; background: var(--parch); color: var(--ink); border: 2px solid var(--edge); padding: 8px; overflow-y: auto; }
 #resweb .side h3 { margin: 0 0 4px; font: bold 14px Georgia, serif; }
@@ -147,7 +147,7 @@ export function renderResearch(world: World, realm: Realm): void {
     const ring = s === 'current' ? `<circle r="34" fill="none" stroke="#9adc6a" stroke-width="4" stroke-dasharray="${Math.round((realm.research.progress / r.cost) * 213)} 213" transform="rotate(-90)"/>` : '';
     const sel = R.picked === id ? '<circle r="38" fill="none" stroke="#f4ead0" stroke-width="2" stroke-dasharray="4 3"/>' : '';
     return `<g class="node" data-node="${id}" transform="translate(${p.x},${p.y})"><title>${escapeHtml(s === 'hidden' ? 'Not discovered yet' : r.name)}</title>${sel}
-      <rect x="-28" y="-28" width="56" height="56" rx="6" fill="${L.fill}" stroke="${L.stroke}" stroke-width="3" transform="rotate(45)"/>${ring}
+      <rect x="-28" y="-28" width="56" height="56" fill="${L.fill}" stroke="${L.stroke}" stroke-width="3" transform="rotate(45)"/>${ring}
       <text y="${s === 'hidden' ? 5 : 52}" text-anchor="middle" fill="${s === 'hidden' ? L.text : '#e6d8b0'}" ${s === 'hidden' ? 'font-size="18"' : ''}>${escapeHtml(name)}</text>
       ${s !== 'hidden' ? `<text y="4" text-anchor="middle" fill="${L.text}">${s === 'done' ? '✔' : r.cost}</text>` : ''}</g>`;
   });
@@ -158,7 +158,7 @@ export function renderResearch(world: World, realm: Realm): void {
   const y1 = Math.max(80, ...ps.map((p) => p.y)) + 70;
   const hub = `<g><circle r="56" fill="#3a2e1c" stroke="#c8a040" stroke-width="4"/><text y="-4" text-anchor="middle" fill="#f4dc80" style="font:bold 13px Georgia,serif">SCHOOL</text>
     <text y="14" text-anchor="middle" fill="#e6d8b0" style="font:bold 11px 'Courier New',monospace">${realm.research.done.length}/${ids.length}</text></g>`;
-  const svg = `<svg viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" preserveAspectRatio="xMidYMid meet">${spokes.join('')}${edges.join('')}${hub}${nodes.join('')}</svg>`;
+  const svg = `<svg shape-rendering="crispEdges" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" preserveAspectRatio="xMidYMid meet">${spokes.join('')}${edges.join('')}${hub}${nodes.join('')}</svg>`;
   const curLine = cur && all[cur]
     ? `Studying <b>${escapeHtml(all[cur]!.name)}</b>: ${Math.floor(realm.research.progress)} / ${all[cur]!.cost}`
     : '<span style="color:#e0b040">Nothing being studied: click a bright node, then Study.</span>';

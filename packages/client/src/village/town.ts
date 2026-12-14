@@ -117,7 +117,7 @@ function stewardRulesHtml(realm: Realm): string {
   const types = Object.entries(S.config!.buildings).filter(([, d]) => d.placeable && d.name !== 'Road');
   const only = (t: string) => !r.only || r.only.includes(t);
   const build = on('build') ? `<details style="margin-top:4px"><summary class="small">Which buildings it may place</summary>${types.map(([t, d]) => `<button data-srule="only" data-type="${t}" class="${only(t) ? 'on' : ''}" style="margin:1px">${escapeHtml(d.name)}</button>`).join('')}</details>` : '';
-  return `<div class="steward-rules" style="margin-top:6px;padding:6px;border:1px solid #3a3226;border-radius:4px"><b class="small">The steward's orders</b> <span class="muted small">(hover for what each means)</span>${rows}${build}<div class="small" style="margin-top:4px">Always keep at least this much coin: ${coin}</div>${on('policy') ? `<div class="small" style="margin-top:4px">Highest tax it may set: ${tax}</div>` : ''}</div>`;
+  return `<div class="steward-rules" style="margin-top:6px;padding:6px;border:1px solid #3a3226;"><b class="small">The steward's orders</b> <span class="muted small">(hover for what each means)</span>${rows}${build}<div class="small" style="margin-top:4px">Always keep at least this much coin: ${coin}</div>${on('policy') ? `<div class="small" style="margin-top:4px">Highest tax it may set: ${tax}</div>` : ''}</div>`;
 }
 // Buttons in the Town and the Research panes (study and spell buttons live in the Research pane).
 function onTownClick(e: MouseEvent): void {

@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Pixel-only HUD and pop-ups (2026-12-14)
+
+The side panels, top bar and pop-ups now follow the same hard-edged pixel look as the map. Layout and behaviour are unchanged.
+- No rounded corners anywhere, no soft shadows or glows, no colour gradients (the hub, research web, soldier figure and map legend use flat colours).
+- Every screen uses the pixel font (the research web, neighbour view, visit bar and creative panel used a smooth serif or monospace before).
+- The research web draws with crisp edges instead of smoothed lines.
+
 ## One pixel size everywhere: no more smooth lines or stretched sprites (2026-12-14)
 
 Everything on the village and world maps is now drawn in whole art pixels of one size, so nothing looks blurry, stretched or "vector".
