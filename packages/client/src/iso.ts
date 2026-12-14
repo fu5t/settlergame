@@ -112,27 +112,24 @@ export function footIso(x0: number, y0: number, s: number): Pt {
 }
 
 /**
- * A ring on the ground: a circle of r tiles around tile position (x, y), seen in iso (a flat ellipse),
- * plotted one pixel at a time. dash = pixels on, then off.
+ * A marker on the ground: a diamond outline (one iso tile wide for r = 0.5) around tile position (x, y),
+ * plotted one pixel at a time. dash = pixels on, then off. No circles: everything is pixel-art lines.
  */
 export function groundRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, dash = 0): void {
-  ctx.fillStyle = color;
   const c = iso(x, y);
-  const rx = r * HW * Math.SQRT2;
-  const ry = r * HH * Math.SQRT2;
-  const steps = Math.max(12, Math.ceil(2 * Math.PI * rx));
-  let lastX = NaN;
-  let lastY = NaN;
-  for (let i = 0; i < steps; i++) {
-    if (dash && Math.floor(i / dash) % 2 === 1) continue;
-    const a = (i / steps) * Math.PI * 2;
-    const px = Math.round(c.x + Math.cos(a) * rx);
-    const py = Math.round(c.y + Math.sin(a) * ry);
-    if (px === lastX && py === lastY) continue;
-    lastX = px;
-    lastY = py;
-    ctx.fillRect(px, py, 1, 1);
-  }
+  diamondOutline(ctx, c.x, c.y, r * HW * Math.SQRT2, color, dash);
+}
+
+/** A pixel diamond outline around a pixel point: rx pixels to each side, half that up and down (2:1 iso). */
+export function diamondOutline(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, color: string, dash = 0): void {
+  const w = Math.max(2, Math.round(rx));
+  const h = Math.max(1, Math.round(rx / 2));
+  const cx0 = Math.round(cx);
+  const cy0 = Math.round(cy);
+  pixelLine(ctx, cx0, cy0 - h, cx0 + w, cy0, color, dash);
+  pixelLine(ctx, cx0 + w, cy0, cx0, cy0 + h, color, dash);
+  pixelLine(ctx, cx0, cy0 + h, cx0 - w, cy0, color, dash);
+  pixelLine(ctx, cx0 - w, cy0, cx0, cy0 - h, color, dash);
 }
 
 /** A straight pixel line between two iso points (stair-stepped, one pixel wide). dash = pixels on, then off. */

@@ -18,20 +18,17 @@ export function pxPath(g: CanvasRenderingContext2D, pts: [number, number][], p: 
   }
 }
 
-/** A pixel ring of radius r around (cx, cy); `share` of it (0..1) clockwise from the top, for progress rings. */
+/** A pixel square outline of half-size r around (cx, cy); `share` of it (0..1) clockwise from the top-left, for progress markers. */
 export function pxRing(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, p: number, color: string, share = 1): void {
   g.fillStyle = color;
-  const n = Math.max(12, Math.round((2 * Math.PI * r) / p));
-  const end = Math.round(n * Math.max(0, Math.min(1, share)));
-  let last = '';
+  const s = Math.max(2, Math.round(r / p));
+  const per = 8 * s; // pixels round the square
+  const end = Math.round(per * Math.max(0, Math.min(1, share)));
   for (let i = 0; i < end; i++) {
-    const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
-    const x = snap(cx + Math.cos(a) * r, p);
-    const y = snap(cy + Math.sin(a) * r, p);
-    const k = `${x},${y}`;
-    if (k === last) continue;
-    last = k;
-    g.fillRect(x, y, p, p);
+    const side = Math.floor(i / (2 * s));
+    const k = i % (2 * s);
+    const [dx, dy] = side === 0 ? [-s + k, -s] : side === 1 ? [s, -s + k] : side === 2 ? [s - k, s] : [-s, s - k];
+    g.fillRect(snap(cx, p) + dx * p, snap(cy, p) + dy * p, p, p);
   }
 }
 
