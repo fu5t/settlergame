@@ -3,15 +3,28 @@
 // arrow and spirit bar under each squad in a fight; the right-drag facing preview.
 import type { BattleHit, DenBattle, Formation, Snapshot, Squad } from '@game/shared';
 import { slotOffset } from '@game/sim';
+import { groundRing, iso, isoVec, pixelLine } from './iso';
 
 const TILE = 16;
 type P = { x: number; y: number };
 
+/** Iso pixel x / y of tile position p, plus a pixel offset (written as on the old square map: c 8 = the middle, 12 = the feet). */
+function sx(p: P, c: number): number {
+  return iso(p.x, p.y).x - 8 + c;
+}
+function sy(p: P, c: number): number {
+  return iso(p.x, p.y).y - 12 + c;
+}
+/** A direction on the ground (an angle on the tile grid) as a screen offset r pixels long, flattened by the iso view. */
+function dir(a: number, r: number): P {
+  const v = isoVec(Math.cos(a), Math.sin(a));
+  return { x: (v.x / Math.SQRT2) * r, y: (v.y / Math.SQRT2) * r };
+}
+
 /** Pixel offsets (from the squad's tile corner) for soldier `i` of `n`: the sim's own formation slot, drawn. */
 export function formationSlot(formation: Formation | undefined, facing: number | undefined, i: number, n: number): P {
   const o = slotOffset(formation, facing, i, n);
-  // Seen from above at a slant: up-down gaps look shorter, so stretch them a little.
-  return { x: 5 + o.x * TILE, y: 2 + o.y * TILE * 1.3 };
+  return { x: 5 + o.x * TILE, y: 2 + o.y * TILE };
 }
 
 /** A soldier's lunge toward what its squad just hit (a couple of pixels, for a few ticks). */
@@ -54,25 +67,18 @@ export function drawBattleFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squa
       if (ranged && age < 8) {
         // An arrow in flight: a short dark line with a pale head, on an arc.
         const t = age / 8;
-        const x = (from.x + (to.x - from.x) * t) * TILE + 8;
-        const y = (from.y + (to.y - from.y) * t) * TILE + 6 - Math.sin(t * Math.PI) * 10;
-        const a = Math.atan2(to.y - from.y, to.x - from.x);
-        ctx.strokeStyle = '#3a2a1a';
-        ctx.beginPath();
-        ctx.moveTo(x - Math.cos(a) * 4, y - Math.sin(a) * 4);
-        ctx.lineTo(x, y);
-        ctx.stroke();
+        const mid = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+        const x = sx(mid, 8);
+        const y = sy(mid, 6) - Math.sin(t * Math.PI) * 10;
+        const d = dir(Math.atan2(to.y - from.y, to.x - from.x), 4);
+        pixelLine(ctx, x - d.x, y - d.y, x, y, '#3a2a1a');
         ctx.fillStyle = '#e8e8f0';
         ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
       } else if (!ranged && age < 3 && h.tag !== 'break') {
         // A blow landing: a white slash on the one struck.
-        const x = to.x * TILE + 8;
-        const y = to.y * TILE + 6;
-        ctx.strokeStyle = h.by === 'squad' ? 'rgba(255,255,255,0.9)' : 'rgba(232,64,42,0.9)';
-        ctx.beginPath();
-        ctx.moveTo(x - 3, y - 3 + age);
-        ctx.lineTo(x + 3, y + 3 - age);
-        ctx.stroke();
+        const x = sx(to, 8);
+        const y = sy(to, 6);
+        pixelLine(ctx, x - 3, y - 3 + age, x + 3, y + 3 - age, h.by === 'squad' ? 'rgba(255,255,255,0.9)' : 'rgba(232,64,42,0.9)');
       }
       const call = h.tag ? CALL[h.tag] : undefined;
       if (call && age < 24) {
@@ -83,9 +89,9 @@ export function drawBattleFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squa
         ctx.font = 'bold 5px ui-monospace, Menlo, Consolas, monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#000';
-        ctx.fillText(call[0], at.x * TILE + 9, at.y * TILE - 9 - age * 0.5);
+        ctx.fillText(call[0], sx(at, 9), sy(at, -9) - age * 0.5);
         ctx.fillStyle = color;
-        ctx.fillText(call[0], at.x * TILE + 8, at.y * TILE - 10 - age * 0.5);
+        ctx.fillText(call[0], sx(at, 8), sy(at, -10) - age * 0.5);
         ctx.globalAlpha = 1;
       }
     }
@@ -97,13 +103,14 @@ export function drawBattleFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squa
         const a = nowTick * 0.4;
         for (let k = 0; k < 3; k++) {
           ctx.fillStyle = '#f0e060';
-          ctx.fillRect(Math.round(at.x * TILE + 8 + Math.cos(a + k * 2.1) * 4), Math.round(at.y * TILE + 1 + Math.sin(a + k * 2.1) * 1.5), 1, 1);
+          ctx.fillRect(Math.round(sx(at, 8) + Math.cos(a + k * 2.1) * 4), Math.round(sy(at, 1) + Math.sin(a + k * 2.1) * 1.5), 1, 1);
         }
       }
       // Which way it looks: a small notch at its front.
       if (f.facing !== undefined && !f.fleeing) {
         ctx.fillStyle = 'rgba(232,64,42,0.8)';
-        ctx.fillRect(Math.round(at.x * TILE + 8 + Math.cos(f.facing) * 7), Math.round(at.y * TILE + 9 + Math.sin(f.facing) * 4), 2, 1);
+        const d = dir(f.facing, 7);
+        ctx.fillRect(Math.round(sx(at, 8) + d.x), Math.round(sy(at, 12) + d.y), 2, 1);
       }
     }
   }
@@ -115,47 +122,35 @@ export function drawBattleFx(ctx: CanvasRenderingContext2D, snap: Snapshot, squa
     const near = fighting.some((b) => Math.hypot(b.x - at.x, b.y - at.y) <= 12 || b.foes.some((f) => Math.hypot(f.x - at.x, f.y - at.y) <= 8));
     if (!near && !selected.has(sq.id)) continue;
     const f = sq.facing ?? Math.PI / 2;
-    const cx = at.x * TILE + 8;
-    const cy = at.y * TILE + 11;
-    ctx.fillStyle = selected.has(sq.id) ? 'rgba(240,232,192,0.9)' : 'rgba(240,232,192,0.5)';
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(f) * 13, cy + Math.sin(f) * 6.5);
-    ctx.lineTo(cx + Math.cos(f + 0.35) * 9, cy + Math.sin(f + 0.35) * 4.5);
-    ctx.lineTo(cx + Math.cos(f - 0.35) * 9, cy + Math.sin(f - 0.35) * 4.5);
-    ctx.closePath();
-    ctx.fill();
+    const cx = sx(at, 8);
+    const cy = sy(at, 12);
+    // An arrowhead on the ground, plotted pixel by pixel.
+    const col = selected.has(sq.id) ? 'rgba(240,232,192,0.9)' : 'rgba(240,232,192,0.5)';
+    const tip = dir(f, 13);
+    for (const side of [0.35, -0.35]) {
+      const b = dir(f + side, 9);
+      pixelLine(ctx, cx + tip.x, cy + tip.y, cx + b.x, cy + b.y, col);
+    }
     if (near) {
       const m = sq.morale ?? 1;
       ctx.fillStyle = '#000';
-      ctx.fillRect(Math.round(at.x * TILE - 2), Math.round(at.y * TILE - 5), 20, 2);
+      ctx.fillRect(Math.round(sx(at, -2)), Math.round(sy(at, -9)), 20, 2);
       ctx.fillStyle = (sq.routUntil ?? -1) > nowTick ? '#e8402a' : m < 0.45 ? '#e8a040' : '#e8d870';
-      ctx.fillRect(Math.round(at.x * TILE - 2), Math.round(at.y * TILE - 5), Math.round(20 * m), 2);
+      ctx.fillRect(Math.round(sx(at, -2)), Math.round(sy(at, -9)), Math.round(20 * m), 2);
     }
   }
 }
 
 /** While right-dragging: where the squads will stand (a line of rings) and which way they will face (an arrow). */
 export function drawFacingDrag(ctx: CanvasRenderingContext2D, from: P, to: P, spots: P[]): void {
-  ctx.strokeStyle = '#f0e8c0';
-  ctx.lineWidth = 1.5;
-  for (const s of spots) {
-    ctx.beginPath();
-    ctx.ellipse(s.x * TILE + 8, s.y * TILE + 11, 8, 3.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  const ax = from.x * TILE + 8;
-  const ay = from.y * TILE + 8;
-  const bx = to.x * TILE;
-  const by = to.y * TILE;
-  ctx.beginPath();
-  ctx.moveTo(ax, ay);
-  ctx.lineTo(bx, by);
-  const a = Math.atan2(by - ay, bx - ax);
-  ctx.lineTo(bx - Math.cos(a - 0.5) * 6, by - Math.sin(a - 0.5) * 6);
-  ctx.moveTo(bx, by);
-  ctx.lineTo(bx - Math.cos(a + 0.5) * 6, by - Math.sin(a + 0.5) * 6);
-  ctx.stroke();
-  ctx.lineWidth = 1;
+  for (const s of spots) groundRing(ctx, s.x, s.y, 0.45, '#f0e8c0');
+  // `from` is a tile, `to` the exact spot under the mouse (its tile's corner on the old map).
+  const a = iso(from.x, from.y);
+  const b = iso(to.x - 0.5, to.y - 0.5);
+  pixelLine(ctx, a.x, a.y, b.x, b.y, '#f0e8c0');
+  const ang = Math.atan2(b.y - a.y, b.x - a.x);
+  pixelLine(ctx, b.x, b.y, b.x - Math.cos(ang - 0.5) * 6, b.y - Math.sin(ang - 0.5) * 6, '#f0e8c0');
+  pixelLine(ctx, b.x, b.y, b.x - Math.cos(ang + 0.5) * 6, b.y - Math.sin(ang + 0.5) * 6, '#f0e8c0');
 }
 
 /** Spots for several squads side by side, across the facing direction, centred on a tile. */

@@ -3,7 +3,7 @@
 // with a signpost. Click past the edge to look at that land: you see only as much as you know of it.
 import type { Character, GrandWorld, Province } from '@game/shared';
 import { provincesAround, type GrandConfig } from '@game/sim';
-import { TILE } from '../render';
+import { diamond, HH, HW, iso, pixelLine } from '../iso';
 import { grandView, toggleMap } from '../main';
 import { glimpse, knowOf, standing } from '../grand/knowledge';
 import { esc } from '../grand/common';
@@ -91,6 +91,46 @@ function shadeOf(hex: string, f: number): string {
   return `rgb(${Math.min(255, r)},${Math.min(255, g)},${Math.min(255, b)})`;
 }
 
+/** Where the signpost for one side stands (iso pixels): just past the middle of that side. */
+function signAt(d: EdgeDir, W: number, H: number): { x: number; y: number } {
+  return d === 'n' ? iso(W / 2, -2) : d === 's' ? iso(W / 2, H + 1) : d === 'w' ? iso(-2, H / 2) : iso(W + 1, H / 2);
+}
+
+let bandCache: { key: string; canvas: HTMLCanvasElement; x: number; y: number } | null = null;
+
+/** The lands past all four edges as iso tiles, painted once into a canvas (until a neighbour changes). */
+function bands(W: number, H: number, at: Record<EdgeDir, Province | null>, cfg: GrandConfig): { canvas: HTMLCanvasElement; x: number; y: number } {
+  const key = `${W}x${H}:` + EDGE_DIRS.map((d) => `${at[d]?.id ?? '-'}/${at[d]?.terrain ?? ''}`).join(',');
+  if (bandCache?.key === key) return bandCache;
+  // Bounds in iso pixels of the map plus a BAND of tiles all round.
+  const x0 = iso(-BAND, H + BAND).x - HW;
+  const x1 = iso(W + BAND, -BAND).x + HW;
+  const y0 = iso(-BAND, -BAND).y - HH;
+  const y1 = iso(W + BAND, H + BAND).y + HH;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(x1 - x0);
+  c.height = Math.ceil(y1 - y0);
+  const g = c.getContext('2d')!;
+  g.translate(-x0, -y0);
+  for (const d of EDGE_DIRS) {
+    const p = at[d];
+    if (!p) continue;
+    const base = cfg.terrains[p.terrain]?.color ?? '#556644';
+    const [bx0, bx1, by0, by1] = d === 'n' ? [0, W, -BAND, 0] : d === 's' ? [0, W, H, H + BAND] : d === 'w' ? [-BAND, 0, 0, H] : [W, W + BAND, 0, H];
+    for (let y = by0; y < by1; y++) {
+      for (let x = bx0; x < bx1; x++) {
+        // Fades out with distance from the border: the far land is hazy.
+        const depth = d === 'n' ? -y : d === 's' ? y - H + 1 : d === 'w' ? -x : x - W + 1;
+        const f = (0.55 + hash(x, y) * 0.12) * (1 - depth / (BAND + 3));
+        const q = iso(x, y);
+        diamond(g, q.x, q.y, HW, shadeOf(base, f));
+      }
+    }
+  }
+  bandCache = { key, canvas: c, x: x0, y: y0 };
+  return bandCache;
+}
+
 /** Draw the lands beyond the edges and their signposts (after the village map, before the sky). */
 export function drawEdges(g: CanvasRenderingContext2D): void {
   const w = grandView.world;
@@ -103,42 +143,22 @@ export function drawEdges(g: CanvasRenderingContext2D): void {
   g.save();
   g.imageSmoothingEnabled = false;
   g.scale(cam.zoom, cam.zoom);
-  g.translate(-cam.x, -cam.y);
-  const view = { x0: Math.floor(cam.x / TILE) - 1, y0: Math.floor(cam.y / TILE) - 1, x1: Math.ceil((cam.x + g.canvas.width / cam.zoom) / TILE) + 1, y1: Math.ceil((cam.y + g.canvas.height / cam.zoom) / TILE) + 1 };
+  g.translate(-Math.round(cam.x * cam.zoom) / cam.zoom, -Math.round(cam.y * cam.zoom) / cam.zoom);
+  const land = bands(W, H, at, cfg);
+  g.drawImage(land.canvas, land.x, land.y);
   for (const d of EDGE_DIRS) {
     const p = at[d];
     if (!p) continue;
-    const base = cfg.terrains[p.terrain]?.color ?? '#556644';
-    const [x0, x1, y0, y1] = d === 'n' ? [0, W, -BAND, 0] : d === 's' ? [0, W, H, H + BAND] : d === 'w' ? [-BAND, 0, 0, H] : [W, W + BAND, 0, H];
-    for (let y = Math.max(y0, view.y0); y < Math.min(y1, view.y1); y++) {
-      for (let x = Math.max(x0, view.x0); x < Math.min(x1, view.x1); x++) {
-        // Fades out with distance from the border: the far land is hazy.
-        const depth = d === 'n' ? -y : d === 's' ? y - H + 1 : d === 'w' ? -x : x - W + 1;
-        const f = (0.55 + hash(x, y) * 0.12) * (1 - depth / (BAND + 3));
-        g.fillStyle = shadeOf(base, f);
-        g.fillRect(x * TILE, y * TILE, TILE, TILE);
-      }
-    }
-    // The border line: dashed, in the owner's colour (grey for wild land).
+    // The border line: dashed pixels along that side, in the owner's colour (grey for wild land).
     const owner = p.owner === null ? null : w.nations[p.owner];
-    g.strokeStyle = sel === d ? '#f6e7a8' : (owner?.color ?? '#9a9a9a');
-    g.lineWidth = sel === d ? 2 : 1;
-    g.setLineDash([4, 4]);
-    g.beginPath();
-    if (d === 'n' || d === 's') {
-      const yy = d === 'n' ? 0 : H * TILE;
-      g.moveTo(0, yy);
-      g.lineTo(W * TILE, yy);
-    } else {
-      const xx = d === 'w' ? 0 : W * TILE;
-      g.moveTo(xx, 0);
-      g.lineTo(xx, H * TILE);
-    }
-    g.stroke();
-    g.setLineDash([]);
+    const color = sel === d ? '#f6e7a8' : (owner?.color ?? '#9a9a9a');
+    const [a, b] = d === 'n' ? [iso(-0.5, -0.5), iso(W - 0.5, -0.5)] : d === 's' ? [iso(-0.5, H - 0.5), iso(W - 0.5, H - 0.5)] : d === 'w' ? [iso(-0.5, -0.5), iso(-0.5, H - 0.5)] : [iso(W - 0.5, -0.5), iso(W - 0.5, H - 0.5)];
+    pixelLine(g, a.x, a.y, b.x, b.y, color, 4);
+    if (sel === d) pixelLine(g, a.x, a.y - 1, b.x, b.y - 1, color, 4);
     // A wooden signpost just past the border, in the middle of the side.
-    const sx = d === 'n' || d === 's' ? (W / 2) * TILE : d === 'w' ? -1.5 * TILE : (W + 1.5) * TILE;
-    const sy = d === 'w' || d === 'e' ? (H / 2) * TILE : d === 'n' ? -1.5 * TILE : (H + 1.5) * TILE;
+    const sp = signAt(d, W, H);
+    const sx = Math.round(sp.x);
+    const sy = Math.round(sp.y);
     g.fillStyle = '#1c140e';
     g.fillRect(sx - 2, sy - 10, 4, 16);
     g.fillStyle = '#8a6238';
@@ -158,10 +178,9 @@ export function drawEdges(g: CanvasRenderingContext2D): void {
   for (const d of EDGE_DIRS) {
     const p = at[d];
     if (!p) continue;
-    const sx = d === 'n' || d === 's' ? (W / 2) * TILE : d === 'w' ? -1.5 * TILE : (W + 1.5) * TILE;
-    const sy = d === 'w' || d === 'e' ? (H / 2) * TILE : d === 'n' ? -1.5 * TILE : (H + 1.5) * TILE;
-    const x = (sx - cam.x) * cam.zoom;
-    const y = (sy - cam.y) * cam.zoom + (d === 'n' ? -16 * cam.zoom : 10 * cam.zoom);
+    const sp = signAt(d, W, H);
+    const x = (sp.x - cam.x) * cam.zoom;
+    const y = (sp.y - cam.y) * cam.zoom + (d === 'n' || d === 'w' ? -24 * cam.zoom : 14 * cam.zoom);
     if (x < -200 || y < -40 || x > g.canvas.width + 200 || y > g.canvas.height + 40) continue;
     const st = standing(w, me(), p);
     const line1 = `${DIR_NAME[d]}: ${p.sea ? 'the sea' : p.name}`;

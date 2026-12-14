@@ -2,7 +2,7 @@
 import { type Tab, TAB_INFO, tabForLog, TABS } from '../ui';
 import { type LogEntry, type Realm } from '@game/shared';
 import { cueFor, play } from '../sound';
-import { TILE } from '../render';
+import { centerCam } from '../iso';
 import { S } from './state';
 import { pxIcon } from '../pixelui/icons';
 import { $, cam, canvas, freshBuild, lit, store } from './core';
@@ -98,8 +98,7 @@ $('alerts').addEventListener('click', (e) => {
 });
 /** Centre the map on a place and flash a marker there. Dens get selected. */
 export function locate(x: number, y: number, denId?: number) {
-  cam.x = x * TILE + 8 - canvas.width / 2 / cam.zoom;
-  cam.y = y * TILE + 8 - canvas.height / 2 / cam.zoom;
+  centerCam(cam, canvas.width, canvas.height, x, y);
   S.flash = { x, y, until: performance.now() + 1500 };
   if (denId !== undefined && S.snap?.dens.some((d) => d.id === denId && d.discoveredBy.includes(S.welcome!.realmId))) {
     S.sel = { kind: 'den', id: denId };

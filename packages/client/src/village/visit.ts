@@ -6,7 +6,8 @@
 // you know the land (world-map fog); your band on the ground sees it for you.
 import { Terrain, type ServerMessage, type Snapshot, type VisitView } from '@game/shared';
 import { knowledgeWord, seasonOf, sightGrid, seesTile, type World } from '@game/sim';
-import { drawWorld, footprint, paintTerrain, tintTerrain, TILE, type Camera } from '../render';
+import { drawWorld, footprint, paintTerrain, tintTerrain, type Camera } from '../render';
+import { centerCam, screenToTile } from '../iso';
 import { grandView, toggleMap } from '../main';
 import { esc } from '../grand/common';
 import { conn } from './core';
@@ -160,7 +161,8 @@ function bandSquads() {
 }
 
 function tileAt(e: MouseEvent): { x: number; y: number } {
-  return { x: Math.floor((e.clientX / V.cam.zoom + V.cam.x) / TILE), y: Math.floor((e.clientY / V.cam.zoom + V.cam.y) / TILE) };
+  const t = screenToTile(V.cam, e.clientX, e.clientY);
+  return { x: Math.round(t.x), y: Math.round(t.y) };
 }
 
 /** Left click: pick one of your band's squads under the pointer. */
@@ -187,7 +189,8 @@ function walkOn(side: Side): void {
   const next = o?.view.edges?.[side];
   if (!o || !next) return;
   size();
-  const along = side === 'n' || side === 's' ? (V.cam.x + canvas.width / 2 / V.cam.zoom) / TILE / o.width : (V.cam.y + canvas.height / 2 / V.cam.zoom) / TILE / o.height;
+  const mid = screenToTile(V.cam, canvas.width / 2, canvas.height / 2);
+  const along = Math.max(0, Math.min(1, side === 'n' || side === 's' ? (mid.x + 0.5) / o.width : (mid.y + 0.5) / o.height));
   V.enter = { province: next.province, side: OPP[side], along: next.joined ? along : 0.5 };
   openVisit(next.province, V.from);
 }
@@ -197,12 +200,10 @@ function enterFrom(side: Side, along: number): void {
   const o = V.open!;
   size();
   V.cam.zoom = 2;
-  const vw = canvas.width / V.cam.zoom;
-  const vh = canvas.height / V.cam.zoom;
-  const cx = side === 'w' ? vw / 2 - TILE * 2 : side === 'e' ? o.width * TILE - vw / 2 + TILE * 2 : along * o.width * TILE;
-  const cy = side === 'n' ? vh / 2 - TILE * 2 : side === 's' ? o.height * TILE - vh / 2 + TILE * 2 : along * o.height * TILE;
-  V.cam.x = cx - vw / 2;
-  V.cam.y = cy - vh / 2;
+  // A few tiles in from that side, at the same place along it.
+  const x = side === 'w' ? 3 : side === 'e' ? o.width - 4 : Math.floor(along * o.width);
+  const y = side === 'n' ? 3 : side === 's' ? o.height - 4 : Math.floor(along * o.height);
+  centerCam(V.cam, canvas.width, canvas.height, x, y);
 }
 
 function renderBar(): void {
@@ -233,8 +234,7 @@ function centre(): void {
   const y = hut ? hut.y : o.height / 2;
   size();
   V.cam.zoom = 2;
-  V.cam.x = x * TILE - canvas.width / 2 / V.cam.zoom;
-  V.cam.y = y * TILE - canvas.height / 2 / V.cam.zoom;
+  centerCam(V.cam, canvas.width, canvas.height, x, y);
 }
 
 function size(): void {
@@ -313,8 +313,7 @@ export function visitFrame(now: number): void {
 function hoverTip(e: MouseEvent): void {
   const o = V.open;
   if (!o || !S.config) return;
-  const x = Math.floor((e.clientX / V.cam.zoom + V.cam.x) / TILE);
-  const y = Math.floor((e.clientY / V.cam.zoom + V.cam.y) / TILE);
+  const { x, y } = tileAt(e);
   const b = o.snap.buildings.find((b) => {
     const f = footprint(b);
     return x >= f.x0 && x < f.x0 + f.s && y >= f.y0 && y < f.y0 + f.s;
@@ -357,7 +356,8 @@ canvas.addEventListener(
     e.preventDefault();
     const wx = e.clientX / V.cam.zoom + V.cam.x;
     const wy = e.clientY / V.cam.zoom + V.cam.y;
-    V.cam.zoom = Math.max(0.75, Math.min(6, V.cam.zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+    // Whole steps only, so every art pixel stays the same size on screen.
+    V.cam.zoom = Math.max(1, Math.min(6, V.cam.zoom + (e.deltaY < 0 ? 1 : -1)));
     V.cam.x = wx - e.clientX / V.cam.zoom;
     V.cam.y = wy - e.clientY / V.cam.zoom;
   },

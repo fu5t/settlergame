@@ -40,7 +40,7 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
   `state.ts` (shared mutable `S.*`), `core.ts` (connection, canvas, helpers), `hud.ts`, `tabs.ts`, `build.ts`,
   `people.ts`, `armoury.ts` + `gearArt.ts` (soldier gear pop-up), `expedition.ts` (cave expedition pop-up), `security.ts`, `economy.ts`, `diplomacy.ts`,
   `events.ts`, `selection.ts`, `tactics.ts`, `fog.ts`, `edges.ts`, `schemes.ts`, `town.ts`, `input.ts`, `sky.ts`.
-  Drawing: `render.ts`, `sprites.ts`, `battlefx.ts`; inspector cards `inspect.ts`; helpers `ui.ts`; launcher
+  Drawing: `render.ts` (isometric: `iso.ts` projection/picking/pixel diamonds, `terrain.ts` ground + trees, `isoFog.ts`), `sprites.ts`, `battlefx.ts`; inspector cards `inspect.ts`; helpers `ui.ts`; launcher
   `hub.ts`; creative tools `creative.ts`; sound `sound.ts`; connection `connection.ts`; game speed `speed.ts`.
 - **Client world map** (`client/src/grand/`): `view.ts` (GrandView: state, frame, tabs), `paneYou.ts`,
   `paneRealm.ts`, `knowledge.ts`, `draw.ts` (armies), `input.ts`, `map.ts` (painting, map modes), `sprites.ts`.
