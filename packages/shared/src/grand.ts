@@ -143,6 +143,8 @@ export interface Character {
   used: Record<string, number>;
   /** Players: the regiment of their village's men serving in the realm's war, or null. */
   levy: number | null;
+  /** Players: gold last month's province taxes paid them as Reeve/Lord (shown in the village view). */
+  rankIncome?: number;
   /** Players: their war band on the map, if mustered. */
   band?: WarBand | null;
   /** Players: what the crown has asked of them, if anything. */

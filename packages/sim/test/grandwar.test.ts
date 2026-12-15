@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fightOut, type BattleSide } from '../src/grand/battle';
 import { applyGrandCommand } from '../src/grand/commands';
 import { defaultGrandConfig } from '../src/grand/config';
+import { nationMonth } from '../src/grand/economy';
 import { acceptance, baseOpinion, diplomacy } from '../src/grand/diplomacy';
 import { relationOf } from '../src/grand/nations';
 import { spawnPlayer } from '../src/grand/player';
@@ -252,6 +253,25 @@ describe('village leaders at war and as counts', () => {
       expect(me.rank).toBe('count');
       expect(w.provinces.filter((p) => p.lord === me.id).length).toBeGreaterThan(1);
     }
+  });
+});
+
+describe('rank pay', () => {
+  it('a Reeve collects their province taxes and a Lord raises a bigger levy', () => {
+    const w = createGrandWorld(21, cfg);
+    const me = spawnPlayer(w, 'p1', 'Testford');
+    const home = w.provinces[me.village!.province]!;
+    home.lord = null;
+    me.rank = 'reeve';
+    const n = w.nations[me.nation!]!;
+    const gold = me.gold;
+    nationMonth(w, n);
+    expect(me.rankIncome).toBeGreaterThan(0);
+    expect(me.gold).toBeGreaterThan(gold);
+    me.rank = 'elder';
+    nationMonth(w, n);
+    expect(me.rankIncome).toBe(0);
+    expect(cfg.ranks.lord!.levyMult!).toBeGreaterThan(cfg.ranks.reeve!.levyMult!);
   });
 });
 

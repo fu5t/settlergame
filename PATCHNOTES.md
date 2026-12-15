@@ -4,6 +4,14 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Your rank now does something in the village (2026-12-15)
+- **A rank box on the left** (under Goals) shows once you are a Reeve or better: your title and province, the gold your province's taxes paid you last month, your purse, and a levy button.
+- **Reeves now really collect taxes.** Before, only Lords got paid. A Reeve keeps 10% of the taxes (and half that of goods) of the province their village stands in; a Lord still keeps 35%.
+- **Levy from the village.** At war, "Raise the levy" sends your village's men to the realm's army. A Lord raises twice as many as a Reeve, a Count three times (`levyMult` per rank in the world config).
+- **Promotion notice.** When your rank changes you get a message pointing at the new box.
+
+---
+
 ## Alerts and crown orders on the left (2026-12-15)
 - **Warnings no longer float over the map.** "At war", raid/monster warnings and "Starving!" now sit in a stack on the left, directly under the Goals box, instead of over the top bar.
 - **Crown orders in the village.** The crown's current ask (for example "Clear the Spider nest") shows under Goals with its reward, time left, and the same buttons as the world map (Show the lair, Pay, Report, Refuse). The box can be collapsed. The world map is now just a helper for overworld matters.

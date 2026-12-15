@@ -411,7 +411,7 @@ export function sendLevy(world: GrandWorld, c: Character, send: boolean): GrandR
   const cfg = cfgOf(world);
   // Each soldier of the village leads a band of the province's men.
   const unit = c.race === 'orcs' ? 'warband' : c.race === 'halflings' ? 'slingers' : 'levy';
-  const reg = { id: world.nextId++, unit: cfg.units[unit] ? unit : 'levy', men: Math.min(cfg.army.regimentSize, c.village.men * 60), morale: 0.8, xp: 10 };
+  const reg = { id: world.nextId++, unit: cfg.units[unit] ? unit : 'levy', men: Math.min(cfg.army.regimentSize, c.village.men * 60 * (cfg.ranks[c.rank]?.levyMult ?? 1)), morale: 0.8, xp: 10 };
   army.regiments.push(reg);
   c.levy = reg.id;
   glog(world, n.id, 'player', `${c.name} sends the men of ${c.village.name} (${reg.men}) to join ${army.name}.`);

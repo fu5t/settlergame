@@ -177,6 +177,8 @@ export interface RankDef {
   favour: number;
   /** Monthly influence and the share of their province's taxes they keep. */
   taxShare: number;
+  /** How many times a village's usual levy (soldiers x men per soldier) this rank can raise for the realm's war. */
+  levyMult?: number;
 }
 
 export interface AmbitionDef {
@@ -524,9 +526,9 @@ export const DEFAULT_GRAND: GrandConfig = {
   peoples: PEOPLES,
   ranks: {
     elder: { name: 'Village elder', desc: 'You lead one village. The crown barely knows your name.', tier: 0, prestige: 0, favour: -100, taxShare: 0 },
-    reeve: { name: 'Reeve', desc: 'The crown\'s officer for your province (an old word for a local royal official). You collect the province\'s taxes and keep 10%, and may raise a few men for the realm.', tier: 1, prestige: 20, favour: 10, taxShare: 0.1 },
-    lord: { name: 'Lord', desc: 'You hold a province for the crown: its taxes, its levies and its fort are yours to manage.', tier: 2, prestige: 60, favour: 25, taxShare: 0.35 },
-    count: { name: 'Count', desc: 'You hold a whole region for the crown: up to two more provinces near your village, and their lords answer to you.', tier: 3, prestige: 90, favour: 30, taxShare: 0.4 },
+    reeve: { name: 'Reeve', desc: 'The crown\'s officer for your province (an old word for a local royal official). You collect the province\'s taxes and keep 10%, and may raise a few men for the realm.', tier: 1, prestige: 20, favour: 10, taxShare: 0.1, levyMult: 1 },
+    lord: { name: 'Lord', desc: 'You hold a province for the crown: its taxes, its levies and its fort are yours to manage.', tier: 2, prestige: 60, favour: 25, taxShare: 0.35, levyMult: 2 },
+    count: { name: 'Count', desc: 'You hold a whole region for the crown: up to two more provinces near your village, and their lords answer to you.', tier: 3, prestige: 90, favour: 30, taxShare: 0.4, levyMult: 3 },
     councillor: { name: 'Councillor', desc: 'A seat at the ruler\'s table. You speak on policy, war and succession.', tier: 4, prestige: 140, favour: 45, taxShare: 0.4 },
     ruler: { name: 'Ruler', desc: 'The realm is yours. Now keep it.', tier: 5, prestige: 0, favour: 0, taxShare: 1 },
   },

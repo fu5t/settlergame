@@ -143,6 +143,12 @@ function neighbourDiscount(world: GrandWorld, nation: Nation, field: string, lev
   return Math.min(k.neighbourMax, ahead * k.neighbourDiscount);
 }
 
+/** The player Reeve whose village stands in this (lordless) province, if any. */
+function reeveOf(world: GrandWorld, p: Province) {
+  if (p.lord !== null && p.lord !== undefined) return undefined;
+  return world.characters.find((c) => c.alive && c.player && c.rank === 'reeve' && c.village?.province === p.id && c.nation === p.owner);
+}
+
 /** Taxes, goods, upkeep, manpower, authority and knowledge for one nation. */
 export function nationMonth(world: GrandWorld, nation: Nation): void {
   const cfg = cfgOf(world);
@@ -152,21 +158,26 @@ export function nationMonth(world: GrandWorld, nation: Nation): void {
   const ledger: Record<string, number> = {};
   const add = (k: string, v: number) => (ledger[k] = (ledger[k] ?? 0) + v);
   let maxMen = 0;
+  const paid = new Map<number, number>();
   for (const p of world.provinces) {
     if (p.owner !== nation.id) continue;
     const inc = provinceIncome(world, nation, p, mods, hops.get(p.id));
-    const lord = charOf(world, p.lord);
+    // A Reeve has no province of their own but collects the one their village stands in.
+    const lord = charOf(world, p.lord) ?? reeveOf(world, p);
     const share = lord ? (cfg.ranks[lord.rank]?.taxShare ?? 0.35) : 0;
     add('Taxes', inc.tax * (1 - share));
     add('Goods and trade', inc.prod * (1 - share * 0.5));
     if (lord) {
-      lord.gold += inc.tax * share + inc.prod * share * 0.5;
+      const cut = inc.tax * share + inc.prod * share * 0.5;
+      lord.gold += cut;
+      if (lord.player) paid.set(lord.id, (paid.get(lord.id) ?? 0) + cut);
     }
     maxMen += inc.men;
     // Unrest moves toward its target; development heals and grows slowly in peace.
     p.unrest += (inc.unrest - p.unrest) * 0.25;
     if (p.devastation > 0) p.devastation = Math.max(0, p.devastation - 2);
   }
+  for (const c of world.characters) if (c.player && c.nation === nation.id) c.rankIncome = paid.get(c.id) ?? 0;
   // Trade pacts: both partners earn from the smaller one's goods, more when the partner sells what we lack.
   const myGoods = ledger['Goods and trade'] ?? 0;
   for (const [id, rel] of Object.entries(nation.relations)) {
