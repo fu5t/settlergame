@@ -131,6 +131,25 @@ function bands(W: number, H: number, at: Record<EdgeDir, Province | null>, cfg: 
   return bandCache;
 }
 
+/** The dashed border lines along the map's sides. Called from inside the world drawing (already scaled to the camera), under buildings and people. */
+export function drawEdgeLines(g: CanvasRenderingContext2D): void {
+  const w = grandView.world;
+  if (!w || !S.welcome) return;
+  const W = S.welcome.width;
+  const H = S.welcome.height;
+  const at = edgeProvinces();
+  const sel = S.sel?.kind === 'edge' ? EDGE_DIRS[S.sel.id] : null;
+  for (const d of EDGE_DIRS) {
+    const p = at[d];
+    if (!p) continue;
+    const owner = p.owner === null ? null : w.nations[p.owner];
+    const color = sel === d ? '#f6e7a8' : (owner?.color ?? '#9a9a9a');
+    const [a, b] = d === 'n' ? [iso(-0.5, -0.5), iso(W - 0.5, -0.5)] : d === 's' ? [iso(-0.5, H - 0.5), iso(W - 0.5, H - 0.5)] : d === 'w' ? [iso(-0.5, -0.5), iso(-0.5, H - 0.5)] : [iso(W - 0.5, -0.5), iso(W - 0.5, H - 0.5)];
+    pixelLine(g, a.x, a.y, b.x, b.y, color, 4);
+    if (sel === d) pixelLine(g, a.x, a.y - 1, b.x, b.y - 1, color, 4);
+  }
+}
+
 /** Draw the lands beyond the edges and their signposts (after the village map, before the sky). */
 export function drawEdges(g: CanvasRenderingContext2D): void {
   const w = grandView.world;
@@ -149,12 +168,7 @@ export function drawEdges(g: CanvasRenderingContext2D): void {
   for (const d of EDGE_DIRS) {
     const p = at[d];
     if (!p) continue;
-    // The border line: dashed pixels along that side, in the owner's colour (grey for wild land).
     const owner = p.owner === null ? null : w.nations[p.owner];
-    const color = sel === d ? '#f6e7a8' : (owner?.color ?? '#9a9a9a');
-    const [a, b] = d === 'n' ? [iso(-0.5, -0.5), iso(W - 0.5, -0.5)] : d === 's' ? [iso(-0.5, H - 0.5), iso(W - 0.5, H - 0.5)] : d === 'w' ? [iso(-0.5, -0.5), iso(-0.5, H - 0.5)] : [iso(W - 0.5, -0.5), iso(W - 0.5, H - 0.5)];
-    pixelLine(g, a.x, a.y, b.x, b.y, color, 4);
-    if (sel === d) pixelLine(g, a.x, a.y - 1, b.x, b.y - 1, color, 4);
     // A wooden signpost just past the border, in the middle of the side.
     const sp = signAt(d, W, H);
     const sx = Math.round(sp.x);
