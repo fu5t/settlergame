@@ -4,6 +4,10 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Alerts and crown orders on the left (2026-12-15)
+- **Warnings no longer float over the map.** "At war", raid/monster warnings and "Starving!" now sit in a stack on the left, directly under the Goals box, instead of over the top bar.
+- **Crown orders in the village.** The crown's current ask (for example "Clear the Spider nest") shows under Goals with its reward, time left, and the same buttons as the world map (Show the lair, Pay, Report, Refuse). The box can be collapsed. The world map is now just a helper for overworld matters.
+
 ## Roomier villages, lanes round trees, solid walls (2026-12-15)
 - **Space between big buildings.** When you place a building bigger than one tile, there must now be at least one free tile between it and any other big building (including the Hut). The pictures are a little wider than their plot, so touching buildings used to pile on each other and cut off Fields; now every building has a lane. The number is `placement.gap` in the village config (0 = may touch again). The computer's own builders keep their old layout.
 - **Paved lanes go round woods.** The lanes from the hall (Town works, Paved lanes) now find a route round trees, rocks, water and other buildings instead of cutting straight across.

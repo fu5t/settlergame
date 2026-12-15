@@ -17,6 +17,7 @@ import { isVillageTalksOpen, refreshVillageTalks } from './peaceTalks';
 import { renderCamp } from './camp';
 import { renderDangers } from './dangers';
 import { syncVillageWars } from './warAlerts';
+import { renderCrownBox } from './leftStack';
 import { isResearchOpen, renderResearch } from './researchWeb';
 import { renderFolk } from './folkPane';
 import { renderTown } from './town';
@@ -295,6 +296,7 @@ export function updateHud() {
   renderCamp(world, realm);
   renderDangers();
   syncVillageWars();
+  renderCrownBox();
   if (isResearchOpen()) renderResearch(world, realm);
   if (S.tab === 'town' || S.tab === 'research') renderTown(world, realm);
   if (S.tab === 'economy') {

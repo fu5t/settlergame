@@ -28,7 +28,7 @@
       #hud .stat { display: flex; gap: 4px; align-items: center; padding: 2px 4px; border: 1px solid transparent; }
       #hud .stat:hover { border-color: var(--line); }
       #hud .stat b { font-size: 14px; }
-      #warn { position: fixed; top: 46px; left: 40%; transform: translateX(-50%); z-index: 20; background: rgba(20, 22, 27, 0.92); border: 1px solid var(--bad); padding: 4px 12px; font-size: 13px; font-weight: bold; }
+      #warn { position: static; z-index: 20; background: rgba(20, 22, 27, 0.92); border: 1px solid var(--bad); padding: 4px 12px; font-size: 13px; font-weight: bold; }
       #warn:empty { display: none; }
       body.grand #warn { display: none; }
       #hud .swatch { width: 10px; height: 10px; display: inline-block; }
@@ -282,7 +282,11 @@
       #chat.open #chat-lines div.old { opacity: 1; }
       #chat input { pointer-events: auto; font: inherit; font-size: 12px; padding: 5px; background: rgba(13, 15, 19, 0.85); color: var(--text); border: 1px solid var(--line); opacity: 0.5; }
       #chat.open input, #chat input:focus { opacity: 1; border-color: var(--accent); }
-      #goals { position: absolute; top: 10px; left: 10px; width: 270px; z-index: 2; background: rgba(20, 22, 27, 0.88); border: 1px solid var(--line); border-top: 3px solid var(--accent); font-size: 12px; }
+      #leftcol { position: absolute; top: 10px; left: 10px; width: 270px; z-index: 2; display: flex; flex-direction: column; gap: 6px; max-height: calc(100% - 20px); overflow-y: auto; overflow-x: hidden; pointer-events: none; scrollbar-width: none; }
+      #leftcol > * { pointer-events: auto; }
+      #lstack { display: flex; flex-direction: column; gap: 6px; }
+      #lstack:empty { display: none; }
+      #goals { position: static; width: 100%; box-sizing: border-box; flex: none; background: rgba(20, 22, 27, 0.88); border: 1px solid var(--line); border-top: 3px solid var(--accent); font-size: 12px; }
       #goals:empty { display: none; }
       #goals .gh { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; cursor: pointer; color: var(--accent); font-weight: bold; letter-spacing: 1px; }
       #goals .goal { padding: 5px 8px; border-top: 1px solid var(--line); }
@@ -408,7 +412,7 @@
         <canvas id="game"></canvas>
         <div id="alerts"></div>
         <div id="battlebar" class="hidden"></div>
-        <div id="goals"></div>
+        <div id="leftcol"><div id="goals"></div><div id="lstack"></div></div>
         <div id="chat"><div id="chat-lines"></div><input id="chat-input" maxlength="300" placeholder="Press Enter to chat" autocomplete="off" /></div>
         <div id="toasts"></div>
         <div id="inspect" class="hidden"></div>
