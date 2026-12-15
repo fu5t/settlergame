@@ -24,6 +24,7 @@ import { updateStatuses } from './status';
 import { updateVillager } from './villager';
 import { updateVisitors } from './visitors';
 import { updateBattles } from './battle';
+import { updateHunts } from './roam';
 import { campsEndOfDay, updateCamps } from './camps';
 import { updatePlans } from './campOptions';
 import { updateStances } from './stances';
@@ -50,6 +51,7 @@ export function tick(world: World): void {
   updateClashes(world);
   updateSquads(world);
   updateStances(world);
+  updateHunts(world);
   updateBattles(world);
   updateCamps(world);
   updatePlans(world);

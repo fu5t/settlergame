@@ -25,7 +25,7 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
   `content/villageEvents.ts`; peoples `content/peoples.ts` + `peopleEvents.ts`); world `sim/src/grand/config.ts`
   (events `grand/content/events*.ts`, units, knowledge).
 - **Village sim:** workforce/assign (jobs), villager (walking/working), economy, market, growth (hall, research,
-  magic), unrest, sickness, events, goals, unlocks, monsters + battle (dens, fights), caves (tiers, expeditions,
+  magic), unrest, sickness, events, goals, unlocks, monsters + battle (dens, fights), camps + roam (den occupants; out-goers really walk out and back, hunted in the open as field fights), caves (tiers, expeditions,
   clearing dens for good, sites, relics), engage (combat engine: each soldier a unit in a formation slot; every fight uses it), squads + troops (soldiers,
   gear), gear (items, quality tiers, Smithy orders, selling), gearwear (wear, repairs, loot, trader cart), tactics (facing, flanks, formations, morale), villagewar, villagepeace (two-sided peace deals, counters), counter (counter-offer search, shared with the world map), hamlets/alliance/intel/schemes (neighbours),
   fog (fog of war), roads/path/map, visitors, world (create, save/restore), tick (one tick), commands
@@ -38,7 +38,7 @@ world map (provinces, nations, wars, player rank climb). The owner is non-techni
   sieges, rebels), battle, band (player war band), events, tasks, intel, migrations (old saves), ai, mods, tick, world.
 - **Client village:** `main.ts` is only the entry (join, server messages, frame loop). Panels in `client/src/village/`:
   `state.ts` (shared mutable `S.*`), `core.ts` (connection, canvas, helpers), `hud.ts`, `tabs.ts`, `build.ts`,
-  `people.ts`, `armoury.ts` + `gearArt.ts` (soldier gear pop-up), `expedition.ts` (cave expedition pop-up), `security.ts`, `economy.ts`, `diplomacy.ts`,
+  `people.ts`, `armoury.ts` + `gearArt.ts` (soldier gear pop-up), `expedition.ts` (cave expedition pop-up), `beasts.ts` (pick/hunt den creatures out in the open), `security.ts`, `economy.ts`, `diplomacy.ts`,
   `events.ts`, `selection.ts`, `tactics.ts`, `fog.ts`, `edges.ts`, `schemes.ts`, `town.ts`, `input.ts`, `sky.ts`.
   Drawing: `render.ts` (isometric: `iso.ts` projection/picking/pixel diamonds, `terrain.ts` ground + trees, `isoFog.ts`; building pictures `buildingArt.ts`: owner art `art/buildings/*.png` from `scripts/building-art.py`, every other type drawn in its style `art/buildings/gen/*.png` by `scripts/building-gen.py` (the Farm's display name is Field, id stays `farm`); people `peopleArt.ts` + `art/people` (animation: `peopleAnim.ts` poses from the base frame, `peopleMotion.ts` distance/facing tracking, `peopleTools.ts` hand tools) from `scripts/people-art.py`, dressed on the owner's base by `peopleKit.ts` (recolour/clothes/shape) with outfits per job/soldier/bandit in `peopleLooks.ts`; pines `treeArt.ts` + `art/trees`), `sprites.ts`, `battlefx.ts`; inspector cards `inspect.ts`; peace talks pop-up `peaceTalks.ts` (shell, filled by `village/peaceTalks.ts` and `grand/peace.ts`); helpers `ui.ts`; launcher
   `hub.ts`; creative tools `creative.ts`; sound `sound.ts`; connection `connection.ts`; game speed `speed.ts`.

@@ -398,23 +398,26 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   monsters: {
     /** Living camps: who lives at each den and what they do through the day. */
-    camps: { ticksPerTile: 12, growDays: 1, hearRange: 8, moveAfter: 3, moveFarther: 5, robThreat: 2,
+    camps: { ticksPerTile: 12, growDays: 1, hearRange: 5,
+      roam: { stagger: 30, linger: 120, legTicks: 600 },
+      field: { catchRange: 2, packRange: 4, threatPerKill: 0.5 },
+      moveAfter: 3, moveFarther: 5, robThreat: 2,
       meet: { sight: 5, every: 900, hurtChance: 0.25, calmTicks: 600, beatenThreat: 0.5 },
       options: { staleDays: 6, bribePerHead: 6, bribeDays: 12, tradeCost: { coin: 20 }, tradeGoods: 10, tradeDays: 8, tradeThreat: 1.5, lureBait: 8, lureShare: 0.4, ambushHurt: 0.25, ambushMorale: 0.7, waitDays: 3, planDays: 3 } },
     densPerRealm: 2,
     kinds: {
       wolves: { name: 'Wolf den', monsters: 'Dire wolves', terrain: 'forest', drops: { hide: 0.4, bone: 0.2 }, boss: 'the Grey Matriarch', site: { name: 'Hunting grounds', desc: 'The woods are safe: hunters bring in hides and bone every day.', perDay: { hide: 0.6, bone: 0.3 } },
         /** The pack hunts from dusk to dawn and leaves the pups with a guard; by day they sleep at the den. */
-        camp: { home: [{ role: 'young', share: 0.25 }, { role: 'guard', share: 0.15 }], outRole: 'hunter', outFrom: 19, outTo: 5, sleepFrom: 9, sleepTo: 16, radius: 6, robRange: 0, names: ['Greyfang', 'Ash', 'Thornpaw', 'Moonhowl', 'Scar', 'Ember', 'Frostjaw', 'Shade', 'Rook', 'Bramble', 'Whisper', 'Ironhide'], outText: 'out hunting' } },
+        camp: { home: [{ role: 'young', share: 0.25 }, { role: 'guard', share: 0.15 }], outRole: 'hunter', outFrom: 19, outTo: 5, sleepFrom: 9, sleepTo: 16, radius: 10, robRange: 0, names: ['Greyfang', 'Ash', 'Thornpaw', 'Moonhowl', 'Scar', 'Ember', 'Frostjaw', 'Shade', 'Rook', 'Bramble', 'Whisper', 'Ironhide'], outText: 'out hunting' } },
       trolls: { name: 'Troll cave', monsters: 'Cave trolls', terrain: 'rock', drops: { bone: 0.4, essence: 0.08 }, boss: 'the Stone-Gut Troll King', site: { name: 'Troll mine', desc: 'The trolls dug deep: their tunnels give stone and ore every day.', perDay: { stone: 0.8, ore: 0.5 } },
         /** Trolls forage at night and sleep through the day; a few always guard the cave mouth. */
-        camp: { home: [{ role: 'guard', share: 0.4 }], outRole: 'hunter', outFrom: 21, outTo: 4, sleepFrom: 6, sleepTo: 18, radius: 4, robRange: 0, names: ['Grubnak', 'Stonebelly', 'Moss', 'Gravelhead', 'Brog', 'Lumpkin', 'Crag', 'Old Knuckle', 'Slab', 'Murk'], outText: 'out foraging' } },
+        camp: { home: [{ role: 'guard', share: 0.4 }], outRole: 'hunter', outFrom: 21, outTo: 4, sleepFrom: 6, sleepTo: 18, radius: 8, robRange: 0, names: ['Grubnak', 'Stonebelly', 'Moss', 'Gravelhead', 'Brog', 'Lumpkin', 'Crag', 'Old Knuckle', 'Slab', 'Murk'], outText: 'out foraging' } },
       drowners: { name: 'Drowner nest', monsters: 'Drowners', terrain: 'shore', drops: { essence: 0.12, hide: 0.2 }, boss: 'the Drowned Mother', site: { name: 'Spirit spring', desc: 'The cleansed pool gives healing herbs and magic essence every day.', perDay: { herbs: 0.6, essence: 0.12 } },
         /** Drowners crawl the shore in the dead of night; half stay in the nest. */
-        camp: { home: [{ role: 'guard', share: 0.5 }], outRole: 'hunter', outFrom: 0, outTo: 5, sleepFrom: 8, sleepTo: 20, radius: 4, robRange: 0, names: ['Pale One', 'Silt', 'Weedhair', 'Gurgle', 'Mire', 'Hollow', 'Brine', 'Sunken'], outText: 'out on the shore' } },
+        camp: { home: [{ role: 'guard', share: 0.5 }], outRole: 'hunter', outFrom: 0, outTo: 5, sleepFrom: 8, sleepTo: 20, radius: 7, robRange: 0, names: ['Pale One', 'Silt', 'Weedhair', 'Gurgle', 'Mire', 'Hollow', 'Brine', 'Sunken'], outText: 'out on the shore' } },
       /** Bandits: turn up after the first winter near villages worth robbing. Sentries and a chief stay; a patrol walks the roads by day and robs trader carts. */
       bandits: { name: 'Bandit camp', monsters: 'Bandits', terrain: 'grass', drops: { coin: 0.8, tools: 0.1 }, boss: 'the Bandit Queen', site: { name: 'Waystation', desc: 'The old bandit camp is a guarded waystation: travellers pay toll in coin every day.', perDay: { coin: 1.2 } },
-        camp: { home: [{ role: 'chief', share: 0.1 }, { role: 'sentry', share: 0.3 }], outRole: 'patrol', outFrom: 8, outTo: 18, sleepFrom: 22, sleepTo: 6, radius: 7, robRange: 2, names: ['Black Tom', 'Wren', 'Crooked Hal', 'Mags', 'Fennick', 'Red Ulla', 'Dace', 'Sly Penn', 'Ott', 'Gristle', 'Jory', 'Nell Knife'], outText: 'out on patrol' },
+        camp: { home: [{ role: 'chief', share: 0.1 }, { role: 'sentry', share: 0.3 }], outRole: 'patrol', outFrom: 8, outTo: 18, sleepFrom: 22, sleepTo: 6, radius: 10, robRange: 2, names: ['Black Tom', 'Wren', 'Crooked Hal', 'Mags', 'Fennick', 'Red Ulla', 'Dace', 'Sly Penn', 'Ott', 'Gristle', 'Jory', 'Nell Knife'], outText: 'out on patrol' },
         arrives: { day: 130, minPop: 30 } },
     },
     minDistance: 9,

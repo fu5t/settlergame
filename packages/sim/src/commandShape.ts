@@ -35,7 +35,7 @@ const VILLAGE: Record<string, Record<string, Field>> = {
   Hamlet: { hamletId: 'int', action: 'str' },
   PeaceDeal: { to: 'int', coin: 'num', takeover: 'bool', reparations: 'bool?', humiliate: 'bool?', embargo: 'bool?', pact: 'bool?', give: 'obj?' },
 };
-const ORDER: Record<string, Field> = { kind: 'str', x: 'num?', y: 'num?', denId: 'int?', hamletId: 'int?', targetRealm: 'int?', battleId: 'int?', foeId: 'int?', face: 'num?', queue: 'bool?' };
+const ORDER: Record<string, Field> = { kind: 'str', x: 'num?', y: 'num?', denId: 'int?', occId: 'int?', hamletId: 'int?', targetRealm: 'int?', battleId: 'int?', foeId: 'int?', face: 'num?', queue: 'bool?' };
 const POLICY: Record<string, Field> = { tax: 'int', rations: 'int', workHours: 'int' };
 const DESIGN: Record<string, Field> = { name: 'str', weapon: 'str', armour: 'str', shield: 'str' };
 const RULES: Record<string, Field> = { build: 'bool?', jobs: 'bool?', trade: 'bool?', events: 'bool?', soldiers: 'bool?', policy: 'bool?', growth: 'bool?', neighbours: 'bool?', only: 'arr?', keepCoin: 'num?', maxTax: 'int?' };

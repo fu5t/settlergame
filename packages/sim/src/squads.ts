@@ -11,7 +11,8 @@ import type { Formation, Realm, Squad, SquadOrderKind, Tile, Villager } from '@g
 import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { distance, isWalkable } from './map';
-import { denLabel, denName, directionFrom, discoverDen } from './monsters';
+import { denLabel, denName, directionFrom, discoverDen, monstersName } from './monsters';
+import { occAt, preyOut } from './roam';
 import { openNear, routeFor } from './roads';
 import { buildingsOf, hutOf, villagersOf, type World } from './world';
 import { efficiency, proficiency, removePeople } from './workforce';
@@ -99,7 +100,7 @@ export function syncSquads(world: World, realm: Realm): void {
 const hours = (world: World, tiles: number) => Math.max(1, Math.round((tiles * world.config.squads.ticksPerTile * 24) / world.config.time.ticksPerDay));
 
 /** Give a squad an order. Returns an error or null. Logs what it will do and marks the target. */
-export function orderSquad(world: World, realm: Realm, squadId: number, order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number; queue?: boolean }, by: string): string | null {
+export function orderSquad(world: World, realm: Realm, squadId: number, order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; occId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number; queue?: boolean }, by: string): string | null {
   const squad = realm.squads.find((s) => s.id === squadId);
   if (!squad) return 'No such squad.';
   // Shift + right-click while it walks somewhere: one more stop after this one.
@@ -116,6 +117,7 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
   let buildingId: number | undefined;
   let battleId: number | undefined;
   let foeId: number | undefined;
+  let prey: { denId: number; occId: number } | undefined;
   const face = typeof order.face === 'number' && Number.isFinite(order.face) ? order.face : undefined;
   if (order.kind === 'engage') {
     const hit = Number.isInteger(order.foeId) ? findFoe(world, realm.id, order.foeId!) : null;
@@ -145,6 +147,13 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
       target = sackSpot(world, enemy);
       what = `march on ${enemy.name}`;
     }
+  } else if (order.kind === 'attack' && order.denId !== undefined && order.occId !== undefined) {
+    // One of a den's creatures out roaming: hunt it down where it is (roam.ts follows it and starts the fight).
+    const hit = Number.isInteger(order.denId) && Number.isInteger(order.occId) ? preyOut(world, order.denId, order.occId) : null;
+    if (!hit) return 'It is not out in the open any more.';
+    target = occAt(hit.den, hit.occ);
+    prey = { denId: hit.den.id, occId: hit.occ.id };
+    what = `hunt down ${hit.occ.name} of the ${monstersName(world, hit.den).toLowerCase()}`;
   } else if (order.kind === 'attack' && order.hamletId !== undefined) {
     const h = realm.hamlets.find((x) => x.id === order.hamletId);
     if (!h) return 'No such village.';
@@ -172,8 +181,8 @@ export function orderSquad(world: World, realm: Realm, squadId: number, order: {
   if (!isWalkable(world, target.x, target.y)) return 'Soldiers cannot go there (water).';
   const path = routeFor(world, squad, target);
   if (path === null) return 'Soldiers cannot reach that place.';
-  squad.order = { kind: order.kind, x: target.x, y: target.y, by, tick: world.tick, ...(denId !== undefined ? { denId } : {}), ...(hamletId !== undefined ? { hamletId } : {}), ...(targetRealm !== undefined ? { targetRealm } : {}), ...(buildingId !== undefined ? { buildingId } : {}), ...(battleId !== undefined ? { battleId } : {}), ...(foeId !== undefined ? { foeId } : {}), ...(face !== undefined ? { face } : {}) };
-  if (order.kind === 'engage') path.pop();
+  squad.order = { kind: order.kind, x: target.x, y: target.y, by, tick: world.tick, ...(denId !== undefined ? { denId } : {}), ...(hamletId !== undefined ? { hamletId } : {}), ...(targetRealm !== undefined ? { targetRealm } : {}), ...(buildingId !== undefined ? { buildingId } : {}), ...(battleId !== undefined ? { battleId } : {}), ...(foeId !== undefined ? { foeId } : {}), ...(prey ? { prey } : {}), ...(face !== undefined ? { face } : {}) };
+  if (order.kind === 'engage' || prey) path.pop();
   stanceOnOrder(squad);
   squad.path = path;
   squad.moveTicks = 0;

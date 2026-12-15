@@ -311,7 +311,7 @@ export interface DenCampKind {
   /** Hours the home occupants sleep (drawn lying down; they still fight if attacked). */
   sleepFrom: number;
   sleepTo: number;
-  /** How far from the den the route reaches (tiles). */
+  /** How far from the den the out-goers roam (tiles). */
   radius: number;
   /** Out-goers rob trader carts they come within this many tiles of (0 = never). */
   robRange: number;
@@ -621,8 +621,12 @@ export interface GameConfig {
   monsters: {
     /** Living camps: occupants, routines, growth and moving away. */
     camps: {
-      /** Game ticks per route tile for occupants out on their loop. */
+      /** Game ticks per tile for occupants walking out and back. */
       ticksPerTile: number;
+      /** Out-goers really leave the den (roam.ts): ticks between one leaving and the next, ticks they linger at each spot they reach (hunting, foraging), and ticks before they give up on a spot they cannot reach and pick another. */
+      roam: { stagger: number; linger: number; legTicks: number };
+      /** Hunting them down in the open: your squad starts the fight within catchRange tiles; out-goers within packRange of the one you went for fight with it; each one killed takes this much threat off its den. */
+      field: { catchRange: number; packRange: number; threatPerKill: number };
       /** New occupants join one per this many days while the camp is below its size (size follows den strength like the fight did). */
       growDays: number;
       /** Out-goers within this many tiles come back to help when the den is attacked; farther ones miss the fight. */

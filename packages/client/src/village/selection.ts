@@ -10,6 +10,7 @@ import { resText } from './town';
 import { ORDER_TEXT, squadPlace } from './security';
 import { diploClick, hamletButtons, hamletLine, realmCard } from './diplomacy';
 import { $ } from './core';
+import { beastLine } from './beasts';
 import { paintPerson } from './people';
 import { orderedSquads, setFormation, toggleGroup } from './tactics';
 import { moveButtons, rolesText, stanceButtons, stanceClick } from './stanceBar';
@@ -50,6 +51,7 @@ export function renderSelection(world: World, realm: Realm) {
     const d = S.snap!.dens.find((x) => x.id === S.sel!.id);
     if (d) html = `<b>${escapeHtml(denLabel(world, d))}</b> threat ${threatLevel(world, d)}.${campSummary(world, d) ? ` ${escapeHtml(campSummary(world, d))}.` : ''} <span class="muted">Details in the Soldiers tab. Select a squad, then right-click the den to attack.</span>`;
   }
+  else if (S.sel?.kind === 'beast') html = beastLine(world, S.sel.id);
   else if (S.sel?.kind === 'hamlet') {
     const h = realm.hamlets.find((x) => x.id === S.sel!.id);
     if (h) html = `<b>${escapeHtml(h.name)}</b> ${hamletLine(world, realm, h)} ${hamletButtons(world, realm, h)}`;

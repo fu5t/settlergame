@@ -77,7 +77,9 @@ export interface DrawOptions {
   facingDrag?: { from: { x: number; y: number }; to: { x: number; y: number }; spots: { x: number; y: number }[] } | null;
   selectedDen: number | null;
   /** A den's living camp: where each occupant is now (sim campSpot), for drawing. */
-  camps?: (d: Den, tick: number) => { id: number; role: string; x: number; y: number; state: string }[];
+  camps?: (d: Den, tick: number) => { id: number; role: string; x: number; y: number; state: string; facing?: number }[];
+  /** The den creature picked (den id * 10000 + its camp id), marked with a pixel arrow. */
+  selectedBeast?: number | null;
   selectedHamlet: number | null;
   selectedBuilding: number | null;
   /** A selected person: an arrow over their head. */
@@ -231,7 +233,11 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
         if (c.state === 'away') continue;
         const seen = o.sees ? o.sees(Math.round(c.x), Math.round(c.y)) : true;
         if (c.state === 'out' ? !seen : !known && !seen) continue;
-        layer.push({ k: c.x + c.y + 0.1, draw: () => lifted(ctx, c.x, c.y, () => drawOccupant(ctx, d.kind, c, now)) });
+        const picked = o.selectedBeast === d.id * 10000 + c.id;
+        layer.push({ k: c.x + c.y + 0.1, draw: () => lifted(ctx, c.x, c.y, () => {
+          drawOccupant(ctx, d.kind, c, now);
+          if (picked) drawPickArrow(ctx, c.x, c.y, now);
+        }) });
       }
     }
   }
@@ -1184,6 +1190,16 @@ function soldierGear(ctx: CanvasRenderingContext2D, kit: { weapon: string; shiel
     }
   }
   if (era === 0 && away) shield();
+}
+
+/** A small red pixel arrow bobbing over a picked creature. */
+const ARROW_ROWS = ['rrrrr', '.rrr.', '..r..'];
+function drawPickArrow(ctx: CanvasRenderingContext2D, x: number, y: number, now: number) {
+  const fx = Math.round(x * TILE + 6);
+  const fy = Math.round(y * TILE - 10 + (Math.floor(now / 6) % 2));
+  ARROW_ROWS.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx++) if (row[rx] === 'r') px(ctx, fx + rx, fy + ry, 1, 1, '#e04030');
+  });
 }
 
 /** A camp occupant: the same beast as in a fight; asleep it is dimmed with a little pixel "z" over it. */
