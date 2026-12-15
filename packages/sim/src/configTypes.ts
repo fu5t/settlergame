@@ -25,6 +25,7 @@ export interface CaravanTradeConfig {
   demand: { swing: number; weekDays: number };
   orders: { everyDays: number; chance: number; max: number; days: [number, number]; rewardMult: [number, number]; amount: [number, number]; rep: number; lapseRep: number; repBonus: number; repBonusMax: number; issuers: string[]; goods: string[] };
   visiting: { everyDays: number; stayDays: number; max: number; sellMult: number; buyMult: number; stock: number; wantStock: number; repDiscount: number; repDiscountMax: number; peoples: { id: string; name: string; sells: string[]; buys: string[] }[] };
+  buy: { max: number; minAmount: number; maxAmount: number; days: [number, number]; feePct: number; feeMin: number; sellsMult: number; otherMult: number; deliverRep: number; failRep: number; keep: number };
   hamlet: { baseDays: number; perTile: number; risk: number; priceMult: number; pactMult: number; goods: string[] };
   /** Route risk (see config.ts caravan.trade.road). */
   terms: { pactMult: number; pactRisk: number; pactOrderChance: number; pactOrderBonus: number; embargoDays: number; embargoGrievance: number; embargoTraderCut: number; embargoOrderCut: number; maxPacts: number };

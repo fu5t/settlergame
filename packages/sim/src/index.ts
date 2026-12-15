@@ -84,3 +84,4 @@ export { borderTile, joinBorders, OPPOSITE, sideLinks, SIDES, type Side, type Si
 export { ensureSites, forgetOldSites, sitesDay, sitesIn, villageSite } from './grand/sites';
 export { slotOffset, unitsOf, frontUnit, pickTarget, type Unit } from './engage';
 export type { HubTier } from './configTypes';
+export { buyQuote, postBuyRequest, cancelBuyRequest } from './tradebuy';
