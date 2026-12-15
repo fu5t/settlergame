@@ -258,8 +258,8 @@ export interface GrandConfig {
   ages: { name: string; tech: number; desc: string }[];
   /** The village layer: control, leadership standing, directives and local events (see villageConfig.ts). */
   villages?: VillageConfig;
-  /** Tasks from the crown for village leaders: chance a month, days to do them, favour lost for failing or refusing. */
-  tasks?: { monthlyChance: number; lairDays: number; otherDays: number; failFavour: number; refuseFavour: number };
+  /** Tasks from the crown for village leaders: chance a month, days to do them, favour lost for failing or refusing. minHall = village hall level needed before the crown asks anything; graceDays = extra time when an ask can't be met yet (once); menShare/goldShare = largest share of the village's fit soldiers / coin an ask may take. */
+  tasks?: { monthlyChance: number; lairDays: number; otherDays: number; failFavour: number; refuseFavour: number; minHall?: number; graceDays?: number; menShare?: number; goldShare?: number };
   /** Peoples on the move: chance per year, how war-torn or crowded a land must be, how far they walk, how many go. */
   migration?: { yearlyChance: number; devastation: number; crowded: number; maxSteps: number; people: [number, number]; foundRealm: number; welcome: number };
   /** Players' war bands: how far from home they may go (map cells), days per province, fighting. */
@@ -730,7 +730,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     { name: 'Age of Industry', tech: 10, desc: 'Factories and mass armies. Magic must find its place in a new world.' },
   ],
   villages: VILLAGES,
-  tasks: { monthlyChance: 0.3, lairDays: 300, otherDays: 150, failFavour: 4, refuseFavour: 2 },
+  tasks: { monthlyChance: 0.3, lairDays: 300, otherDays: 150, failFavour: 4, refuseFavour: 2, minHall: 2, graceDays: 90, menShare: 0.6, goldShare: 0.5 },
   migration: { yearlyChance: 0.45, devastation: 35, crowded: 16, maxSteps: 9, people: [800, 2600], foundRealm: 1400, welcome: 0.55 },
   knowledge: KNOWLEDGE,
   units: UNITS,

@@ -138,6 +138,7 @@ export class GameHost {
       c.village.pop = people.length + hamletPeople(realm);
       const fighters = people.filter((v) => v.role === 'guard' && v.hp >= 0.3);
       c.village.men = fighters.length;
+      c.village.hall = realm.hall;
       // How good the soldiers are (rank and gear) and how many carry bows: the war band takes the field like that.
       c.village.quality = fighters.length ? Math.round((fighters.reduce((a, v) => a + soldierEdge(this.world, v), 0) / fighters.length) * 100) / 100 : 1;
       c.village.ranged = fighters.length ? fighters.filter((v) => isRanged(this.world, v)).length / fighters.length : 0;

@@ -73,6 +73,8 @@ export interface CrownTask {
   due: number;
   reward: { favour: number; prestige: number; gold: number };
   text: string;
+  /** True once the deadline was stretched because the village could not yet meet the ask. */
+  graced?: boolean;
 }
 
 /** A player's own war band: their village soldiers out on the world map. */
@@ -132,7 +134,7 @@ export interface Character {
   /** Player id when a person plays this character. */
   player: string | null;
   /** Their own village: province it stands in and the village-view realm id (players), or null. */
-  village: { province: number; realmId: number | null; name: string; pop: number; men: number; wealth: number; quality?: number; ranged?: number } | null;
+  village: { province: number; realmId: number | null; name: string; pop: number; men: number; wealth: number; hall?: number; quality?: number; ranged?: number } | null;
   /** Faction they lead or belong to, if any. */
   faction: number | null;
   /** Their mother or father, when known (players' children). */

@@ -4,6 +4,12 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Crown orders wait until your village is ready (Dec 15)
+
+- The crown no longer asks anything of you until your village hall is level 2 (`tasks.minHall`).
+- Asks are sized to your village: a muster never asks for more than 60% of your fit soldiers (`menShare`), and a levy never more than half of your coin (`goldShare`). If you have too few soldiers, you get a coin or lair ask instead, or none.
+- If an ask can't be met when it runs out, the crown gives one extra 90 days (`graceDays`) before any favour is lost.
+
 ## Trade: pacts, embargoes and trade terms (Dec 15)
 - Villages can now sign a **trade pact** (Diplomacy tab, or the buttons on a village in the Trade pop-up). Both sides must agree; computer villages answer within a few days. A pact makes caravans there pay 12% more, makes the road 30% safer, and about a third of your new orders come from your pact partners and pay 12% extra. You can hold up to 3.
 - An **embargo** bars caravans and visiting traders both ways for 40 days. It ends any pact, angers the village you embargo, and each embargo on you makes new orders and visiting traders rarer. The Trade pop-up marks embargoed villages and explains why a caravan cannot go. Computer villages embargo whoever they are at war with and lift it later.

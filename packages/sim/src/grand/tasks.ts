@@ -5,7 +5,7 @@ import type { Character, CrownTask, GrandResult, GrandWorld } from '@game/shared
 import { rankTier } from './player';
 import { cfgOf, charOf, glog, grandRandom } from './world';
 
-const DEFAULTS = { monthlyChance: 0.3, lairDays: 300, otherDays: 150, failFavour: 4, refuseFavour: 2 };
+const DEFAULTS = { monthlyChance: 0.3, lairDays: 300, otherDays: 150, failFavour: 4, refuseFavour: 2, minHall: 2, graceDays: 90, menShare: 0.6, goldShare: 0.5 };
 
 function taskCfg(world: GrandWorld) {
   return cfgOf(world).tasks ?? DEFAULTS;
@@ -25,10 +25,11 @@ function newTask(world: GrandWorld, c: Character): CrownTask | null {
     return { kind: 'lair', province: lair.id, amount: 0, due: world.day + cfg.lairDays, reward: { favour: 8, prestige: 8, gold: 15 }, text: `Clear the ${def?.name ?? 'lair'} in ${lair.name}: the crown's roads are not safe while it stands.` };
   }
   if (roll < 0.7) {
-    const gold = 20 + tier * 15;
+    const gold = Math.max(10, Math.min(20 + tier * 15, Math.floor(Math.max(0, c.village!.wealth + c.gold) * (cfg.goldShare ?? 0.5))));
     return { kind: 'gold', amount: gold, due: world.day + cfg.otherDays, reward: { favour: 7, prestige: 3, gold: 0 }, text: `Pay a war levy of ${gold} gold to the royal treasury.` };
   }
-  const men = 5 + tier * 3;
+  const men = Math.min(5 + tier * 3, Math.floor((c.village!.men ?? 0) * (cfg.menShare ?? 0.6)));
+  if (men < 2) return null; // too few soldiers to show: ask nothing rather than something impossible
   return { kind: 'men', amount: men, due: world.day + cfg.otherDays, reward: { favour: 5, prestige: 5, gold: 0 }, text: `Show ${men} soldiers at the royal muster: the crown wants to know who can fight.` };
 }
 
@@ -46,6 +47,13 @@ export function tasksMonth(world: GrandWorld): void {
         complete(world, c, t);
         continue;
       }
+      if (world.day > t.due && !t.graced && t.kind !== 'lair' && taskProblem(world, c)) {
+        // The village could not meet it in time: one extra stretch before favour is lost.
+        t.graced = true;
+        t.due += cfg.graceDays ?? 90;
+        glog(world, c.nation, 'player', `The crown gives ${c.name} more time (${cfg.graceDays ?? 90} days) to meet its ask.`);
+        continue;
+      }
       if (world.day > t.due) {
         c.favour = Math.max(-100, c.favour - cfg.failFavour);
         glog(world, c.nation, 'player', `${c.name} did not do what the crown asked in time (favour -${cfg.failFavour}).`);
@@ -53,6 +61,7 @@ export function tasksMonth(world: GrandWorld): void {
       }
       continue;
     }
+    if ((c.village.hall ?? 1) < (cfg.minHall ?? 2)) continue; // the crown waits until the village hall is grown
     if (grandRandom(world) < cfg.monthlyChance) {
       c.task = newTask(world, c);
       const ruler = charOf(world, world.nations[c.nation]?.ruler);

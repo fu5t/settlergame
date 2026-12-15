@@ -532,7 +532,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "subjects.score": "Subjugate peace term: base war score cost, plus this much times their size as a share of yours (a realm half your size adds half of it).",
  "subjects.tribute": "Tribute share of the subject's monthly income it starts at, the lowest and highest you may set, and the step of each change.",
  "subjects.tributeLoyalty": "Changing tribute costs or gives this much loyalty per step (raising costs, lowering gives).",
- "tasks": "Tasks from the crown for village leaders: chance a month, days to do them, favour lost for failing or refusing.",
+ "tasks": "Tasks from the crown for village leaders: chance a month, days to do them, favour lost for failing or refusing. minHall = village hall level needed before the crown asks anything; graceDays = extra time when an ask can't be met yet (once); menShare/goldShare = largest share of the village's fit soldiers / coin an ask may take.",
  "time": "How fast the world map's calendar runs against the village: grand days per village day.",
  "units.*.antiCav": "Bonus damage against cavalry (spears) or against infantry in the flank (cavalry).",
  "units.*.cost": "Gold to raise, monthly upkeep multiplier, and men drawn from manpower.",
@@ -1467,7 +1467,8 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "steward and computer players",
   "town hall, research and magic",
-  "unlocks"
+  "unlocks",
+  "world map: tasks"
  ],
  "hamlet": [
   "tradedest"
@@ -1790,6 +1791,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "menShare": [
   "neighbour villages",
+  "world map: tasks",
   "world map: village"
  ],
  "might": [
