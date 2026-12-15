@@ -89,3 +89,34 @@ export function ownedCard(gv: GrandView, p: Province, actions: boolean): string 
   }
   return `<section class="owned"><h3>Yours: ${esc(v.name)}</h3>${rows.join('')}</section>`;
 }
+
+/** Every other village the player owns (not their home village), nearest the top by people. */
+export function ownedList(gv: GrandView): { p: Province; o: Owned }[] {
+  const w = gv.world;
+  if (!w || !gv.me()) return [];
+  const out: { p: Province; o: Owned }[] = [];
+  for (const p of w.provinces) {
+    const o = ownership(gv, p);
+    if (o && o.how !== 'Your home village' && w.villages?.[p.id]) out.push({ p, o });
+  }
+  return out.sort((a, b) => (w.villages![b.p.id]?.pop ?? 0) - (w.villages![a.p.id]?.pop ?? 0));
+}
+
+/** People in the villages you own, not counting your home village. Vassal land is theirs, so it does not count. */
+export function realmPeople(gv: GrandView): number {
+  const w = gv.world;
+  return ownedList(gv).reduce((s, { p, o }) => s + (o.how === 'Vassal land' || o.how === 'Your figure leads it' ? 0 : (w!.villages![p.id]?.pop ?? 0)), 0);
+}
+
+/** Diplomacy-tab section for villages you own: a short line each, with a button that opens the full card with its orders on the world map. */
+export function ownedDiploHtml(gv: GrandView): string {
+  const w = gv.world;
+  const list = ownedList(gv);
+  if (!w || !list.length) return '';
+  const rows = list.map(({ p, o }) => {
+    const v = w.villages![p.id]!;
+    const c = villageControl(w, v, gv.myNation() && gv.myNation()!.ruler === gv.me()!.id ? nKey(gv.myNation()!.id) : cKey(gv.me()!.id));
+    return `<div class="gcard"><b>${esc(v.name)}</b> <span class="muted small">${esc(o.how)}</span><div class="small">${Math.round(v.pop)} people · control ${Math.round(c.physical)}/${Math.round(c.leadership)} · food ${Math.round(v.food)} · unrest ${Math.round(p.unrest)}</div><button data-ownedgo="${p.id}" title="Open its card on the world map: orders, tribute, aid, leadership, release.">Orders and details</button></div>`;
+  });
+  return `<div class="gcard"><b>Your villages</b> <span class="muted small">Inside your realm: orders, tribute, aid and leadership.</span>${rows.join('')}</div>`;
+}
