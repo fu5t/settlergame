@@ -8,6 +8,7 @@ import { drawOrderFx } from './orderFx';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
 import { diamond, diamondEdge, diamondOutline, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
 import { drawIsoFog } from './isoFog';
+import { drawWallPiece } from './wallArt';
 import { laneRoute } from './laneRoute';
 import { wallTiles } from '@game/sim';
 import { terrainOrigin } from './terrain';
@@ -190,33 +191,13 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     if (walls > 0) {
       // Solid wall tiles round the village (the sim blocks the same tiles); a gate gap in the middle of each side.
       const ring = wallTiles(snap.buildings, hut, r.id, walls);
+      const ringSet = new Set(ring.map((t) => t.y * 10000 + t.x));
       for (let i = 0; i < ring.length; i++) {
         const tx = ring[i]!.x;
         const ty = ring[i]!.y;
         if (o.walkable && !o.walkable(tx, ty)) continue;
-        const p = iso(tx, ty);
-        const x = Math.round(p.x);
-        const y = Math.round(p.y);
-        layer.push({
-          k: tx + ty,
-          draw: () => {
-            if (walls === 1) {
-              px(ctx, x - 1, y - 5, 3, 7, '#1c140e');
-              px(ctx, x, y - 4, 2, 5, '#8a6238');
-              px(ctx, x, y - 4, 1, 1, '#c8a070');
-            } else {
-              px(ctx, x - 3, y - 6, 6, 8, '#1c140e');
-              px(ctx, x - 2, y - 5, 5, 6, '#a8a294');
-              px(ctx, x - 2, y - 5, 5, 1, '#c8c2b4');
-              if (walls >= 3 && i % 12 === 0) {
-                px(ctx, x - 4, y - 11, 8, 12, '#1c140e');
-                px(ctx, x - 3, y - 10, 6, 10, '#b4ae9e');
-                px(ctx, x - 3, y - 10, 2, 2, '#7e786c');
-                px(ctx, x + 1, y - 10, 2, 2, '#7e786c');
-              }
-            }
-          },
-        });
+        const tower = walls >= 3 && i % 12 === 0;
+        layer.push({ k: tx + ty, draw: () => drawWallPiece(ctx, tx, ty, walls, (dx, dy) => ringSet.has((ty + dy) * 10000 + tx + dx), tower) });
       }
     }
   }
