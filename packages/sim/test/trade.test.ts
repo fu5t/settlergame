@@ -133,3 +133,15 @@ describe('trade step 3: route risk', () => {
     expect(caravanQuote(w, 'grain', 100, 'river', false, realm).reasons.length).toBe(bad.reasons.length);
   });
 });
+
+describe('market store all out', () => {
+  it('All out (-100000) moves everything back to the village', () => {
+    const { realm, cmd } = setup();
+    realm.stock.wood = 40;
+    cmd({ type: 'MarketMove', resource: 'wood', amount: 30 });
+    expect(realm.stock.wood).toBe(10);
+    expect(cmd({ type: 'MarketMove', resource: 'wood', amount: -100000 }).ok).toBe(true);
+    expect(realm.marketStock!.wood ?? 0).toBe(0);
+    expect(realm.stock.wood).toBe(40);
+  });
+});
