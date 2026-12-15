@@ -101,17 +101,18 @@ function timing(d: Danger, tpd: number): string {
 
 const bar = document.createElement('div');
 bar.id = 'dangerbar';
-document.body.appendChild(bar);
+(document.getElementById('lstack') ?? document.body).appendChild(bar);
 const card = document.createElement('div');
 card.id = 'dangercard';
 card.className = 'px-panel hidden';
 document.body.appendChild(card);
 const style = document.createElement('style');
 style.textContent = `
-#dangerbar { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 11; display: flex; gap: 4px; }
-#dangerbar button { background: #3a1410; color: #ffd9cf; border: 2px solid #e8402a; padding: 2px 8px; font-size: 12px; cursor: pointer; border-radius: 0; }
+#dangerbar { display: flex; flex-direction: column; gap: 4px; }
+#dangerbar:empty { display: none; }
+#dangerbar button { background: #3a1410; color: #ffd9cf; border: 2px solid #e8402a; padding: 3px 8px; font-size: 12px; cursor: pointer; border-radius: 0; text-align: left; }
 #dangerbar button.sel { background: #e8402a; color: #fff; }
-#dangercard { position: fixed; top: 34px; left: 50%; transform: translateX(-50%); z-index: 11; width: 300px; padding: 8px; font-size: 12px; }
+#dangercard { position: fixed; top: 60px; left: 292px; z-index: 11; width: 300px; padding: 8px; font-size: 12px; }
 #dangercard.hidden { display: none; }
 #dangercard h3 { margin: 0 0 4px; font-size: 15px; color: #e8402a; display: flex; justify-content: space-between; }
 #dangercard .row { margin: 2px 0; }

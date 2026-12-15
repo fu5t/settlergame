@@ -23,15 +23,16 @@ let lastKey = '';
 
 const bar = document.createElement('div');
 bar.id = 'warbar';
-document.body.prepend(bar);
+(document.getElementById('lstack') ?? document.body).prepend(bar);
 const pop = document.createElement('div');
 pop.id = 'warpop';
 pop.className = 'px-panel hidden';
 document.body.appendChild(pop);
 const style = document.createElement('style');
 style.textContent = `
-#warbar { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 12; display: flex; gap: 4px; }
-#warbar button { background: #5a0f0a; color: #fff; border: 2px solid #ff5a3c; padding: 2px 8px; font-size: 12px; cursor: pointer; border-radius: 0; }
+#warbar { display: flex; flex-direction: column; gap: 4px; }
+#warbar:empty { display: none; }
+#warbar button { background: #5a0f0a; color: #fff; border: 2px solid #ff5a3c; padding: 3px 8px; font-size: 12px; cursor: pointer; border-radius: 0; text-align: left; }
 #warpop { position: fixed; top: 22%; left: 50%; transform: translateX(-50%); z-index: 40; width: 340px; padding: 12px; font-size: 13px; border: 4px solid #ff5a3c; }
 #warpop.hidden { display: none; }
 #warpop h2 { margin: 0 0 6px; font-size: 18px; color: #c0301a; }
