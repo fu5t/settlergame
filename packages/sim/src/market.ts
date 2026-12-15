@@ -213,7 +213,8 @@ export function marketMove(world: World, realm: Realm, resource: string, amount:
     return null;
   }
   if (!tradeable(world.config).includes(resource)) return 'That cannot be stored at the Market.';
-  if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10000) return 'Pick an amount.';
+  if (!Number.isFinite(amount) || amount === 0) return 'Pick an amount.';
+  amount = Math.max(-1e6, Math.min(1e6, amount)); // "All in"/"All out" send a huge number on purpose
   const store = (realm.marketStock ??= {});
   if (amount > 0) {
     const qty = Math.min(Math.floor(amount), Math.floor(realm.stock[resource] ?? 0), Math.floor(cfg.marketCap - (store[resource] ?? 0)));
