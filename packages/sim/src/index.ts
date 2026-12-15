@@ -56,6 +56,7 @@ export { hamletDefence, hamletPeople, hamletProblem } from './hamlets';
 export { goalProgress, nextGoals } from './goals';
 export { allianceAction, allyHelp, allyStudy, alliesOf as villageAllies } from './alliance';
 export { taskProblem } from './grand/tasks';
+export { defectProblem, kingCfg } from './grand/defect';
 export { knowledgeMap, knowledgeWord, provincesAround, SCHEMES as GRAND_SCHEMES, schemeProblem as grandSchemeProblem } from './grand/intel';
 export { SUBJECT_ACTIONS, subjectActionsFor, subjectOf, subjectsOf, loyaltyTarget, vassalAcceptance, sizeShare } from './grand/subjects';
 export { devStats, devVillage, devLog, setConfigValue, type StatRow, type StatSection } from './dev';

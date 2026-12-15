@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Orders from your king, and turning on a bad one (2026-12-15)
+When you serve a king (you are not the ruler), the wars that are not yours now reach you as cards. In a war you get **The king calls the banners** (send 4 soldiers, pay 20 gold, stall or refuse), **A war tax** (pay 30, pay half, plead poverty, refuse) and **Grain for the army** (fill the wagons, send a token share, refuse). Obeying raises your Favour (the king's opinion of you) and costs men, gold or food; stalling or refusing lowers it, and a flat refusal also stirs up your village. A king you have served well sends **rewards** (gold, three soldiers or a title of honour) and **royal grain** for a hungry village.
+
+A bad king now costs you. Favour falls by 1.5 a month while your realm is the attacker in a war with no just cause, and by 2 a month while an enemy holds your own province. Those wars also bring the cards **A war without cause** and **The king never came**.
+
+**Defecting.** Once Favour is -20 or lower (or 10 or lower if the war has no just cause), and the realm is at war, you can **Defect** from the You tab (new "The king's favour" box) or from a card (an enemy envoy turns up when you are fed up). Your village breaks away as its own realm and joins the enemy's side of the war, so the old king becomes your enemy for good. Your new realm starts shaky (stability -1, little authority) and your village gains unrest. You cannot defect from the capital, as the ruler, or in peacetime. Numbers: `packages/sim/src/grand/defect.ts`.
+
 ## Your realm's people and an internal Diplomacy section (2026-12-15)
 The People count in the top bar now adds the villages you own: "68 / 92 + 40 in realm" (vassal land and villages only led by your figure are not counted). The Diplomacy tab opens with **Your villages**: each owned village with how you hold it, people, control, food and unrest, and an "Orders and details" button that opens its card on the world map (orders, tribute, aid, leadership, release).
 

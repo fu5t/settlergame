@@ -579,6 +579,8 @@ export type GrandCommand =
   | { type: 'Tribute'; actor: string; pay: boolean }
   /** Do (or refuse) what the crown asked. */
   | { type: 'CrownTask'; actor: string; action: 'deliver' | 'refuse' }
+  /** Break with a bad king and join the other side of the realm's war. */
+  | { type: 'Defect'; actor: string }
   /** Send gold to the ruler for favour. */
   | { type: 'Gift'; actor: string; gold: number }
   /** Pay for spies in another realm: you see its lands, armies and buildings better. */

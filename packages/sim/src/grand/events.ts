@@ -5,6 +5,7 @@ import type { Character, GPendingEvent, GrandResult, GrandWorld, Nation, Provinc
 import type { GEventDef, GEventEffect, GEventOption } from './content/events';
 import { rankTier } from './player';
 import { atWar } from './diplomacy';
+import { defect, defectProblem, unjustWarOf } from './defect';
 import { cfgOf, charOf, glog, grandInt, grandRandom, pickOf } from './world';
 
 /** Days a player has to answer before the safe choice is taken for them. */
@@ -52,6 +53,14 @@ export function qualifies(world: GrandWorld, id: string, n: Nation, c?: Characte
   if (c) {
     if (w.minRank && rankTier(world, c.rank) < rankTier(world, w.minRank)) return false;
     if (w.maxRank && rankTier(world, c.rank) > rankTier(world, w.maxRank)) return false;
+    if (w.underKing && n.ruler === c.id) return false;
+    if (w.minFavour !== undefined && c.favour < w.minFavour) return false;
+    if (w.maxFavour !== undefined && c.favour > w.maxFavour) return false;
+    if (w.unjustWar && !unjustWarOf(world, n.id)) return false;
+    if (w.occupied) {
+      const hp = c.village ? world.provinces[c.village.province] : undefined;
+      if (!hp || hp.controller === hp.owner) return false;
+    }
     if (w.lairNear) {
       const home = c.village ? world.provinces[c.village.province] : undefined;
       if (!home || !world.provinces.some((p) => p.lair && Math.hypot(p.cx - home.cx, p.cy - home.cy) <= 40)) return false;
@@ -76,6 +85,8 @@ export function optionsFor(world: GrandWorld, ev: GPendingEvent): { option: GEve
     if ((cost.authority ?? 0) > n.authority) problem ||= `Costs ${cost.authority} authority.`;
     if ((cost.manpower ?? 0) > n.manpower) problem ||= `Needs ${cost.manpower} men.`;
     if (c && (cost.charGold ?? 0) > c.gold) problem ||= `Costs ${cost.charGold} of your gold.`;
+    if (c && (cost.charMen ?? 0) > (c.village?.men ?? 0)) problem ||= `Needs ${cost.charMen} fit soldiers in your village.`;
+    if (c && option.effects.defect) problem ||= defectProblem(world, c) ?? '';
     return { option, index, problem };
   });
 }
@@ -141,7 +152,11 @@ function applyEffects(world: GrandWorld, n: Nation, p: Province | undefined, c: 
     c.gold = Math.max(0, c.gold + (fx.char.gold ?? 0));
     c.prestige = Math.max(0, c.prestige + (fx.char.prestige ?? 0));
     c.favour = Math.max(-100, Math.min(100, c.favour + (fx.char.favour ?? 0)));
+    if (c.village && fx.char.men) c.village.men = Math.max(0, c.village.men + fx.char.men);
+    const gv = fx.char.food && c.village ? world.villages?.find((v) => v.id === c.village!.province) : undefined;
+    if (gv) gv.food = Math.max(0, Math.min(100, gv.food + fx.char.food!));
   }
+  if (c && fx.defect) defect(world, c);
   // A gamble: sometimes the other outcome follows instead.
   if (fx.followUp) world.scheduled.push({ event: fx.followUp.or && grandRandom(world) < fx.followUp.or.chance ? fx.followUp.or.event : fx.followUp.event, nation: n.id, province: p?.id ?? null, character: c?.id ?? null, day: world.day + fx.followUp.days });
   void event;
@@ -193,6 +208,7 @@ function resolve(world: GrandWorld, ev: GPendingEvent, index: number, log: boole
   n.authority = Math.max(0, n.authority - (cost.authority ?? 0));
   n.manpower = Math.max(0, n.manpower - (cost.manpower ?? 0));
   if (c) c.gold = Math.max(0, c.gold - (cost.charGold ?? 0));
+  if (c?.village && cost.charMen) c.village.men = Math.max(0, c.village.men - cost.charMen);
   applyEffects(world, n, p, c, option.effects, ev.event);
   if (log || def.who === 'leader') glog(world, n.id, 'event', `${eventText(world, ev, def.title)}: ${eventText(world, ev, option.result)}`, p?.id);
   else if (grandRandom(world) < 0.3) glog(world, n.id, 'event', `${n.name}: ${eventText(world, ev, def.title)}. ${eventText(world, ev, option.result)}`, p?.id);

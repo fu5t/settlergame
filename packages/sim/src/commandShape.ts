@@ -56,6 +56,7 @@ const GRAND: Record<string, Record<string, Field>> = {
   Directive: { province: 'int', kind: 'str', action: 'str', amount: 'num?', building: 'str?' },
   Tribute: { pay: 'bool' },
   CrownTask: { action: 'str' },
+  Defect: {},
   Gift: { gold: 'num' },
   SendLevy: { send: 'bool' },
   ClearLair: { province: 'int' },
