@@ -10,6 +10,7 @@ import type { CaveTier } from './configTypes';
 import { addStock, dayNumber, eat, storedNourishment } from './economy';
 import { log } from './log';
 import { distance, tilesWithin } from './map';
+import { openCaveEvent } from './caveEvents';
 import { denLabel, denName, dropsText, fitsTerrain } from './monsters';
 import { makeRng } from './rng';
 import { freeSquad, isFit, orderSquad, squadMembers, squadPower } from './squads';
@@ -114,8 +115,10 @@ export function spawnStage(world: World, b: DenBattle, den: Den, spots: (n: numb
   const cfg = world.config.squads.battle;
   const tier = tierOf(world, den);
   const stage = b.stage ?? 0;
-  const strength = stageStrength(world, den, stage);
+  const mods = den.expedition?.mods;
   const boss = stage === tier.stages - 1;
+  const strength = stageStrength(world, den, stage) * (mods?.next ?? 1) * (boss ? (mods?.boss ?? 1) : 1);
+  if (mods) delete mods.next;
   const bossPower = boss ? strength * tier.bossShare : 0;
   const rest = strength - bossPower;
   const n = Math.max(boss ? 1 : 2, Math.min(cfg.maxFoes - (boss ? 1 : 0), Math.round(rest / cfg.foePower)));
@@ -135,16 +138,40 @@ export function expeditionStageWon(world: World, realm: Realm, b: DenBattle, den
   const stage = b.stage ?? 0;
   den.depth = stage + 1;
   if (stage + 1 < tier.stages) {
-    b.stage = stage + 1;
-    if (den.expedition) den.expedition.stage = stage + 1;
-    spawnStage(world, b, den, spots, face);
-    const last = b.stage === tier.stages - 1;
-    log(world, realm.id, 'squad', `Stage ${stage + 1} of ${denLabel(world, den)} taken. Deeper in, ${last ? `${world.config.monsters.kinds[den.kind]?.boss ?? 'the master of the cave'} rises with ${b.foes.length - 1} more` : `${b.foes.length} stronger ${world.config.monsters.kinds[den.kind]?.monsters.toLowerCase() ?? 'monsters'}`} (strength ${stageStrength(world, den, b.stage).toFixed(0)}). Pull back now to keep what you took.`, { x: den.x, y: den.y, denId: den.id });
     for (const s of realm.squads) if (s.order.kind === 'attack' && s.order.denId === den.id) gainXp(world, squadMembers(world, s).filter((v) => isFit(world, v)), world.config.troops.xpForWin);
+    const uid = openCaveEvent(world, realm, den, stage + 1);
+    if (uid !== null) {
+      b.foes = [];
+      b.pause = { uid };
+      b.lastContact = world.tick;
+      log(world, realm.id, 'squad', `Stage ${stage + 1} of ${denLabel(world, den)} taken. The party stops: something lies ahead and needs a decision.`, { x: den.x, y: den.y, denId: den.id });
+      return true;
+    }
+    enterNextStage(world, realm, b, den, spots, face);
     return true;
   }
   clearForGood(world, realm, den);
   return false;
+}
+
+/** Go on down: the next stage's monsters come out (after a cave choice, with its changes). */
+export function enterNextStage(world: World, realm: Realm, b: DenBattle, den: Den, spots: (n: number) => { x: number; y: number }[], face: number): void {
+  const tier = tierOf(world, den);
+  const mods = den.expedition?.mods;
+  let next = (b.stage ?? 0) + 1;
+  let skipped = false;
+  if (mods?.skip && next < tier.stages - 1) {
+    next++;
+    skipped = true;
+  }
+  if (mods) delete mods.skip;
+  den.depth = next;
+  b.stage = next;
+  if (den.expedition) den.expedition.stage = next;
+  spawnStage(world, b, den, spots, face);
+  const last = next === tier.stages - 1;
+  const kind = world.config.monsters.kinds[den.kind];
+  log(world, realm.id, 'squad', `${skipped ? 'A hidden way takes you past a whole stage. ' : `Stage ${next} of ${denLabel(world, den)} taken. `}Deeper in, ${last ? `${kind?.boss ?? 'the master of the cave'} rises with ${b.foes.length - 1} more` : `${b.foes.length} stronger ${kind?.monsters.toLowerCase() ?? 'monsters'}`} (strength ${stageStrength(world, den, next).toFixed(0)}). Pull back now to keep what you took.`, { x: den.x, y: den.y, denId: den.id });
 }
 
 /** The bottom of the cave is taken: the den is gone for good. */
@@ -153,14 +180,16 @@ export function clearForGood(world: World, realm: Realm, den: Den): void {
   const tier = tierOf(world, den);
   const kind = m.kinds[den.kind];
   const day = dayNumber(world);
+  const mods = den.expedition?.mods;
   const total = Array.from({ length: tier.stages }, (_, i) => stageStrength(world, den, i)).reduce((a, s) => a + s, 0);
   const drops = dropsText(world, realm, den, total);
   const got: string[] = [];
   for (const [r, n] of Object.entries(tier.loot)) {
-    const added = Math.round(addStock(world, realm, r, n));
+    const added = Math.round(addStock(world, realm, r, n * (mods?.loot ?? 1)));
     if (added > 0) got.push(`${added} ${world.config.resources[r]?.name.toLowerCase() ?? r}`);
   }
-  if (tier.relics > 0) realm.relics = (realm.relics ?? 0) + tier.relics;
+  const relics = tier.relics + (mods?.relics ?? 0);
+  if (relics > 0) realm.relics = (realm.relics ?? 0) + relics;
   const site = kind?.site.name ?? 'cleared cave';
   den.cleared = { day, realmId: realm.id, site };
   den.expedition = null;
@@ -173,7 +202,7 @@ export function clearForGood(world: World, realm: Realm, den: Den): void {
   const perDay = Object.entries(kind?.site.perDay ?? {})
     .map(([r, n]) => `${(n * tier.siteMult).toFixed(1)} ${world.config.resources[r]?.name.toLowerCase() ?? r}`)
     .join(' and ');
-  const relic = tier.relics > 0 ? ` In the deepest chamber they found a relic: every soldier fights ${Math.round(m.relicPower * 100 * tier.relics)}% harder from now on.` : '';
+  const relic = relics > 0 ? ` In the deepest chamber they found a relic: every soldier fights ${Math.round(m.relicPower * 100 * relics)}% harder from now on.` : '';
   log(world, realm.id, 'squad', `${denLabel(world, den)[0]!.toUpperCase()}${denLabel(world, den).slice(1)} is cleared for good! ${kind?.boss ? `${kind.boss[0]!.toUpperCase()}${kind.boss.slice(1)} is dead. ` : ''}No more raids from it.${drops.text}${got.length ? ` Loot: ${got.join(', ')}.` : ''}${relic} It is now your ${site}: ${perDay || 'nothing'} every day.`, { x: den.x, y: den.y, denId: den.id });
   world.incidents.push({ kind: 'loot', realmId: realm.id, x: den.x, y: den.y, tick: world.tick, text: `Cleared! ${got.length ? `+${got.join(', +')}` : drops.short}`.trim() });
   for (const s of realm.squads) if (s.order.kind === 'attack' && s.order.denId === den.id) gainXp(world, squadMembers(world, s).filter((v) => isFit(world, v)), world.config.troops.xpForWin * 2);
@@ -250,7 +279,13 @@ export function cavesEndOfDay(world: World): void {
       const going = owner?.squads.some((s) => (s.order.kind === 'attack' && s.order.denId === den.id) || (battle && s.order.battleId === battle.id));
       if (owner && !going) {
         // Nobody is down there any more (even if soldiers idle close by): the monsters close the way again.
-        if (battle) battle.foes = [];
+        if (battle) {
+          battle.foes = [];
+          if (battle.pause) {
+            owner.events = owner.events.filter((e) => e.uid !== battle.pause!.uid);
+            delete battle.pause;
+          }
+        }
         world.battles = (world.battles ?? []).filter((b) => b.foes.length > 0);
         expeditionFailed(world, owner, den, 'every squad was called back');
       } else if (!owner) den.expedition = null;

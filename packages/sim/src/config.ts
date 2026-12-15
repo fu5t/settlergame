@@ -10,6 +10,7 @@ import { migrantEvents, PEOPLES } from './content/peoples';
 import { AGE_EVENTS, FAITH_EVENTS, PEOPLE_EVENTS } from './content/peopleEvents';
 import { VILLAGE_EVENTS } from './content/villageEvents';
 import { CARAVAN_EVENTS, SCHEME_EVENTS } from './content/schemeEvents';
+import { CAVE_EVENTS } from './content/caveEvents';
 export type { PeopleDef, PeoplesConfig, PeopleTraits, SubraceDef } from './content/peoples';
 
 export type { TerrainName, NearbyRule, SeasonCurve, StorageClass, ResourceDef, JobDef, BuildingDef, EventEffects, EventOption, EventDef, DenKind, ResearchDef, SpellDef, GoalDef, GrowthConfig, WorkDef, GameConfig } from './configTypes';
@@ -391,6 +392,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       ...AGE_EVENTS,
       ...VILLAGE_EVENTS,
       ...SCHEME_EVENTS,
+      ...CAVE_EVENTS,
       ...CARAVAN_EVENTS,
     },
   },
@@ -462,6 +464,7 @@ export const DEFAULT_CONFIG: GameConfig = {
       { name: 'Deep warren', strength: 1.6, raidMult: 1.15, minThreat: 8, stages: 4, stageGrowth: 0.3, bossShare: 0.55, minSoldiers: 10, supplies: { food: 40, coin: 40, herbs: 8 }, loot: { coin: 120, metal: 12, essence: 8 }, siteMult: 2.5, relics: 1, regrowDays: 12 },
     ],
     /** A deep warren opens up around day 70 of the village; its monsters first come up some 40 days later. */
+    caveEventChance: 0.85,
     awaken: [{ day: 70, tier: 3, firstRaidAfter: 40 }],
     bossFocus: 0.5,
     relicPower: 0.08,

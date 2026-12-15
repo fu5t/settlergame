@@ -17,6 +17,7 @@ import { locate } from './tabs';
 import type { DenBattle, Formation } from '@game/shared';
 import { send } from '../main';
 import { centerOn } from './input';
+import { laterEvents } from './events';
 import { EDGE_DIRS, edgeCard, edgeLine, openEdgeOnMap, type EdgeDir } from './edges';
 import { openNeighbour } from './neighbour';
 import { shows } from './fog';
@@ -210,7 +211,8 @@ export function renderBattleBar(world: World, realm: Realm): void {
   const boss = b.foes.find((f) => f.boss);
   const stage = b.stage !== undefined && b.stages ? ` <span class="good">Expedition stage ${b.stage + 1} of ${b.stages}${boss ? `: the boss, ${escapeHtml(S.config!.monsters.kinds[boss.kind]?.boss ?? 'the master')}, ${Math.round((boss.hp / boss.maxHp) * 100)}% health` : ''}</span>` : '';
   const contact = squads.some((s) => s.state === 'fighting' || nearFoe(s));
-  const html = `<b>${b.kind === 'raid' && !contact ? 'Raid:' : 'Fight with'} ${escapeHtml(label)}</b>${stage}: ${b.foes.length} of ${b.total} still standing${running ? `, ${running} running` : ''}.<br><span class="bad">Them:</span> ${escapeHtml(intentSummary(b, realm.squads, new Map(realm.squads.map((q) => [q.id, { x: q.x, y: q.y }])), S.snap!.tick))}.<br><span class="good">You:</span> ${sqHtml}${noneAnswering(world, realm, b, squads)}${pickedSq ? `<div>${formationButtons(pickedSq.formation ?? 'line')}</div><div>${stanceButtons(pickedSq)} ${moveButtons(pickedSq)}</div>` : ''}<div class="small muted">Right-click a monster: go for that one. Right-drag: move and face that way. Side hits x1.5, from behind x2; run in from 3 tiles to charge. Shift-click to command several squads.</div>`;
+  const html0 = `<b>${b.kind === 'raid' && !contact ? 'Raid:' : 'Fight with'} ${escapeHtml(label)}</b>${stage}: ${b.foes.length} of ${b.total} still standing${running ? `, ${running} running` : ''}.<br><span class="bad">Them:</span> ${escapeHtml(intentSummary(b, realm.squads, new Map(realm.squads.map((q) => [q.id, { x: q.x, y: q.y }])), S.snap!.tick))}.<br><span class="good">You:</span> ${sqHtml}${noneAnswering(world, realm, b, squads)}${pickedSq ? `<div>${formationButtons(pickedSq.formation ?? 'line')}</div><div>${stanceButtons(pickedSq)} ${moveButtons(pickedSq)}</div>` : ''}<div class="small muted">Right-click a monster: go for that one. Right-drag: move and face that way. Side hits x1.5, from behind x2; run in from 3 tiles to charge. Shift-click to command several squads.</div>`;
+  const html = b.pause ? `<b>Expedition into ${escapeHtml(label)}</b>: stage ${(b.stage ?? 0) + 1} of ${b.stages ?? '?'} taken. <span class="good">The party waits for your decision.</span> <button data-later-open="1">Show the choice</button>` : html0;
   if (html === battleKey) return;
   battleKey = html;
   el.innerHTML = html;
@@ -218,6 +220,11 @@ export function renderBattleBar(world: World, realm: Realm): void {
 }
 $('battlebar').addEventListener('click', (e) => {
   if (formationClick(e)) return;
+  if ((e.target as HTMLElement).closest('[data-later-open]')) {
+    laterEvents.clear();
+    S.popupKey = '#';
+    return;
+  }
   const t = (e.target as HTMLElement).closest<HTMLElement>('[data-bsq]');
   if (!t) return;
   const id = Number(t.dataset.bsq);
