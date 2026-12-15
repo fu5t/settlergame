@@ -65,6 +65,7 @@ export { VILLAGE_DOCS, WORLD_DOCS, VILLAGE_LISTS, WORLD_LISTS, USED_IN } from '.
 export { ticksPerTileFor } from './villager';
 export { footprint, footprintAt, covers, buildingOn } from './world';
 export { onRoad } from './roads';
+export { wallTiles } from './walls';
 export { intelAccuracy, estimate, networkBonus, sendSpy } from './intel';
 export { FORMATIONS, formationOf, sideOf, angleTo, moraleOf, isRouting, groundOf } from './tactics';
 export { startHunt, findFoe, battleById } from './battle';

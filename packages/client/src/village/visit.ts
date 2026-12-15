@@ -6,6 +6,7 @@
 // you know the land (world-map fog); your band on the ground sees it for you.
 import { Terrain, type ServerMessage, type Snapshot, type VisitView } from '@game/shared';
 import { knowledgeWord, seasonOf, sightGrid, seesTile, type World } from '@game/sim';
+import { laneCostOf } from '../laneRoute';
 import { drawWorld, footprint, paintTerrain, tintTerrain, type Camera } from '../render';
 import { centerCam, screenToTile } from '../iso';
 import { grandView, toggleMap } from '../main';
@@ -313,6 +314,7 @@ export function visitFrame(now: number): void {
       const t = o.terrain[y * o.width + x];
       return t !== undefined && t !== Terrain.Water;
     },
+    laneCost: (x, y) => (x < 0 || y < 0 || x >= o.width ? Infinity : laneCostOf(o.terrain[y * o.width + x])),
     ...(live ? { sees: liveSees(o), shows: clear ? undefined : homeShows, fog: clear ? null : fogCanvas } : {}),
   });
   // A haze over land you only know by report.

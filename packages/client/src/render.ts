@@ -8,6 +8,8 @@ import { drawOrderFx } from './orderFx';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
 import { diamond, diamondEdge, diamondOutline, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
 import { drawIsoFog } from './isoFog';
+import { laneRoute } from './laneRoute';
+import { wallTiles } from '@game/sim';
 import { terrainOrigin } from './terrain';
 import { idlePoseAt, lookAhead, motionOf, restPoseAt, walkPoseAt, workPoseAt, workStepAt } from './peopleMotion';
 import { workStyleOf } from './peopleAnim';
@@ -87,6 +89,8 @@ export interface DrawOptions {
   danger?: { x: number; y: number; tx: number; ty: number } | null;
   /** Land you can stand on (walls are not drawn over water). */
   walkable?: (tx: number, ty: number) => boolean;
+  /** Cost of crossing a tile for painted lanes: 1 grass, more for woods and rocks, Infinity for water. */
+  laneCost?: (tx: number, ty: number) => number;
   /** Fog of war: is this map spot in your sight now? Missing = you see everything (creative mode, old callers). */
   sees?: (x: number, y: number) => boolean;
   /** How another village's building shows: seen exactly, known (faded, under the fog), or hidden. */
@@ -170,30 +174,26 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       const spots: Pt[] = [];
       for (const b of snap.buildings) {
         if (b.realmId !== r.id || !b.built || b === hut || Math.hypot(b.x - hut.x, b.y - hut.y) > 14 || shows(b) === 'hidden') continue;
-        // Across, then down: an L-shaped lane, in half-tile steps so it reads as one strip.
-        const sx = Math.sign(b.x - hut.x);
-        for (let x = hut.x; x !== b.x; x += sx * 0.5) spots.push(iso(x, hut.y + 0.5));
-        const sy = Math.sign(b.y - hut.y);
-        for (let y = hut.y + 0.5; y !== b.y + 0.5; y += sy * 0.5) spots.push(iso(b.x, y));
-        spots.push(iso(b.x, b.y + 0.5));
+        // Round woods, rocks, water and other buildings, in half-tile steps so it reads as one strip.
+        const route = laneOf(snap, o, hut, b);
+        for (let i = 0; i < route.length; i++) {
+          const t = route[i]!;
+          spots.push(iso(t.x, t.y));
+          const nx = route[i + 1];
+          if (nx) spots.push(iso((t.x + nx.x) / 2, (t.y + nx.y) / 2));
+        }
       }
       for (const p of spots) diamond(ctx, p.x, p.y, 10, edge);
       for (const p of spots) diamond(ctx, p.x, p.y, 8, lane);
     }
     const walls = r.works?.walls ?? 0;
     if (walls > 0) {
-      // The wall hugs the village: just outside its farthest building.
-      const far = snap.buildings.reduce((m, b) => (b.realmId === r.id && b.built && Math.hypot(b.x - hut.x, b.y - hut.y) <= 14 ? Math.max(m, Math.hypot(b.x - hut.x, b.y - hut.y)) : m), 3);
-      const rad = far + 1.6;
-      const steps = Math.round((8 * rad * TILE) / 5);
-      for (let i = 0; i < steps; i++) {
-        // Walk round a square (a diamond on screen), not a circle.
-        const u = ((i / steps) * 4) % 4;
-        const side = Math.floor(u);
-        const f = (u - side) * 2 - 1;
-        const tx = hut.x + (side === 0 ? rad : side === 2 ? -rad : f * rad * (side === 1 ? -1 : 1));
-        const ty = hut.y + (side === 1 ? rad : side === 3 ? -rad : f * rad * (side === 0 ? 1 : -1));
-        if (o.walkable && !o.walkable(Math.round(tx), Math.round(ty))) continue;
+      // Solid wall tiles round the village (the sim blocks the same tiles); a gate gap in the middle of each side.
+      const ring = wallTiles(snap.buildings, hut, r.id, walls);
+      for (let i = 0; i < ring.length; i++) {
+        const tx = ring[i]!.x;
+        const ty = ring[i]!.y;
+        if (o.walkable && !o.walkable(tx, ty)) continue;
         const p = iso(tx, ty);
         const x = Math.round(p.x);
         const y = Math.round(p.y);
@@ -1252,4 +1252,28 @@ function drawMonster(ctx: CanvasRenderingContext2D, m: { id: number; kind: strin
     return;
   }
   drawMonsterArt(ctx, m.kind, m.id, step, x + 3, y + 7);
+}
+
+const laneCache = new WeakMap<object, Map<string, Tile[]>>();
+/** The lane from the hall to one building, found once per set of buildings. */
+function laneOf(snap: Snapshot, o: { laneCost?: (tx: number, ty: number) => number }, hut: Tile, b: Building): Tile[] {
+  let m = laneCache.get(snap.buildings);
+  if (!m) {
+    m = new Map();
+    laneCache.set(snap.buildings, m);
+  }
+  const key = `${hut.x},${hut.y}>${b.x},${b.y}`;
+  let route = m.get(key);
+  if (!route) {
+    const taken = new Set<number>();
+    for (const q of snap.buildings) {
+      if (q.type === 'road' || q === b) continue;
+      const f = footprint(q);
+      for (let y = f.y0; y < f.y0 + f.s; y++) for (let x = f.x0; x < f.x0 + f.s; x++) taken.add(y * 10000 + x);
+    }
+    const base = o.laneCost ?? (() => 1);
+    route = laneRoute({ width: 10000, height: 10000, cost: (x, y) => (taken.has(y * 10000 + x) ? 6 : base(x, y)) }, hut, b);
+    m.set(key, route);
+  }
+  return route;
 }

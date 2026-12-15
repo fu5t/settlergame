@@ -439,7 +439,7 @@ export interface GameConfig {
   coin: { debtPenaltyPerCoin: number; maxDebtPenalty: number };
   market: { spread: number; dailyLimitPerResource: number; priceImpactPerUnit: number; meanReversion: number; dailyDrift: number; minFactor: number; maxFactor: number; historyDays: number };
   log: { maxEntries: number; perRealmInSnapshot: number; lowFoodDays: number };
-  placement: { maxDistanceFromHut: number; nearbyRadius: number };
+  placement: { maxDistanceFromHut: number; nearbyRadius: number; gap: number };
   /** Roads and walking: how much faster people walk on a road, and how much they avoid cutting through buildings. */
   roads: { speed: number; preference?: number; throughBuildingCost: number; solidBuildings?: boolean; villagersCutThrough?: boolean };
   /**

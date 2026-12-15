@@ -20,7 +20,7 @@ import { setWorkforce } from './workforce';
 import { setLaw } from './laws';
 import { buildWork, holdFestival, cast, setStudy, upgradeBuilding, upgradeHall } from './growth';
 import { checkUnlocks } from './unlocks';
-import { addBuilding, covers, footprintAt, getRealm, hutOf, type World } from './world';
+import { addBuilding, covers, footprint, footprintAt, getRealm, hutOf, type World } from './world';
 import { doorsReachable, tileCosts } from './roads';
 import { proposeVillagePeace } from './villagepeace';
 
@@ -181,6 +181,12 @@ export function applyCommand(world: World, command: Command): CommandResult {
 
 /** Can this building go on this tile? (Ignores cost.) Returns an error message or null. */
 export function placementProblem(world: World, realm: Realm, type: BuildingType, x: number, y: number): string | null {
+  const lax = autoSpot.get(world) === `${realm.id}:${type}:${x},${y}`;
+  return placementProblemAt(world, realm, type, x, y, lax ? 0 : (world.config.placement.gap ?? 0));
+}
+
+/** Same, with the free-tile gap between big buildings given (the computer's auto-builder tries a gap first, then none). */
+function placementProblemAt(world: World, realm: Realm, type: BuildingType, x: number, y: number, gap: number): string | null {
   const config = world.config;
   const def = config.buildings[type];
   if (!def || !def.placeable) return 'That building cannot be placed.';
@@ -192,6 +198,13 @@ export function placementProblem(world: World, realm: Realm, type: BuildingType,
   if (tiles.some((t) => !inBounds(world, t.x, t.y))) return 'That is off the map.';
   if (tiles.some((t) => terrainAt(world, t.x, t.y) !== Terrain.Grass)) return f.s > 1 ? `Needs ${f.s} by ${f.s} tiles of open grass.` : 'Buildings go on grass.';
   if (tiles.some((t) => world.buildings.some((b) => covers(b, t.x, t.y)))) return 'Something is already built there.';
+  if (gap > 0 && f.s > 1) {
+    for (const o of world.buildings) {
+      if (o.type === 'road' || (o.size ?? 1) < 2) continue;
+      const g = footprint(o);
+      if (f.x0 < g.x0 + g.s + gap && g.x0 < f.x0 + f.s + gap && f.y0 < g.y0 + g.s + gap && g.y0 < f.y0 + f.s + gap) return 'Leave a free tile between big buildings, so there is room for a lane.';
+    }
+  }
   if (distance(hutOf(world, realm), { x, y }) > config.placement.maxDistanceFromHut) return 'Too far from your hut.';
   const radius = config.placement.nearbyRadius;
   if (def.needsNearby === 'forest' && !hasTerrainNear(world, x, y, radius, Terrain.Forest)) return 'Must be near forest.';
@@ -260,19 +273,29 @@ function placeBuilding(world: World, realm: Realm, type: BuildingType, x: number
  * The nearest valid tile for a building, at least 2 tiles from the hut.
  * Used by the stand-in players, and later by Steward standing orders.
  */
+/** A spot the computer's auto-builder picked (it may touch a neighbour): the place command accepts it. */
+const autoSpot = new WeakMap<World, string>();
+
 export function findBuildSpot(world: World, realm: Realm, type: BuildingType): Tile | null {
   const hut = hutOf(world, realm);
   const tiles = tilesWithin(world, hut.x, hut.y, world.config.placement.maxDistanceFromHut)
     .filter((t) => distance(t, hut) >= 3)
     .sort((a, b) => distance(a, hut) - distance(b, hut));
-  const ok = (t: Tile) => placementProblem(world, realm, type, t.x, t.y) === null;
+  // The computer's builders keep the old tight layout (balance is tuned on it); only a player's own clicks need the gap.
+  const ok = (t: Tile) => placementProblemAt(world, realm, type, t.x, t.y, 0) === null;
+  const okTight = ok;
   // With solid buildings, leave a lane round each new building when there is room, so the village stays walkable.
   if (world.config.roads.solidBuildings && world.config.roads.villagersCutThrough === false) {
     const size = world.config.buildings[type]?.size ?? 1;
     const lane = tiles.find((t) => hasLane(world, t, size) && ok(t));
-    if (lane) return lane;
+    if (lane) {
+      autoSpot.set(world, `${realm.id}:${type}:${lane.x},${lane.y}`);
+      return lane;
+    }
   }
-  return tiles.find(ok) ?? null;
+  const tight = tiles.find(okTight);
+  if (tight) autoSpot.set(world, `${realm.id}:${type}:${tight.x},${tight.y}`);
+  return tight ?? null;
 }
 
 /** Is there a free tile all round this footprint (no other building touching it)? */
