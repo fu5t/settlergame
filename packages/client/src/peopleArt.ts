@@ -15,6 +15,7 @@ import leader1_m from './art/people/leader1_m.png';
 import leader2_f from './art/people/leader2_f.png';
 import leader3_f from './art/people/leader3_f.png';
 import leader3_m from './art/people/leader3_m.png';
+import { poseFrame, poseKey, type Pose } from './peopleAnim';
 import { dressFrame, FH, FW, type Outfit, outfitKey, shrinkPerson } from './peopleKit';
 
 export type PersonKind = 'base' | 'farmer' | 'leader';
@@ -82,6 +83,9 @@ function sheetPixels(url: string): Uint8ClampedArray | null {
 
 /** Dressed and shrunk frames, by sheet and outfit. */
 const dressedCache = new Map<string, HTMLCanvasElement[]>();
+/** The dressed frames at full art size (what poses are made from), and the posed small frames. */
+const rawCache = new Map<string, Uint8ClampedArray[]>();
+const posedCache = new Map<string, HTMLCanvasElement>();
 /** The 8 small frames for a sheet in an outfit (null while the sheet loads). `dressed`: Farmer/Leader art. */
 export function personFrames(url: string, outfit: Outfit, dressed: boolean, scale = PEOPLE_SHRINK): HTMLCanvasElement[] | null {
   const key = `${url}|${scale}|${outfitKey(outfit)}`;
@@ -90,17 +94,45 @@ export function personFrames(url: string, outfit: Outfit, dressed: boolean, scal
   const src = sheetPixels(url);
   if (!src) return null;
   const frames: HTMLCanvasElement[] = [];
+  const raws: Uint8ClampedArray[] = [];
   for (let f = 0; f < 8; f++) {
-    const s = scale > 1 ? shrinkPerson(dressFrame(src, 256, f, outfit, dressed), FW, FH, scale) : { data: dressFrame(src, 256, f, outfit, dressed), w: FW, h: FH };
-    const out = document.createElement('canvas');
-    out.width = s.w;
-    out.height = s.h;
-    out.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(s.data), s.w, s.h), 0, 0);
-    frames.push(out);
+    const raw = dressFrame(src, 256, f, outfit, dressed);
+    raws.push(raw);
+    frames.push(smallCanvas(raw, scale));
   }
-  if (dressedCache.size > 600) dressedCache.clear();
+  if (dressedCache.size > 600) {
+    dressedCache.clear();
+    rawCache.clear();
+    posedCache.clear();
+  }
   dressedCache.set(key, frames);
+  rawCache.set(key, raws);
   return frames;
+}
+
+/** A dressed frame shrunk to its on-screen size. */
+function smallCanvas(raw: Uint8ClampedArray, scale: number): HTMLCanvasElement {
+  const s = scale > 1 ? shrinkPerson(raw, FW, FH, scale) : { data: raw, w: FW, h: FH };
+  const out = document.createElement('canvas');
+  out.width = s.w;
+  out.height = s.h;
+  out.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(s.data), s.w, s.h), 0, 0);
+  return out;
+}
+
+/** A facing in a pose (walk step, work swing...), made from the standing frame and cached. */
+function posedFrame(url: string, outfit: Outfit, facing: number, pose: Pose): HTMLCanvasElement | null {
+  if (!personFrames(url, outfit, !isBase(url))) return null;
+  const key = `${url}|${PEOPLE_SHRINK}|${outfitKey(outfit)}`;
+  const pk = `${key}|${facing}|${poseKey(pose)}`;
+  let c = posedCache.get(pk);
+  if (!c) {
+    const raw = rawCache.get(key)?.[facing];
+    if (!raw) return null;
+    c = smallCanvas(poseFrame(raw, facing, pose), PEOPLE_SHRINK);
+    posedCache.set(pk, c);
+  }
+  return c;
 }
 
 /** Start loading every sheet now, so people show in their art from the first frames. */
@@ -112,8 +144,8 @@ export function preloadPeople(): void {
  * Draw a person with their feet's middle at (fx, fy). Returns false while the art is still loading,
  * so the caller draws the stand-in instead.
  */
-export function drawPerson(ctx: CanvasRenderingContext2D, url: string, outfit: Outfit, facing: number, fx: number, fy: number): boolean {
-  const img = personFrames(url, outfit, !isBase(url))?.[facing];
+export function drawPerson(ctx: CanvasRenderingContext2D, url: string, outfit: Outfit, facing: number, fx: number, fy: number, pose?: Pose): boolean {
+  const img = pose ? posedFrame(url, outfit, facing, pose) : personFrames(url, outfit, !isBase(url))?.[facing];
   if (!img) return false;
   ctx.drawImage(img, Math.round(fx - PERSON_W / 2), Math.round(fy - PERSON_H + 1));
   return true;
