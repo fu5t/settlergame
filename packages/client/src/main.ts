@@ -23,7 +23,7 @@ import { facingDragView } from './village/tactics';
 import { drawDaylight, drawWeather } from './village/sky';
 import { dangerFocus } from './village/dangers';
 import { fogCanvas, sees, shows, updateFog } from './village/fog';
-import { drawEdges } from './village/edges';
+import { drawEdges, drawEdgeLines } from './village/edges';
 import './pixelui/theme';
 
 if (!gameId) {
@@ -299,6 +299,7 @@ function frame(now: number) {
     drawWorld(ctx, terrainFor(S.snap.tick), S.snap, cam, {
       sees,
       shows,
+      underThings: drawEdgeLines,
       fog: fogCanvas,
       colorOf,
       sinceTicks,

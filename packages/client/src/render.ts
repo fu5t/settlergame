@@ -51,6 +51,8 @@ export interface Ghost {
 }
 
 export interface DrawOptions {
+  /** Drawn on the ground, under buildings and people (e.g. the map-edge border lines). */
+  underThings?: (ctx: CanvasRenderingContext2D) => void;
   colorOf: (realmId: number) => string;
   /** Game ticks since the snapshot arrived (for smooth movement). */
   sinceTicks: number;
@@ -135,6 +137,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     if (b.type !== 'hut') continue;
     groundRing(ctx, b.x, b.y, 16, colorOf(b.realmId) + '55', 3);
   }
+
+  o.underThings?.(ctx);
 
   // Things that stand up off the ground, drawn back to front (by how far down the screen they stand).
   const layer: { k: number; draw: () => void }[] = [];
