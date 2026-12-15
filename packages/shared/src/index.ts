@@ -295,6 +295,10 @@ export interface Realm extends RealmExtensions {
   works?: Record<string, number>;
   /** Caravans out on the road: goods sold in a far market, coin coming back on day `back`. */
   caravans?: Caravan[];
+  /** The Market's own store (separate from the village stores): what caravans carry out and bring home. */
+  marketStock?: Record<string, number>;
+  /** Caravans you own (the first Market brings one; more are bought). Missing = the starting number. */
+  fleet?: number;
   /** Figures at the start of the year, for the yearly chronicle in the log. */
   /** Winter figures: taken when winter starts, and the report written when it ends (shown as a pop-up). */
   winterStart?: { year: number; pop: number; deaths: number; unrest: number };
@@ -914,6 +918,10 @@ export interface Caravan {
   /** Day the current leg (out or back) began, and whether a road card came up on it. */
   leg?: number;
   roadCard?: boolean;
+  /** Trade pop-up caravans: destination id, whole trip in days, escorted. They draw from the Market store. */
+  dest?: string;
+  trip?: number;
+  guarded?: boolean;
 }
 
 /** Schemes and courtesies toward another village: steal food, spread rumours, lure their people, demand tribute, hold a feast. Each starts a chain of event cards. */
@@ -942,6 +950,18 @@ export interface SchemeCommand {
 /** Send a caravan of goods to a far market (needs a Market). */
 export interface CaravanCommand {
   type: 'Caravan';
+  actor: string;
+  realmId: number;
+  resource: string;
+  amount: number;
+  /** Trade pop-up: destination id (taken from the Market store) and whether to hire an escort. Left out = old behaviour (village store). */
+  dest?: string;
+  guard?: boolean;
+}
+
+/** Move goods between the village stores and the Market store (amount > 0 into the Market, < 0 back to the village), or buy another caravan (resource 'fleet'). */
+export interface MarketMoveCommand {
+  type: 'MarketMove';
   actor: string;
   realmId: number;
   resource: string;
@@ -1027,7 +1047,7 @@ export interface TroopsCommand {
   stat?: string;
 }
 
-export type Command = CampOptionCommand | SetLawCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
+export type Command = MarketMoveCommand | CampOptionCommand | SetLawCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -1052,6 +1072,7 @@ export type ClientCommand =
   | Omit<AllianceCommand, 'actor'>
   | Omit<GiveCommand, 'actor'>
   | Omit<CaravanCommand, 'actor'>
+  | Omit<MarketMoveCommand, 'actor'>
   | Omit<SchemeCommand, 'actor'>
   | Omit<PeaceDealCommand, 'actor'>
   | Omit<DemolishCommand, 'actor'>

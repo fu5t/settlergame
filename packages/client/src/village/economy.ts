@@ -1,10 +1,10 @@
 // Economy tab: goods list and caravans.
-import { caravanProblem, caravanValue, sellPrice, storageCap, tradeable, type World } from '@game/sim';
+import { fleetOf, storageCap, type World } from '@game/sim';
+import { openTrade } from './tradePopup';
 import { type Realm } from '@game/shared';
 import { S } from './state';
-import { escapeHtml, toast } from './hud';
+import { escapeHtml } from './hud';
 import { $ } from './core';
-import { send } from '../main';
 
 // ---- Economy tab ----
 export function renderGoods(world: World, realm: Realm) {
@@ -54,44 +54,21 @@ export function caravanRows(realm: Realm, day: number): string {
     .join('');
 }
 let caravanKey = '';
-let caravanRes = 'wood';
 export function renderCaravans(world: World, realm: Realm) {
   const has = S.snap!.buildings.some((b) => b.realmId === realm.id && b.built && b.type === 'market');
   $('caravan-section').classList.toggle('hidden', !has);
   if (!has) return;
-  const cc = S.config!.caravan;
   const day = Math.floor(S.snap!.tick / S.config!.time.ticksPerDay);
-  const ids = tradeable(S.config!);
-  const have = Math.floor(realm.stock[caravanRes] ?? 0);
-  const amounts = [...new Set([50, 100, 200, Math.min(cc.maxAmount, have)])].filter((n) => n >= cc.minAmount && n <= cc.maxAmount && n <= have).sort((a, b) => a - b);
-  const key = `${caravanRes}|${have}|${day}|${JSON.stringify(realm.caravans ?? [])}|${Math.round(sellPrice(world, caravanRes) * 10)}`;
+  const key = `${day}|${JSON.stringify(realm.caravans ?? [])}|${fleetOf(world, realm)}`;
   if (key === caravanKey) return;
   caravanKey = key;
   const out = caravanRows(realm, day);
   const mc = document.getElementById('market-caravans');
   if (mc) mc.innerHTML = out ? `<div class="muted small" style="margin:4px 0 2px">Caravans on the road</div>${out}` : '';
-  const buttons = amounts
-    .map((n) => {
-      const p = caravanProblem(world, realm, caravanRes, n);
-      return `<button data-caravan="${n}"${p ? ` data-short="1" title="${escapeHtml(p)}"` : ` title="About ${caravanValue(world, caravanRes, n)} coin (selling here: ${Math.round(sellPrice(world, caravanRes) * n)})"`}>${n === have && ![50, 100, 200].includes(n) ? `All ${n}` : n}</button>`;
-    })
-    .join(' ');
   $('caravans').innerHTML =
-    `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select id="caravan-res">${ids.map((r) => `<option value="${r}"${r === caravanRes ? ' selected' : ''}>${escapeHtml(S.config!.resources[r]?.name ?? r)} (${Math.floor(realm.stock[r] ?? 0)})</option>`).join('')}</select>${buttons || `<span class="muted small">You need at least ${cc.minAmount} of it.</span>`}</div>` +
-    `<div class="muted small" style="margin:4px 0">Pays about ${Math.round(cc.priceMult * 100 - 100)}% more than selling here, comes back in about ${cc.days} days. Riders bring news: at the far market you choose to sell, sell and buy their cheap goods, wait for a better price, or bring the goods home. ${Math.round(cc.lossChance * 100)}% chance bandits take half. At most ${cc.maxOut} on the road.${realm.allies?.length ? ` Your allies' roads: +${Math.min(2, realm.allies.length) * 10}% coin and half the bandits (the ally takes a 5% toll).` : ' Allied villages make caravans pay more and travel safer.'}</div>` +
-    (out || '<div class="muted small">No caravans on the road.</div>');
+    `<button data-trade="1">Open the Trade pop-up</button> <span class="muted small">${(realm.caravans ?? []).length} of ${fleetOf(world, realm)} caravans out</span>` +
+    (out || '<div class="muted small" style="margin-top:4px">No caravans on the road.</div>');
 }
-$('caravans').addEventListener('change', (e) => {
-  const s = e.target as HTMLSelectElement;
-  if (s.id === 'caravan-res') {
-    caravanRes = s.value;
-    caravanKey = '';
-  }
-});
 $('caravans').addEventListener('click', (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-caravan]');
-  if (!b || !S.welcome) return;
-  if (b.dataset.short) return toast(b.title);
-  send({ type: 'Caravan', realmId: S.welcome.realmId, resource: caravanRes, amount: Number(b.dataset.caravan) });
-  caravanKey = '';
+  if ((e.target as HTMLElement).closest('button[data-trade]')) openTrade();
 });

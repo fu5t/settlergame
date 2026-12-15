@@ -117,27 +117,105 @@ export function caravanOf(realm: Realm, id: number): Caravan | undefined {
 }
 
 /** Days out to the far market (the rest of the trip is the way back). */
-function legOut(world: World): number {
-  return Math.ceil(world.config.caravan.days / 2);
+function legOut(world: World, c?: Caravan): number {
+  return Math.ceil((c?.trip ?? world.config.caravan.days) / 2);
 }
+const tripOf = (world: World, c: Caravan): number => c.trip ?? world.config.caravan.days;
 
-export function sendCaravan(world: World, realm: Realm, resource: string, amount: number): string | null {
+export function sendCaravan(world: World, realm: Realm, resource: string, amount: number, destId?: string, guard = false): string | null {
   amount = Math.floor(amount);
-  const problem = caravanProblem(world, realm, resource, amount);
+  const trade = world.config.caravan.trade;
+  const dest = destId === undefined ? undefined : trade.destinations.find((d) => d.id === destId);
+  if (destId !== undefined && !dest) return 'Pick where the caravan goes.';
+  const problem = dest ? tradeCaravanProblem(world, realm, resource, amount, guard) : caravanProblem(world, realm, resource, amount);
   if (problem) return problem;
   const cfg = world.config.caravan;
   const day = Math.floor(world.tick / world.config.time.ticksPerDay);
-  const to = cfg.places[Math.floor(random(world) * cfg.places.length)] ?? 'a far market';
-  realm.stock[resource] = (realm.stock[resource] ?? 0) - amount;
+  const rolled = cfg.places[Math.floor(random(world) * cfg.places.length)] ?? 'a far market'; // always drawn, so the world's random stream stays the same
+  const to = dest?.name ?? rolled;
+  if (dest) {
+    realm.marketStock![resource] = (realm.marketStock![resource] ?? 0) - amount;
+    if (guard) {
+      realm.stock.coin = (realm.stock.coin ?? 0) - trade.guardCost;
+      noteFlow(realm, 'coin', 'Caravan escort', -trade.guardCost);
+    }
+  } else realm.stock[resource] = (realm.stock[resource] ?? 0) - amount;
   // Allies open their roads: better prices (+10% per ally, up to 2) and safer travel.
   const allies = alliesOf(world, realm);
   const via = allies.length ? allies[Math.floor(random(world) * allies.length)] : undefined;
-  const coin = Math.round(caravanValue(world, resource, amount) * (1 + 0.1 * Math.min(2, allies.length)));
+  const base = dest ? caravanQuote(world, resource, amount, dest.id).coin : caravanValue(world, resource, amount);
+  const coin = Math.round(base * (1 + 0.1 * Math.min(2, allies.length)));
   const others = tradeable(world.config).filter((r) => r !== resource);
-  const cheap = others[Math.floor(random(world) * others.length)] ?? resource;
-  const caravan: Caravan = { id: world.nextId++, resource, amount, to, back: day + cfg.days, coin, start: day, arrive: day + legOut(world), stage: 'going', risk: 1, cheap, leg: day, ...(via ? { via: via.id } : {}) };
+  const rolledCheap = others[Math.floor(random(world) * others.length)] ?? resource;
+  const cheap = dest && tradeable(world.config).includes(dest.sells) && dest.sells !== resource ? dest.sells : rolledCheap;
+  const trip = dest?.days ?? cfg.days;
+  const caravan: Caravan = { id: world.nextId++, resource, amount, to, back: day + trip, coin, start: day, arrive: day + Math.ceil(trip / 2), stage: 'going', risk: dest ? dest.risk * (guard ? trade.guardFactor : 1) : 1, cheap, leg: day, ...(dest ? { dest: dest.id, trip, guarded: guard } : {}), ...(via ? { via: via.id } : {}) };
   realm.caravans = [...(realm.caravans ?? []), caravan];
-  log(world, realm.id, 'trade', `A caravan of ${amount} ${world.config.resources[resource]?.name.toLowerCase() ?? resource} sets out for ${to}${via ? ` along the roads of your ally ${via.name}` : ''}. It reaches the market in ${legOut(world)} days (about ${coin} coin there) and is home in about ${cfg.days}.`);
+  log(world, realm.id, 'trade', `A caravan of ${amount} ${world.config.resources[resource]?.name.toLowerCase() ?? resource} sets out for ${to}${guard ? ' with an escort' : ''}${via ? ` along the roads of your ally ${via.name}` : ''}. It reaches the market in ${legOut(world, caravan)} days (about ${coin} coin there) and is home in about ${trip}.`);
+  return null;
+}
+
+// ---- The Market's own store and the Trade pop-up ----
+
+export function fleetOf(world: World, realm: Realm): number {
+  return realm.fleet ?? world.config.caravan.trade.startFleet;
+}
+export function marketStockOf(realm: Realm, resource: string): number {
+  return Math.floor(realm.marketStock?.[resource] ?? 0);
+}
+
+/** Why a Trade pop-up caravan cannot leave now (goods come from the Market store), or null. */
+export function tradeCaravanProblem(world: World, realm: Realm, resource: string, amount: number, guard = false): string | null {
+  const cfg = world.config.caravan;
+  if (!hasMarket(world, realm.id)) return 'Caravans leave from a Market: build one first.';
+  if (!tradeable(world.config).includes(resource)) return 'That cannot be sold far away.';
+  if ((realm.caravans ?? []).length >= fleetOf(world, realm)) return `All ${fleetOf(world, realm)} of your caravans are out on the road.`;
+  if (!(amount >= cfg.minAmount && amount <= cfg.maxAmount)) return `A caravan carries ${cfg.minAmount} to ${cfg.maxAmount} goods.`;
+  if (marketStockOf(realm, resource) < amount) return `The Market store holds only ${marketStockOf(realm, resource)}: move more in from the village.`;
+  if (guard && (realm.stock.coin ?? 0) < cfg.trade.guardCost) return `An escort costs ${cfg.trade.guardCost} coin.`;
+  return null;
+}
+
+/** What a caravan of these goods would earn at a destination, how long it takes, and how safe the road is. */
+export function caravanQuote(world: World, resource: string, amount: number, destId: string, guard = false): { coin: number; days: number; chance: number; label: 'Safe' | 'Some risk' | 'Dangerous'; wanted: boolean } {
+  const cfg = world.config.caravan;
+  const d = cfg.trade.destinations.find((x) => x.id === destId) ?? cfg.trade.destinations[0]!;
+  const wanted = d.wants.includes(resource);
+  const coin = Math.round(sellPrice(world, resource) * d.priceMult * (wanted ? cfg.trade.wantBonus : 1) * amount);
+  const chance = cfg.lossChance * d.risk * (guard ? cfg.trade.guardFactor : 1);
+  return { coin, days: d.days, chance, label: chance < 0.05 ? 'Safe' : chance < 0.12 ? 'Some risk' : 'Dangerous', wanted };
+}
+
+/** Move goods into (amount > 0) or out of (amount < 0) the Market store, or buy another caravan (resource 'fleet'). */
+export function marketMove(world: World, realm: Realm, resource: string, amount: number): string | null {
+  const cfg = world.config.caravan.trade;
+  if (!hasMarket(world, realm.id)) return 'You need a finished Market.';
+  if (resource === 'fleet') {
+    const owned = fleetOf(world, realm);
+    if (owned >= cfg.maxFleet) return `You cannot keep more than ${cfg.maxFleet} caravans.`;
+    const cost = cfg.fleetCost + cfg.fleetCostStep * (owned - cfg.startFleet);
+    if ((realm.stock.coin ?? 0) < cost) return `A new caravan costs ${cost} coin.`;
+    realm.stock.coin = (realm.stock.coin ?? 0) - cost;
+    noteFlow(realm, 'coin', 'New caravan', -cost);
+    realm.fleet = owned + 1;
+    log(world, realm.id, 'trade', `You bought another caravan for ${cost} coin. You now run ${owned + 1}.`);
+    return null;
+  }
+  if (!tradeable(world.config).includes(resource)) return 'That cannot be stored at the Market.';
+  if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10000) return 'Pick an amount.';
+  const store = (realm.marketStock ??= {});
+  if (amount > 0) {
+    const qty = Math.min(Math.floor(amount), Math.floor(realm.stock[resource] ?? 0), Math.floor(cfg.marketCap - (store[resource] ?? 0)));
+    if (qty <= 0) return (realm.stock[resource] ?? 0) < 1 ? 'The village has none to move.' : 'The Market store is full of that.';
+    realm.stock[resource] = (realm.stock[resource] ?? 0) - qty;
+    store[resource] = (store[resource] ?? 0) + qty;
+  } else {
+    const qty = Math.min(Math.floor(-amount), Math.floor(store[resource] ?? 0));
+    if (qty <= 0) return 'The Market store has none.';
+    const put = addStock(world, realm, resource, qty);
+    store[resource] = (store[resource] ?? 0) - put;
+    if (put < qty) return put > 0 ? null : 'The village stores are full.';
+  }
   return null;
 }
 
@@ -151,7 +229,7 @@ export function caravanChoice(world: World, realm: Realm, id: number, choice: No
     c.stage = 'home';
     c.leg = day;
     c.roadCard = false;
-    c.back = day + Math.max(1, cfg.days - legOut(world));
+    c.back = day + Math.max(1, tripOf(world, c) - legOut(world, c));
   };
   switch (choice) {
     case 'sell':
@@ -179,7 +257,7 @@ export function caravanChoice(world: World, realm: Realm, id: number, choice: No
       c.risk = (c.risk ?? 1) + cfg.waitRisk;
       c.waited = (c.waited ?? 0) + 1;
       c.roadCard = true;
-      c.back = c.arrive + Math.max(1, cfg.days - legOut(world));
+      c.back = c.arrive + Math.max(1, tripOf(world, c) - legOut(world, c));
       break;
     case 'press':
       c.risk = (c.risk ?? 1) + 1;
@@ -232,7 +310,17 @@ export function caravansEndOfDay(world: World, realm: Realm): void {
     const coin = Math.round(c.coin * keep);
     realm.stock.coin = (realm.stock.coin ?? 0) + coin;
     const wares = c.wares ? Math.floor(c.wares.amount * keep) : 0;
-    const full = !!c.wares && wares > 0 && addStock(world, realm, c.wares.resource, wares) < wares;
+    let full = false;
+    if (c.wares && wares > 0) {
+      if (c.dest) {
+        // Trade pop-up caravans unload at the Market store; whatever does not fit goes to the village stores.
+        const store = (realm.marketStock ??= {});
+        const room = Math.max(0, Math.floor(world.config.caravan.trade.marketCap - (store[c.wares.resource] ?? 0)));
+        const here = Math.min(wares, room);
+        store[c.wares.resource] = (store[c.wares.resource] ?? 0) + here;
+        if (wares > here) full = addStock(world, realm, c.wares.resource, wares - here) < wares - here;
+      } else full = addStock(world, realm, c.wares.resource, wares) < wares;
+    }
     if (ally && coin > 0) {
       const toll = Math.max(1, Math.round(coin * 0.05));
       ally.stock.coin = (ally.stock.coin ?? 0) + toll;

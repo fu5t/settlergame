@@ -22,6 +22,7 @@ import { closeArmoury, isArmouryOpen, openArmoury } from './armoury';
 import { closeExpedition, isExpeditionOpen } from './expedition';
 import { closeCamp, isCampOpen } from './camp';
 import { closeResearch, isResearchOpen, openResearch } from './researchWeb';
+import { closeTrade, isTradeOpen, openTrade } from './tradePopup';
 
 // ---- Camera and input ----
 function resize() {
@@ -286,6 +287,8 @@ window.addEventListener('mouseup', (e) => {
   if (selB && selB.built && selB.realmId === S.welcome.realmId && (selB.type === 'watchtower' || selB.type === 'barracks')) openArmoury();
   // Your School opens the research web.
   if (selB && selB.built && selB.realmId === S.welcome.realmId && selB.type === 'school') openResearch();
+  // Your Market opens the Trade pop-up.
+  if (selB && selB.built && selB.realmId === S.welcome.realmId && selB.type === 'market') openTrade();
   if (S.sel?.kind === 'hamlet' && S.tab !== 'diplo' && S.tab !== 'security') openTab('diplo');
   else if (S.sel && S.sel.kind !== 'building' && S.sel.kind !== 'villager' && S.sel.kind !== 'hamlet' && S.sel.kind !== 'edge' && S.tab !== 'security') openTab('security');
   S.securityKey = '';
@@ -389,6 +392,7 @@ window.addEventListener('keydown', (e) => {
     if (isArmouryOpen()) return closeArmoury();
     if (isCampOpen()) return closeCamp();
     if (isExpeditionOpen()) return closeExpedition();
+    if (isTradeOpen()) return closeTrade();
     if (isResearchOpen()) return closeResearch();
     if (isNeighbourOpen()) return closeNeighbour();
     S.placing = null;

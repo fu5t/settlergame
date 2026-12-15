@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+
+## Trade pop-up, Market store and caravan routes
+- Click your Market (or the button in the Economy tab) to open the new Trade pop-up.
+- The Market now has its own store, separate from the village stores. Move goods in and out by hand ("+50", "All in", "All out").
+- Caravans carry goods from the Market store. Pick what to carry, how much, and where to: five destinations, each with its own days, pay, goods it wants (pays extra) and a plain road risk label (Safe / Some risk / Dangerous). An escort costs coin and makes the road much safer.
+- You start with 1 caravan when you build your first Market. Buy up to 4 (each costs more). Caravans come home into the Market store.
+
 ## Choices down the cave (2026-12-15)
 - **A cave expedition is now a journey with decisions, not just a row of fights.** After you win a stage, the party often stops and a card appears ("Down in the cave"): a fork in the tunnel, a collapsed passage, a sleeping nest, captives, a trapped chest, foul air, rival bandits, a flooded gallery, webs, an ambush in the narrows, a sealed rune door and more. Fighting stays paused until you choose (or the safe choice is taken for you after a few days). The fight bar says the party is waiting and has a "Show the choice" button.
 - **Right before the boss** there is always a special card (scout it, poison its meat, bring the roof down, draw it off its hoard, feed it).

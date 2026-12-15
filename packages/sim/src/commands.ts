@@ -7,7 +7,7 @@ import { Terrain, type StewardRules, type BuildingType, type Command, type Comma
 import { log } from './log';
 import { distance, hasTerrainNear, inBounds, isShore, isWalkable, terrainAt, tilesWithin } from './map';
 import { chooseEvent } from './events';
-import { sendCaravan, trade } from './market';
+import { marketMove, sendCaravan, trade } from './market';
 import { schemeAction } from './schemes';
 import { dealWithDen } from './monsters';
 import { campOption } from './campOptions';
@@ -126,7 +126,11 @@ export function applyCommand(world: World, command: Command): CommandResult {
       return error ? fail(error) : { ok: true };
     }
     case 'Caravan': {
-      const error = sendCaravan(world, realm, command.resource, Number(command.amount));
+      const error = sendCaravan(world, realm, command.resource, Number(command.amount), command.dest, !!command.guard);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'MarketMove': {
+      const error = marketMove(world, realm, command.resource, Number(command.amount));
       return error ? fail(error) : { ok: true };
     }
     case 'Give': {
