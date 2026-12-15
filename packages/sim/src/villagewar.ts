@@ -24,7 +24,7 @@ import { removePeople } from './workforce';
 import { signVillagePeace } from './villagepeace';
 import { lootFallen, stealGear } from './gearwear';
 
-const DEFAULTS = { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35, raidTicks: 90, raidRange: 2.5, raidGuard: 4, raidShare: 0.2, holdRadius: 3, scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10, botRaidChance: 0.2, botRaidRatio: 0.9, peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20, reparationsPerDay: 3, reparationsScore: 15, humiliateGrievance: 10, humiliateScore: 10 };
+const DEFAULTS = { sackCooldownDays: 5, lootPerSoldier: 15, coinShare: 0.25, goodsShare: 0.12, chaseRadius: 8, botDeclareFromDay: 40, botDeclareChance: 0.01, botDeclareRatio: 2, botAttackRatio: 1.3, botPeaceDays: 12, warUnrest: 2, deathShare: 0.35, raidTicks: 90, raidRange: 2.5, raidGuard: 4, raidShare: 0.2, holdRadius: 3, scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10, botRaidChance: 0.2, botRaidRatio: 0.9, peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20, reparationsPerDay: 3, reparationsScore: 15, humiliateGrievance: 10, humiliateScore: 10, embargoScore: 12, pactScore: 8 };
 
 export function warCfg(world: World) {
   return { ...DEFAULTS, ...(world.config.villageWar ?? {}) };
@@ -93,6 +93,8 @@ export function warAction(world: World, realm: Realm, otherId: number, action: '
     other.wars.push(newWar(world, realm.id, realm.id, why));
     realm.allyOffers = (realm.allyOffers ?? []).filter((x) => x !== other.id);
     other.allyOffers = (other.allyOffers ?? []).filter((x) => x !== realm.id);
+    realm.tradePacts = (realm.tradePacts ?? []).filter((x) => x !== other.id);
+    other.tradePacts = (other.tradePacts ?? []).filter((x) => x !== realm.id);
     realm.grievance += warCfg(world).warUnrest;
     log(world, realm.id, 'squad', `You declared war on ${other.name}. Select a squad and right-click their town hall to attack. Your squads at their posts will meet any raiders.`);
     log(world, other.id, 'raid', `${realm.name} declared war on you${why ? ` (${why})` : ''}! Their soldiers may march on your village. Keep squads at their posts or on guard, or march on them yourself (Diplomacy tab).`);

@@ -1,6 +1,7 @@
 // The market: trade with an abstract outside trader. One set of prices for the
 // whole world (so realms affect each other), moved by trading and a seeded wobble.
 import { alliesOf } from './alliance';
+import { embargoProblem } from './tradeterms';
 import type { Caravan, MarketState, Realm } from '@game/shared';
 import { caravanBuyAmount, openEvent } from './events';
 import { resourceIds, type EventEffects, type GameConfig } from './config';
@@ -130,7 +131,7 @@ export function sendCaravan(world: World, realm: Realm, resource: string, amount
   const trade = world.config.caravan.trade;
   const dest = destId === undefined ? undefined : destOf(world, destId, realm);
   if (destId !== undefined && !dest) return 'Pick where the caravan goes.';
-  const problem = dest ? tradeCaravanProblem(world, realm, resource, amount, guard) : caravanProblem(world, realm, resource, amount);
+  const problem = dest ? tradeCaravanProblem(world, realm, resource, amount, guard, dest.id) : caravanProblem(world, realm, resource, amount);
   if (problem) return problem;
   const cfg = world.config.caravan;
   const day = Math.floor(world.tick / world.config.time.ticksPerDay);
@@ -168,8 +169,10 @@ export function marketStockOf(realm: Realm, resource: string): number {
 }
 
 /** Why a Trade pop-up caravan cannot leave now (goods come from the Market store), or null. */
-export function tradeCaravanProblem(world: World, realm: Realm, resource: string, amount: number, guard = false): string | null {
+export function tradeCaravanProblem(world: World, realm: Realm, resource: string, amount: number, guard = false, destId?: string): string | null {
   const cfg = world.config.caravan;
+  const embargo = destId ? embargoProblem(world, realm, destId) : null;
+  if (embargo) return embargo;
   if (!hasMarket(world, realm.id)) return 'Caravans leave from a Market: build one first.';
   if (!tradeable(world.config).includes(resource)) return 'That cannot be sold far away.';
   if ((realm.caravans ?? []).length >= fleetOf(world, realm)) return `All ${fleetOf(world, realm)} of your caravans are out on the road.`;

@@ -27,6 +27,7 @@ export interface CaravanTradeConfig {
   visiting: { everyDays: number; stayDays: number; max: number; sellMult: number; buyMult: number; stock: number; wantStock: number; repDiscount: number; repDiscountMax: number; peoples: { id: string; name: string; sells: string[]; buys: string[] }[] };
   hamlet: { baseDays: number; perTile: number; risk: number; priceMult: number; pactMult: number; goods: string[] };
   /** Route risk (see config.ts caravan.trade.road). */
+  terms: { pactMult: number; pactRisk: number; pactOrderChance: number; pactOrderBonus: number; embargoDays: number; embargoGrievance: number; embargoTraderCut: number; embargoOrderCut: number; maxPacts: number };
   road: { warAdd: number; denAdd: number; denMax: number; denRange: number; routeLen: number; unrestFrom: number; unrestAdd: number; season: number[]; tollCost: number; tollChance: number; stormDays: number };
 }
 export interface ResourceDef {
@@ -1031,6 +1032,8 @@ export interface VillageWarMore {
   /** War reparations in a village peace: coin a day the loser pays until the truce ends, and the war score it costs. */
   reparationsPerDay: number;
   reparationsScore: number;
+  embargoScore: number;
+  pactScore: number;
   /** Humiliating the loser: anger (grievance) added to its people, and the war score it costs. */
   humiliateGrievance: number;
   humiliateScore: number;

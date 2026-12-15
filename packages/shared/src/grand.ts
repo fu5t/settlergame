@@ -395,6 +395,8 @@ export interface Relation {
   access: boolean;
   /** A trade pact: merchants of both realms trade freely (both earn from it). */
   trade?: boolean;
+  /** This realm has barred the other from its markets until this day (no trade pact income either way). */
+  embargo?: number;
 }
 
 export interface Nation {

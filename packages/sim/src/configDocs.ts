@@ -36,7 +36,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "caravan.trade.hamlet": "Neighbour villages (the other villages in the world) as caravan destinations: days = baseDays + perTile * distance; they want 3 of the goods. Pact villages pay pactMult more.",
  "caravan.trade.hub": "Trade reputation (-50..100): a safe caravan trip home gives homeRep, a robbed one costs robbedRep (orders: see orders.rep/lapseRep). Tiers, from the first at min rep: orders = extra open orders allowed, orderBonus = extra order reward share, traders = extra visiting traders, traderDiscount = better prices from visitors, fleet = extra caravan slots, guardDiscount = cheaper escorts.",
  "caravan.trade.orders": "Purchase orders: with a Market, every everyDays days there is a chance (chance) of a new order, at most max open; due in days [min,max]; pays rewardMult [min,max] times the market price; amount [min,max]; rep gained when filled, lapseRep lost when it lapses; each repBonus per 10 rep adds to rewards (up to repBonusMax).",
- "caravan.trade.road": "Demand: each far market's price for each good drifts by up to +/- swing, and changes every weekDays days. */ /** Route risk: the destination's own risk is multiplied by (1 + the sum of these). warAdd: you are at war with that village. denAdd: each live monster camp within denRange tiles of the road (the first routeLen tiles from your Hut toward the market, or the whole way to a neighbour), up to denMax camps. unrestAdd: extra per full 100 unrest above unrestFrom (unhappy drivers, poor guard). season: extra by season (spring, summer, autumn, winter). tollCost: coin for a toll card; tollChance: share of road cards that are a toll when travelling to a neighbour; stormDays: days a storm shelter costs.",
+ "caravan.trade.terms": "Demand: each far market's price for each good drifts by up to +/- swing, and changes every weekDays days. */ /** Route risk: the destination's own risk is multiplied by (1 + the sum of these). warAdd: you are at war with that village. denAdd: each live monster camp within denRange tiles of the road (the first routeLen tiles from your Hut toward the market, or the whole way to a neighbour), up to denMax camps. unrestAdd: extra per full 100 unrest above unrestFrom (unhappy drivers, poor guard). season: extra by season (spring, summer, autumn, winter). tollCost: coin for a toll card; tollChance: share of road cards that are a toll when travelling to a neighbour; stormDays: days a storm shelter costs. */ /** Trade terms between villages. A pact (up to maxPacts): caravans there pay pactMult times more, roads are pactRisk (a share) safer, and each new order has pactOrderChance to come from a pact partner paying pactOrderBonus more. An embargo lasts embargoDays days, makes the embargoed village grudge (embargoGrievance), and blocks caravans both ways; each embargo on you cuts your chance of a new visiting trader by embargoTraderCut and of a new order by embargoOrderCut. maxPacts: most pacts a village can hold.",
  "caravan.trade.visiting": "Visiting traders: with a Market, one comes every everyDays days, stays stayDays, at most max at once. They sell cart goods (stock each) at sellMult of the market price and buy what they want (wantStock each) at buyMult. Your trade reputation lowers their prices by repDiscount per 10 rep (up to repDiscountMax).",
  "coin.debtPenaltyPerCoin": "Work slows by this share per coin of debt, up to the maximum.",
  "events.dailyChance": "Daily chance of a new event card when none is waiting and the gap has passed.",
@@ -395,6 +395,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "decisions.*.shift": "Nudges to government values (shown before choosing).",
  "diplomacy.allyOpinion": "Opinion a computer ruler needs to accept an alliance or a marriage.",
  "diplomacy.drift": "Monthly share by which opinion moves toward what race, faith, borders and treaties make it.",
+ "diplomacy.embargoDays": "Embargo: days it lasts, opinion the target loses, and the share of its trade-pact income it loses for each embargo on it (up to two). The AI embargoes rivals it dislikes below embargoBelow and lifts it above liftAbove.",
  "diplomacy.improveAuthority": "Improving relations: authority cost and opinion gained. Insults: opinion lost, prestige gained.",
  "diplomacy.tradeOpinion": "Trade pacts: opinion needed, share of the smaller partner's goods income each earns, bonus for goods you lack, most pacts.",
  "economy.authorityBase": "Monthly authority from the ruler's skills and legitimacy.",
@@ -453,6 +454,7 @@ export const WORLD_DOCS: Record<string, string> = {
  "occupation": "Occupation: provinces your side holds in a war pay you a share of their usual taxes each month.",
  "peace": "Peace deal terms beyond land and gold: what each costs in war score and what it does.",
  "peace.annulScore": "Annul alliances and end rivalries: base war score cost, plus this much per alliance and rivalry broken.",
+ "peace.embargoScore": "Embargo: war score cost, and how long it lasts when taken as a peace term. Open markets: war score cost (forces a trade pact and lifts embargoes).",
  "peace.humiliateScore": "Humiliate: war score cost; prestige the winner gains and the loser loses; war weariness and unrest added to the loser.",
  "peace.reparationsShare": "Reparations: share of all the loser's monthly income paid to the winner until the truce ends, and its war score cost.",
  "peace.returnCost": "Handing a province back to an ally with a core there, or setting it free, costs this share of what taking it yourself would.",
@@ -920,7 +922,9 @@ export const USED_IN: Record<string, string[]> = {
   "tradehub",
   "tradeorders",
   "traderisk",
-  "village events"
+  "tradeterms",
+  "village events",
+  "villagepeace"
  ],
  "carryFood": [
   "town hall, research and magic"
@@ -1054,6 +1058,7 @@ export const USED_IN: Record<string, string[]> = {
   "sickness",
   "town hall, research and magic",
   "tradeorders",
+  "tradeterms",
   "world map: actions",
   "world map: directives",
   "world map: subjects",
@@ -1180,6 +1185,15 @@ export const USED_IN: Record<string, string[]> = {
  "eatPerVillagerPerDay": [
   "food, storage and coin",
   "unrest and policies"
+ ],
+ "embargoDays": [
+  "tradeterms",
+  "villagepeace",
+  "world map: diplomacy"
+ ],
+ "embargoScore": [
+  "villagepeace",
+  "world map: peace"
  ],
  "engage": [
   "engage"
@@ -2261,11 +2275,6 @@ export const USED_IN: Record<string, string[]> = {
  "returnCost": [
   "world map: peace"
  ],
- "road": [
-  "market and caravans",
-  "roads",
-  "traderisk"
- ],
  "roads": [
   "player orders",
   "roads",
@@ -2657,6 +2666,14 @@ export const USED_IN: Record<string, string[]> = {
  "taxShare": [
   "world map: food, storage and coin",
   "world map: subjects"
+ ],
+ "terms": [
+  "tradedest",
+  "tradeorders",
+  "traderisk",
+  "tradeterms",
+  "villagepeace",
+  "world map: player orders"
  ],
  "terrain": [
   "camps",

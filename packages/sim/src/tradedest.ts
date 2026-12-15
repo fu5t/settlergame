@@ -2,6 +2,7 @@
 // swings by day using a hash only (never the world's random stream, so old seeds stay the same).
 import type { Realm } from '@game/shared';
 import { alliesOf } from './alliance';
+import { hasPact } from './tradeterms';
 import type { World } from './world';
 import { buildingsOf } from './world';
 
@@ -39,7 +40,7 @@ export function hamletDests(world: World, realm?: Realm): Dest[] {
   const make = (id: string, name: string, x: number, y: number, pact: boolean): Dest => {
     const dist = hut ? Math.hypot(x - hut.x, y - hut.y) : 40;
     const goods = [...h.goods].sort((a, b) => trand(world, `hw:${id}:${a}`) - trand(world, `hw:${id}:${b}`));
-    return { id, name, days: Math.max(2, Math.round(h.baseDays + h.perTile * dist)), risk: h.risk, priceMult: h.priceMult * (pact ? h.pactMult : 1), wants: goods.slice(0, 3), sells: goods[3]! };
+    return { id, name, days: Math.max(2, Math.round(h.baseDays + h.perTile * dist)), risk: h.risk, priceMult: h.priceMult * (pact ? h.pactMult : 1) * (id[0] === 'r' && hasPact(realm, Number(id.slice(1))) ? world.config.caravan.trade.terms.pactMult : 1), wants: goods.slice(0, 3), sells: goods[3]! };
   };
   for (const o of world.realms) {
     const oh = o.id === realm.id ? undefined : hutOf(o.id);

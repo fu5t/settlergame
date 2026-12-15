@@ -13,6 +13,7 @@ export { AUTO_FILL } from './workforce';
 export { orderAct, traderDeal, traderPrices } from './tradeorders';
 export { tradeRepOf, tradeTierOf, nextTradeTier, guardCostOf, maxFleetOf } from './tradehub';
 export { destsOf, destOf, demandMult } from './tradedest';
+export { hasPact, embargoes, embargoBetween, embargoesOn, embargoProblem } from './tradeterms';
 export { buyPrice, sellPrice, hasMarket, tradeable, caravanProblem, caravanValue, caravanOf, caravanQuote, tradeCaravanProblem, marketMove, fleetOf, marketStockOf } from './market';
 export { SCHEME_KINDS, regardOf, schemeChance, schemeCost, schemeProblem, stealAmount, botGrudgeTurn } from './schemes';
 export { setLaw, lawsOf, lawCooldownLeft, factionApproval } from './laws';

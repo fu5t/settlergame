@@ -2,7 +2,7 @@
 // knowledge, estates, government values drifting, unrest, buildings.
 import type { GrandWorld, Nation, Province } from '@game/shared';
 import { villageUnrest } from './village';
-import { atWarWith } from './diplomacy';
+import { atWarWith, embargoBetween, embargoed } from './diplomacy';
 import { mod, nationMods, skillFor, type Mods } from './mods';
 import { cfgOf, charOf, devOf, glog, grandRandom } from './world';
 
@@ -183,13 +183,16 @@ export function nationMonth(world: GrandWorld, nation: Nation): void {
   for (const [id, rel] of Object.entries(nation.relations)) {
     if (!rel.trade) continue;
     const o = world.nations[Number(id)];
-    if (!o?.alive || atWarWith(world, nation.id, o.id)) continue;
+    if (!o?.alive || atWarWith(world, nation.id, o.id) || embargoBetween(world, nation, o)) continue;
     const theirs = o.ledger?.['Goods and trade'] ?? myGoods;
     const mineSet = new Set(world.provinces.filter((p) => p.owner === nation.id).map((p) => p.good));
     const theirList = world.provinces.filter((p) => p.owner === o.id).map((p) => p.good);
     const fresh = theirList.length ? theirList.filter((g) => !mineSet.has(g)).length / theirList.length : 0;
     add('Trade pacts', Math.min(myGoods, theirs) * cfg.diplomacy.tradeShare * (1 + cfg.diplomacy.tradeNewGood * fresh));
   }
+  // Embargoes on us: each realm that bars us costs a share of our trade-pact income (at most two count).
+  const barred = Math.min(2, Object.values(world.nations).filter((o) => o.alive && embargoed(world, o, nation.id)).length);
+  if (barred) add('Trade embargo', -Math.max(0, myGoods) * cfg.diplomacy.embargoCut * barred);
   // Upkeep.
   const regiments = world.armies.filter((a) => a.nation === nation.id && a.ledBy === undefined).reduce((s, a) => s + a.regiments.reduce((t, r) => t + (cfg.units[r.unit]?.upkeep ?? 1), 0), 0);
   if (regiments) add('Army upkeep', -regiments * e.regimentUpkeep * (1 + mod(mods, 'upkeep')));

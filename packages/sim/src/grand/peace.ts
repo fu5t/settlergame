@@ -93,6 +93,32 @@ export const CLAUSES: Record<string, PeaceClause> = {
       return 'grants trade and toll rights';
     },
   },
+  embargo: {
+    label: 'Trade embargo',
+    giveLabel: 'Accept their trade embargo',
+    help: () => `You bar their merchants from your markets until the truce ends: no trade pact income either way, and their income suffers.`,
+    cost: (c) => c.cfg.peace.embargoScore,
+    apply: (c) => {
+      const rel = relationOf(c.winner, c.loser.id);
+      rel.embargo = c.world.day + c.cfg.war.truceDays;
+      rel.trade = relationOf(c.loser, c.winner.id).trade = false;
+      return 'is barred from their markets';
+    },
+  },
+  openmarkets: {
+    label: 'Open markets',
+    giveLabel: 'Open your markets to them',
+    help: () => 'Both sides lift any embargo and sign a trade pact: merchants of both trade freely and both earn from it.',
+    cost: (c) => c.cfg.peace.openScore,
+    apply: (c) => {
+      const a = relationOf(c.winner, c.loser.id);
+      const b = relationOf(c.loser, c.winner.id);
+      delete a.embargo;
+      delete b.embargo;
+      a.trade = b.trade = true;
+      return 'opens its markets';
+    },
+  },
   annul: {
     label: 'Annul alliances, end rivalry',
     giveLabel: 'Annul your alliances, end rivalry',
