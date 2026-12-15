@@ -4,6 +4,11 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Roomier villages, lanes round trees, solid walls (2026-12-15)
+- **Space between big buildings.** When you place a building bigger than one tile, there must now be at least one free tile between it and any other big building (including the Hut). The pictures are a little wider than their plot, so touching buildings used to pile on each other and cut off Fields; now every building has a lane. The number is `placement.gap` in the village config (0 = may touch again). The computer's own builders keep their old layout.
+- **Paved lanes go round woods.** The lanes from the hall (Town works, Paved lanes) now find a route round trees, rocks, water and other buildings instead of cutting straight across.
+- **Walls are real.** Village walls used to be only a drawing. Now the ring of wall tiles blocks monsters, raiders and soldiers; the only ways through are the gap (gate) in the middle of each of the four sides. Your own villagers still walk where they like. The wall ring is a square just outside your farthest building and grows as you build outward.
+
 ## Armoury restyled (2026-12-15)
 The Armoury pop-up now looks like the Peace talks and other pop-ups: wooden frame, blackletter title, parchment page, framed gear slots and item cards, chunky red/blue attack and defence pips, and the same buttons as the rest of the game. Nothing works differently.
 

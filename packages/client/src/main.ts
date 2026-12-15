@@ -7,6 +7,7 @@ import { GrandView } from './grand/view';
 import { adminKey, CreativePanel } from './creative';
 import { campSpot, defaultConfig, type GameConfig, placementProblem, type World } from '@game/sim';
 import { type ClientCommand, type Den, type GameInfo, type Realm, type ServerMessage, type Snapshot, Terrain } from '@game/shared';
+import { laneCostOf } from './laneRoute';
 import { drawWorld, type Ghost, paintTerrain, RESOURCE_COLORS, setEra, setPeopleLooks } from './render';
 import { preloadPeople } from './peopleArt';
 import { musicOn, play, setMusic, setSound, soundOn, unlockSound } from './sound';
@@ -324,6 +325,7 @@ function frame(now: number) {
         const t = S.welcome!.terrain[y * S.welcome!.width + x];
         return t !== undefined && t !== Terrain.Water;
       },
+      laneCost: (x, y) => (x < 0 || y < 0 || x >= S.welcome!.width ? Infinity : laneCostOf(S.welcome!.terrain[y * S.welcome!.width + x])),
     });
     drawEdges(ctx);
     drawDaylight(sinceTicks);

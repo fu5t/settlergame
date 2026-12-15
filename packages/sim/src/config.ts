@@ -240,6 +240,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     /** CHANGED 16 -> 22 (0.2): buildings are bigger now (2x2 tiles, hut 3x3). */
     maxDistanceFromHut: 22,
     nearbyRadius: 3,
+    /** Free tiles kept between two buildings bigger than one tile, so the pictures (a little wider than the plot) do not pile on each other and every door has a lane. 0 = they may touch. */
+    gap: 1,
   },
   visitors: {
     events: ['merchant'],

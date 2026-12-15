@@ -4,7 +4,8 @@ import type { Tile } from '@game/shared';
 import { Terrain } from '@game/shared';
 import { isWalkable } from './map';
 import { findPath } from './path';
-import { footprint } from './world';
+import { footprint, getBuilding } from './world';
+import { wallTiles } from './walls';
 
 interface Cache {
   key: string;
@@ -19,7 +20,9 @@ const caches = new WeakMap<World, Cache>();
 function keyOf(world: World): string {
   let built = 0;
   for (const b of world.buildings) if (b.built) built += b.id;
-  return `${world.buildings.length}:${built}:${world.width}`;
+  let walls = '';
+  for (const r of world.realms) if ((r.works?.walls ?? 0) > 0) walls += `${r.id}w${r.works!.walls}`;
+  return `${world.buildings.length}:${built}:${world.width}:${walls}`;
 }
 
 function build(world: World): Cache {
@@ -58,6 +61,15 @@ function build(world: World): Cache {
         cost[i] = Math.max(cost[i]!, through);
         if (walk !== cost) walk[i] = Math.max(walk[i]!, r?.throughBuildingCost ?? 1);
       }
+    }
+  }
+  // Village walls: solid for monsters, raiders and soldiers (not villagers at home); the gates in the middle of each side stay open.
+  for (const realm of world.realms) {
+    const hut = getBuilding(world, realm.hutId);
+    if (!hut) continue;
+    for (const t of wallTiles(world.buildings, hut, realm.id, realm.works?.walls ?? 0)) {
+      if (t.x < 0 || t.y < 0 || t.x >= world.width || t.y >= world.height) continue;
+      cost[t.y * world.width + t.x] = Infinity;
     }
   }
   return { key: keyOf(world), cost, walk, road };
