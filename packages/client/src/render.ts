@@ -1,4 +1,5 @@
 // Drawing the world on a canvas with placeholder pixel art.
+import { drawMonsterArt } from './monsterArt';
 import { type Building, type Den, type Hamlet, type Snapshot, type Squad, type Tile, type VillagerView } from '@game/shared';
 import { drawBuildingArt, setBuildingEra } from './sprites';
 import { drawBuildingPicture, hasBuildingArt } from './buildingArt';
@@ -1213,24 +1214,14 @@ function drawBandit(ctx: CanvasRenderingContext2D, id: number, fx: number, fy: n
   return true;
 }
 
-/** Monsters: dark beasts with red eyes, each kind with its own shape. */
+/** Monsters: pixel beasts in the people's style (monsterArt.ts); bandits are people on the base body. */
 function drawMonster(ctx: CanvasRenderingContext2D, m: { id: number; kind: string }, at: { x: number; y: number }, now: number) {
   const slot = m.id % 6;
   const x = Math.round(at.x * TILE + 4 + ((slot * 5) % 9));
   const y = Math.round(at.y * TILE + 4 + ((slot * 3) % 7));
   const step = Math.floor(now / 3 + m.id) % 2;
-  if (m.kind === 'trolls') {
-    px(ctx, x - 1, y - 1, 7, 7, '#4a5a3a');
-    px(ctx, x, y - 3, 4, 3, '#5a6a48');
-    px(ctx, x + 1, y - 2, 1, 1, DANGER);
-    px(ctx, x + 3, y - 2, 1, 1, DANGER);
-    px(ctx, x - 2, y + 1, 1, 4, '#4a5a3a');
-    px(ctx, x + 6, y + 1, 1, 4, '#4a5a3a');
-    px(ctx, x, y + 6, 2, 2 - step, '#2a3020');
-    px(ctx, x + 3, y + 6, 2, 1 + step, '#2a3020');
-  } else if (m.kind === 'bandits' && drawBandit(ctx, m.id, x + 3, y + 7, step)) {
-    // Bandit: the owner's base body, hooded and in dark rags, a knife out.
-  } else if (m.kind === 'bandits') {
+  if (m.kind === 'bandits' && drawBandit(ctx, m.id, x + 3, y + 7, step)) return;
+  if (m.kind === 'bandits') {
     // Bandit stand-in while the art loads: hooded, cloaked, a knife out.
     px(ctx, x + 1, y - 3, 4, 3, '#3a3228');
     px(ctx, x + 2, y - 1, 2, 1, '#c89a70');
@@ -1240,24 +1231,7 @@ function drawMonster(ctx: CanvasRenderingContext2D, m: { id: number; kind: strin
     px(ctx, x + 6, y + 1, 1, 3, '#c8ccd4');
     px(ctx, x + 1, y + 5, 1, 2 + step, '#2a2420');
     px(ctx, x + 4, y + 5, 1, 3 - step, '#2a2420');
-  } else if (m.kind === 'drowners') {
-    px(ctx, x + 1, y - 2, 3, 3, '#3a6a6a');
-    px(ctx, x + 1, y - 1, 1, 1, DANGER);
-    px(ctx, x + 3, y - 1, 1, 1, DANGER);
-    px(ctx, x, y + 1, 5, 4, '#2a5050');
-    px(ctx, x - 1, y + 2, 1, 3, '#2a5050');
-    px(ctx, x + 5, y + 2, 1, 3, '#2a5050');
-    px(ctx, x + 1, y + 5, 1, 2 + step, '#1a3838');
-    px(ctx, x + 3, y + 5, 1, 3 - step, '#1a3838');
-  } else {
-    // Wolf: long low body, four legs, tail.
-    px(ctx, x - 1, y + 1, 7, 3, '#4a4038');
-    px(ctx, x + 5, y - 1, 3, 3, '#4a4038');
-    px(ctx, x + 7, y, 1, 1, '#000');
-    px(ctx, x + 6, y - 1, 1, 1, DANGER);
-    px(ctx, x - 2, y, 1, 2, '#4a4038');
-    px(ctx, x, y + 4, 1, 2 - step, '#2a2420');
-    px(ctx, x + 2, y + 4, 1, 1 + step, '#2a2420');
-    px(ctx, x + 4, y + 4, 1, 2 - step, '#2a2420');
+    return;
   }
+  drawMonsterArt(ctx, m.kind, m.id, step, x + 3, y + 7);
 }
