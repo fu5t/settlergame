@@ -32,12 +32,12 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "buildings.chickenfarm": "Livestock: unlocked by studies at the School (growth.research), each discovered by growing the one before.",
  "buildings.farm": "CHANGED output 2 -> 3 grain (M6): with seasons a Field yields almost nothing for a quarter of the year.",
  "caravan": "Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk. Selling and buying: buySpend share of the coin buys the market's cheap good at its base price times buyPriceMult. roadEventChance: chance a road card (bandits seen ahead) comes up on each leg; a detour round them adds detourDays.",
+ "caravan.trade.buy": "Visiting traders: with a Market, one comes every everyDays days, stays stayDays, at most max at once. They sell cart goods (stock each) at sellMult of the market price and buy what they want (wantStock each) at buyMult. Your trade reputation lowers their prices by repDiscount per 10 rep (up to repDiscountMax). */ /** Buy requests (your shopping list): up to max open at once, each minAmount-maxAmount goods, you give it days (min, max) days. Commission: feePct of the goods' price (at least feeMin coin), paid as goods arrive. A caravan sent to a far market pays the market's price (sellsMult times normal where it sells that good, otherwise otherMult) up front plus commission, and uses one caravan slot. Safe delivery gives deliverRep trade reputation, a failed or lapsed request costs failRep. keep: finished requests kept on the list.",
  "caravan.trade.demand": "Demand swings, purchase orders, visiting traders and neighbour villages as destinations (see config.ts caravan.trade).",
  "caravan.trade.hamlet": "Neighbour villages (the other villages in the world) as caravan destinations: days = baseDays + perTile * distance; they want 3 of the goods. Pact villages pay pactMult more.",
  "caravan.trade.hub": "Trade reputation (-50..100): a safe caravan trip home gives homeRep, a robbed one costs robbedRep (orders: see orders.rep/lapseRep). Tiers, from the first at min rep: orders = extra open orders allowed, orderBonus = extra order reward share, traders = extra visiting traders, traderDiscount = better prices from visitors, fleet = extra caravan slots, guardDiscount = cheaper escorts.",
  "caravan.trade.orders": "Purchase orders: with a Market, every everyDays days there is a chance (chance) of a new order, at most max open; due in days [min,max]; pays rewardMult [min,max] times the market price; amount [min,max]; rep gained when filled, lapseRep lost when it lapses; each repBonus per 10 rep adds to rewards (up to repBonusMax).",
  "caravan.trade.terms": "Demand: each far market's price for each good drifts by up to +/- swing, and changes every weekDays days. */ /** Route risk: the destination's own risk is multiplied by (1 + the sum of these). warAdd: you are at war with that village. denAdd: each live monster camp within denRange tiles of the road (the first routeLen tiles from your Hut toward the market, or the whole way to a neighbour), up to denMax camps. unrestAdd: extra per full 100 unrest above unrestFrom (unhappy drivers, poor guard). season: extra by season (spring, summer, autumn, winter). tollCost: coin for a toll card; tollChance: share of road cards that are a toll when travelling to a neighbour; stormDays: days a storm shelter costs. */ /** Trade terms between villages. A pact (up to maxPacts): caravans there pay pactMult times more, roads are pactRisk (a share) safer, and each new order has pactOrderChance to come from a pact partner paying pactOrderBonus more. An embargo lasts embargoDays days, makes the embargoed village grudge (embargoGrievance), and blocks caravans both ways; each embargo on you cuts your chance of a new visiting trader by embargoTraderCut and of a new order by embargoOrderCut. maxPacts: most pacts a village can hold.",
- "caravan.trade.visiting": "Visiting traders: with a Market, one comes every everyDays days, stays stayDays, at most max at once. They sell cart goods (stock each) at sellMult of the market price and buy what they want (wantStock each) at buyMult. Your trade reputation lowers their prices by repDiscount per 10 rep (up to repDiscountMax).",
  "coin.debtPenaltyPerCoin": "Work slows by this share per coin of debt, up to the maximum.",
  "events.dailyChance": "Daily chance of a new event card when none is waiting and the gap has passed.",
  "events.decideDays": "Roadmap default: an undecided event takes its mildest option after 3 game days. CHANGED: 8 days, owner found 3 too short.",
@@ -896,6 +896,10 @@ export const USED_IN: Record<string, string[]> = {
  "buildsPerVillager": [
   "world map: hydrate"
  ],
+ "buy": [
+  "tradebuy",
+  "tradeorders"
+ ],
  "byproduct": [
   "work output"
  ],
@@ -918,6 +922,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "caravan": [
   "market and caravans",
+  "tradebuy",
   "tradedest",
   "tradehub",
   "tradeorders",
@@ -1055,8 +1060,10 @@ export const USED_IN: Record<string, string[]> = {
   "encounters",
   "jobs and skill",
   "market and caravans",
+  "player orders",
   "sickness",
   "town hall, research and magic",
+  "tradebuy",
   "tradeorders",
   "tradeterms",
   "world map: actions",
@@ -1540,6 +1547,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "hub": [
   "market and caravans",
+  "tradebuy",
   "tradehub"
  ],
  "humiliateScore": [
@@ -1616,7 +1624,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "keep": [
-  "jobs and skill"
+  "jobs and skill",
+  "tradebuy"
  ],
  "keepAway": [
   "stances"
@@ -1933,7 +1942,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "note": [
-  "battle"
+  "battle",
+  "tradebuy"
  ],
  "nourishment": [
   "food, storage and coin",
@@ -2564,6 +2574,7 @@ export const USED_IN: Record<string, string[]> = {
   "sickness",
   "steward and computer players",
   "town hall, research and magic",
+  "tradebuy",
   "tradeorders",
   "training",
   "troops",
@@ -2881,6 +2892,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "unit": [
+  "tradebuy",
   "villagewar",
   "world map: battle",
   "world map: food, storage and coin",
@@ -2986,9 +2998,6 @@ export const USED_IN: Record<string, string[]> = {
  "visit": [
   "world map: hydrate",
   "world map: sites"
- ],
- "visiting": [
-  "tradeorders"
  ],
  "visitors": [
   "camps",

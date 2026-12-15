@@ -161,6 +161,10 @@ export function sendCaravan(world: World, realm: Realm, resource: string, amount
 
 // ---- The Market's own store and the Trade pop-up ----
 
+/** Caravans out on a buy request count against the fleet. */
+export function buyCaravansOut(realm: Realm): number {
+  return (realm.buys ?? []).filter((b) => b.status === 'road').length;
+}
 export function fleetOf(world: World, realm: Realm): number {
   return realm.fleet ?? world.config.caravan.trade.startFleet;
 }
@@ -175,7 +179,7 @@ export function tradeCaravanProblem(world: World, realm: Realm, resource: string
   if (embargo) return embargo;
   if (!hasMarket(world, realm.id)) return 'Caravans leave from a Market: build one first.';
   if (!tradeable(world.config).includes(resource)) return 'That cannot be sold far away.';
-  if ((realm.caravans ?? []).length >= fleetOf(world, realm)) return `All ${fleetOf(world, realm)} of your caravans are out on the road.`;
+  if ((realm.caravans ?? []).length + buyCaravansOut(realm) >= fleetOf(world, realm)) return `All ${fleetOf(world, realm)} of your caravans are out on the road.`;
   if (!(amount >= cfg.minAmount && amount <= cfg.maxAmount)) return `A caravan carries ${cfg.minAmount} to ${cfg.maxAmount} goods.`;
   if (marketStockOf(realm, resource) < amount) return `The Market store holds only ${marketStockOf(realm, resource)}: move more in from the village.`;
   if (guard && (realm.stock.coin ?? 0) < guardCostOf(world, realm)) return `An escort costs ${guardCostOf(world, realm)} coin.`;

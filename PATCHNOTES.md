@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Trade: buy requests (Dec 15)
+
+- New **Buy requests** tab in the Trade window: your shopping list. Pick a good, how much, the most you will pay each, how many days you give it, and who finds it.
+- **Visiting traders** (free to post): when a trader at your Market carries the good at or under your price, it is bought for you into the Market store. Commission 8% (at least 5 coin), paid as goods arrive. If nothing turns up in time the request fails (costs a little trade name).
+- **Caravan to a far market or neighbour village**: you see the price, commission, days and road risk first; coin is paid up front, it uses one caravan slot, and it can be robbed on the way home (you get only part). Safe delivery raises your trade name.
+- Each request shows its status (searching, partly found, on the road, delivered, failed) and the log tells you when goods arrive. Numbers: `caravan.trade.buy`.
+
 ## Crown orders wait until your village is ready (Dec 15)
 
 - The crown no longer asks anything of you until your village hall is level 2 (`tasks.minHall`).

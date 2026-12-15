@@ -26,6 +26,8 @@ const VILLAGE: Record<string, Record<string, Field>> = {
   Give: { to: 'int', resource: 'str', amount: 'num' },
   Caravan: { resource: 'str', amount: 'num', dest: 'str?', guard: 'bool?' },
   MarketMove: { resource: 'str', amount: 'num' },
+  BuyRequest: { resource: 'str', amount: 'num', maxPrice: 'num', days: 'num' },
+  BuyCancel: { id: 'int' },
   OrderAct: { orderId: 'int', action: 'str' },
   TraderDeal: { traderId: 'int', resource: 'str', amount: 'num' },
   Scheme: { to: 'int', kind: 'str' },

@@ -8,6 +8,7 @@ import { log } from './log';
 import { distance, hasTerrainNear, inBounds, isShore, isWalkable, terrainAt, tilesWithin } from './map';
 import { chooseEvent } from './events';
 import { marketMove, sendCaravan, trade } from './market';
+import { cancelBuyRequest, postBuyRequest } from './tradebuy';
 import { orderAct, traderDeal } from './tradeorders';
 import { schemeAction } from './schemes';
 import { dealWithDen } from './monsters';
@@ -132,6 +133,14 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'MarketMove': {
       const error = marketMove(world, realm, command.resource, Number(command.amount));
+      return error ? fail(error) : { ok: true };
+    }
+    case 'BuyRequest': {
+      const error = postBuyRequest(world, realm, command.resource, Number(command.amount), Number(command.maxPrice), Number(command.days), typeof command.dest === 'string' ? command.dest : '', !!command.guard);
+      return error ? fail(error) : { ok: true };
+    }
+    case 'BuyCancel': {
+      const error = cancelBuyRequest(world, realm, Number(command.id));
       return error ? fail(error) : { ok: true };
     }
     case 'OrderAct': {

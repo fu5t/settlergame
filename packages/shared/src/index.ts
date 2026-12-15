@@ -305,6 +305,8 @@ export interface Realm extends RealmExtensions {
   fleet?: number;
   /** Purchase orders waiting for you (Trade pop-up, Orders tab). */
   orders?: TradeOrder[];
+  /** Your buy requests (shopping list) and their latest results. */
+  buys?: BuyReq[];
   /** Traders visiting your Market (Traders tab). */
   traders?: VisitingTrader[];
   /** Trade reputation: rises when you fill orders, falls when you let them lapse. */
@@ -906,6 +908,29 @@ export interface ChooseEventCommand {
 }
 
 /** Send goods to another player's village. */
+/** Something you asked traders to find for you (Trade pop-up, Buy requests). */
+export interface BuyReq {
+  id: number;
+  resource: string;
+  amount: number;
+  /** Most you pay per unit, and the last day. */
+  maxPrice: number;
+  due: number;
+  /** 'traders' = wait for visitors; otherwise the destination id of the caravan sent out. */
+  mode: string;
+  /** Destination name when a caravan went. */
+  destName?: string;
+  status: 'searching' | 'found' | 'road' | 'delivered' | 'partial' | 'failed';
+  /** Goods brought in so far, coin spent on them, commission paid. */
+  got: number;
+  spent: number;
+  fee: number;
+  /** Caravan: day it is home. */
+  back?: number;
+  guard?: boolean;
+  /** One line saying how it ended. */
+  note?: string;
+}
 /** Someone wants goods by a day and pays above the market price. */
 export interface TradeOrder {
   id: number;
@@ -1006,6 +1031,29 @@ export interface CaravanCommand {
   /** Trade pop-up: destination id (taken from the Market store) and whether to hire an escort. Left out = old behaviour (village store). */
   dest?: string;
   guard?: boolean;
+}
+
+/** Post a buy request (shopping list): traders at your Market, or a caravan sent to a far market, bring goods into the Market store. */
+export interface BuyRequestCommand {
+  type: 'BuyRequest';
+  actor: string;
+  realmId: number;
+  resource: string;
+  amount: number;
+  /** Most you pay per unit. */
+  maxPrice: number;
+  /** Days you give them. */
+  days: number;
+  /** Destination id for a caravan, or '' / left out to wait for visiting traders. */
+  dest?: string;
+  guard?: boolean;
+}
+/** Cancel a buy request that is still waiting for a trader (not one already on the road). */
+export interface BuyCancelCommand {
+  type: 'BuyCancel';
+  actor: string;
+  realmId: number;
+  id: number;
 }
 
 /** Move goods between the village stores and the Market store (amount > 0 into the Market, < 0 back to the village), or buy another caravan (resource 'fleet'). */
@@ -1115,7 +1163,7 @@ export interface TroopsCommand {
   stat?: string;
 }
 
-export type Command = OrderActCommand | TraderDealCommand | MarketMoveCommand | CampOptionCommand | SetLawCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
+export type Command = BuyRequestCommand | BuyCancelCommand | OrderActCommand | TraderDealCommand | MarketMoveCommand | CampOptionCommand | SetLawCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -1141,6 +1189,8 @@ export type ClientCommand =
   | Omit<GiveCommand, 'actor'>
   | Omit<CaravanCommand, 'actor'>
   | Omit<MarketMoveCommand, 'actor'>
+  | Omit<BuyRequestCommand, 'actor'>
+  | Omit<BuyCancelCommand, 'actor'>
   | Omit<OrderActCommand, 'actor'>
   | Omit<TraderDealCommand, 'actor'>
   | Omit<SchemeCommand, 'actor'>
