@@ -15,7 +15,10 @@ export type StorageClass = 'food' | 'goods' | 'none';
  * wantBonus: price boost where a destination wants the good. destinations: days = whole trip, risk = x loss chance, priceMult = pay vs home price,
  * wants = goods they pay extra for, sells = the good they sell cheaply (brought home).
  */
+export interface HubTier { name: string; min: number; orders: number; orderBonus: number; traders: number; traderDiscount: number; fleet: number; guardDiscount: number }
 export interface CaravanTradeConfig {
+  /** Trade reputation tiers and what earns/loses reputation (see config.ts caravan.trade.hub). */
+  hub: { homeRep: number; robbedRep: number; tiers: HubTier[] };
   startFleet: number; maxFleet: number; fleetCost: number; fleetCostStep: number; marketCap: number; guardCost: number; guardFactor: number; wantBonus: number;
   destinations: { id: string; name: string; days: number; risk: number; priceMult: number; wants: string[]; sells: string }[];
   /** Demand swings, purchase orders, visiting traders and neighbour villages as destinations (see config.ts caravan.trade). */

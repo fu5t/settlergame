@@ -8,6 +8,7 @@ import { addStock, noteFlow, seasonOf, storageCap } from './economy';
 import { log } from './log';
 import { demandMult, destOf, trand } from './tradedest';
 import { roadRisk } from './traderisk';
+import { addTradeRep, guardCostOf, maxFleetOf } from './tradehub';
 import { random } from './rng';
 import { buildingsOf, type World } from './world';
 
@@ -138,8 +139,8 @@ export function sendCaravan(world: World, realm: Realm, resource: string, amount
   if (dest) {
     realm.marketStock![resource] = (realm.marketStock![resource] ?? 0) - amount;
     if (guard) {
-      realm.stock.coin = (realm.stock.coin ?? 0) - trade.guardCost;
-      noteFlow(realm, 'coin', 'Caravan escort', -trade.guardCost);
+      realm.stock.coin = (realm.stock.coin ?? 0) - guardCostOf(world, realm);
+      noteFlow(realm, 'coin', 'Caravan escort', -guardCostOf(world, realm));
     }
   } else realm.stock[resource] = (realm.stock[resource] ?? 0) - amount;
   // Allies open their roads: better prices (+10% per ally, up to 2) and safer travel.
@@ -174,7 +175,7 @@ export function tradeCaravanProblem(world: World, realm: Realm, resource: string
   if ((realm.caravans ?? []).length >= fleetOf(world, realm)) return `All ${fleetOf(world, realm)} of your caravans are out on the road.`;
   if (!(amount >= cfg.minAmount && amount <= cfg.maxAmount)) return `A caravan carries ${cfg.minAmount} to ${cfg.maxAmount} goods.`;
   if (marketStockOf(realm, resource) < amount) return `The Market store holds only ${marketStockOf(realm, resource)}: move more in from the village.`;
-  if (guard && (realm.stock.coin ?? 0) < cfg.trade.guardCost) return `An escort costs ${cfg.trade.guardCost} coin.`;
+  if (guard && (realm.stock.coin ?? 0) < guardCostOf(world, realm)) return `An escort costs ${guardCostOf(world, realm)} coin.`;
   return null;
 }
 
@@ -195,7 +196,7 @@ export function marketMove(world: World, realm: Realm, resource: string, amount:
   if (!hasMarket(world, realm.id)) return 'You need a finished Market.';
   if (resource === 'fleet') {
     const owned = fleetOf(world, realm);
-    if (owned >= cfg.maxFleet) return `You cannot keep more than ${cfg.maxFleet} caravans.`;
+    if (owned >= maxFleetOf(world, realm)) return `You cannot keep more than ${maxFleetOf(world, realm)} caravans.`;
     const cost = cfg.fleetCost + cfg.fleetCostStep * (owned - cfg.startFleet);
     if ((realm.stock.coin ?? 0) < cost) return `A new caravan costs ${cost} coin.`;
     realm.stock.coin = (realm.stock.coin ?? 0) - cost;
@@ -338,6 +339,10 @@ export function caravansEndOfDay(world: World, realm: Realm): void {
       log(world, ally.id, 'trade', `A caravan from your ally ${realm.name} passed along your roads: ${toll} coin of toll.`);
     }
     const what = [coin > 0 ? `${coin} coin` : '', c.wares && wares > 0 ? `${wares} ${world.config.resources[c.wares.resource]?.name.toLowerCase() ?? c.wares.resource}` : ''].filter(Boolean).join(' and ') || 'nothing';
+    if (c.dest) {
+      const h = world.config.caravan.trade.hub;
+      addTradeRep(realm, robbed ? -h.robbedRep : h.homeRep);
+    }
     log(world, realm.id, 'trade', (robbed ? `Bandits fell on the caravan back from ${c.to}! It limps home with only ${what}.` : `The caravan is back from ${c.to} with ${what}.`) + (full ? ' Your stores were full, so some of the goods had to be left by the road.' : ''));
   }
   realm.caravans = still;

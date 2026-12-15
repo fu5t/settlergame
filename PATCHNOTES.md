@@ -4,6 +4,12 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Trade: trade name and ranks (Dec 15)
+- Your trade name (reputation) now has ranks: Unknown, Peddler, Merchant, Trade hub. A new Name tab in the Trade pop-up shows your score, what is needed for the next rank and what each rank gives. The Economy tab also shows your rank next to the caravan count.
+- Perks: more open orders, orders that pay more, one more visiting trader, fairer prices from visitors, extra caravan slots (up to +2) and cheaper escorts (up to 40% off).
+- Earning: fill orders (as before) and bring caravans home safely (+2). Losing: let an order lapse, or lose a caravan to bandits (-1).
+- Numbers: `caravan.trade.hub` in config.
+
 ## Trade: road risk and road cards (Dec 15)
 - The Trade pop-up now shows why a road is risky: war with the village you sail to (much worse), live monster camps near the road, unrest at home, and the season (winter is worst). Each destination lists the reasons under its Safe / Some risk / Dangerous label.
 - Caravans meet more kinds of road cards: bandits, beasts (only near a camp), a toll (only on the way to a neighbour village), and storms. Escorted caravans meet no bandits or beasts. Options: pay, hire guards, take the long way, shelter, or press on.

@@ -539,6 +539,16 @@ export const DEFAULT_CONFIG: GameConfig = {
       /** Demand: each far market's price for each good drifts by up to +/- swing, and changes every weekDays days. */
       /** Route risk: the destination's own risk is multiplied by (1 + the sum of these). warAdd: you are at war with that village. denAdd: each live monster camp within denRange tiles of the road (the first routeLen tiles from your Hut toward the market, or the whole way to a neighbour), up to denMax camps. unrestAdd: extra per full 100 unrest above unrestFrom (unhappy drivers, poor guard). season: extra by season (spring, summer, autumn, winter). tollCost: coin for a toll card; tollChance: share of road cards that are a toll when travelling to a neighbour; stormDays: days a storm shelter costs. */
       road: { warAdd: 2, denAdd: 0.35, denMax: 3, denRange: 6, routeLen: 30, unrestFrom: 40, unrestAdd: 1, season: [0.1, 0, 0.1, 0.35], tollCost: 12, tollChance: 0.3, stormDays: 2 },
+      /** Trade reputation (-50..100): a safe caravan trip home gives homeRep, a robbed one costs robbedRep (orders: see orders.rep/lapseRep). Tiers, from the first at min rep: orders = extra open orders allowed, orderBonus = extra order reward share, traders = extra visiting traders, traderDiscount = better prices from visitors, fleet = extra caravan slots, guardDiscount = cheaper escorts. */
+      hub: {
+        homeRep: 2, robbedRep: 1,
+        tiers: [
+          { name: 'Unknown', min: -50, orders: 0, orderBonus: 0, traders: 0, traderDiscount: 0, fleet: 0, guardDiscount: 0 },
+          { name: 'Peddler', min: 10, orders: 0, orderBonus: 0.03, traders: 0, traderDiscount: 0.02, fleet: 0, guardDiscount: 0.1 },
+          { name: 'Merchant', min: 30, orders: 1, orderBonus: 0.06, traders: 1, traderDiscount: 0.04, fleet: 1, guardDiscount: 0.25 },
+          { name: 'Trade hub', min: 60, orders: 2, orderBonus: 0.1, traders: 1, traderDiscount: 0.06, fleet: 2, guardDiscount: 0.4 },
+        ],
+      },
       demand: { swing: 0.25, weekDays: 7 },
       /** Purchase orders: with a Market, every everyDays days there is a chance (chance) of a new order, at most max open; due in days [min,max]; pays rewardMult [min,max] times the market price; amount [min,max]; rep gained when filled, lapseRep lost when it lapses; each repBonus per 10 rep adds to rewards (up to repBonusMax). */
       orders: { everyDays: 3, chance: 0.6, max: 4, days: [10, 25], rewardMult: [1.25, 1.7], amount: [30, 120], rep: 4, lapseRep: 3, repBonus: 0.01, repBonusMax: 0.2, issuers: ['the crown', 'the river towns', 'the hill holds', 'a travelling guild', 'the autumn fair'], goods: ['grain', 'fish', 'bread', 'planks', 'stone', 'metal', 'tools', 'meat', 'herbs', 'hide'] },
