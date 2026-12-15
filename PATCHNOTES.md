@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Den monsters are real creatures now (Dec 15)
+
+- Wolves, trolls, drowners and bandits no longer walk a painted loop. At their hours the hunters (or a bandit patrol) **really leave the den** one after another, head out to a spot, linger there hunting or foraging, move on, and **walk home** when their hours end. They are only back at the den once they have arrived.
+- **Click one** out in the open to see who it is, which den it comes from and what it is doing (out hunting, heading back, asleep).
+- **Hunt them down:** select a squad and right-click a creature out in the open. The squad follows it and fights it, and the others near it, where it catches them. Each one killed takes threat off its den and the den is weaker (fewer, and no stronger each) until it grows back; you get some of the den's drops. If it gets home first, the squad stops.
+- **Hit the den while they are away:** those far out (more than 5 tiles, `monsters.camps.hearRange`) miss the fight at the den. If everyone is out, the den is empty and your soldiers wreck it without a fight.
+- **Wait for the patrol to leave** now waits until the out-goers have really walked off past earshot.
+- Walls stop them: they path around your palisade and through the gates only.
+- They roam further than the old loop (wolves 10 tiles, trolls 8, drowners 7, bandits 10: `kinds.*.camp.radius`). Timings: `monsters.camps.roam`, hunting: `monsters.camps.field`.
+
 ## Trade: buy requests (Dec 15)
 
 - New **Buy requests** tab in the Trade window: your shopping list. Pick a good, how much, the most you will pay each, how many days you give it, and who finds it.

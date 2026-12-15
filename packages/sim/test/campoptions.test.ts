@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Den, Realm } from '@game/shared';
 import { applyCommand, hutOf, runTicks, villagersOf, type World } from '../src/index';
-import { campSpot, ensureCamp } from '../src/camps';
+import { campSpot, ensureCamp, updateCamps } from '../src/camps';
 import { campOption, campOptions, scoutCamp, scoutReport, updatePlans } from '../src/campOptions';
 import { startBattle } from '../src/battle';
 import { distance, isWalkable } from '../src/map';
@@ -29,6 +29,14 @@ function denNear(w: World, r: Realm, kind = 'wolves', threat = 12): Den {
 
 function atHour(w: World, h: number): void {
   w.tick = Math.floor(w.tick / DAY) * DAY + DAY + Math.round(h * HOUR) + 1;
+}
+
+/** Run only the camps for n ticks (out-goers walk out and back). */
+function stepCamps(w: World, n: number): void {
+  for (let i = 0; i < n; i++) {
+    w.tick += 1;
+    updateCamps(w);
+  }
 }
 
 function army(w: World, r: Realm, soldiers: number): void {
@@ -64,7 +72,8 @@ describe('scouting and camp options', () => {
     const { w, r, den } = setup();
     expect(campOption(w, r, den.id, 'ambush', '')).toMatch(/scouts/i);
     scoutCamp(w, r, den);
-    atHour(w, 2);
+    atHour(w, 18);
+    stepCamps(w, DAY / 8);
     const out = den.camp!.occupants.filter((o) => campSpot(w, den, o, w.tick).state === 'out').length;
     expect(out).toBeGreaterThan(0);
     expect(campOption(w, r, den.id, 'ambush', '')).toBeNull();
@@ -101,9 +110,16 @@ describe('scouting and camp options', () => {
     updatePlans(w);
     expect(den.plan?.kind).toBe('wait');
     expect(r.squads.some((s) => s.order.kind === 'attack')).toBe(false);
-    atHour(w, 19.5);
-    updatePlans(w);
+    // They are out only once they have walked off, past earshot of the den.
+    atHour(w, 18);
+    for (let i = 0; i < DAY / 4 && den.plan; i++) {
+      stepCamps(w, 1);
+      updatePlans(w);
+    }
     expect(den.plan).toBeUndefined();
+    const out = den.camp!.occupants.filter((o) => o.trip);
+    expect(out.length).toBeGreaterThan(0);
+    for (const o of out) expect(distance(campSpot(w, den, o, w.tick), den)).toBeGreaterThan(w.config.monsters.camps.hearRange);
     expect(r.squads.some((s) => s.order.kind === 'attack' && s.order.denId === den.id)).toBe(true);
   });
 

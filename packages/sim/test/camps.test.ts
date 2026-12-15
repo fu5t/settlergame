@@ -33,6 +33,14 @@ function atHour(w: World, h: number): void {
   w.tick = Math.floor(w.tick / DAY) * DAY + DAY + Math.round(h * HOUR) + 1;
 }
 
+/** Run only the camps for n ticks (they walk out and back). */
+function stepCamps(w: World, n: number): void {
+  for (let i = 0; i < n; i++) {
+    w.tick += 1;
+    updateCamps(w);
+  }
+}
+
 function army(w: World, r: Realm, soldiers: number): void {
   giveBuilding(w, r, 'watchtower');
   for (let i = villagersOf(w, r.id).length; i < soldiers + 6; i++) w.villagers.push({ ...villagersOf(w, r.id)[0]!, id: w.nextId++ });
@@ -41,7 +49,7 @@ function army(w: World, r: Realm, soldiers: number): void {
 }
 
 describe('living camps', () => {
-  it('every den gets a camp of the right size, with a home role first and out-goers walking a real route', () => {
+  it('every den gets a camp of the right size, with a home role first and out-goers', () => {
     const w = newWorld(5);
     runTicks(w, 20);
     expect(w.dens.length).toBeGreaterThan(0);
@@ -50,8 +58,6 @@ describe('living camps', () => {
       expect(c.occupants.length).toBe(campSize(w, d));
       expect(['young', 'guard', 'sentry', 'chief']).toContain(c.occupants[0]!.role);
       expect(c.occupants.some((o) => o.role === 'hunter')).toBe(true);
-      expect(c.route.length).toBeGreaterThan(4);
-      for (const t of c.route) expect(isWalkable(w, t.x, t.y)).toBe(true);
     }
   });
 
@@ -62,24 +68,36 @@ describe('living camps', () => {
     runTicks(b, 20);
     const den = a.dens.find((d) => d.kind === 'wolves') ?? a.dens[0]!;
     const twin = b.dens.find((d) => d.id === den.id)!;
-    for (const t of [DAY * 3 + HOUR * 21, DAY * 3 + HOUR * 2, DAY * 3 + HOUR * 12]) {
-      for (const o of den.camp!.occupants) {
-        expect(campSpot(a, den, o, t)).toEqual(campSpot(a, den, o, t + DAY * 4));
-        expect(campSpot(a, den, o, t)).toEqual(campSpot(b, twin, twin.camp!.occupants.find((x) => x.id === o.id)!, t));
-      }
+    for (let i = 0; i < 3; i++) {
+      runTicks(a, Math.round(HOUR * 7));
+      runTicks(b, Math.round(HOUR * 7));
+      for (const o of den.camp!.occupants) expect(campSpot(a, den, o, a.tick)).toEqual(campSpot(b, twin, twin.camp!.occupants.find((x) => x.id === o.id)!, b.tick));
     }
   });
 
-  it('wolves hunt at night, leaving the pups; they sleep by day', () => {
+  it('wolves really walk out to hunt at night, leaving the pups, walk home at dawn and sleep by day', () => {
     const w = newWorld(5, 1, calm);
     const r = w.realms[0]!;
     const den = denNear(w, r);
     ensureCamp(w, den);
-    atHour(w, 22);
-    expect(hourOf(w, w.tick)).toBe(22);
-    const night = den.camp!.occupants.map((o) => [o.role, campSpot(w, den, o, w.tick + HOUR).state]);
-    expect(night.filter(([role, s]) => role === 'hunter' && s === 'out').length).toBeGreaterThan(0);
+    atHour(w, 18);
+    stepCamps(w, Math.round(HOUR * 1.5));
+    expect(hourOf(w, w.tick)).toBe(19);
+    stepCamps(w, Math.round(HOUR * 3));
+    const hunters = den.camp!.occupants.filter((o) => o.role === 'hunter');
+    const night = den.camp!.occupants.map((o) => [o.role, campSpot(w, den, o, w.tick).state]);
+    expect(night.filter(([role, s]) => role === 'hunter' && s === 'out').length).toBe(hunters.length);
     expect(night.filter(([role, s]) => role === 'young' && s !== 'out').length).toBeGreaterThan(0);
+    // They are really somewhere else, and have walked there tile by tile.
+    expect(hunters.some((o) => distance(campSpot(w, den, o, w.tick), den) >= 3)).toBe(true);
+    for (const o of hunters) expect(isWalkable(w, o.x!, o.y!)).toBe(true);
+    // Their hours end at 5: they are still walking home a little after, and all home later.
+    atHour(w, 4);
+    stepCamps(w, Math.round(HOUR * 1.2));
+    expect(den.camp!.outing?.back).toBe(true);
+    stepCamps(w, Math.round(HOUR * 6));
+    expect(den.camp!.outing).toBeUndefined();
+    expect(den.camp!.occupants.every((o) => !o.trip)).toBe(true);
     atHour(w, 12);
     expect(den.camp!.occupants.every((o) => campSpot(w, den, o, w.tick).state === 'sleep')).toBe(true);
   });
@@ -96,8 +114,9 @@ describe('living camps', () => {
     expect(all.foes.length).toBe(den.camp!.occupants.length);
     w.battles = [];
     den.camp!.away = null;
-    // Late in the night the pack is far out on its loop.
-    atHour(w, 4);
+    // Late in the night the pack is far out hunting.
+    atHour(w, 18);
+    stepCamps(w, Math.round(HOUR * 5));
     const out = den.camp!.occupants.filter((o) => campSpot(w, den, o, w.tick).state === 'out').length;
     expect(out).toBeGreaterThan(0);
     const some = startBattle(w, r, r.squads, den.id)!;
@@ -110,6 +129,78 @@ describe('living camps', () => {
     runTicks(w, 1);
     expect(den.camp!.occupants.length).toBe(size - fell);
     expect(den.camp!.away).toBeNull();
+  });
+
+  it('a den with everyone out is empty: the squads take it without a fight', () => {
+    const w = newWorld(5, 1, (c) => { c.monsters.kinds.wolves!.camp.home = []; });
+    const r = w.realms[0]!;
+    army(w, r, 4);
+    const den = denNear(w, r, 'wolves', 8);
+    ensureCamp(w, den);
+    w.config.monsters.camps.hearRange = 0;
+    atHour(w, 18);
+    stepCamps(w, Math.round(HOUR * 5));
+    expect(den.camp!.occupants.every((o) => o.trip)).toBe(true);
+    const b = startBattle(w, r, r.squads, den.id)!;
+    expect(b.foes.length).toBe(0);
+    runTicks(w, 1);
+    expect(den.threat).toBe(0);
+    expect(den.quietUntil).toBeGreaterThan(0);
+  });
+
+  it('squads hunt an out-goer down in the open: a field fight with the pack near it, killed ones weaken the den', () => {
+    const w = newWorld(5, 1, calm);
+    const r = w.realms[0]!;
+    army(w, r, 8);
+    const den = denNear(w, r, 'wolves', 12);
+    const camp = ensureCamp(w, den)!;
+    atHour(w, 18);
+    stepCamps(w, Math.round(HOUR * 3));
+    const prey = camp.occupants.find((o) => o.trip === 'out')!;
+    expect(prey).toBeTruthy();
+    const sq = r.squads[0]!;
+    expect(applyCommand(w, { type: 'SquadOrder', actor: r.owner, realmId: r.id, squadId: sq.id, order: { kind: 'attack', denId: den.id, occId: prey.id } }).ok).toBe(true);
+    expect(sq.order.prey).toEqual({ denId: den.id, occId: prey.id });
+    let fight;
+    for (let i = 0; i < 3000 && !fight; i++) {
+      runTicks(w, 1);
+      fight = w.battles?.find((b) => b.field && b.denId === den.id);
+    }
+    expect(fight).toBeTruthy();
+    expect(fight!.foes.some((f) => f.occ === prey.id)).toBe(true);
+    expect(camp.away?.ids).toContain(prey.id);
+    // The den itself is not where the fight is, and those at home are not in it.
+    expect(fight!.foes.every((f) => camp.occupants.find((o) => o.id === f.occ)?.trip)).toBe(true);
+    const size = camp.occupants.length;
+    const threat = den.threat;
+    for (const f of fight!.foes) f.hp = -1;
+    runTicks(w, 2);
+    expect(camp.occupants.length).toBeLessThan(size);
+    expect(den.threat).toBeLessThan(threat);
+    expect(w.battles?.some((b) => b.id === fight!.id)).toBe(false);
+  });
+
+  it('an out-goer that got home first: the hunting squad stops', () => {
+    const w = newWorld(5, 1, calm);
+    const r = w.realms[0]!;
+    army(w, r, 4);
+    const den = denNear(w, r, 'wolves', 8);
+    const camp = ensureCamp(w, den)!;
+    atHour(w, 18);
+    stepCamps(w, Math.round(HOUR * 3));
+    const prey = camp.occupants.find((o) => o.trip === 'out')!;
+    const sq = r.squads[0]!;
+    expect(applyCommand(w, { type: 'SquadOrder', actor: r.owner, realmId: r.id, squadId: sq.id, order: { kind: 'attack', denId: den.id, occId: prey.id } }).ok).toBe(true);
+    for (const o of camp.occupants) {
+      delete o.trip;
+      delete o.x;
+      delete o.y;
+    }
+    delete camp.outing;
+    atHour(w, 12);
+    runTicks(w, 1);
+    expect(sq.order.kind).toBe('move');
+    expect(applyCommand(w, { type: 'SquadOrder', actor: r.owner, realmId: r.id, squadId: sq.id, order: { kind: 'attack', denId: den.id, occId: prey.id } }).ok).toBe(false);
   });
 
   it('raiders are occupants walking out; the camp regrows a day at a time', () => {
@@ -163,8 +254,9 @@ describe('living camps', () => {
     expect(camp.camp!.occupants.some((o) => o.role === 'patrol')).toBe(true);
     campsEndOfDay(w);
     expect(w.dens.filter((d) => d.kind === 'bandits').length).toBe(1);
-    // A trader's cart on the patrol's road.
-    atHour(w, 12);
+    // A trader's cart where the patrol walks.
+    atHour(w, 8);
+    stepCamps(w, Math.round(HOUR * 4));
     w.tick = Math.ceil(w.tick / 10) * 10;
     const patrol = camp.camp!.occupants.find((o) => o.role === 'patrol' && campSpot(w, camp, o, w.tick).state === 'out')!;
     const at = campSpot(w, camp, patrol, w.tick);
@@ -196,7 +288,8 @@ describe('living camps', () => {
     const r = w.realms[0]!;
     const den = denNear(w, r, 'wolves', 6);
     const camp = ensureCamp(w, den)!;
-    atHour(w, 22);
+    atHour(w, 18);
+    stepCamps(w, Math.round(HOUR * 3));
     w.tick = w.tick - (w.tick % 10) + 5;
     const out = camp.occupants.map((o) => campSpot(w, den, o, w.tick)).find((s) => s.state === 'out');
     expect(out).toBeTruthy();
@@ -210,12 +303,20 @@ describe('living camps', () => {
     // Now a soldier stands there: the pack retreats for a while.
     delete camp.metAt;
     army(w, r, 1);
-    atHour(w, 22);
+    atHour(w, 18);
+    stepCamps(w, Math.round(HOUR * 3));
     w.tick = w.tick - (w.tick % 10) + 5;
     const sp = camp.occupants.map((o) => campSpot(w, den, o, w.tick)).find((s) => s.state === 'out')!;
     for (const x of villagersOf(w, r.id)) { x.x = sp.x; x.y = sp.y; }
+    delete camp.metAt;
+    delete camp.calmUntil;
     meetVillagers(w, den, camp);
     expect(camp.calmUntil).toBeGreaterThan(w.tick);
+    // They turn back and walk home (it takes them a while), and stay in while calm.
+    for (const x of villagersOf(w, r.id)) { x.x = 0; x.y = 0; }
+    stepCamps(w, 1);
+    expect(camp.outing?.back).toBe(true);
+    stepCamps(w, Math.round(HOUR * 5));
     expect(camp.occupants.every((o) => campSpot(w, den, o, w.tick).state !== 'out')).toBe(true);
   });
 });

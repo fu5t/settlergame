@@ -1,11 +1,11 @@
 // Living camps: every den has occupants you can see, each with a role and a daily routine. Pups and guards
-// stay home, hunters or a patrol walk the camp's loop at their hours, everyone sleeps at theirs. The den's
+// stay home, hunters or a patrol really go out at their hours (roam.ts), everyone sleeps at theirs. The den's
 // defenders are the occupants at home when you attack (out-goers close enough come back); raiders are
 // occupants really walking out. Camps grow back over the days, move farther away when beaten often, and
 // bandit camps turn up near bigger villages and rob trader carts on the roads.
 //
 // No draws from the world's random stream: names, routes and new camp spots come from a hash of the seed,
-// and where an occupant stands is worked out from its role, the hour and the route (campSpot).
+// and where an out-goer stands is kept on it (roam.ts).
 import type { DenBattle as Battle, Camp, CampRole, Den, Occupant, Realm, Tile } from '@game/shared';
 import type { DenCampKind } from './configTypes';
 import { truceActive } from './campOptions';
@@ -15,6 +15,7 @@ import { distance, isWalkable, tilesWithin } from './map';
 import { denLabel, denName, denStrength, directionFrom, fitsTerrain, monstersName } from './monsters';
 import { routeFor } from './roads';
 import { meetVillagers } from './encounters';
+import { backFromFight, homeSpot, occAt, updateRoam } from './roam';
 import { getRealm, hutOf, villagersOf, type World } from './world';
 
 function hash(seed: number, a: number, b: number, salt: string): number {
@@ -55,29 +56,17 @@ export function campSize(world: World, den: Den): number {
   return Math.max(2, Math.min(b.maxFoes, Math.round(denStrength(world, den) / b.foePower)));
 }
 
-/** Where an occupant is at this tick, and what it is doing. Pure: the same den and tick always give the same answer. */
+/** Where an occupant is now, and what it is doing. Out-goers' places are kept on them (roam.ts); the hour only says who at home is asleep. */
 export function campSpot(world: World, den: Den, occ: Occupant, tick: number): CampSpot {
   const camp = den.camp;
   const at = { x: den.x, y: den.y };
   if (!camp) return { ...at, state: 'home' };
   if (camp.away?.ids.includes(occ.id)) return { ...at, state: 'away' };
-  const slot = Math.max(0, camp.occupants.indexOf(occ));
-  const home = camp.spots.length ? camp.spots[slot % camp.spots.length]! : at;
+  if (occ.trip) return { ...occAt(den, occ), state: 'out' };
+  const home = homeSpot(den, occ);
   const kind = campKind(world, den);
   if (!kind) return { ...home, state: 'home' };
-  const h = hourOf(world, tick);
-  if (isOutRole(occ.role) && camp.route.length > 1 && !(camp.calmUntil && tick < camp.calmUntil) && inHours(h, kind.outFrom, kind.outTo)) {
-    const tpd = world.config.time.ticksPerDay;
-    const fromTick = Math.round((kind.outFrom / 24) * tpd);
-    const since = (((tick - fromTick) % tpd) + tpd) % tpd;
-    // They walk the loop together, each a step behind the one before.
-    const rank = camp.occupants.filter((o) => o.role === occ.role).indexOf(occ);
-    const step = Math.floor(since / world.config.monsters.camps.ticksPerTile) - rank;
-    if (step < 0) return { ...home, state: 'home' };
-    const t = camp.route[step % camp.route.length]!;
-    return { x: t.x, y: t.y, state: 'out' };
-  }
-  return { ...home, state: inHours(h, kind.sleepFrom, kind.sleepTo) ? 'sleep' : 'home' };
+  return { ...home, state: inHours(hourOf(world, tick), kind.sleepFrom, kind.sleepTo) ? 'sleep' : 'home' };
 }
 
 /** Walkable spots around a place, nearest first. */
@@ -92,38 +81,6 @@ function spotsNear(world: World, at: Tile, n: number): Tile[] {
     }
   }
   return spots;
-}
-
-/** The loop out-goers walk: out toward the village first, round three more points, and back. */
-function makeRoute(world: World, den: Den, kind: DenCampKind): Tile[] {
-  const realm = getRealm(world, den.realmId);
-  const hut = realm ? hutOf(world, realm) : { x: den.x, y: den.y };
-  const start = spotsNear(world, den, 1)[0];
-  if (!start) return [];
-  const toward = Math.atan2(hut.y - den.y, hut.x - den.x);
-  const turn = hash(world.seed, den.id, 0, 'turn') < 0.5 ? 1 : -1;
-  const points: Tile[] = [];
-  for (let i = 0; i < 4; i++) {
-    const a = toward + turn * i * (Math.PI / 2) + (hash(world.seed, den.id, i, 'wob') - 0.5) * 0.6;
-    const p = { x: Math.round(den.x + Math.cos(a) * kind.radius), y: Math.round(den.y + Math.sin(a) * kind.radius) };
-    const open = spotsNear(world, p, 1)[0];
-    if (open && distance(open, den) >= 2) points.push(open);
-  }
-  const route: Tile[] = [start];
-  let from = start;
-  for (const p of [...points, start]) {
-    const leg = routeFor(world, from, p);
-    if (!leg || leg.length > kind.radius * 4) continue;
-    route.push(...leg);
-    from = leg[leg.length - 1] ?? from;
-    if (route.length > kind.radius * 16) break;
-  }
-  if (from.x !== start.x || from.y !== start.y) {
-    const back = routeFor(world, from, start);
-    if (!back) return [start];
-    route.push(...back);
-  }
-  return route;
 }
 
 /** The role a new occupant takes: the one furthest below its share (the first one is always a home role). */
@@ -167,32 +124,36 @@ export function ensureCamp(world: World, den: Den): Camp | null {
 
 function layOut(world: World, den: Den, kind: DenCampKind, camp: Camp): void {
   camp.spots = spotsNear(world, den, world.config.squads.battle.maxFoes + 4);
-  camp.route = makeRoute(world, den, kind);
+  camp.route = [];
+  void kind;
 }
 
 /** The den's fighters when it is attacked: those at home where they stand, and out-goers close enough to come back. */
 export function campDefenders(world: World, den: Den): { occ: Occupant; at: Tile }[] {
   const camp = den.camp;
-  if (!camp || camp.away) return [];
+  if (!camp) return [];
   const range = world.config.monsters.camps.hearRange;
   const out: { occ: Occupant; at: Tile; d: number }[] = [];
   const home: Occupant[] = [];
   for (const o of camp.occupants) {
     const s = campSpot(world, den, o, world.tick);
+    if (s.state === 'away') continue;
     if (s.state === 'out') out.push({ occ: o, at: { x: s.x, y: s.y }, d: distance(s, den) });
     else home.push(o);
   }
   out.sort((a, b) => a.d - b.d || a.occ.id - b.occ.id);
   const spots = spotsNear(world, den, home.length);
   const res = home.map((occ, i) => ({ occ, at: spots[i] ?? { x: den.x, y: den.y } }));
-  for (const o of out) if (o.d <= range || res.length === 0) res.push({ occ: o.occ, at: o.at });
+  for (const o of out) if (o.d <= range) res.push({ occ: o.occ, at: o.at });
   return res;
 }
 
 /** A den fight or raid began: these occupants are away in it until it ends. */
 export function campAway(den: Den, battle: Battle): void {
   const ids = battle.foes.flatMap((f) => (f.occ !== undefined ? [f.occ] : []));
-  if (den.camp && ids.length) den.camp.away = { battle: battle.id, ids };
+  if (!den.camp || !ids.length) return;
+  const was = den.camp.away;
+  den.camp.away = was ? { ...was, ids: [...new Set([...was.ids, ...ids])] } : { battle: battle.id, ids };
 }
 
 /** Raiders leave the den: out-goers first, then the rest, always leaving one at home. */
@@ -229,6 +190,8 @@ export function campBeaten(world: World, den: Den, realm: Realm): void {
   den.raidAt = null;
   camp.pressed = 0;
   camp.away = null;
+  delete camp.outing;
+  backFromFight(den, camp, camp.occupants.map((o) => o.id), undefined);
   layOut(world, den, world.config.monsters.kinds[den.kind]!.camp, camp);
   log(world, realm.id, 'raid', `The ${monstersName(world, den).toLowerCase()} of ${was} have had enough: they moved their camp farther off to the ${directionFrom(hut, den)}. It will have to be found again.`);
 }
@@ -250,11 +213,18 @@ export function updateCamps(world: World): void {
       if (rob && !den.cleared) ensureCamp(world, den);
       continue;
     }
+    // Those whose fight is over (survivors, and those who fled) come back: from a fight in the open they walk home.
     if (camp.away) {
-      const b = (world.battles ?? []).find((x) => x.id === camp.away!.battle);
-      if (!b || !b.foes.some((f) => f.occ !== undefined) || !camp.away.ids.length) camp.away = null;
+      const fighting = new Set((world.battles ?? []).filter((b) => b.denId === den.id).flatMap((b) => b.foes.flatMap((f) => (f.occ !== undefined ? [f.occ] : []))));
+      const back = camp.away.ids.filter((id) => !fighting.has(id));
+      if (back.length) {
+        backFromFight(den, camp, back, camp.away.at);
+        camp.away.ids = camp.away.ids.filter((id) => fighting.has(id));
+      }
+      if (!camp.away.ids.length) camp.away = null;
     }
     const kind = campKind(world, den);
+    if (kind && !den.cleared) updateRoam(world, den, camp, kind);
     if (rob && !den.cleared && kind && kind.robRange > 0 && !truceActive(world, den, den.realmId)) robCarts(world, den, camp, kind);
     if (kind && !den.cleared && !truceActive(world, den, den.realmId)) meetVillagers(world, den, camp);
   }

@@ -8,7 +8,7 @@ import { adminKey, CreativePanel } from './creative';
 import { campSpot, defaultConfig, type GameConfig, placementProblem, type World } from '@game/sim';
 import { type ClientCommand, type Den, type GameInfo, type Realm, type ServerMessage, type Snapshot, Terrain } from '@game/shared';
 import { laneCostOf } from './laneRoute';
-import { drawWorld, type Ghost, paintTerrain, RESOURCE_COLORS, setEra, setPeopleLooks } from './render';
+import { along, drawWorld, type Ghost, paintTerrain, RESOURCE_COLORS, setEra, setPeopleLooks } from './render';
 import { preloadPeople } from './peopleArt';
 import { musicOn, play, setMusic, setSound, soundOn, unlockSound } from './sound';
 import { S } from './village/state';
@@ -247,21 +247,17 @@ export function worldView(): World | null {
   if (!S.welcome || !S.snap || !S.config) return null;
   return { config: S.config, terrain: S.welcome.terrain, width: S.welcome.width, height: S.welcome.height, buildings: S.snap.buildings, realms: S.snap.realms, tick: S.snap.tick, market: S.snap.market, harvestQuality: S.snap.harvestQuality ?? 1, villagers: S.snap.villagers, dens: S.snap.dens, incidents: S.snap.incidents, battles: S.snap.battles ?? [] } as unknown as World;
 }
-/** Where each camp occupant stands, smoothed between route tiles. */
-function campsOf(): ((d: Den, tick: number) => { id: number; role: string; x: number; y: number; state: string }[]) | undefined {
+/** Where each camp occupant stands: out-goers walk their real path (smoothed between tiles), the rest keep to the den. */
+function campsOf(sinceTicks: number): ((d: Den, tick: number) => { id: number; role: string; x: number; y: number; state: string; facing?: number }[]) | undefined {
   const wv = worldView();
   if (!wv) return undefined;
   const step = S.config!.monsters.camps.ticksPerTile;
-  return (d, tick) => {
+  return (d) => {
     if (!d.camp) return [];
-    const t = Math.floor(tick);
-    const t0 = t - (t % step);
-    const f = (tick - t0) / step;
     return d.camp.occupants.map((o) => {
-      const a = campSpot(wv, d, o, t0);
-      const b = campSpot(wv, d, o, t0 + step);
-      const walk = a.state === 'out' && b.state === 'out';
-      return { id: o.id, role: o.role, state: a.state, x: walk ? a.x + (b.x - a.x) * f : a.x, y: walk ? a.y + (b.y - a.y) * f : a.y };
+      const s = campSpot(wv, d, o, S.snap!.tick);
+      const at = s.state === 'out' && o.path?.length ? along(s.x, s.y, o.path, o.moveTicks ?? 0, sinceTicks, step) : s;
+      return { id: o.id, role: o.role, state: s.state, x: at.x, y: at.y, ...(o.facing !== undefined ? { facing: o.facing } : {}) };
     });
   };
 }
@@ -314,7 +310,8 @@ function frame(now: number) {
       selectedGroup: S.sel?.kind === 'squad' ? S.group : [],
       facingDrag: facingDragView(),
       selectedDen: S.sel?.kind === 'den' ? S.sel.id : null,
-      camps: campsOf(),
+      camps: campsOf(sinceTicks),
+      selectedBeast: S.sel?.kind === 'beast' ? S.sel.id : null,
       selectedHamlet: S.sel?.kind === 'hamlet' ? S.sel.id : null,
       selectedBuilding: S.sel?.kind === 'building' ? S.sel.id : null,
       selectedVillager: S.sel?.kind === 'villager' ? S.sel.id : null,

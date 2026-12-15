@@ -430,6 +430,8 @@ export interface SquadOrder {
   hamletId?: number;
   /** Den being attacked. */
   denId?: number;
+  /** One den creature out roaming being hunted down (its den and camp-local id). */
+  prey?: { denId: number; occId: number };
   /** Enemy village being attacked. */
   targetRealm?: number;
   /** One building of that enemy village to raid (instead of the town hall). */
@@ -571,6 +573,8 @@ export interface DenBattle {
   hamletId?: number;
   /** Shown in the fight bar ("the wolf pack", "Elmford"). */
   label?: string;
+  /** A fight with den monsters caught out in the open (not at the den). */
+  field?: boolean;
   /** Expedition fights: the stage being fought (0-based) and how many stages the cave has. */
   stage?: number;
   stages?: number;
@@ -721,12 +725,22 @@ export interface CampScout {
 /** What a camp dweller does: stays home (young, guard, sentry, chief) or goes out on the camp's route (hunter, patrol). */
 export type CampRole = 'young' | 'guard' | 'sentry' | 'chief' | 'hunter' | 'patrol';
 
-/** One creature or bandit living at a den. Where it is at any moment follows from its role, the hour and the camp's route (campSpot). */
+/** One creature or bandit living at a den. Home roles keep to their spot by the den; out-goers really walk out (sim/src/roam.ts) and back. */
 export interface Occupant {
   /** Camp-local id. */
   id: number;
   name: string;
   role: CampRole;
+  /** Out of the den: heading out (or roaming), or walking home. Unset = at home. */
+  trip?: 'out' | 'back';
+  /** Where it stands while out (tile). */
+  x?: number;
+  y?: number;
+  /** Tiles still to walk, ticks into the current step, and where the walk goes. */
+  path?: Tile[];
+  moveTicks?: number;
+  goal?: Tile;
+  facing?: number;
 }
 
 /** A den's living camp: its occupants, where the home ones stand and the loop the out-goers walk. */
@@ -734,13 +748,15 @@ export interface Camp {
   occupants: Occupant[];
   /** Spots around the den the home occupants keep to (one per occupant slot, nearest first). */
   spots: Tile[];
-  /** The hunting or patrol loop, starting and ending next to the den. */
+  /** Old fixed loop (unused since out-goers roam for real; kept for old saves). */
   route: Tile[];
   nextId: number;
   /** Times it was beaten since it last moved: pressed hard enough, the camp moves farther away. */
   pressed: number;
-  /** Occupants away in a fight or raid (battle id), so the camp knows who came back. */
-  away: { battle: number; ids: number[] } | null;
+  /** Occupants away in a fight or raid (battle id), so the camp knows who came back. at: a fight out in the open (survivors walk home from there). */
+  away: { battle: number; ids: number[]; at?: Tile } | null;
+  /** Tonight's outing: which leg, the spot the out-goers head for, when it began, when they move on, and whether they are heading home. */
+  outing?: { leg: number; goal: Tile; start: number; legAt: number; wait?: number; back?: boolean };
   /** Out-goers stay home until this tick (soldiers drove them off). */
   calmUntil?: number;
   /** Last tick the camp's out-goers met villagers (so it does not repeat every few ticks). */
@@ -852,7 +868,7 @@ export interface SquadOrderCommand {
   actor: string;
   realmId: number;
   squadId: number;
-  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number; queue?: boolean };
+  order: { kind: SquadOrderKind; x?: number; y?: number; denId?: number; occId?: number; hamletId?: number; targetRealm?: number; buildingId?: number; battleId?: number; foeId?: number; face?: number; queue?: boolean };
 }
 
 /** Change how a squad fights (hold, press, skirmish, fall back, rally). */

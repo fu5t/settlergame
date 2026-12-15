@@ -4,9 +4,10 @@
 // one you can still pay the camp off (it leaves you alone for a while) or trade with it (it grows bolder).
 // No random draws: everything follows from the den, the hour and config.
 import type { DenBattle as Battle, CampScout, Den, Foe, Realm, Tile } from '@game/shared';
-import { campKind, campSpot, hourOf, inHours, isOutRole } from './camps';
+import { campKind, campSpot, isOutRole } from './camps';
 import { dayNumber, eat, storedNourishment } from './economy';
 import { log } from './log';
+import { distance } from './map';
 import { dealWithDen, denLabel, monstersName } from './monsters';
 import { freeSquad, orderSquad } from './squads';
 import type { World } from './world';
@@ -85,7 +86,7 @@ export function campOptions(world: World, realm: Realm, den: Den): CampOptionInf
   const out: CampOptionInfo[] = [
     { id: 'scout', label: 'Scout', desc: 'Send the nearest free squad to look: headcount, leader and routine.', cost: '', problem: closed ?? free },
     { id: 'attack', label: 'Attack now', desc: 'March in. Whoever is home fights, and out-goers close enough hurry back.', cost: '', problem: closed ?? free },
-    { id: 'wait', label: 'Wait for the patrol to leave', desc: `The squads set out when the camp's out-goers leave, so fewer defend it (gives up after ${o.waitDays} days).`, cost: '', problem: closed ?? needFresh ?? noOut ?? free },
+    { id: 'wait', label: 'Wait for the patrol to leave', desc: `The squads set out once the camp's out-goers have really walked off, so fewer defend it (gives up after ${o.waitDays} days).`, cost: '', problem: closed ?? needFresh ?? noOut ?? free },
     { id: 'ambush', label: 'Ambush the patrol', desc: 'Catch the out-goers on their route, away from the camp and by surprise. Only they fight.', cost: '', problem: closed ?? needFresh ?? noOut ?? free },
     { id: 'lure', label: 'Lure some out', desc: `Leave bait: about ${Math.round(o.lureShare * 100)}% of the home camp comes out to it, the rest stay inside.`, cost: `${o.lureBait} food`, problem: closed ?? needFresh ?? free ?? (storedNourishment(world, realm) >= o.lureBait ? null : 'Not enough food for bait.') },
     { id: 'bribe', label: 'Pay them off', desc: `They leave you alone for ${o.bribeDays} days (and stop robbing your carts), and prey on others instead.`, cost: costText(world, { coin: bribeCost(world, den) }), problem: closed ?? (canAfford(world, realm, { coin: bribeCost(world, den) }) ? null : 'Not enough coin.') },
@@ -163,9 +164,10 @@ export function updatePlans(world: World): void {
       continue;
     }
     if (plan.kind !== 'wait' || !den.camp || !den.scout) continue;
-    const kind = campKind(world, den);
-    if (!kind || !inHours(hourOf(world, world.tick), kind.outFrom, kind.outFrom + 2 > 24 ? kind.outFrom + 2 - 24 : kind.outFrom + 2)) continue;
-    if (!den.camp.occupants.some((occ) => campSpot(world, den, occ, world.tick).state === 'out')) continue;
+    // Only once the out-goers have really walked off, beyond earshot of the den.
+    const far = world.config.monsters.camps.hearRange;
+    const out = den.camp.occupants.filter((occ) => isOutRole(occ.role) && campSpot(world, den, occ, world.tick).state === 'out');
+    if (!out.length || den.camp.outing?.back || out.some((occ) => distance(campSpot(world, den, occ, world.tick), den) <= far)) continue;
     const realm = world.realms.find((r) => r.id === plan.realmId);
     delete den.plan;
     if (realm) {

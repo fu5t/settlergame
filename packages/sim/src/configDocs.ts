@@ -162,6 +162,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "monsters.awaken": "Deeper caves that open up later: on this day of the village a new den of this tier appears, further out than the first ones, and first raids firstRaidAfter days later.",
  "monsters.bossFocus": "A cave boss lands all its blows on one soldier (the most hurt), at this share of what it would spread over the squad: it can kill.",
  "monsters.camps": "Living camps: who lives at each den and what they do through the day.",
+ "monsters.camps.field": "Hunting them down in the open: your squad starts the fight within catchRange tiles; out-goers within packRange of the one you went for fight with it; each one killed takes this much threat off its den.",
  "monsters.camps.growDays": "New occupants join one per this many days while the camp is below its size (size follows den strength like the fight did).",
  "monsters.camps.hearRange": "Out-goers within this many tiles come back to help when the den is attacked; farther ones miss the fight.",
  "monsters.camps.meet": "Out-goers meeting your people: how far they see (tiles), ticks between meetings, chance a caught worker is hurt (falls sick), ticks the out-goers stay home once soldiers drive them off, and threat the camp loses from that.",
@@ -175,8 +176,9 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "monsters.camps.options.staleDays": "A scout report older than this many days is stale: the camp may have changed, and options that need a fresh report are off.",
  "monsters.camps.options.tradeCost": "Trade: what you pay, the goods you get per kind of drop (3 + chance x this), how many days it is friendly, and the threat the camp gains from your coin.",
  "monsters.camps.options.waitDays": "Wait for the patrol: the squads set out when the camp's out-goers leave, and give up after this many days.",
+ "monsters.camps.roam": "Out-goers really leave the den (roam.ts): ticks between one leaving and the next, ticks they linger at each spot they reach (hunting, foraging), and ticks before they give up on a spot they cannot reach and pick another.",
  "monsters.camps.robThreat": "Threat a camp gains each time it robs a trader cart.",
- "monsters.camps.ticksPerTile": "Game ticks per route tile for occupants out on their loop.",
+ "monsters.camps.ticksPerTile": "Game ticks per tile for occupants walking out and back.",
  "monsters.caveEventChance": "A deep warren opens up around day 70 of the village; its monsters first come up some 40 days later.",
  "monsters.clearCalm": "Share of the village's grievance lifted when a cave is cleared for good, per tier.",
  "monsters.denBase": "Strength of a den when your squads attack it.",
@@ -192,7 +194,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "monsters.kinds.*.camp.outFrom": "Hours the out-goers are away.",
  "monsters.kinds.*.camp.outRole": "The role that walks the route while out.",
  "monsters.kinds.*.camp.outText": "What the out-goers are doing, for the den card (\"out hunting\").",
- "monsters.kinds.*.camp.radius": "How far from the den the route reaches (tiles).",
+ "monsters.kinds.*.camp.radius": "How far from the den the out-goers roam (tiles).",
  "monsters.kinds.*.camp.robRange": "Out-goers rob trader carts they come within this many tiles of (0 = never).",
  "monsters.kinds.*.camp.sleepFrom": "Hours the home occupants sleep (drawn lying down; they still fight if attacked).",
  "monsters.kinds.*.drops": "Drops per point of raid or den strength.",
@@ -909,12 +911,15 @@ export const USED_IN: Record<string, string[]> = {
  "camp": [
   "battle",
   "campOptions",
-  "camps"
+  "camps",
+  "roam"
  ],
  "camps": [
+  "battle",
   "campOptions",
   "camps",
-  "encounters"
+  "encounters",
+  "roam"
  ],
  "capitalScore": [
   "world map: peace",
@@ -1261,6 +1266,11 @@ export const USED_IN: Record<string, string[]> = {
  "festival": [
   "town hall, research and magic"
  ],
+ "field": [
+  "battle",
+  "roam",
+  "world map: player orders"
+ ],
  "fields": [
   "world map: food, storage and coin",
   "world map: mods"
@@ -1510,6 +1520,7 @@ export const USED_IN: Record<string, string[]> = {
   "soldiers"
  ],
  "hearRange": [
+  "campOptions",
   "camps"
  ],
  "height": [
@@ -1517,6 +1528,7 @@ export const USED_IN: Record<string, string[]> = {
   "map making",
   "new villages",
   "roads",
+  "roam",
   "visitors",
   "walking",
   "world map: bandsite",
@@ -1864,6 +1876,7 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids",
   "new villages",
   "raids",
+  "roam",
   "soldiers",
   "stances",
   "steward and computer players",
@@ -1988,7 +2001,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "outFrom": [
   "campOptions",
-  "camps"
+  "roam"
  ],
  "output": [
   "laws",
@@ -2185,7 +2198,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: war"
  ],
  "radius": [
-  "camps"
+  "roam"
  ],
  "raid": [
   "raids",
@@ -2292,6 +2305,9 @@ export const USED_IN: Record<string, string[]> = {
   "roads",
   "work output"
  ],
+ "roam": [
+  "roam"
+ ],
  "robRange": [
   "camps"
  ],
@@ -2397,6 +2413,7 @@ export const USED_IN: Record<string, string[]> = {
   "battle",
   "food, storage and coin",
   "jobs and skill",
+  "roam",
   "soldiers",
   "stances",
   "visitors",
@@ -2531,6 +2548,7 @@ export const USED_IN: Record<string, string[]> = {
   "market and caravans",
   "new villages",
   "raids",
+  "roam",
   "world map: hydrate",
   "world map: names"
  ],
@@ -2774,7 +2792,7 @@ export const USED_IN: Record<string, string[]> = {
   "stances"
  ],
  "ticksPerTile": [
-  "camps",
+  "roam",
   "soldiers",
   "visitors",
   "work output"
@@ -3071,6 +3089,7 @@ export const USED_IN: Record<string, string[]> = {
   "new villages",
   "player orders",
   "roads",
+  "roam",
   "visitors",
   "walking",
   "world map: bandsite",

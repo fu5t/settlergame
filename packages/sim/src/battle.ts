@@ -11,7 +11,7 @@ import { log } from './log';
 import { isWalkable } from './map';
 import { denLabel, denStrength, dropsText } from './monsters';
 import { applySurprise, shapeFight } from './campOptions';
-import { campAway, campBeaten, campDefenders, campFallen, ensureCamp } from './camps';
+import { campAway, campBeaten, campDefenders, campFallen, campSize, ensureCamp } from './camps';
 import { routeFor } from './roads';
 import { random, randomInt } from './rng';
 import { chaseTo, fallInBattle, freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
@@ -26,7 +26,7 @@ import { gainXp, squadReach } from './troops';
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function battleAt(world: World, denId: number): Battle | undefined {
-  return (world.battles ?? []).find((b) => b.denId === denId && (b.kind ?? 'den') === 'den');
+  return (world.battles ?? []).find((b) => b.denId === denId && (b.kind ?? 'den') === 'den' && !b.field);
 }
 
 export function battleById(world: World, id: number): Battle | undefined {
@@ -75,13 +75,16 @@ export function startBattle(world: World, realm: Realm, team: Squad[], denId: nu
   const face = team[0] ? angleTo(den, team[0]) : 0;
   // A living camp fights with whoever is home, plus out-goers near enough to hear (camps.ts).
   const camp = ensureCamp(world, den);
-  let defenders: { occ: { id: number }; at: { x: number; y: number } }[] = camp && !camp.away ? campDefenders(world, den) : [];
+  // Those out roaming far off, or away in another fight, are not here: hit the den while they are gone.
+  let defenders: { occ: { id: number }; at: { x: number; y: number } }[] = camp ? campDefenders(world, den) : [];
   // A deal in force breaks; a plan (ambush, lure) picks who fights (campOptions.ts).
   const shaped = shapeFight(world, den, realm, defenders);
   defenders = shaped.defenders;
   const size = camp?.occupants.length ?? 0;
-  const n = defenders.length ? defenders.length : Math.max(2, Math.min(cfg.maxFoes, Math.round(strength / cfg.foePower)));
-  const each = defenders.length ? strength / Math.max(size, 1) : strength / n;
+  const emptyCamp = !!camp && size > 0 && !defenders.length;
+  const n = defenders.length ? defenders.length : emptyCamp ? 0 : Math.max(2, Math.min(cfg.maxFoes, Math.round(strength / cfg.foePower)));
+  // Each occupant is worth its share of the full camp: those killed out in the open leave the den weaker until it grows back.
+  const each = defenders.length ? strength / Math.max(campSize(world, den), size, 1) : strength / Math.max(n, 1);
   const spots = spotsAround(world, den, n);
   const foes = defenders.length ? defenders.map((d) => ({ ...newFoe(world, den.kind, d.at, each, face), occ: d.occ.id })) : spots.map((t) => newFoe(world, den.kind, t, each, face));
   const missing = defenders.length ? size - defenders.length : 0;
@@ -103,6 +106,10 @@ export function startBattle(world: World, realm: Realm, team: Squad[], denId: nu
   if (shaped.surprise) applySurprise(world, battle);
   campAway(den, battle);
   const names = team.map((s) => s.name).join(' and ');
+  if (emptyCamp) {
+    log(world, realm.id, 'squad', `${names} reached ${denLabel(world, den)}: nobody is home, all ${size} are ${kindCamp?.outText ?? 'away'}. Your soldiers wreck the place.`, { x: den.x, y: den.y, denId });
+    return battle;
+  }
   const away = missing > 0 ? ` ${missing} more are ${kindCamp?.outText ?? 'away'} and miss the fight.` : '';
   log(world, realm.id, 'squad', `${names} reached ${denLabel(world, den)}: ${n} of them come out to fight (strength ${(each * n).toFixed(0)} against your ${Math.round(team.reduce((a, s) => a + squadPower(world, s), 0))}).${away} Hit them from the side or behind for more damage; run in from 3 tiles away to charge.${shaped.note}`, { x: den.x, y: den.y, denId });
   return battle;
@@ -452,7 +459,7 @@ export function updateBattles(world: World): void {
 function sentHere(s: Squad, b: Battle): boolean {
   const o = s.order;
   if (o.battleId === b.id && (o.kind === 'attack' || o.kind === 'engage')) return true;
-  return o.kind === 'attack' && (b.kind ?? 'den') === 'den' && o.denId === b.denId;
+  return o.kind === 'attack' && (b.kind ?? 'den') === 'den' && !b.field && o.denId === b.denId;
 }
 
 function win(world: World, realm: Realm, b: Battle, den: ReturnType<typeof world.dens.find>, ran: number): void {
@@ -465,6 +472,15 @@ function win(world: World, realm: Realm, b: Battle, den: ReturnType<typeof world
     realm.grievance -= 2;
     log(world, realm.id, 'squad', `Your soldiers broke ${b.label}${fled}! The fields are safe again. They bring back ${hides} hides and some bone.`, { x: b.x, y: b.y });
     world.incidents.push({ kind: 'loot', realmId: realm.id, x: b.x, y: b.y, tick: world.tick, text: `+${hides} hide` });
+  } else if (den && b.field) {
+    const killed = Math.max(0, b.total - ran);
+    const each = denStrength(world, den) / Math.max(1, campSize(world, den));
+    den.threat = Math.max(0, den.threat - killed * world.config.monsters.camps.field.threatPerKill);
+    const got = dropsText(world, realm, den, each * killed);
+    realm.grievance -= 1;
+    const name = (world.config.monsters.kinds[den.kind]?.monsters ?? 'monsters').toLowerCase();
+    log(world, realm.id, 'squad', `Your soldiers beat ${b.label ?? `the ${name}`}${fled}: ${killed} fell. ${denLabel(world, den)} is weaker until it grows back.${got.text}`, { x: b.x, y: b.y, denId: den.id });
+    if (got.text) world.incidents.push({ kind: 'loot', realmId: realm.id, x: b.x, y: b.y, tick: world.tick, text: got.short });
   } else if (den) {
     const cfgM = world.config.monsters;
     const strength = denStrength(world, den);
@@ -495,6 +511,8 @@ function giveUp(world: World, realm: Realm, b: Battle, den: ReturnType<typeof wo
     log(world, realm.id, 'squad', `${label[0]!.toUpperCase()}${label.slice(1)} slipped away into the woods. The dens grow bolder.`, { x: b.x, y: b.y });
   } else if (den && b.stage !== undefined && den.expedition?.realmId === realm.id) {
     expeditionFailed(world, realm, den, `the soldiers pulled back with ${b.foes.length} monsters still standing at stage ${b.stage + 1}`);
+  } else if (den && b.field) {
+    log(world, realm.id, 'squad', `Your soldiers broke off: the ${b.foes.length} ${(world.config.monsters.kinds[den.kind]?.monsters ?? 'monsters').toLowerCase()} still standing slip back toward ${denLabel(world, den)}.`, { x: b.x, y: b.y, denId: den.id });
   } else if (den) {
     den.threat = Math.min(world.config.monsters.maxThreat, den.threat + 1);
     log(world, realm.id, 'squad', `Your soldiers left ${denLabel(world, den)}: the ${b.foes.length} monsters still standing went back in and are angrier than before.`, { x: den.x, y: den.y, denId: den.id });

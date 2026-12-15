@@ -16,6 +16,7 @@ import { laterEvents } from './events';
 import { openTab } from './tabs';
 import { engageFoe, foeUnder, formationKey, moveSquads, orderedSquads, toggleGroup } from './tactics';
 import { shows } from './fog';
+import { beastKey, beastLine, beastUnder, huntBeast } from './beasts';
 import { EDGE_DIRS, edgeAt } from './edges';
 import { closeNeighbour, isNeighbourOpen } from './neighbour';
 import { closeArmoury, isArmouryOpen, openArmoury } from './armoury';
@@ -56,7 +57,7 @@ function squadNow(sq: Squad): { x: number; y: number } {
   return along(sq.x, sq.y, sq.path, sq.moveTicks, since, S.config.squads.ticksPerTile);
 }
 /** What is under the mouse: one of your squads, a den you know, or a building. */
-function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }): { kind: 'building' | 'squad' | 'den' | 'hamlet' | 'villager'; id: number } | null {
+function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }): { kind: 'building' | 'squad' | 'den' | 'hamlet' | 'villager' | 'beast'; id: number } | null {
   const realm = myRealm();
   if (!S.snap || !realm) return null;
   const sq = realm.squads.find((s) => {
@@ -64,6 +65,10 @@ function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }):
     return Math.abs(at.x - t.x) <= 0.6 && Math.abs(at.y - t.y) <= 0.6;
   });
   if (sq) return { kind: 'squad', id: sq.id };
+  // A den creature out in the open (those at home are picked with their den).
+  const wv = worldView();
+  const beast = exact && wv ? beastUnder(wv, exact, true) : null;
+  if (beast) return { kind: 'beast', id: beastKey(beast.den.id, beast.occ.id) };
   const den = denAt(t);
   if (den) return { kind: 'den', id: den.id };
   const h = hamletAt(t);
@@ -172,7 +177,8 @@ function showTip(e: MouseEvent) {
   }
   const world = worldView();
   const realm = myRealm();
-  const thing = thingAt(S.hover);
+  const hoverBeast = world ? beastUnder(world, exactAt(e.clientX, e.clientY), true) : null;
+  const thing = hoverBeast ? { kind: 'beast' as const, id: beastKey(hoverBeast.den.id, hoverBeast.occ.id) } : thingAt(S.hover);
   let html = '';
   const vis = visitorAt(S.hover);
   if (vis) {
@@ -186,6 +192,8 @@ function showTip(e: MouseEvent) {
   } else if (thing?.kind === 'squad' && realm) {
     const sq = realm.squads.find((s) => s.id === thing.id)!;
     html = `<b>${sq.name}</b><br>${ORDER_TEXT[sq.order.kind]}. Click to select.`;
+  } else if (thing?.kind === 'beast' && world) {
+    html = beastLine(world, thing.id);
   } else if (thing?.kind === 'den' && world) {
     const d = S.snap!.dens.find((x) => x.id === thing.id)!;
     html = `<b class="bad">${escapeHtml(denName(world, d))}</b><br>Threat ${threatLevel(world, d)}. Click for details.`;
@@ -317,6 +325,10 @@ function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: num
   if (!ids.length) return;
   const foe = foeUnder(exact);
   if (foe !== null) return engageFoe(foe);
+  // A den creature out in the open: hunt it down.
+  const wv = worldView();
+  const beast = wv ? beastUnder(wv, exact, true) : null;
+  if (beast) return huntBeast(beast.den, beast.occ, ids, S.welcome.realmId);
   const order = (o: SquadOrderCommand['order']) => {
     pingOrder(exact.x, exact.y, o.kind === 'attack');
     for (const id of ids) send({ type: 'SquadOrder', realmId: S.welcome!.realmId, squadId: id, order: o });
