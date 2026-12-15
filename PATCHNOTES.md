@@ -4,6 +4,9 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Your realm's people and an internal Diplomacy section (2026-12-15)
+The People count in the top bar now adds the villages you own: "68 / 92 + 40 in realm" (vassal land and villages only led by your figure are not counted). The Diplomacy tab opens with **Your villages**: each owned village with how you hold it, people, control, food and unrest, and an "Orders and details" button that opens its card on the world map (orders, tribute, aid, leadership, release).
+
 ## Villages you own now show an ownership card (2026-12-15)
 Take over a village (occupy it in a war, conquer it in a peace deal, make its nation your vassal, or install your own figure as its leader) and its province card now opens with **Yours: <village>**. It says how you hold it (occupied, conquered, realm land, vassal land, your figure leads it), your physical and leadership control, people and fighters, how many of your men are posted there, food, unrest, what it pays you each month (tax, occupation share or tribute) and its leader. Rulers get buttons right there: collect tribute, levy men, send aid, post a garrison, release a vassal. The same card (read only) shows at the left while you look inside the village.
 

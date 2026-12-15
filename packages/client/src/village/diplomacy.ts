@@ -10,6 +10,8 @@ import { locate } from './tabs';
 import { $ } from './core';
 import { schemeButtons, schemeClick } from './schemes';
 import { shows } from './fog';
+import { ownedDiploHtml } from '../grand/ownedVillage';
+import { grandView, toggleMap } from '../main';
 
 const GIFT_GOODS = ['grain', 'bread', 'fish', 'wood', 'stone', 'planks', 'tools', 'metal', 'coin'];
 /** Buttons in the Diplomacy tab and on another village's card: alliances, envoys, gifts, fly-to. */
@@ -26,6 +28,12 @@ export function diploClick(e: Event): boolean {
     send({ type: 'SquadOrder', realmId: S.welcome.realmId, squadId: S.sel.id, order: { kind: 'attack', targetRealm: Number(m.dataset.march) } });
     diploKey = '';
     S.inspectKey = '';
+    return true;
+  }
+  const og = t.closest<HTMLElement>('[data-ownedgo]');
+  if (og) {
+    grandView.select(Number(og.dataset.ownedgo), true);
+    toggleMap(true);
     return true;
   }
   const pt = t.closest<HTMLElement>('[data-talks]');
@@ -171,7 +179,7 @@ function compass(dx: number, dy: number): string {
 }
 export function renderDiplo(world: World, realm: Realm) {
   const others = S.snap!.realms.filter((r) => r.id !== realm.id && r.conqueredBy === undefined);
-  const key = JSON.stringify([others.map((r) => [r.id, r.allyOffers, r.wars, S.snap!.villagers.filter((v) => v.realmId === r.id).length]), realm.wars, realm.allies, realm.allyOffers, realm.envoys, realm.spies, realm.hamlets, realm.regard, realm.schemeDay, today(), S.sel, S.snap!.players.map((p) => p.online), Math.floor((realm.stock.coin ?? 0) / 5)]);
+  const key = JSON.stringify([others.map((r) => [r.id, r.allyOffers, r.wars, S.snap!.villagers.filter((v) => v.realmId === r.id).length]), realm.wars, realm.allies, realm.allyOffers, realm.envoys, realm.spies, realm.hamlets, realm.regard, realm.schemeDay, today(), S.sel, S.snap!.players.map((p) => p.online), ownedDiploHtml(grandView), Math.floor((realm.stock.coin ?? 0) / 5)]);
   if (key === diploKey) return;
   diploKey = key;
   const me = myHutAt();
@@ -184,6 +192,7 @@ export function renderDiplo(world: World, realm: Realm) {
   for (const h of realm.hamlets ?? []) cards.push([d(h), hamletCard(world, realm, h)]);
   cards.sort((a, b) => a[0] - b[0]);
   $('diplo').innerHTML =
+    ownedDiploHtml(grandView) +
     `<div class="muted small" style="margin-bottom:6px">Every village in this land, nearest first: other players and computer-run villages. Click one to fly there. Their numbers are your best guess: the further away, the vaguer. An alliance or an envoy makes them sharper.</div>` +
     (cards.length ? cards.map((c) => c[1]).join('') : '<div class="muted">No other villages nearby.</div>');
 }
