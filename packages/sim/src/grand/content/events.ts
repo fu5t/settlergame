@@ -4,6 +4,7 @@
 // {ruler}, {leader}, {village}, {people} and {faith}.
 import type { GTerrain } from '@game/shared';
 import { EVENTS_2 } from './events2';
+import { KING_EVENTS } from './kingEvents';
 
 export interface GEventEffect {
   gold?: number;
@@ -29,7 +30,9 @@ export interface GEventEffect {
   /** Government value shifts. */
   policy?: Record<string, number>;
   /** The village leader's own gold, renown and standing with the crown. */
-  char?: { gold?: number; prestige?: number; favour?: number };
+  char?: { gold?: number; prestige?: number; favour?: number; /** Fit soldiers of the village (negative = sent off). */ men?: number; /** Village food, 0..100. */ food?: number };
+  /** Break with the king: the village becomes its own realm on the enemy side of the realm's war. */
+  defect?: boolean;
   /** Monsters: a lair wakes in wild land next to the province, or the nearest lair weakens. */
   lair?: { spawn?: string; threat?: number };
   /** The village leader takes the lead of the rising in the province. */
@@ -39,7 +42,7 @@ export interface GEventEffect {
 export interface GEventOption {
   label: string;
   result: string;
-  cost?: { gold?: number; authority?: number; manpower?: number; charGold?: number };
+  cost?: { gold?: number; authority?: number; manpower?: number; charGold?: number; /** Village soldiers given up. */ charMen?: number };
   effects: GEventEffect;
   safe?: boolean;
   /** The computer's preference (higher = more likely to pick it). */
@@ -84,6 +87,14 @@ export interface GEventDef {
     minRank?: string;
     maxRank?: string;
     lairNear?: boolean;
+    /** Village leader events: the leader serves a king (is not the ruler), and how the king stands with them. */
+    underKing?: boolean;
+    minFavour?: number;
+    maxFavour?: number;
+    /** The realm started its war without a just cause. */
+    unjustWar?: boolean;
+    /** The leader's province is held by an enemy. */
+    occupied?: boolean;
   };
   options: GEventOption[];
 }
@@ -530,4 +541,5 @@ export const EVENTS: Record<string, GEventDef> = {
     ],
   }),
   ...EVENTS_2,
+  ...KING_EVENTS,
 };

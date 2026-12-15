@@ -4,6 +4,7 @@ import { cleanDeal } from './peace';
 import { dispatchCommand } from './dispatch';
 import { grandShapeProblem } from '../commandShape';
 import { taskCommand } from './tasks';
+import { defect } from './defect';
 import { directiveCommand } from './directives';
 import { leadershipCommand, type LeadershipAction } from './control';
 import type { GrandCommand, GrandResult, GrandWorld } from '@game/shared';
@@ -40,6 +41,8 @@ export function applyGrandCommand(world: GrandWorld, cmd: GrandCommand): GrandRe
       return directiveCommand(world, c.id, cmd.province, cmd.kind, cmd.action, cmd.building);
     case 'CrownTask':
       return taskCommand(world, c, cmd.action);
+    case 'Defect':
+      return defect(world, c);
     case 'Tribute':
       c.tribute = cmd.pay;
       if (c.nation !== null) glog(world, c.nation, 'player', `${c.name} ${cmd.pay ? 'pays tribute to the crown again' : 'withholds tribute from the crown'}.`);

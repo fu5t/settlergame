@@ -9,6 +9,7 @@ import { armiesDay, lairsYear, revoltsMonth, warsMonth } from './war';
 import { charactersYear } from './characters';
 import { migrationsMonth, migrationsYear } from './migrations';
 import { tasksMonth } from './tasks';
+import { grievancesMonth } from './defect';
 import { treatiesMonth } from './peace';
 import { occupationMonth, subjectsMonth } from './subjects';
 import { spiesMonth } from './intel';
@@ -42,6 +43,7 @@ export function grandTick(world: GrandWorld): void {
     subjectsMonth(world);
     occupationMonth(world);
     playersMonth(world);
+    grievancesMonth(world);
     factionsMonth(world);
     diplomacyMonth(world);
     warsMonth(world);

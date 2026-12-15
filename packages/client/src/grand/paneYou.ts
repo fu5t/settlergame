@@ -1,6 +1,6 @@
 // World map side panel: the You and Learn tabs (your character, decisions, factions, events, knowledge).
 import type { Character, GrandWorld, Nation } from '@game/shared';
-import { ageOf, armyMen, eventOptions, eventText, crownStrength, decisionCooldown, decisionProblem, factionPower, knowledgeCost, lairStrength, bandPower, bandProblem, petitionProblem, rankTier, taskProblem, type GrandConfig } from '@game/sim';
+import { ageOf, armyMen, eventOptions, eventText, crownStrength, decisionCooldown, decisionProblem, factionPower, knowledgeCost, lairStrength, bandPower, bandProblem, petitionProblem, rankTier, taskProblem, defectProblem, type GrandConfig } from '@game/sim';
 import type { GrandView } from './view';
 import { esc, num, signed, SKILLS } from './common';
 import { warCard } from './paneRealm';
@@ -120,6 +120,13 @@ export function youPane(gv: GrandView): string {
     const rate = cfg.player.coinPerGold ?? 4;
     parts.push(
       `<section><h3>Your purse</h3><div class="small">You have <b>${Math.floor(me.gold)} gold</b>. Gold pays for gifts to the crown, petitions and your war band. Your village's coin can be turned into gold and back (${rate} coin = 1 gold).</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${btn(gv, `Take 10 gold from the village (${10 * rate} coin)`, { type: 'Purse', action: 'deposit', gold: 10 }, me.village.wealth < 10 * rate ? `The village has only ${Math.floor(me.village.wealth)} coin.` : '')}${btn(gv, `Take 50 gold (${50 * rate} coin)`, { type: 'Purse', action: 'deposit', gold: 50 }, me.village.wealth < 50 * rate ? `The village has only ${Math.floor(me.village.wealth)} coin.` : '')}${btn(gv, `Send 10 gold home (${10 * rate} coin)`, { type: 'Purse', action: 'withdraw', gold: 10 }, me.gold < 10 ? 'You have less than 10 gold.' : '')}</div></section>`,
+    );
+  }
+  if (me.nation !== null && w.nations[me.nation]?.ruler !== me.id) {
+    const dp = defectProblem(w, me);
+    const mood = me.favour >= 30 ? 'The king thinks well of you.' : me.favour > -20 ? 'The king has no great quarrel with you.' : 'You have lost faith in the king.';
+    parts.push(
+      `<section><h3>The king's favour</h3><div class="small">Favour <b class="${me.favour < 0 ? 'bad' : ''}">${Math.floor(me.favour)}</b> of 100. ${mood} Orders from the king arrive as events: obey (favour up, a price paid), stall or refuse (favour down). Unjust wars and an undefended land wear it away.</div><div style="margin-top:4px">${btn(gv, 'Defect: join the other side of the war', { type: 'Defect' }, dp ?? '', 'title="Break with the king: your village becomes its own realm and fights his enemies. He will come for you."')}${dp ? ` <span class="muted small">${esc(dp)}</span>` : ''}</div></section>`,
     );
   }
   if (me.task) {
