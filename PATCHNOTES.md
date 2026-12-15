@@ -4,6 +4,9 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Armoury restyled (2026-12-15)
+The Armoury pop-up now looks like the Peace talks and other pop-ups: wooden frame, blackletter title, parchment page, framed gear slots and item cards, chunky red/blue attack and defence pips, and the same buttons as the rest of the game. Nothing works differently.
+
 ## Orders from your king, and turning on a bad one (2026-12-15)
 When you serve a king (you are not the ruler), the wars that are not yours now reach you as cards. In a war you get **The king calls the banners** (send 4 soldiers, pay 20 gold, stall or refuse), **A war tax** (pay 30, pay half, plead poverty, refuse) and **Grain for the army** (fill the wagons, send a token share, refuse). Obeying raises your Favour (the king's opinion of you) and costs men, gold or food; stalling or refusing lowers it, and a flat refusal also stirs up your village. A king you have served well sends **rewards** (gold, three soldiers or a title of honour) and **royal grain** for a hungry village.
 
