@@ -3,13 +3,13 @@
 // caravan (what to carry, where to, escort) with the pay, days and road risk shown before you send. Right: caravans
 // on the road and buying another one.
 import { type Realm } from '@game/shared';
-import { caravanQuote, demandMult, destsOf, fleetOf, marketStockOf, tradeCaravanProblem, tradeRepOf, tradeable, traderPrices, type World } from '@game/sim';
+import { caravanQuote, demandMult, destsOf, fleetOf, guardCostOf, marketStockOf, maxFleetOf, nextTradeTier, tradeCaravanProblem, tradeRepOf, tradeTierOf, tradeable, traderPrices, type HubTier, type World } from '@game/sim';
 import { S } from './state';
 import { escapeHtml, toast } from './hud';
 import { caravanRows } from './economy';
 import { send, worldView, myRealm } from '../main';
 
-const T = { open: false, tab: 'send' as 'send' | 'orders' | 'traders', key: '', res: 'wood', amount: 100, dest: '', guard: false };
+const T = { open: false, tab: 'send' as 'send' | 'orders' | 'traders' | 'name', key: '', res: 'wood', amount: 100, dest: '', guard: false };
 
 const box = document.createElement('div');
 box.id = 'tradepop';
@@ -99,7 +99,7 @@ export function renderTrade(world: World, realm: Realm): void {
     `<div class="muted">What to carry (from the Market store)</div>${pick || '<div class="muted">The Market store is empty: move goods in on the left.</div>'}` +
     `<div class="muted" style="margin-top:6px">How much</div>${amounts.map((n) => `<button data-amt="${n}" class="${n === T.amount ? 'on' : ''}">${n}</button>`).join('')}` +
     `<div class="muted" style="margin-top:6px">Where to</div>${dests}` +
-    `<button data-guard="1" class="${T.guard ? 'on' : ''}">Escort: ${T.guard ? 'hired' : 'none'}</button> <span class="muted">${tc.guardCost} coin, much safer road</span><br>` +
+    `<button data-guard="1" class="${T.guard ? 'on' : ''}">Escort: ${T.guard ? 'hired' : 'none'}</button> <span class="muted">${guardCostOf(world, realm)} coin, much safer road</span><br>` +
     `<button class="go${problem ? ' off' : ''}" data-send="1"${problem ? ` data-short="1" title="${escapeHtml(problem)}"` : ''}>Send caravan</button>` +
     (problem ? `<div class="bad" style="margin-top:4px">${escapeHtml(problem)}</div>` : '');
   // Right: on the road.
@@ -108,19 +108,40 @@ export function renderTrade(world: World, realm: Realm): void {
   const road = caravanRows(realm, day);
   const right =
     `<div>You run <b>${owned}</b> caravan${owned === 1 ? '' : 's'}; <b>${(realm.caravans ?? []).length}</b> on the road.</div>` +
-    (owned < tc.maxFleet ? `<button data-fleet="1">Buy another caravan (${cost} coin)</button>` : '<div class="muted">You run as many caravans as you can keep.</div>') +
+    (owned < maxFleetOf(world, realm) ? `<button data-fleet="1">Buy another caravan (${cost} coin)</button>` : '<div class="muted">You run as many caravans as you can keep.</div>') +
     `<h3 style="margin-top:8px">On the road</h3>${road || '<div class="muted">None. Set one up in the middle.</div>'}` +
     `<div class="muted" style="margin-top:8px">Caravans come home to the Market store. Bring goods back to the village with All out.</div>`;
-  const tabs = (['send', 'orders', 'traders'] as const)
-    .map((t) => `<button data-tab="${t}" class="${T.tab === t ? 'on' : ''}">${t === 'send' ? 'Caravans' : t === 'orders' ? `Orders (${(realm.orders ?? []).length})` : `Traders (${(realm.traders ?? []).length})`}</button>`)
+  const tabs = (['send', 'orders', 'traders', 'name'] as const)
+    .map((t) => `<button data-tab="${t}" class="${T.tab === t ? 'on' : ''}">${t === 'send' ? 'Caravans' : t === 'name' ? `Name: ${tradeTierOf(world, realm).name}` : t === 'orders' ? `Orders (${(realm.orders ?? []).length})` : `Traders (${(realm.traders ?? []).length})`}</button>`)
     .join('');
   const sendBody =
     `<div class="col"><h3>Market store</h3><div class="row muted"><span class="n"></span><span class="q">Village</span><span class="q">Market</span></div>${left || '<div class="muted">No goods yet.</div>'}</div>` +
     `<div class="col" style="flex:1.4"><h3>Send a caravan</h3>${mid}</div><div class="col"><h3>Caravans</h3>${right}</div>`;
-  const body = T.tab === 'orders' ? ordersBody(world, realm, day) : T.tab === 'traders' ? tradersBody(world, realm, day) : sendBody;
+  const body = T.tab === 'orders' ? ordersBody(world, realm, day) : T.tab === 'traders' ? tradersBody(world, realm, day) : T.tab === 'name' ? nameBody(world, realm) : sendBody;
   box.innerHTML =
-    `<div class="win"><div class="head"><h2>Trade</h2><span class="tabs">${tabs}</span><span class="muted">Trade name: ${tradeRepOf(realm)} · Market store holds up to ${tc.marketCap} of each good</span><button data-close="1">Close (Esc)</button></div>` +
+    `<div class="win"><div class="head"><h2>Trade</h2><span class="tabs">${tabs}</span><span class="muted">Market store holds up to ${tc.marketCap} of each good</span><button data-close="1">Close (Esc)</button></div>` +
     `<div class="body">${body}</div></div>`;
+}
+
+/** The reputation tab: score bar, current perks, and the ladder of tiers. */
+function nameBody(world: World, realm: Realm): string {
+  const h = world.config.caravan.trade.hub;
+  const rep = tradeRepOf(realm);
+  const cur = tradeTierOf(world, realm);
+  const next = nextTradeTier(world, realm);
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  const perks = (t: HubTier) =>
+    [t.orders ? `+${t.orders} open order${t.orders > 1 ? 's' : ''}` : '', t.orderBonus ? `orders pay +${pct(t.orderBonus)}` : '', t.traders ? `+${t.traders} visiting trader` : '', t.traderDiscount ? `traders ${pct(t.traderDiscount)} fairer` : '', t.fleet ? `+${t.fleet} caravan slot${t.fleet > 1 ? 's' : ''}` : '', t.guardDiscount ? `escorts ${pct(t.guardDiscount)} cheaper` : ''].filter(Boolean).join(', ') || 'no perks yet';
+  const span = 150; // -50..100
+  const fill = Math.max(0, Math.min(100, ((rep + 50) / span) * 100));
+  const marks = h.tiers.map((t) => `<span style="position:absolute;left:${((t.min + 50) / span) * 100}%;top:0;bottom:0;width:2px;background:#fff8"></span>`).join('');
+  const ladder = h.tiers.map((t) => `<div class="dest${t === cur ? ' on' : ''}"><b>${escapeHtml(t.name)}</b> from ${t.min} · ${perks(t)}</div>`).join('');
+  return `<div class="col" style="flex:1"><h3>${escapeHtml(cur.name)} (${rep})</h3>` +
+    `<div style="position:relative;height:10px;background:#0006;margin:6px 0"><div style="height:100%;width:${fill}%;background:#c9a24a"></div>${marks}</div>` +
+    `<div>${next ? `${next.min - rep} more to <b>${escapeHtml(next.name)}</b>.` : 'You are the top trade hub.'}</div>` +
+    `<div class="muted" style="margin-top:6px">Now: ${perks(cur)}</div>` +
+    `<div class="muted" style="margin-top:6px">Earn name: fill orders, bring caravans home safely (+${h.homeRep}). Lose it: let orders lapse, or lose a caravan to bandits (-${h.robbedRep}).</div></div>` +
+    `<div class="col" style="flex:1"><h3>Ranks</h3>${ladder}</div>`;
 }
 
 function ordersBody(world: World, realm: Realm, day: number): string {

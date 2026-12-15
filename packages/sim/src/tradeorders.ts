@@ -5,23 +5,21 @@ import { addStock, noteFlow } from './economy';
 import { log } from './log';
 import { buyPrice, hasMarket, sellPrice, tradeable } from './market';
 import { dayOf, trand } from './tradedest';
+import { addTradeRep, tradeRepOf, tradeTierOf } from './tradehub';
 import type { World } from './world';
 
 const seqOf = (realm: Realm): number => (realm.tradeSeq = (realm.tradeSeq ?? 0) + 1);
 const rnOf = (world: World, r: string): string => (world.config.resources[r]?.name ?? r).toLowerCase();
-export const tradeRepOf = (realm: Realm): number => realm.tradeRep ?? 0;
-const addRep = (realm: Realm, n: number): void => {
-  realm.tradeRep = Math.max(-50, Math.min(100, tradeRepOf(realm) + n));
-};
+const addRep = addTradeRep;
 
 /** Reward factor from reputation (+repBonus per 10 rep, up to the cap). */
 function repBonus(world: World, realm: Realm): number {
   const o = world.config.caravan.trade.orders;
-  return Math.max(0, Math.min(o.repBonusMax, (tradeRepOf(realm) / 10) * o.repBonus));
+  return Math.max(0, Math.min(o.repBonusMax, (tradeRepOf(realm) / 10) * o.repBonus)) + tradeTierOf(world, realm).orderBonus;
 }
 function repDiscount(world: World, realm: Realm): number {
   const v = world.config.caravan.trade.visiting;
-  return Math.max(0, Math.min(v.repDiscountMax, (tradeRepOf(realm) / 10) * v.repDiscount));
+  return Math.max(0, Math.min(v.repDiscountMax, (tradeRepOf(realm) / 10) * v.repDiscount)) + tradeTierOf(world, realm).traderDiscount;
 }
 
 /** What a trader sells a good for (per unit) and pays for it, today. */
@@ -58,7 +56,7 @@ export function tradeOrdersEndOfDay(world: World, realm: Realm): void {
   realm.traders = stay;
   const key = (s: string) => `${s}:${realm.id}:${day}`;
   // New order.
-  if (day % o.everyDays === 0 && open.length < o.max && trand(world, key('ord')) < o.chance) {
+  if (day % o.everyDays === 0 && open.length < o.max + tradeTierOf(world, realm).orders && trand(world, key('ord')) < o.chance) {
     const goods = o.goods.filter((g) => tradeable(world.config).includes(g));
     const resource = goods[Math.floor(trand(world, key('ordg')) * goods.length)]!;
     const free = (realm.hamlets ?? []).filter((h) => h.status !== 'yours');
@@ -74,7 +72,7 @@ export function tradeOrdersEndOfDay(world: World, realm: Realm): void {
   }
   // New visiting trader.
   const v = cfg.visiting;
-  if (day % v.everyDays === 0 && stay.length < v.max) {
+  if (day % v.everyDays === 0 && stay.length < v.max + tradeTierOf(world, realm).traders) {
     const p = v.peoples[Math.floor(trand(world, key('trp')) * v.peoples.length)]!;
     if (!stay.some((t) => t.people === p.id)) {
       const sells: Record<string, number> = {};

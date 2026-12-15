@@ -1,5 +1,5 @@
 // Economy tab: goods list and caravans.
-import { fleetOf, storageCap, type World } from '@game/sim';
+import { fleetOf, storageCap, tradeRepOf, tradeTierOf, type World } from '@game/sim';
 import { openTrade } from './tradePopup';
 import { type Realm } from '@game/shared';
 import { S } from './state';
@@ -66,7 +66,7 @@ export function renderCaravans(world: World, realm: Realm) {
   const mc = document.getElementById('market-caravans');
   if (mc) mc.innerHTML = out ? `<div class="muted small" style="margin:4px 0 2px">Caravans on the road</div>${out}` : '';
   $('caravans').innerHTML =
-    `<button data-trade="1">Open the Trade pop-up</button> <span class="muted small">${(realm.caravans ?? []).length} of ${fleetOf(world, realm)} caravans out</span>` +
+    `<button data-trade="1">Open the Trade pop-up</button> <span class="muted small">${(realm.caravans ?? []).length} of ${fleetOf(world, realm)} caravans out · Trade name: ${tradeTierOf(world, realm).name} (${tradeRepOf(realm)})</span>` +
     (out || '<div class="muted small" style="margin-top:4px">No caravans on the road.</div>');
 }
 $('caravans').addEventListener('click', (e) => {

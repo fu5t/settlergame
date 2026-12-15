@@ -10,7 +10,8 @@ export { computeStatus, updateStatuses, buildingName } from './status';
 export { log } from './log';
 export { seasonMultiplier, seasonOf, dayNumber, storageCap, storedNourishment, dailyFoodNeed, dailyUpkeep, debtMultiplier, noteFlow } from './economy';
 export { AUTO_FILL } from './workforce';
-export { orderAct, traderDeal, traderPrices, tradeRepOf } from './tradeorders';
+export { orderAct, traderDeal, traderPrices } from './tradeorders';
+export { tradeRepOf, tradeTierOf, nextTradeTier, guardCostOf, maxFleetOf } from './tradehub';
 export { destsOf, destOf, demandMult } from './tradedest';
 export { buyPrice, sellPrice, hasMarket, tradeable, caravanProblem, caravanValue, caravanOf, caravanQuote, tradeCaravanProblem, marketMove, fleetOf, marketStockOf } from './market';
 export { SCHEME_KINDS, regardOf, schemeChance, schemeCost, schemeProblem, stealAmount, botGrudgeTurn } from './schemes';
@@ -81,3 +82,4 @@ export { arrivalSide, armiesIn, bandStandsIn, countBandLosses, pitchArmyCamp, pi
 export { borderTile, joinBorders, OPPOSITE, sideLinks, SIDES, type Side, type SideLink } from './grand/borders';
 export { ensureSites, forgetOldSites, sitesDay, sitesIn, villageSite } from './grand/sites';
 export { slotOffset, unitsOf, frontUnit, pickTarget, type Unit } from './engage';
+export type { HubTier } from './configTypes';
