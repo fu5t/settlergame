@@ -397,6 +397,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   monsters: {
     /** Living camps: who lives at each den and what they do through the day. */
     camps: { ticksPerTile: 12, growDays: 1, hearRange: 8, moveAfter: 3, moveFarther: 5, robThreat: 2,
+      meet: { sight: 5, every: 900, hurtChance: 0.25, calmTicks: 600, beatenThreat: 0.5 },
       options: { staleDays: 6, bribePerHead: 6, bribeDays: 12, tradeCost: { coin: 20 }, tradeGoods: 10, tradeDays: 8, tradeThreat: 1.5, lureBait: 8, lureShare: 0.4, ambushHurt: 0.25, ambushMorale: 0.7, waitDays: 3, planDays: 3 } },
     densPerRealm: 2,
     kinds: {

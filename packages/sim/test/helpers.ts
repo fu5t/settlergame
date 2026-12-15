@@ -4,6 +4,8 @@ import { checkUnlocks } from '../src/unlocks';
 
 export function newWorld(seed = 42, realms = 1, tweak?: (c: GameConfig) => void): World {
   const config = defaultConfig();
+  // Stand-in players never post soldiers, so prowlers scaring their workers would shift every knife-edge balance test: off here, tested in camps.test.ts.
+  config.monsters.camps.meet.sight = 0;
   tweak?.(config);
   const world = createWorld(seed, config);
   for (let i = 0; i < realms; i++) addRealm(world, { owner: `player${i + 1}`, name: `Realm ${i + 1}` });

@@ -4,6 +4,11 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Prowling monsters meet your people (2026-12-15)
+- **Beasts walking out from a den no longer ignore your villagers.** When a pack on its night loop comes within 5 tiles of your people (walls block sight), the workers it sees drop their tools and run home, and now and then one is caught and hurt (falls sick). You get a log line and a "Beasts!" marker where it happened.
+- **Soldiers answer.** If a soldier stands within sight, the pack is driven back to its den (marker "Driven off!"), stays home for about a day and the den loses a little threat. Station a squad at the village edge to keep fields safe.
+- Numbers: `monsters.camps.meet` (sight, gap between meetings, hurt chance, calm time). Set sight to 0 to turn it off.
+
 ## Village walls redrawn (2026-12-15)
 - **Walls are solid isometric pieces now**, in the same warm-outlined pixel style as the buildings: a log palisade with pointed logs (level 1), a stone wall with courses (level 2) and stone with battlemented towers (level 3).
 - Segments join along the ring, corners get a thicker post, and the gate gaps have tall gate posts with a crossbeam. Buildings draw over them correctly.

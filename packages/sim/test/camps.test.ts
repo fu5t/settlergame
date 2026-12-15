@@ -5,6 +5,7 @@ import type { Den, Realm } from '@game/shared';
 import { applyCommand, hutOf, restoreWorld, runTicks, serializeWorld, villagersOf, type World } from '../src/index';
 import { campBeaten, campSize, campSpot, campsEndOfDay, ensureCamp, hourOf, updateCamps } from '../src/camps';
 import { startBattle } from '../src/battle';
+import { meetVillagers } from '../src/encounters';
 import { launchRaid } from '../src/monsters';
 import { distance, isWalkable } from '../src/map';
 import { calm, giveBuilding, newWorld } from './helpers';
@@ -189,5 +190,32 @@ describe('living camps', () => {
     for (const d of old.dens) expect(d.camp?.occupants.length).toBe(campSize(old, d));
     const again = restoreWorld(serializeWorld(old));
     expect(again.dens.map((d) => d.camp)).toEqual(old.dens.map((d) => d.camp));
+  });
+  it('out-goers scare workers they meet, and soldiers drive them back to the den', () => {
+    const w = newWorld(5, 1, (c) => { c.monsters.camps.meet.sight = 5; });
+    const r = w.realms[0]!;
+    const den = denNear(w, r, 'wolves', 6);
+    const camp = ensureCamp(w, den)!;
+    atHour(w, 22);
+    w.tick = w.tick - (w.tick % 10) + 5;
+    const out = camp.occupants.map((o) => campSpot(w, den, o, w.tick)).find((s) => s.state === 'out');
+    expect(out).toBeTruthy();
+    const v = villagersOf(w, r.id)[0]!;
+    v.x = out!.x;
+    v.y = out!.y;
+    meetVillagers(w, den, camp);
+    expect(camp.metAt).toBe(w.tick);
+    expect(v.state).toBe('toStore');
+    expect(camp.calmUntil).toBeUndefined();
+    // Now a soldier stands there: the pack retreats for a while.
+    delete camp.metAt;
+    army(w, r, 1);
+    atHour(w, 22);
+    w.tick = w.tick - (w.tick % 10) + 5;
+    const sp = camp.occupants.map((o) => campSpot(w, den, o, w.tick)).find((s) => s.state === 'out')!;
+    for (const x of villagersOf(w, r.id)) { x.x = sp.x; x.y = sp.y; }
+    meetVillagers(w, den, camp);
+    expect(camp.calmUntil).toBeGreaterThan(w.tick);
+    expect(camp.occupants.every((o) => campSpot(w, den, o, w.tick).state !== 'out')).toBe(true);
   });
 });

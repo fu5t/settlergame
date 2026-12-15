@@ -574,6 +574,8 @@ export interface GameConfig {
       moveFarther: number;
       /** Threat a camp gains each time it robs a trader cart. */
       robThreat: number;
+      /** Out-goers meeting your people: how far they see (tiles), ticks between meetings, chance a caught worker is hurt (falls sick), ticks the out-goers stay home once soldiers drive them off, and threat the camp loses from that. */
+      meet: { sight: number; every: number; hurtChance: number; calmTicks: number; beatenThreat: number };
       /** Scouting and camp options (camps.ts, campOptions.ts). */
       options: {
         /** A scout report older than this many days is stale: the camp may have changed, and options that need a fresh report are off. */
