@@ -14,6 +14,7 @@ import { log } from './log';
 import { distance, isWalkable, tilesWithin } from './map';
 import { denLabel, denName, denStrength, directionFrom, fitsTerrain, monstersName } from './monsters';
 import { routeFor } from './roads';
+import { meetVillagers } from './encounters';
 import { getRealm, hutOf, villagersOf, type World } from './world';
 
 function hash(seed: number, a: number, b: number, salt: string): number {
@@ -65,7 +66,7 @@ export function campSpot(world: World, den: Den, occ: Occupant, tick: number): C
   const kind = campKind(world, den);
   if (!kind) return { ...home, state: 'home' };
   const h = hourOf(world, tick);
-  if (isOutRole(occ.role) && camp.route.length > 1 && inHours(h, kind.outFrom, kind.outTo)) {
+  if (isOutRole(occ.role) && camp.route.length > 1 && !(camp.calmUntil && tick < camp.calmUntil) && inHours(h, kind.outFrom, kind.outTo)) {
     const tpd = world.config.time.ticksPerDay;
     const fromTick = Math.round((kind.outFrom / 24) * tpd);
     const since = (((tick - fromTick) % tpd) + tpd) % tpd;
@@ -255,6 +256,7 @@ export function updateCamps(world: World): void {
     }
     const kind = campKind(world, den);
     if (rob && !den.cleared && kind && kind.robRange > 0 && !truceActive(world, den, den.realmId)) robCarts(world, den, camp, kind);
+    if (kind && !den.cleared && !truceActive(world, den, den.realmId)) meetVillagers(world, den, camp);
   }
 }
 

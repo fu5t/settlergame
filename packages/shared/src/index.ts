@@ -713,6 +713,10 @@ export interface Camp {
   pressed: number;
   /** Occupants away in a fight or raid (battle id), so the camp knows who came back. */
   away: { battle: number; ids: number[] } | null;
+  /** Out-goers stay home until this tick (soldiers drove them off). */
+  calmUntil?: number;
+  /** Last tick the camp's out-goers met villagers (so it does not repeat every few ticks). */
+  metAt?: number;
 }
 
 /** A recent raid or fire, for the map. */
