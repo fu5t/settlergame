@@ -90,7 +90,7 @@ export function renderTrade(world: World, realm: Realm): void {
       const demand = dm > 1.08 ? '<span class="good">demand high</span>' : dm < 0.92 ? '<span class="bad">demand low</span>' : '<span class="muted">demand normal</span>';
       const cls = q.label === 'Safe' ? 'good' : q.label === 'Dangerous' ? 'bad' : '';
       return `<div class="dest ${d.id === T.dest ? 'on' : ''}" data-dest="${d.id}"><b>${escapeHtml(d.name)}</b> <span class="muted">${d.days} days</span><br>` +
-        `Pays about <b>${q.coin}</b> coin${q.wanted ? ' <span class="good">(they want ' + rn(T.res).toLowerCase() + ')</span>' : ''} · ${demand} · road: <span class="${cls}">${q.label}</span><br>` +
+        `Pays about <b>${q.coin}</b> coin${q.wanted ? ' <span class="good">(they want ' + rn(T.res).toLowerCase() + ')</span>' : ''} · ${demand} · road: <span class="${cls}">${q.label}</span>${q.reasons.length ? '<br><span class="muted">' + q.reasons.map((x) => escapeHtml(x.text)).join(' · ') + '</span>' : ''}<br>` +
         `<span class="muted">Wants: ${d.wants.map(rn).join(', ')}. Sells cheaply: ${rn(d.sells).toLowerCase()}.</span></div>`;
     })
     .join('');

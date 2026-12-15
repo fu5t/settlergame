@@ -32,9 +32,10 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "buildings.chickenfarm": "Livestock: unlocked by studies at the School (growth.research), each discovered by growing the one before.",
  "buildings.farm": "CHANGED output 2 -> 3 grain (M6): with seasons a Field yields almost nothing for a quarter of the year.",
  "caravan": "Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk. Selling and buying: buySpend share of the coin buys the market's cheap good at its base price times buyPriceMult. roadEventChance: chance a road card (bandits seen ahead) comes up on each leg; a detour round them adds detourDays.",
- "caravan.trade.demand": "Demand: each far market's price for each good drifts by up to +/- swing, and changes every weekDays days.",
+ "caravan.trade.demand": "Demand swings, purchase orders, visiting traders and neighbour villages as destinations (see config.ts caravan.trade).",
  "caravan.trade.hamlet": "Neighbour villages (the other villages in the world) as caravan destinations: days = baseDays + perTile * distance; they want 3 of the goods. Pact villages pay pactMult more.",
  "caravan.trade.orders": "Purchase orders: with a Market, every everyDays days there is a chance (chance) of a new order, at most max open; due in days [min,max]; pays rewardMult [min,max] times the market price; amount [min,max]; rep gained when filled, lapseRep lost when it lapses; each repBonus per 10 rep adds to rewards (up to repBonusMax).",
+ "caravan.trade.road": "Demand: each far market's price for each good drifts by up to +/- swing, and changes every weekDays days. */ /** Route risk: the destination's own risk is multiplied by (1 + the sum of these). warAdd: you are at war with that village. denAdd: each live monster camp within denRange tiles of the road (the first routeLen tiles from your Hut toward the market, or the whole way to a neighbour), up to denMax camps. unrestAdd: extra per full 100 unrest above unrestFrom (unhappy drivers, poor guard). season: extra by season (spring, summer, autumn, winter). tollCost: coin for a toll card; tollChance: share of road cards that are a toll when travelling to a neighbour; stormDays: days a storm shelter costs.",
  "caravan.trade.visiting": "Visiting traders: with a Market, one comes every everyDays days, stays stayDays, at most max at once. They sell cart goods (stock each) at sellMult of the market price and buy what they want (wantStock each) at buyMult. Your trade reputation lowers their prices by repDiscount per 10 rep (up to repDiscountMax).",
  "coin.debtPenaltyPerCoin": "Work slows by this share per coin of debt, up to the maximum.",
  "events.dailyChance": "Daily chance of a new event card when none is waiting and the gap has passed.",
@@ -916,6 +917,7 @@ export const USED_IN: Record<string, string[]> = {
   "market and caravans",
   "tradedest",
   "tradeorders",
+  "traderisk",
   "village events"
  ],
  "carryFood": [
@@ -2253,6 +2255,11 @@ export const USED_IN: Record<string, string[]> = {
  "returnCost": [
   "world map: peace"
  ],
+ "road": [
+  "market and caravans",
+  "roads",
+  "traderisk"
+ ],
  "roads": [
   "player orders",
   "roads",
@@ -2328,7 +2335,9 @@ export const USED_IN: Record<string, string[]> = {
   "intel"
  ],
  "season": [
+  "market and caravans",
   "sickness",
+  "traderisk",
   "work output"
  ],
  "seasons": [
@@ -2865,6 +2874,7 @@ export const USED_IN: Record<string, string[]> = {
   "soldiers",
   "steward and computer players",
   "town hall, research and magic",
+  "traderisk",
   "unrest and policies",
   "village events",
   "villagewar",
@@ -2963,6 +2973,7 @@ export const USED_IN: Record<string, string[]> = {
   "market and caravans"
  ],
  "war": [
+  "market and caravans",
   "steward and computer players",
   "village events",
   "world map: ai",

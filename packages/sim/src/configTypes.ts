@@ -23,6 +23,8 @@ export interface CaravanTradeConfig {
   orders: { everyDays: number; chance: number; max: number; days: [number, number]; rewardMult: [number, number]; amount: [number, number]; rep: number; lapseRep: number; repBonus: number; repBonusMax: number; issuers: string[]; goods: string[] };
   visiting: { everyDays: number; stayDays: number; max: number; sellMult: number; buyMult: number; stock: number; wantStock: number; repDiscount: number; repDiscountMax: number; peoples: { id: string; name: string; sells: string[]; buys: string[] }[] };
   hamlet: { baseDays: number; perTile: number; risk: number; priceMult: number; pactMult: number; goods: string[] };
+  /** Route risk (see config.ts caravan.trade.road). */
+  road: { warAdd: number; denAdd: number; denMax: number; denRange: number; routeLen: number; unrestFrom: number; unrestAdd: number; season: number[]; tollCost: number; tollChance: number; stormDays: number };
 }
 export interface ResourceDef {
   name: string;
@@ -169,7 +171,7 @@ export interface EventEffects {
   /** For cards about another village: start a scheme against them (pays its cost as usual). */
   scheme?: 'steal' | 'rumours' | 'lure' | 'tribute' | 'feast';
   /** For caravan cards: what the caravan does. */
-  caravan?: 'sell' | 'wait' | 'trade' | 'turnBack' | 'press' | 'guards' | 'detour';
+  caravan?: 'sell' | 'wait' | 'trade' | 'turnBack' | 'press' | 'guards' | 'detour' | 'toll' | 'shelter';
   /** For computer villages deciding: giving in to a stronger village (they pick it when the other side is clearly stronger). */
   yields?: boolean;
   /** People who join (+) or leave (-). */

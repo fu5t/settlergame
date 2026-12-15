@@ -4,6 +4,12 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Trade: road risk and road cards (Dec 15)
+- The Trade pop-up now shows why a road is risky: war with the village you sail to (much worse), live monster camps near the road, unrest at home, and the season (winter is worst). Each destination lists the reasons under its Safe / Some risk / Dangerous label.
+- Caravans meet more kinds of road cards: bandits, beasts (only near a camp), a toll (only on the way to a neighbour village), and storms. Escorted caravans meet no bandits or beasts. Options: pay, hire guards, take the long way, shelter, or press on.
+- Numbers: `caravan.trade.road` in config.
+
+
 
 ## Trade orders, demand and visiting traders
 - The Trade pop-up has two new tabs next to Caravans: **Orders** and **Traders**.

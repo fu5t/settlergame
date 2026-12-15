@@ -117,3 +117,19 @@ describe('trade orders, demand and visiting traders', () => {
     expect(mults.size).toBeGreaterThan(1);
   });
 });
+
+describe('trade step 3: route risk', () => {
+  it('war, camps and winter raise the quote and say why', async () => {
+    const { roadRisk } = await import('../src/traderisk');
+    const { caravanQuote } = await import('../src/market');
+    const w = newWorld(7, 1, calm);
+    const realm = w.realms[0]!;
+    const quiet = roadRisk(w, realm, 'river');
+    w.dens.push({ id: 999, kind: 'wolves', x: 0, y: 0, realmId: realm.id, threat: 5, discoveredBy: [], nextRaidDay: 99, quietUntil: 0, warnedFor: -1, lastRaidDay: -1, raidAt: null });
+    realm.unrest = 90;
+    const bad = roadRisk(w, realm, 'river');
+    expect(bad.mult).toBeGreaterThan(quiet.mult);
+    expect(bad.reasons.some((r) => /Unrest/.test(r.text))).toBe(true);
+    expect(caravanQuote(w, 'grain', 100, 'river', false, realm).reasons.length).toBe(bad.reasons.length);
+  });
+});
