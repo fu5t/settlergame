@@ -148,8 +148,17 @@ describe('tasks from the crown', () => {
     const { tasksMonth, taskCommand } = await import('../src/grand/tasks');
     const w = createGrandWorld(9, { ...cfg, tasks: { monthlyChance: 1, lairDays: 300, otherDays: 150, failFavour: 4, refuseFavour: 2 } });
     const me = spawnPlayer(w, 'p1', 'Testford');
+    // A village still on hall level 1 gets no asks yet.
+    me.village!.hall = 1;
+    tasksMonth(w);
+    expect(me.task).toBeFalsy();
+    me.village!.hall = 2;
+    me.village!.men = 12;
+    me.village!.wealth = 200;
     tasksMonth(w);
     expect(me.task).toBeTruthy();
+    // Asks never outsize the village: at most 60% of its soldiers.
+    if (me.task!.kind === 'men') expect(me.task!.amount).toBeLessThanOrEqual(7);
     // A gold task, paid.
     me.task = { kind: 'gold', amount: 20, due: w.day + 150, reward: { favour: 7, prestige: 3, gold: 0 }, text: 'Pay' };
     me.gold = 5;
@@ -170,6 +179,12 @@ describe('tasks from the crown', () => {
     // A soldiers task left too long lapses.
     me.task = { kind: 'men', amount: 50, due: w.day - 1, reward: { favour: 5, prestige: 5, gold: 0 }, text: 'Show' };
     const f2 = me.favour;
+    tasksMonth(w);
+    // First an unmet ask gets a grace period, no penalty yet...
+    expect(me.favour).toBe(f2);
+    expect(me.task!.graced).toBe(true);
+    // ...then it lapses if still unmet.
+    me.task!.due = w.day - 1;
     tasksMonth(w);
     expect(me.favour).toBe(f2 - 4);
   });
