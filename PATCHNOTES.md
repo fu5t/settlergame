@@ -4,6 +4,10 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Armies now show when you look into a province (2026-12-15)
+- **Troops standing in a province are there when you look inside it.** An army from the world map (yours, an ally's or an enemy's) shows as a small camp of soldiers at the edge facing its home capital: about one soldier per 60 men, at most 30. They leave when the army marches on. Before, only your own war band showed.
+- Fog still applies: you only see them where you can see the land. They are for looking at; you cannot order them. Villages on the shared map (your own and friends') do not show them yet.
+
 ## Your rank now does something in the village (2026-12-15)
 - **A rank box on the left** (under Goals) shows once you are a Reeve or better: your title and province, the gold your province's taxes paid you last month, your purse, and a levy button.
 - **Reeves now really collect taxes.** Before, only Lords got paid. A Reeve keeps 10% of the taxes (and half that of goods) of the province their village stands in; a Lord still keeps 35%.

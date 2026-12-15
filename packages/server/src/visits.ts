@@ -7,7 +7,7 @@
 // A player's war band standing in an open province is there as real squads in its own war camp (bandsite.ts):
 // the player orders them from the visit, and men who fall there come off the band.
 import type { ClientCommand, Command, GrandWorld, Snapshot, VisitView } from '@game/shared';
-import { applyCommand, bandStandsIn, countBandLosses, pitchBandCamp, strikeBandCamp, type BandCamp, sideLinks, SIDES, botTurn, dehydrateProvince, forgetOldSites, hydrateProvince, villageSite, knowledgeMap, playerChar, tick, visitCfg, type ProvinceVillage, type World } from '@game/sim';
+import { applyCommand, armiesIn, bandStandsIn, pitchArmyCamp, type ArmyCamp, countBandLosses, pitchBandCamp, strikeBandCamp, type BandCamp, sideLinks, SIDES, botTurn, dehydrateProvince, forgetOldSites, hydrateProvince, villageSite, knowledgeMap, playerChar, tick, visitCfg, type ProvinceVillage, type World } from '@game/sim';
 import { worldSnapshot } from './snapshot';
 
 interface Open {
@@ -15,6 +15,8 @@ interface Open {
   viewers: Set<string>;
   /** War bands on the ground here, by leader (character id). */
   camps: Map<number, BandCamp>;
+  /** Armies of the world map standing here, by army id (shown as soldiers; nobody orders them). */
+  armyCamps: Map<number, ArmyCamp>;
 }
 
 /** Orders a player may give their band in a province they look inside. */
@@ -58,7 +60,7 @@ export class Visits {
       if (this.open.size >= c.maxOpen) return { view: null, error: 'Too many villages are being looked at in this game right now. Try again in a moment.' };
       const pv = hydrateProvince(grand, world.config, province, world.tick);
       if (!pv) return { view: null, error: 'There is no village there to look at.' };
-      o = { pv, viewers: new Set(), camps: new Map() };
+      o = { pv, viewers: new Set(), camps: new Map(), armyCamps: new Map() };
       this.open.set(province, o);
       const site = villageSite(grand, province);
       if (site) site.watched = true;
@@ -85,6 +87,8 @@ export class Visits {
     this.syncBands(province, o);
     for (const camp of o.camps.values()) strikeBandCamp(o.pv.world, camp);
     o.camps.clear();
+    for (const camp of o.armyCamps.values()) strikeBandCamp(o.pv.world, camp);
+    o.armyCamps.clear();
     dehydrateProvince(grand, province, o.pv);
     const site = villageSite(grand, province);
     if (site) site.watched = false;
@@ -126,6 +130,14 @@ export class Visits {
       o.camps.set(c.id, pitchBandCamp(grand, w, c, province));
       c.band!.onSite = grand.day;
     }
+    // Armies of the world map: camp for each that stands here, struck when it marches on or is gone.
+    const here = new Set(armiesIn(grand, province).map((a) => a.id));
+    for (const [id, camp] of o.armyCamps) {
+      if (here.has(id)) continue;
+      strikeBandCamp(w, camp);
+      o.armyCamps.delete(id);
+    }
+    for (const a of armiesIn(grand, province)) if (!o.armyCamps.has(a.id)) o.armyCamps.set(a.id, pitchArmyCamp(grand, w, a, province));
   }
 
   /** An order for the player's own war band in the province they are looking inside. */
