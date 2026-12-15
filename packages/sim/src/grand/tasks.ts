@@ -17,12 +17,12 @@ function newTask(world: GrandWorld, c: Character): CrownTask | null {
   const home = world.provinces[c.village!.province]!;
   const range = cfgOf(world).band.range;
   const lair = world.provinces
-    .filter((p) => p.lair && !p.sea && Math.hypot(p.cx - home.cx, p.cy - home.cy) <= range)
+    .filter((p) => p.lair && !p.sea && p.owner === c.nation && Math.hypot(p.cx - home.cx, p.cy - home.cy) <= range)
     .sort((a, b) => Math.hypot(a.cx - home.cx, a.cy - home.cy) - Math.hypot(b.cx - home.cx, b.cy - home.cy))[0];
   const roll = grandRandom(world);
   if (lair && roll < 0.4) {
     const def = cfgOf(world).lairs[lair.lair!.kind];
-    return { kind: 'lair', province: lair.id, amount: 0, due: world.day + cfg.lairDays, reward: { favour: 8, prestige: 8, gold: 15 }, text: `Clear the ${def?.name ?? 'lair'} in ${lair.name}: the crown's roads are not safe while it stands.` };
+    return { kind: 'lair', province: lair.id, amount: 0, due: world.day + cfg.lairDays, reward: { favour: 8, prestige: 8, gold: 15 }, text: `Clear the ${def?.name ?? 'lair'} in ${lair.name} (our realm, ${world.nations[c.nation!]?.name ?? 'the crown'}): the crown's roads are not safe while it stands.` };
   }
   if (roll < 0.7) {
     const gold = Math.max(10, Math.min(20 + tier * 15, Math.floor(Math.max(0, c.village!.wealth + c.gold) * (cfg.goldShare ?? 0.5))));
