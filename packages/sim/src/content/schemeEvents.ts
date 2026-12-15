@@ -192,6 +192,38 @@ export const CARAVAN_EVENTS: Record<string, EventDef> = {
       { label: 'Take the long way round', result: 'The caravan turns off onto a longer, quieter road. It will be late, but safer.', effects: { caravan: 'detour' } },
     ],
   },
+  car_beasts: {
+    title: 'Beasts near the road',
+    text: 'Drivers of your caravan of {goods} (bound for {place}) saw fresh tracks and heard howling from a monster camp near the road.',
+    weight: 0,
+    trigger: chain,
+    options: [
+      { label: 'Press on, keep close', result: 'The wagons hurry on, drivers gripping their spears.', effects: { caravan: 'press' }, safe: true },
+      { label: 'Hire guards (12 coin)', result: 'Hired spears walk beside the wagons. The beasts keep their distance.', cost: { coin: 12 }, effects: { caravan: 'guards' } },
+      { label: 'Go round the hills', result: 'The caravan swings wide of the camp. It will be late, but safer.', effects: { caravan: 'detour' } },
+    ],
+  },
+  car_toll: {
+    title: 'A toll on the road',
+    text: 'Riders from {place} block the road in front of your caravan of {goods} and ask for a toll.',
+    weight: 0,
+    trigger: chain,
+    options: [
+      { label: 'Pay the toll (12 coin)', result: 'The toll is paid. Their riders let you pass and even keep the road clear.', cost: { coin: 12 }, effects: { caravan: 'toll' } },
+      { label: 'Refuse and push through', result: 'The drivers push past, and the riders do not forget it.', effects: { caravan: 'press' }, safe: true },
+      { label: 'Take the long way round', result: 'The caravan turns off onto a longer, quieter road.', effects: { caravan: 'detour' } },
+    ],
+  },
+  car_storm: {
+    title: 'A storm on the road',
+    text: 'Dark clouds roll over your caravan of {goods} (bound for {place}). The drivers ask whether to shelter.',
+    weight: 0,
+    trigger: chain,
+    options: [
+      { label: 'Push through the storm', result: 'The wagons struggle on through mud and rain. Stragglers are easy prey.', effects: { caravan: 'press' }, safe: true },
+      { label: 'Shelter and wait it out', result: 'The caravan camps under the trees until the storm passes. It will be a little late.', effects: { caravan: 'shelter' } },
+    ],
+  },
   car_market: {
     title: 'The caravan reached {place}',
     text: 'Your caravan of {goods} reached {place}. The traders there offer {offer} coin for the lot. {cheap} is cheap here: half the coin would buy about {buy} to bring home.',

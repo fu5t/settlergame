@@ -4,9 +4,10 @@ import { alliesOf } from './alliance';
 import type { Caravan, MarketState, Realm } from '@game/shared';
 import { caravanBuyAmount, openEvent } from './events';
 import { resourceIds, type EventEffects, type GameConfig } from './config';
-import { addStock, noteFlow, storageCap } from './economy';
+import { addStock, noteFlow, seasonOf, storageCap } from './economy';
 import { log } from './log';
-import { demandMult, destOf } from './tradedest';
+import { demandMult, destOf, trand } from './tradedest';
+import { roadRisk } from './traderisk';
 import { random } from './rng';
 import { buildingsOf, type World } from './world';
 
@@ -150,7 +151,7 @@ export function sendCaravan(world: World, realm: Realm, resource: string, amount
   const rolledCheap = others[Math.floor(random(world) * others.length)] ?? resource;
   const cheap = dest && tradeable(world.config).includes(dest.sells) && dest.sells !== resource ? dest.sells : rolledCheap;
   const trip = dest?.days ?? cfg.days;
-  const caravan: Caravan = { id: world.nextId++, resource, amount, to, back: day + trip, coin, start: day, arrive: day + Math.ceil(trip / 2), stage: 'going', risk: dest ? dest.risk * (guard ? trade.guardFactor : 1) : 1, cheap, leg: day, ...(dest ? { dest: dest.id, trip, guarded: guard } : {}), ...(via ? { via: via.id } : {}) };
+  const caravan: Caravan = { id: world.nextId++, resource, amount, to, back: day + trip, coin, start: day, arrive: day + Math.ceil(trip / 2), stage: 'going', risk: dest ? roadRisk(world, realm, dest.id).mult * (guard ? trade.guardFactor : 1) : 1, cheap, leg: day, ...(dest ? { dest: dest.id, trip, guarded: guard } : {}), ...(via ? { via: via.id } : {}) };
   realm.caravans = [...(realm.caravans ?? []), caravan];
   log(world, realm.id, 'trade', `A caravan of ${amount} ${world.config.resources[resource]?.name.toLowerCase() ?? resource} sets out for ${to}${guard ? ' with an escort' : ''}${via ? ` along the roads of your ally ${via.name}` : ''}. It reaches the market in ${legOut(world, caravan)} days (about ${coin} coin there) and is home in about ${trip}.`);
   return null;
@@ -178,13 +179,14 @@ export function tradeCaravanProblem(world: World, realm: Realm, resource: string
 }
 
 /** What a caravan of these goods would earn at a destination, how long it takes, and how safe the road is. */
-export function caravanQuote(world: World, resource: string, amount: number, destId: string, guard = false, realm?: Realm): { coin: number; days: number; chance: number; label: 'Safe' | 'Some risk' | 'Dangerous'; wanted: boolean } {
+export function caravanQuote(world: World, resource: string, amount: number, destId: string, guard = false, realm?: Realm): { coin: number; days: number; chance: number; label: 'Safe' | 'Some risk' | 'Dangerous'; wanted: boolean; reasons: { text: string; add: number }[] } {
   const cfg = world.config.caravan;
   const d = destOf(world, destId, realm) ?? cfg.trade.destinations[0]!;
   const wanted = d.wants.includes(resource);
   const coin = Math.round(sellPrice(world, resource) * d.priceMult * demandMult(world, d.id, resource) * (wanted ? cfg.trade.wantBonus : 1) * amount);
-  const chance = cfg.lossChance * d.risk * (guard ? cfg.trade.guardFactor : 1);
-  return { coin, days: d.days, chance, label: chance < 0.05 ? 'Safe' : chance < 0.12 ? 'Some risk' : 'Dangerous', wanted };
+  const rr = realm ? roadRisk(world, realm, destId) : { mult: d.risk, reasons: [] };
+  const chance = cfg.lossChance * rr.mult * (guard ? cfg.trade.guardFactor : 1);
+  return { coin, days: d.days, chance, label: chance < 0.05 ? 'Safe' : chance < 0.12 ? 'Some risk' : 'Dangerous', wanted, reasons: rr.reasons };
 }
 
 /** Move goods into (amount > 0) or out of (amount < 0) the Market store, or buy another caravan (resource 'fleet'). */
@@ -263,6 +265,14 @@ export function caravanChoice(world: World, realm: Realm, id: number, choice: No
     case 'press':
       c.risk = (c.risk ?? 1) + 1;
       break;
+    case 'toll':
+      c.risk = (c.risk ?? 1) * 0.5;
+      break;
+    case 'shelter':
+      c.risk = (c.risk ?? 1) * 0.8;
+      if (c.stage === 'going' && c.arrive !== undefined) c.arrive += cfg.trade.road.stormDays;
+      c.back += cfg.trade.road.stormDays;
+      break;
     case 'guards':
       c.risk = 0;
       break;
@@ -337,5 +347,24 @@ export function caravansEndOfDay(world: World, realm: Realm): void {
 function roadCard(world: World, realm: Realm, c: Caravan, day: number): void {
   if (c.id === undefined || c.roadCard || c.risk === 0 || day < (c.leg ?? c.start ?? day) + 1) return;
   c.roadCard = true;
-  if (random(world) < world.config.caravan.roadEventChance) openEvent(world, realm, 'car_road', { caravan: c.id });
+  if (random(world) >= world.config.caravan.roadEventChance) return;
+  openEvent(world, realm, pickRoadEvent(world, realm, c, day), { caravan: c.id });
+}
+
+/** Which road card: weighted by the route's dangers, chosen by hash (never the world's random stream). Escorted caravans meet no bandits or beasts. */
+function pickRoadEvent(world: World, realm: Realm, c: Caravan, day: number): string {
+  if (!c.dest) return 'car_road';
+  const cfg = world.config.caravan.trade.road;
+  const rr = c.dest ? roadRisk(world, realm, c.dest) : undefined;
+  const neighbour = !!c.dest && /^r\d+$/.test(c.dest);
+  const s = seasonOf(world, day).index;
+  const opts: [string, number][] = [
+    ['car_storm', 0.4 + (cfg.season[s] ?? 0) * 3],
+    ...(neighbour ? [['car_toll', cfg.tollChance * 3] as [string, number]] : []),
+    ...(c.guarded ? [] : [['car_road', 1 + (rr?.war ? 2 : 0)] as [string, number], ...(rr && rr.dens > 0 ? [['car_beasts', 1.5 * rr.dens] as [string, number]] : [])]),
+  ];
+  const total = opts.reduce((a, o) => a + o[1], 0);
+  let r = trand(world, `roadcard:${realm.id}:${c.id}:${c.leg ?? 0}`) * total;
+  for (const [id, w] of opts) if ((r -= w) < 0) return id;
+  return opts[0]![0];
 }
