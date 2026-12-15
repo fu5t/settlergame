@@ -51,7 +51,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     waterShare: 0.12,
     forestShare: 0.22,
     rockShare: 0.08,
-    minSpawnDistance: 20,
+    /** CHANGED 20 -> 36 (0.3): villages were spawning almost next to each other on the 96x96 map. Eases off in steps if the map is crowded. */
+    minSpawnDistance: 36,
     spawnResourceRadius: 10,
   },
   start: {
