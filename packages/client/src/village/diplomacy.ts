@@ -1,5 +1,5 @@
 // Diplomacy tab and neighbour villages (hamlets): gifts, pacts, takeovers.
-import { estimate, hallName, hamletProblem, intelAccuracy, networkBonus, villageWarScore, villageDealText, type World } from '@game/sim';
+import { embargoBetween, hasPact, estimate, hallName, hamletProblem, intelAccuracy, networkBonus, villageWarScore, villageDealText, type World } from '@game/sim';
 
 import { type Hamlet, type Realm } from '@game/shared';
 import { openVillageTalks } from './peaceTalks';
@@ -47,7 +47,7 @@ export function diploClick(e: Event): boolean {
       toast(a.title);
       return true;
     }
-    send({ type: 'Alliance', realmId: S.welcome.realmId, to: Number(a.dataset.to), action: a.dataset.ally as 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace' });
+    send({ type: 'Alliance', realmId: S.welcome.realmId, to: Number(a.dataset.to), action: a.dataset.ally as 'propose' });
     diploKey = '';
     S.inspectKey = '';
     return true;
@@ -89,6 +89,20 @@ $('diplo').addEventListener('click', (e) => {
 });
 let diploKey = '';
 /** One other player (or computer) village: what you know of it and what you can do. */
+/** Trade pact and embargo buttons for another village (they also appear on its card in the Trade pop-up). */
+function tradeTermsHtml(world: World, realm: Realm, other: Realm): string {
+  const b = (act: string, label: string, tip: string, cls = '') => ` <button data-ally="${act}" data-to="${other.id}" class="${cls}" title="${escapeHtml(tip)}">${label}</button>`;
+  const e = embargoBetween(world, realm, other.id);
+  const tc = world.config.caravan.trade.terms;
+  let out = '<div class="small" style="margin-top:4px">Trade: ';
+  if (e) out += `<span class="bad">Embargo, ${e.days} more days (${e.by === realm ? 'yours' : 'theirs'}): no caravans or traders either way.</span>` + (e.by === realm ? b('lift', 'Lift embargo', 'Open your roads to them again.') : '');
+  else if (hasPact(realm, other.id)) out += `<span class="good">Trade pact</span> <span class="muted">caravans pay ${Math.round((tc.pactMult - 1) * 100)}% more, safer roads, their orders first.</span>` + b('breakPact', 'End pact', 'End the trade pact.') + b('embargo', 'Embargo', `Bar their caravans and traders for ${tc.embargoDays} days. Ends the pact; they will resent it.`, 'danger');
+  else if (realm.pactOffers?.includes(other.id)) out += '<span class="good">Offers a trade pact</span>' + b('acceptPact', 'Accept', 'Sign the pact.') + b('declinePact', 'Decline', 'Turn it down.');
+  else if (other.pactOffers?.includes(realm.id)) out += '<span class="muted">Pact offered, waiting for an answer.</span>';
+  else out += b('pact', 'Offer trade pact', `Caravans there pay ${Math.round((tc.pactMult - 1) * 100)}% more, roads are safer and their orders come to you first (up to ${tc.maxPacts} pacts).`) + b('embargo', 'Embargo', `Bar their caravans and traders and yours for ${tc.embargoDays} days. They will resent it.`, 'danger');
+  return out + '</div>';
+}
+
 export function realmCard(world: World, realm: Realm, other: Realm, full: boolean): string {
   const hut = S.snap!.buildings.find((x) => x.id === other.hutId);
   if (!hut) return '';
@@ -122,6 +136,7 @@ export function realmCard(world: World, realm: Realm, other: Realm, full: boolea
   else if (other.allyOffers?.includes(realm.id)) acts += '<span class="muted small">Alliance offered, waiting for an answer.</span>';
   else acts += `<button data-ally="propose" data-to="${other.id}" title="Allies send riders when raiders come, and each ally makes your study 10% faster (up to 3 allies).">Offer alliance</button>`;
   if (!war && !ally) acts += ` <button class="danger" data-ally="war" data-to="${other.id}" title="Declare war: from then on your squads and theirs fight wherever they meet, and you can march on their town hall to sack it.">Declare war</button>`;
+  if (!war) acts += tradeTermsHtml(world, realm, other);
   const k = S.config!.intel;
   acts += envoy ? ` <span class="muted small">Your envoy is there until day ${(realm.envoys?.[other.id] ?? 0) + 1}.</span>` : ` <button data-ally="envoy" data-to="${other.id}" title="Your envoy stays ${k.envoyDays} days: you see their numbers much more clearly.">Send an envoy (${Object.entries(k.envoyCost).map(([r, n]) => `${n} ${r}`).join(', ')})</button>`;
   const net = k.network;

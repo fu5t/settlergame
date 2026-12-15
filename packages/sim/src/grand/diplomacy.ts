@@ -39,8 +39,19 @@ export const DIPLO_ACTIONS: Record<string, { name: string; desc: string }> = {
   unrival: { name: 'Drop the rivalry', desc: 'They are no longer your rival.' },
   access: { name: 'Ask for military access', desc: 'Your armies may march through their land.' },
   trade: { name: 'Propose a trade pact', desc: 'Merchants of both realms trade freely: both earn gold every month from it, more if they sell goods you lack.' },
+  embargo: { name: 'Embargo them', desc: 'Bars their merchants from your markets for a time: no trade pact income either way, and their income suffers. They will resent it.' },
+  lift: { name: 'Lift the embargo', desc: 'Opens your markets to them again.' },
   untrade: { name: 'End the trade pact', desc: 'Closes your markets to them. They will be annoyed.' },
 };
+
+/** Has `from` barred `toId` from its markets? */
+export function embargoed(world: GrandWorld, from: Nation, toId: number): boolean {
+  return (from.relations[String(toId)]?.embargo ?? 0) > world.day;
+}
+/** Is trade between the two shut by an embargo from either side? */
+export function embargoBetween(world: GrandWorld, a: Nation, b: Nation): boolean {
+  return embargoed(world, a, b.id) || embargoed(world, b, a.id);
+}
 
 export function atWarWith(world: GrandWorld, a: number, b: number): boolean {
   return world.wars.some((w) => (w.attackers.includes(a) && w.defenders.includes(b)) || (w.defenders.includes(a) && w.attackers.includes(b)));
@@ -93,6 +104,7 @@ export function acceptance(world: GrandWorld, from: Nation, to: Nation, action: 
     if (op < cfg.marryOpinion) reasons.push(`Their opinion of you is ${Math.round(op)} (needs ${cfg.marryOpinion}).`);
     if (from.religion !== to.religion && op < 60) reasons.push('Different faiths: they need a very good opinion of you.');
   } else if (action === 'trade') {
+    if (embargoBetween(world, from, to)) reasons.push('A trade embargo is in force.');
     if (op < cfg.tradeOpinion) reasons.push(`Their opinion of you is ${Math.round(op)} (needs ${cfg.tradeOpinion}).`);
     if (relationOf(to, from.id).rival) reasons.push('You are their rival.');
     if (Object.values(to.relations).filter((r) => r.trade).length >= cfg.maxTrade) reasons.push('They have as many trade pacts as they want.');
@@ -150,6 +162,20 @@ export function diplomacy(world: GrandWorld, from: Nation, targetId: number, act
       glog(world, from.id, 'diplomacy', `${from.name} and ${to.name} sign a trade pact.`);
       return { ok: true, message: 'The trade pact is signed: merchants are already on the road.' };
     }
+    case 'embargo': {
+      if (embargoed(world, from, to.id)) return { ok: false, error: 'Your embargo is already in force.' };
+      if (mine.alliance) return { ok: false, error: 'Not against your own ally.' };
+      mine.embargo = world.day + cfg.embargoDays;
+      mine.trade = theirs.trade = false;
+      theirs.opinion -= cfg.embargoOpinion;
+      glog(world, from.id, 'diplomacy', `${from.name} puts a trade embargo on ${to.name}.`);
+      glog(world, to.id, 'diplomacy', `${from.name} puts a trade embargo on ${to.name}.`);
+      return { ok: true, message: `Embargo on ${to.name} for ${cfg.embargoDays} days.` };
+    }
+    case 'lift':
+      if (!embargoed(world, from, to.id)) return { ok: false, error: 'You have no embargo on them.' };
+      delete mine.embargo;
+      return { ok: true, message: `Your markets are open to ${to.name} again.` };
     case 'untrade':
       if (!mine.trade) return { ok: false, error: 'You have no trade pact.' };
       mine.trade = theirs.trade = false;
@@ -238,8 +264,15 @@ export function diplomacyMonth(world: GrandWorld): void {
     }
     // Trade with anyone friendly enough.
     if (Object.values(n.relations).filter((r) => r.trade).length < Math.min(cfg.diplomacy.maxTrade, Math.round(1 + pers.build + pers.ally))) {
-      const t = others.find((o) => !relationOf(n, o.id).trade && !atWarWith(world, n.id, o.id) && acceptance(world, n, o, 'trade').yes && !charOf(world, o.ruler)?.player);
+      const t = others.find((o) => !relationOf(n, o.id).trade && !embargoBetween(world, n, o) && !atWarWith(world, n.id, o.id) && acceptance(world, n, o, 'trade').yes && !charOf(world, o.ruler)?.player);
       if (t) diplomacy(world, n, t.id, 'trade');
+    }
+    // Embargo rivals we have come to loathe, and lift it once the anger fades (no random numbers: the same world, the same choices).
+    for (const o of others) {
+      const rel = relationOf(n, o.id);
+      if (embargoed(world, n, o.id)) {
+        if (!rel.rival && relationOf(o, n.id).opinion >= cfg.diplomacy.liftAbove) diplomacy(world, n, o.id, 'lift');
+      } else if (rel.rival && !rel.alliance && relationOf(n, o.id).opinion < cfg.diplomacy.embargoBelow && !atWarWith(world, n.id, o.id) && !charOf(world, o.ruler)?.player) diplomacy(world, n, o.id, 'embargo');
     }
     // A rival among neighbours we dislike.
     if (!Object.values(n.relations).some((r) => r.rival)) {

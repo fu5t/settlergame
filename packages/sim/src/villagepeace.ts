@@ -1,6 +1,8 @@
 // Peace deals between villages, two-sided: each side can pay coin, reparations or shame, or (computer
 // villages) hand over the whole village. Priced in war score; computer villages sign or counter at once,
 // players accept, refuse or counter in the peace talks pop-up.
+import { forgetRealmTerms, setEmbargo } from './tradeterms';
+const tc = (world: World) => world.config.caravan.trade.terms;
 import type { Realm, VillagePeaceDeal, VillageTerms } from '@game/shared';
 import { counterSearch } from './counter';
 import { dayNumber } from './economy';
@@ -20,7 +22,7 @@ export interface VillagePeaceVerdict {
 }
 
 const NOTHING: VillageTerms = { coin: 0, takeover: false };
-const isEmpty = (t: VillageTerms | undefined) => !t || (!t.takeover && !t.coin && !t.reparations && !t.humiliate);
+const isEmpty = (t: VillageTerms | undefined) => !t || (!t.takeover && !t.coin && !t.reparations && !t.humiliate && !t.embargo && !t.pact);
 
 /** What one side's terms are worth in war score when `payer` hands them to `payee` (whose war score is `score`). */
 function priceTerms(world: World, payee: Realm, payer: Realm, t: VillageTerms, score: number): { cost: number; items: { text: string; value: number }[]; problems: string[] } {
@@ -37,6 +39,8 @@ function priceTerms(world: World, payee: Realm, payer: Realm, t: VillageTerms, s
   if (coin) items.push({ text: `${coin} coin`, value: Math.round(coin / Math.max(0.1, wc.peaceCoinPerScore)) });
   if (t.reparations) items.push({ text: `Reparations (${wc.reparationsPerDay} coin a day for ${wc.truceDays} days)`, value: wc.reparationsScore });
   if (t.humiliate) items.push({ text: 'Humiliation', value: wc.humiliateScore });
+  if (t.embargo) items.push({ text: `Trade embargo (${tc(world).embargoDays} days)`, value: wc.embargoScore });
+  if (t.pact) items.push({ text: 'Trade pact (cheaper tariffs, shared orders)', value: wc.pactScore });
   return { cost: items.reduce((n, i) => n + i.value, 0), items, problems };
 }
 
@@ -78,6 +82,8 @@ export function cleanTerms(t: Partial<VillageTerms> | undefined): VillageTerms {
   else {
     if (t?.reparations === true) out.reparations = true;
     if (t?.humiliate === true) out.humiliate = true;
+    if (t?.embargo === true) out.embargo = true;
+    if (t?.pact === true && !out.embargo) out.pact = true;
   }
   return out;
 }
@@ -111,6 +117,8 @@ export function villageCounter(world: World, from: Realm, to: Realm, deal: Villa
     }
     if (d.reparations) out.push({ ...d, reparations: false });
     if (d.humiliate) out.push({ ...d, humiliate: false });
+    if (d.embargo) out.push({ ...d, embargo: false });
+    if (d.pact) out.push({ ...d, pact: false });
     return out.map(cleanVillageDeal);
   };
   const adds = (d: VillagePeaceDeal, want: number): VillagePeaceDeal[] => {
@@ -122,6 +130,7 @@ export function villageCounter(world: World, from: Realm, to: Realm, deal: Villa
     if (more > g.coin) out.push({ ...d, give: { ...g, coin: more } });
     if (!g.reparations) out.push({ ...d, give: { ...g, reparations: true } });
     if (!g.humiliate) out.push({ ...d, give: { ...g, humiliate: true } });
+    if (!g.pact && !g.embargo) out.push({ ...d, give: { ...g, pact: true } });
     return out.map(cleanVillageDeal);
   };
   return counterSearch(cleanVillageDeal(deal), judge, drops, adds);
@@ -182,7 +191,7 @@ function termsText(world: World, t: VillageTerms, you: boolean): string {
   if (t.takeover) return you ? 'your village becomes theirs' : 'their village becomes yours';
   const wc = warCfg(world);
   const who = you ? 'you pay' : 'they pay you';
-  return [t.coin ? `${who} ${t.coin} coin` : '', t.reparations ? `${who} ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days` : '', t.humiliate ? (you ? 'you are humiliated' : 'they are humiliated') : ''].filter(Boolean).join(', ');
+  return [t.coin ? `${who} ${t.coin} coin` : '', t.reparations ? `${who} ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days` : '', t.humiliate ? (you ? 'you are humiliated' : 'they are humiliated') : '', t.embargo ? (you ? 'you are embargoed' : 'they are embargoed') : '', t.pact ? 'a trade pact' : ''].filter(Boolean).join(', ');
 }
 
 /** An offer in words, for the village it was put to. */
@@ -207,6 +216,13 @@ function payTerms(world: World, payer: Realm, payee: Realm, t: VillageTerms, unt
     payer.reparations = (payer.reparations ?? []).filter((r) => r.to !== payee.id);
     payer.reparations.push({ to: payee.id, perDay: wc.reparationsPerDay, until });
     log(world, payer.id, 'trade', `You must pay ${payee.name} ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days in war reparations.`);
+  }
+  if (t.embargo) setEmbargo(world, payee, payer, wc.truceDays > tc(world).embargoDays ? wc.truceDays : tc(world).embargoDays);
+  if (t.pact) {
+    delete payer.embargo?.[payee.id];
+    delete payee.embargo?.[payer.id];
+    for (const [a, b] of [[payer, payee], [payee, payer]] as const) if (!(a.tradePacts ??= []).includes(b.id)) a.tradePacts.push(b.id);
+    log(world, payer.id, 'trade', `You sign a trade pact with ${payee.name}.`);
   }
   if (t.humiliate) {
     payer.grievance += wc.humiliateGrievance;
@@ -262,6 +278,7 @@ export function takeOver(world: World, winner: Realm, loser: Realm): void {
     r.allies = (r.allies ?? []).filter((x) => x !== loser.id);
     r.allyOffers = (r.allyOffers ?? []).filter((x) => x !== loser.id);
   }
+  forgetRealmTerms(world, loser.id);
   loser.wars = [];
   loser.allies = [];
   loser.conqueredBy = winner.id;

@@ -538,6 +538,8 @@ export const DEFAULT_CONFIG: GameConfig = {
       ],
       /** Demand: each far market's price for each good drifts by up to +/- swing, and changes every weekDays days. */
       /** Route risk: the destination's own risk is multiplied by (1 + the sum of these). warAdd: you are at war with that village. denAdd: each live monster camp within denRange tiles of the road (the first routeLen tiles from your Hut toward the market, or the whole way to a neighbour), up to denMax camps. unrestAdd: extra per full 100 unrest above unrestFrom (unhappy drivers, poor guard). season: extra by season (spring, summer, autumn, winter). tollCost: coin for a toll card; tollChance: share of road cards that are a toll when travelling to a neighbour; stormDays: days a storm shelter costs. */
+      /** Trade terms between villages. A pact (up to maxPacts): caravans there pay pactMult times more, roads are pactRisk (a share) safer, and each new order has pactOrderChance to come from a pact partner paying pactOrderBonus more. An embargo lasts embargoDays days, makes the embargoed village grudge (embargoGrievance), and blocks caravans both ways; each embargo on you cuts your chance of a new visiting trader by embargoTraderCut and of a new order by embargoOrderCut. maxPacts: most pacts a village can hold. */
+      terms: { pactMult: 1.12, pactRisk: 0.3, pactOrderChance: 0.35, pactOrderBonus: 0.12, embargoDays: 40, embargoGrievance: 5, embargoTraderCut: 0.35, embargoOrderCut: 0.25, maxPacts: 3 },
       road: { warAdd: 2, denAdd: 0.35, denMax: 3, denRange: 6, routeLen: 30, unrestFrom: 40, unrestAdd: 1, season: [0.1, 0, 0.1, 0.35], tollCost: 12, tollChance: 0.3, stormDays: 2 },
       /** Trade reputation (-50..100): a safe caravan trip home gives homeRep, a robbed one costs robbedRep (orders: see orders.rep/lapseRep). Tiers, from the first at min rep: orders = extra open orders allowed, orderBonus = extra order reward share, traders = extra visiting traders, traderDiscount = better prices from visitors, fleet = extra caravan slots, guardDiscount = cheaper escorts. */
       hub: {
@@ -634,7 +636,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     scorePerKill: 3, scorePerSack: 30, scorePerRaid: 10,
     botRaidChance: 0.2, botRaidRatio: 0.9,
     /** Peace deals (Diplomacy tab): 2 coin per point of war score; a white peace only if they lead by 15 or less; a war score of 60 to take over a computer village whole; 20 days of truce after any peace. */
-    peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20, reparationsPerDay: 3, reparationsScore: 15, humiliateGrievance: 10, humiliateScore: 10 },
+    peaceCoinPerScore: 2, peaceWhiteMax: 15, takeoverScore: 60, truceDays: 20, reparationsPerDay: 3, reparationsScore: 15, embargoScore: 12, pactScore: 8, humiliateGrievance: 10, humiliateScore: 10 },
   troops: {
     gear: {
       club: { name: 'Club', slot: 'weapon', attack: 0, defence: 0, reach: 1.5, cost: {}, desc: 'A stout stick. Free, and every soldier has one.' },

@@ -373,6 +373,9 @@ export interface GrandConfig {
     /** Trade and toll rights: share of the loser's goods and trade income paid each month until the truce ends, plus a forced trade pact; war score cost. */
     tollsShare: number;
     tollsScore: number;
+    /** Embargo: war score cost, and how long it lasts when taken as a peace term. Open markets: war score cost (forces a trade pact and lifts embargoes). */
+    embargoScore: number;
+    openScore: number;
     /** Annul alliances and end rivalries: base war score cost, plus this much per alliance and rivalry broken. */
     annulScore: number;
     annulPerTie: number;
@@ -390,6 +393,12 @@ export interface GrandConfig {
     tradeShare: number;
     tradeNewGood: number;
     maxTrade: number;
+    /** Embargo: days it lasts, opinion the target loses, and the share of its trade-pact income it loses for each embargo on it (up to two). The AI embargoes rivals it dislikes below embargoBelow and lifts it above liftAbove. */
+    embargoDays: number;
+    embargoOpinion: number;
+    embargoCut: number;
+    embargoBelow: number;
+    liftAbove: number;
     /** Monthly share by which opinion moves toward what race, faith, borders and treaties make it. */
     drift: number;
     /** Opinion a computer ruler needs to accept an alliance or a marriage. */
@@ -769,6 +778,8 @@ export const DEFAULT_GRAND: GrandConfig = {
     reparationsScore: 15,
     tollsShare: 0.3,
     tollsScore: 10,
+    embargoScore: 10,
+    openScore: 8,
     annulScore: 5,
     annulPerTie: 5,
     humiliateScore: 10,
@@ -798,7 +809,7 @@ export const DEFAULT_GRAND: GrandConfig = {
     hordeMonths: 3,
     hordeLoot: 60,
   },
-  diplomacy: { tradeOpinion: 20, tradeShare: 0.12, tradeNewGood: 0.5, maxTrade: 4, drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
+  diplomacy: { tradeOpinion: 20, tradeShare: 0.12, tradeNewGood: 0.5, maxTrade: 4, embargoDays: 90, embargoOpinion: 25, embargoCut: 0.25, embargoBelow: -60, liftAbove: -10, drift: 0.08, allyOpinion: 50, marryOpinion: 15, maxAllies: 3, improveAuthority: 20, improveOpinion: 35, insultOpinion: 50, insultPrestige: 3 },
   ai: { thinkEvery: 10 },
   time: { daysPerVillageDay: 10 },
   intel: { base: 0.8, lossPerHop: 0.12, min: 0.15, ally: 0.3, trade: 0.1, marriage: 0.1, access: 0.05, perOpinion: 0.001, rival: -0.1, war: -0.15, showLord: 0.3, showBuildings: 0.45, showProject: 0.7, showArmies: 0.35, exactAt: 0.9, network: { weight: 0.45, gold: 20, gain: 0.25, caught: 0.2, caughtOpinion: -20, decayPerMonth: 0.05 } },

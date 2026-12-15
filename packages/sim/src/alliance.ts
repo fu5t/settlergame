@@ -7,6 +7,7 @@ import { guardsOnDuty } from './monsters';
 import { soldierPower } from './squads';
 import type { World } from './world';
 import { atWar, warAction } from './villagewar';
+import { termsAction } from './tradeterms';
 import { refuseVillagePeace } from './villagepeace';
 
 const DEFAULTS = { helpShare: 0.35, helpCap: 12, studyBonus: 0.1, maxAllies: 3 };
@@ -19,9 +20,10 @@ export function alliesOf(world: World, realm: Realm): Realm[] {
   return (realm.allies ?? []).map((id) => world.realms.find((r) => r.id === id)).filter((r): r is Realm => !!r);
 }
 
-export function allianceAction(world: World, realm: Realm, to: number, action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace' | 'refusePeace'): string | null {
+export function allianceAction(world: World, realm: Realm, to: number, action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace' | 'refusePeace' | 'pact' | 'acceptPact' | 'declinePact' | 'breakPact' | 'embargo' | 'lift'): string | null {
   if (action === 'war' || action === 'peace' || action === 'acceptPeace') return warAction(world, realm, to, action);
   if (action === 'refusePeace') return refuseVillagePeace(world, realm, to);
+  if (['pact', 'acceptPact', 'declinePact', 'breakPact', 'embargo', 'lift'].includes(action)) return termsAction(world, realm, to, action);
   const other = world.realms.find((r) => r.id === to);
   if (!other || other.id === realm.id) return 'Pick another village.';
   const cfg = allianceCfg(world);
@@ -74,6 +76,8 @@ export function allianceAction(world: World, realm: Realm, to: number, action: '
       log(world, realm.id, 'trade', `You broke the alliance with ${other.name}.`);
       log(world, other.id, 'trade', `${realm.name} broke their alliance with you.`);
       return null;
+    default:
+      return 'Unknown choice.';
   }
 }
 

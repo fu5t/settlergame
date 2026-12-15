@@ -10,6 +10,7 @@ import { log } from './log';
 import { eventsEndOfDay, resolveOverdue } from './events';
 import { caravansEndOfDay, marketEndOfDay } from './market';
 import { tradeOrdersEndOfDay } from './tradeorders';
+import { termsEndOfDay } from './tradeterms';
 import { schemesEndOfDay } from './schemes';
 import { intelEndOfDay } from './intel';
 import { discoverDens, monstersEndOfDay } from './monsters';
@@ -99,6 +100,7 @@ function endOfDay(world: World): void {
     growthEndOfDay(world, realm);
     caravansEndOfDay(world, realm);
     tradeOrdersEndOfDay(world, realm);
+    termsEndOfDay(world, realm);
     schemesEndOfDay(world, realm);
     reparationsEndOfDay(world, realm);
     intelEndOfDay(world, realm);

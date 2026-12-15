@@ -52,7 +52,7 @@ function predict(w: World, realm: Realm, other: Realm, d: VillagePeaceDeal): { a
 function termsList(w: World, t: VillageTerms, payer: string): string[] {
   const wc = villageWarCfg(w);
   if (t.takeover) return [`The whole village of ${payer}`];
-  return [t.coin ? `${t.coin} coin` : '', t.reparations ? `Reparations: ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days` : '', t.humiliate ? 'Humiliation' : ''].filter(Boolean);
+  return [t.coin ? `${t.coin} coin` : '', t.reparations ? `Reparations: ${wc.reparationsPerDay} coin a day for ${wc.truceDays} days` : '', t.humiliate ? 'Humiliation' : '', t.embargo ? `Trade embargo (${w.config.caravan.trade.terms.embargoDays} days)` : '', t.pact ? 'Trade pact' : ''].filter(Boolean);
 }
 
 function column(w: World, title: string, side: 'give' | 'ask', t: VillageTerms, payer: Realm, takeOff: string): TalkCol {
@@ -64,6 +64,8 @@ function column(w: World, title: string, side: 'give' | 'ask', t: VillageTerms, 
     rows: [
       { act: `${side}:reparations`, label: `Reparations (${wc.reparationsPerDay} coin a day)`, on: !!t.reparations, tip: `${who} ${wc.reparationsPerDay} coin a day until the truce ends (${wc.truceDays} days).`, off: t.takeover ? 'Not with a takeover.' : undefined },
       { act: `${side}:humiliate`, label: 'Humiliation', on: !!t.humiliate, tip: side === 'give' ? 'Your people are shamed and grow angry.' : 'Their people are shamed and grow angry.', off: t.takeover ? 'Not with a takeover.' : undefined },
+      { act: `${side}:embargo`, label: 'Trade embargo', on: !!t.embargo, tip: `${side === 'give' ? 'They bar your caravans and traders' : 'You bar their caravans and traders'} for ${w.config.caravan.trade.terms.embargoDays} days.`, off: t.takeover ? 'Not with a takeover.' : t.pact ? 'Not together with a pact.' : undefined },
+      { act: `${side}:pact`, label: 'Trade pact', on: !!t.pact, tip: 'Both villages sign a trade pact: cheaper tariffs, safer roads, orders from each other first. Lifts any embargo.', off: t.takeover ? 'Not with a takeover.' : t.embargo ? 'Not together with an embargo.' : undefined },
       { act: `${side}:takeover`, label: side === 'give' ? 'Your whole village' : 'Their whole village', on: t.takeover, tip: 'Buildings, people and stores change hands; the village is gone from the map of rivals.', off: takeOff || undefined },
     ],
   };
@@ -97,7 +99,7 @@ function view(w: World, realm: Realm, other: Realm): TalkView {
   };
 }
 
-const isEmpty = (d: VillagePeaceDeal) => !d.takeover && !d.coin && !d.reparations && !d.humiliate && !d.give;
+const isEmpty = (d: VillagePeaceDeal) => !d.takeover && !d.coin && !d.reparations && !d.humiliate && !d.embargo && !d.pact && !d.give;
 
 function counterWords(w: World, d: VillagePeaceDeal, realm: Realm, other: Realm): string {
   const get = termsList(w, d, other.name);
@@ -128,7 +130,7 @@ function act(a: string): void {
     const p = predict(w, realm, other, d);
     T.answer = { tone: 'wait', text: `Offer sent to ${other.name}...` };
     T.signed = p.signed;
-    send({ type: 'PeaceDeal', realmId, to: T.to, coin: d.coin, takeover: d.takeover, reparations: d.reparations, humiliate: d.humiliate, give: d.give }, (ok, error) => {
+    send({ type: 'PeaceDeal', realmId, to: T.to, coin: d.coin, takeover: d.takeover, reparations: d.reparations, humiliate: d.humiliate, embargo: d.embargo, pact: d.pact, give: d.give }, (ok, error) => {
       T.answer = ok ? p.answer : { tone: 'bad', text: error ?? 'That did not work.' };
       refreshVillageTalks();
     });
@@ -143,7 +145,7 @@ function act(a: string): void {
     const d = { ...T.deal, give: { ...(T.deal.give ?? { coin: 0, takeover: false }) } };
     const t: VillageTerms = side === 'give' ? d.give : d;
     if (key === 'coin') t.coin = Math.max(0, t.coin + Number(step));
-    else if (key === 'reparations' || key === 'humiliate' || key === 'takeover') t[key] = !t[key];
+    else if (key === 'reparations' || key === 'humiliate' || key === 'takeover' || key === 'embargo' || key === 'pact') t[key] = !t[key];
     T.deal = cleanVillageDeal(d);
   }
   refreshVillageTalks();

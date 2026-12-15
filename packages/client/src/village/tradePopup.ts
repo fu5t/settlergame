@@ -3,7 +3,7 @@
 // caravan (what to carry, where to, escort) with the pay, days and road risk shown before you send. Right: caravans
 // on the road and buying another one.
 import { type Realm } from '@game/shared';
-import { caravanQuote, demandMult, destsOf, fleetOf, guardCostOf, marketStockOf, maxFleetOf, nextTradeTier, tradeCaravanProblem, tradeRepOf, tradeTierOf, tradeable, traderPrices, type HubTier, type World } from '@game/sim';
+import { caravanQuote, demandMult, destsOf, embargoBetween, embargoes, hasPact, fleetOf, guardCostOf, marketStockOf, maxFleetOf, nextTradeTier, tradeCaravanProblem, tradeRepOf, tradeTierOf, tradeable, traderPrices, type HubTier, type World } from '@game/sim';
 import { S } from './state';
 import { escapeHtml, toast } from './hud';
 import { caravanRows } from './economy';
@@ -60,6 +60,30 @@ export function closeTrade(): void {
 const rn = (r: string) => escapeHtml(S.config!.resources[r]?.name ?? r);
 const num = (n: number) => Math.floor(n);
 
+/** Pact / embargo state of a neighbour village destination. */
+function termsBadge(world: World, realm: Realm, destId: string): string {
+  if (!/^r\d+$/.test(destId)) return '';
+  const id = Number(destId.slice(1));
+  const e = embargoBetween(world, realm, id);
+  if (e) return ` <span class="bad">Embargo (${e.days} days${e.by === realm ? ', yours' : ', theirs'})</span>`;
+  return hasPact(realm, id) ? ' <span class="good">Trade pact</span>' : '';
+}
+/** Pact and embargo buttons for a neighbour village (same actions as the Diplomacy tab). */
+function termsButtons(world: World, realm: Realm, destId: string): string {
+  if (!/^r\d+$/.test(destId)) return '';
+  const id = Number(destId.slice(1));
+  const other = world.realms.find((r) => r.id === id);
+  if (!other) return '';
+  const b = (act: string, label: string, tip: string, cls = '') => `<button data-term="${act}:${id}" class="${cls}" title="${escapeHtml(tip)}">${label}</button>`;
+  let out = '';
+  if (embargoes(world, realm, id)) out = b('lift', 'Lift embargo', 'Open your roads to them again.');
+  else if (hasPact(realm, id)) out = b('breakPact', 'End pact', 'End the trade pact.') + b('embargo', 'Embargo', 'Bar their caravans and traders and yours for a time. Ends the pact.', 'danger');
+  else if (realm.pactOffers?.includes(id)) out = b('acceptPact', 'Accept their pact', 'Cheaper tariffs, safer roads, orders from them first.') + b('declinePact', 'Decline', 'Turn it down.');
+  else if (other.pactOffers?.includes(realm.id)) out = '<span class="muted small">Pact offered, waiting for an answer.</span>';
+  else if (!embargoBetween(world, realm, id)) out = b('pact', 'Offer trade pact', 'A pact pays more per caravan, makes the road safer, and their orders come to you first.') + b('embargo', 'Embargo', 'Bar their caravans and traders and yours for a time.', 'danger');
+  return out ? `<div class="terms">${out}</div>` : '';
+}
+
 export function renderTrade(world: World, realm: Realm): void {
   const cfg = world.config.caravan;
   const tc = cfg.trade;
@@ -68,7 +92,7 @@ export function renderTrade(world: World, realm: Realm): void {
   if (!dlist.some((d) => d.id === T.dest)) T.dest = dlist[0]!.id;
   const goods = tradeable(world.config).filter((r) => num(realm.stock[r] ?? 0) > 0 || marketStockOf(realm, r) > 0);
   const store = goods.map((r) => `${r}:${num(realm.stock[r] ?? 0)}:${marketStockOf(realm, r)}`).join(',');
-  const key = `${store}|${T.res}|${T.amount}|${T.dest}|${T.guard}|${day}|${Math.floor(realm.stock.coin ?? 0)}|${JSON.stringify(realm.caravans ?? [])}|${fleetOf(world, realm)}|${T.tab}|${JSON.stringify(realm.orders ?? [])}|${JSON.stringify(realm.traders ?? [])}|${tradeRepOf(realm)}`;
+  const key = `${store}|${T.res}|${T.amount}|${T.dest}|${T.guard}|${day}|${Math.floor(realm.stock.coin ?? 0)}|${JSON.stringify(realm.caravans ?? [])}|${fleetOf(world, realm)}|${T.tab}|${JSON.stringify(realm.orders ?? [])}|${JSON.stringify(realm.traders ?? [])}|${tradeRepOf(realm)}|${JSON.stringify([realm.tradePacts, realm.pactOffers, realm.embargo, world.realms.map((r) => [r.id, r.embargo, r.pactOffers])])}`;
   if (key === T.key) return;
   T.key = key;
   const inStore = marketStockOf(realm, T.res);
@@ -89,9 +113,9 @@ export function renderTrade(world: World, realm: Realm): void {
       const dm = demandMult(world, d.id, T.res);
       const demand = dm > 1.08 ? '<span class="good">demand high</span>' : dm < 0.92 ? '<span class="bad">demand low</span>' : '<span class="muted">demand normal</span>';
       const cls = q.label === 'Safe' ? 'good' : q.label === 'Dangerous' ? 'bad' : '';
-      return `<div class="dest ${d.id === T.dest ? 'on' : ''}" data-dest="${d.id}"><b>${escapeHtml(d.name)}</b> <span class="muted">${d.days} days</span><br>` +
+      return `<div class="dest ${d.id === T.dest ? 'on' : ''}" data-dest="${d.id}"><b>${escapeHtml(d.name)}</b> <span class="muted">${d.days} days</span>${termsBadge(world, realm, d.id)}<br>` +
         `Pays about <b>${q.coin}</b> coin${q.wanted ? ' <span class="good">(they want ' + rn(T.res).toLowerCase() + ')</span>' : ''} · ${demand} · road: <span class="${cls}">${q.label}</span>${q.reasons.length ? '<br><span class="muted">' + q.reasons.map((x) => escapeHtml(x.text)).join(' · ') + '</span>' : ''}<br>` +
-        `<span class="muted">Wants: ${d.wants.map(rn).join(', ')}. Sells cheaply: ${rn(d.sells).toLowerCase()}.</span></div>`;
+        `<span class="muted">Wants: ${d.wants.map(rn).join(', ')}. Sells cheaply: ${rn(d.sells).toLowerCase()}.</span>${termsButtons(world, realm, d.id)}</div>`;
     })
     .join('');
   const problem = tradeCaravanProblem(world, realm, T.res, T.amount, T.guard);
@@ -184,6 +208,12 @@ box.addEventListener('click', (e) => {
   const hit = (sel: string) => t.closest<HTMLElement>(sel);
   if (t === box || hit('[data-close]')) return closeTrade();
   let b: HTMLElement | null;
+  if ((b = hit('[data-term]'))) {
+    const [action, to] = b.dataset.term!.split(':');
+    send({ type: 'Alliance', realmId, to: Number(to), action: action as 'pact' });
+    T.key = '';
+    return;
+  }
   if ((b = hit('[data-mv]'))) {
     const [resource, amount] = b.dataset.mv!.split(':');
     send({ type: 'MarketMove', realmId, resource: resource!, amount: Number(amount) });

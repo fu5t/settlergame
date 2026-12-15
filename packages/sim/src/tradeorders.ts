@@ -6,6 +6,7 @@ import { log } from './log';
 import { buyPrice, hasMarket, sellPrice, tradeable } from './market';
 import { dayOf, trand } from './tradedest';
 import { addTradeRep, tradeRepOf, tradeTierOf } from './tradehub';
+import { embargoTurnsAway, hasPact } from './tradeterms';
 import type { World } from './world';
 
 const seqOf = (realm: Realm): number => (realm.tradeSeq = (realm.tradeSeq ?? 0) + 1);
@@ -56,14 +57,17 @@ export function tradeOrdersEndOfDay(world: World, realm: Realm): void {
   realm.traders = stay;
   const key = (s: string) => `${s}:${realm.id}:${day}`;
   // New order.
-  if (day % o.everyDays === 0 && open.length < o.max + tradeTierOf(world, realm).orders && trand(world, key('ord')) < o.chance) {
+  if (day % o.everyDays === 0 && open.length < o.max + tradeTierOf(world, realm).orders && trand(world, key('ord')) < o.chance && !embargoTurnsAway(world, realm, 'ord', cfg.terms.embargoOrderCut)) {
     const goods = o.goods.filter((g) => tradeable(world.config).includes(g));
     const resource = goods[Math.floor(trand(world, key('ordg')) * goods.length)]!;
     const free = (realm.hamlets ?? []).filter((h) => h.status !== 'yours');
     const pool = [...o.issuers, ...free.map((h) => h.name)];
-    const from = pool[Math.floor(trand(world, key('ordf')) * pool.length)]!;
+    const partners = world.realms.filter((x) => x.id !== realm.id && hasPact(realm, x.id));
+    // Pact partners get first call: with a pact, some orders come from them instead of the usual issuers.
+    const partner = partners.length && trand(world, key('ordp')) < cfg.terms.pactOrderChance ? partners[Math.floor(trand(world, key('ordq')) * partners.length)] : undefined;
+    const from = partner?.name ?? pool[Math.floor(trand(world, key('ordf')) * pool.length)]!;
     const amount = Math.round(lerp(o.amount, trand(world, key('orda'))) / 10) * 10;
-    const mult = lerp(o.rewardMult, trand(world, key('ordr'))) * (1 + repBonus(world, realm));
+    const mult = lerp(o.rewardMult, trand(world, key('ordr'))) * (1 + repBonus(world, realm) + (partner ? cfg.terms.pactOrderBonus : 0));
     const reward = Math.round(sellPrice(world, resource) * amount * mult);
     const dueIn = Math.round(lerp(o.days, trand(world, key('ordd'))));
     const ord: TradeOrder = { id: seqOf(realm), from, resource, amount, reward, due: day + dueIn, rep: o.rep };
@@ -72,7 +76,7 @@ export function tradeOrdersEndOfDay(world: World, realm: Realm): void {
   }
   // New visiting trader.
   const v = cfg.visiting;
-  if (day % v.everyDays === 0 && stay.length < v.max + tradeTierOf(world, realm).traders) {
+  if (day % v.everyDays === 0 && stay.length < v.max + tradeTierOf(world, realm).traders && !embargoTurnsAway(world, realm, 'trd', cfg.terms.embargoTraderCut)) {
     const p = v.peoples[Math.floor(trand(world, key('trp')) * v.peoples.length)]!;
     if (!stay.some((t) => t.people === p.id)) {
       const sells: Record<string, number> = {};

@@ -4,6 +4,12 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Trade: pacts, embargoes and trade terms (Dec 15)
+- Villages can now sign a **trade pact** (Diplomacy tab, or the buttons on a village in the Trade pop-up). Both sides must agree; computer villages answer within a few days. A pact makes caravans there pay 12% more, makes the road 30% safer, and about a third of your new orders come from your pact partners and pay 12% extra. You can hold up to 3.
+- An **embargo** bars caravans and visiting traders both ways for 40 days. It ends any pact, angers the village you embargo, and each embargo on you makes new orders and visiting traders rarer. The Trade pop-up marks embargoed villages and explains why a caravan cannot go. Computer villages embargo whoever they are at war with and lift it later.
+- **Peace deals** between villages have two new terms, Trade embargo and Trade pact, on either side of the deal. On the world map, peace deals get Trade embargo and Open markets terms, and realms can embargo each other (Diplomacy buttons): an embargo ends their trade pact income and cuts the target's income. The AI embargoes rivals it hates.
+- Numbers: `caravan.trade.terms` and `villageWar.embargoScore/pactScore` (village), `diplomacy.embargo*` and `peace.embargoScore/openScore` (world map).
+
 ## Trade: trade name and ranks (Dec 15)
 - Your trade name (reputation) now has ranks: Unknown, Peddler, Merchant, Trade hub. A new Name tab in the Trade pop-up shows your score, what is needed for the next rank and what each rank gives. The Economy tab also shows your rank next to the caravan count.
 - Perks: more open orders, orders that pay more, one more visiting trader, fairer prices from visitors, extra caravan slots (up to +2) and cheaper escorts (up to 40% off).

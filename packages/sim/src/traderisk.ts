@@ -2,6 +2,7 @@
 // near the road, unrest at home and the season. Pure and hash-based (no world random stream).
 import type { Realm } from '@game/shared';
 import { atWar } from './villagewar';
+import { embargoBetween, hasPact } from './tradeterms';
 import { destOf, strHash, trand, dayOf } from './tradedest';
 import { seasonOf } from './economy';
 import { hutOf, type World } from './world';
@@ -37,6 +38,8 @@ export function roadRisk(world: World, realm: Realm, destId: string): RoadRisk {
     war = true;
     reasons.push({ text: `At war with ${other.name}: their riders watch the road`, add: cfg.warAdd });
   }
+  if (other && hasPact(realm, other.id)) reasons.push({ text: `Trade pact with ${other.name}: their guards keep the road`, add: -world.config.caravan.trade.terms.pactRisk });
+  if (other && embargoBetween(world, realm, other.id)) reasons.push({ text: `Embargo with ${other.name}: the road is shut`, add: 0 });
   const hut = hutOf(world, realm);
   let dens = 0;
   if (hut) {

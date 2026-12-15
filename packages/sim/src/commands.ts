@@ -162,7 +162,7 @@ export function applyCommand(world: World, command: Command): CommandResult {
       return error ? fail(error) : { ok: true };
     }
     case 'PeaceDeal': {
-      const error = proposeVillagePeace(world, realm, command.to, { coin: Number(command.coin) || 0, takeover: command.takeover === true, reparations: command.reparations === true, humiliate: command.humiliate === true, give: command.give });
+      const error = proposeVillagePeace(world, realm, command.to, { coin: Number(command.coin) || 0, takeover: command.takeover === true, reparations: command.reparations === true, humiliate: command.humiliate === true, embargo: command.embargo === true, pact: command.pact === true, give: command.give });
       return error ? fail(error) : { ok: true };
     }
     case 'Scheme': {

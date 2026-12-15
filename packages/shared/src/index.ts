@@ -227,6 +227,10 @@ export interface VillageTerms {
   reparations?: boolean;
   /** The payer is shamed: its people grow angry (grievance). */
   humiliate?: boolean;
+  /** The payer is embargoed by the payee until the truce ends (no caravans or visiting traders either way). */
+  embargo?: boolean;
+  /** The payer signs a trade pact with the payee (tariff cut, order priority) and lifts any embargo. */
+  pact?: boolean;
 }
 
 /** Terms of a peace between villages, put by one village to the other: what it asks of them, and what it gives in return. */
@@ -305,6 +309,12 @@ export interface Realm extends RealmExtensions {
   traders?: VisitingTrader[];
   /** Trade reputation: rises when you fill orders, falls when you let them lapse. */
   tradeRep?: number;
+  /** Trade pacts with other villages (realm ids): cheaper tariffs, safer roads, orders from that village come first. */
+  tradePacts?: number[];
+  /** Villages that have offered you a trade pact. */
+  pactOffers?: number[];
+  /** Embargoes this village has put on others: realm id -> last day. Blocks caravans and traders both ways. */
+  embargo?: Record<number, number>;
   /** Next id for orders and traders (kept per village so the world's own id counter is untouched). */
   tradeSeq?: number;
   /** Figures at the start of the year, for the yearly chronicle in the log. */
@@ -973,6 +983,8 @@ export interface PeaceDealCommand {
   takeover: boolean;
   reparations?: boolean;
   humiliate?: boolean;
+  embargo?: boolean;
+  pact?: boolean;
   /** What you give them in return (two-sided deal). */
   give?: VillageTerms;
 }
@@ -1048,7 +1060,7 @@ export interface AllianceCommand {
   actor: string;
   realmId: number;
   to: number;
-  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace' | 'refusePeace';
+  action: 'propose' | 'accept' | 'decline' | 'break' | 'envoy' | 'spy' | 'war' | 'peace' | 'acceptPeace' | 'refusePeace' | 'pact' | 'acceptPact' | 'declinePact' | 'breakPact' | 'embargo' | 'lift';
 }
 
 export interface GrowthCommand {
