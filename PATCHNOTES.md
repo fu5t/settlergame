@@ -4,6 +4,12 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Monsters redrawn in the new art style (2026-12-15)
+
+- **Wolves, cave trolls and drowners now look like they belong** next to the new buildings and people: pixel shapes lit from the top-left, shaded bottom-right, with the same thin warm outline, two walking frames each and a few colour variants. Wolves are side-on, trolls and drowners face you; all mirror when they turn left. Bandits already use the people art. No circles anywhere. Code: `packages/client/src/monsterArt.ts`.
+
+---
+
 ## Villages start further apart (2026-12-15)
 
 - **New villages now spawn much further from each other** (at least 36 tiles apart on the 96x96 map, was 20), so neighbours no longer appear almost next door. If the map gets crowded the gap shrinks step by step instead of failing. Setting: `map.minSpawnDistance`.
