@@ -6,6 +6,7 @@ import { caravanBuyAmount, openEvent } from './events';
 import { resourceIds, type EventEffects, type GameConfig } from './config';
 import { addStock, noteFlow, storageCap } from './economy';
 import { log } from './log';
+import { demandMult, destOf } from './tradedest';
 import { random } from './rng';
 import { buildingsOf, type World } from './world';
 
@@ -125,7 +126,7 @@ const tripOf = (world: World, c: Caravan): number => c.trip ?? world.config.cara
 export function sendCaravan(world: World, realm: Realm, resource: string, amount: number, destId?: string, guard = false): string | null {
   amount = Math.floor(amount);
   const trade = world.config.caravan.trade;
-  const dest = destId === undefined ? undefined : trade.destinations.find((d) => d.id === destId);
+  const dest = destId === undefined ? undefined : destOf(world, destId, realm);
   if (destId !== undefined && !dest) return 'Pick where the caravan goes.';
   const problem = dest ? tradeCaravanProblem(world, realm, resource, amount, guard) : caravanProblem(world, realm, resource, amount);
   if (problem) return problem;
@@ -143,7 +144,7 @@ export function sendCaravan(world: World, realm: Realm, resource: string, amount
   // Allies open their roads: better prices (+10% per ally, up to 2) and safer travel.
   const allies = alliesOf(world, realm);
   const via = allies.length ? allies[Math.floor(random(world) * allies.length)] : undefined;
-  const base = dest ? caravanQuote(world, resource, amount, dest.id).coin : caravanValue(world, resource, amount);
+  const base = dest ? caravanQuote(world, resource, amount, dest.id, guard, realm).coin : caravanValue(world, resource, amount);
   const coin = Math.round(base * (1 + 0.1 * Math.min(2, allies.length)));
   const others = tradeable(world.config).filter((r) => r !== resource);
   const rolledCheap = others[Math.floor(random(world) * others.length)] ?? resource;
@@ -177,11 +178,11 @@ export function tradeCaravanProblem(world: World, realm: Realm, resource: string
 }
 
 /** What a caravan of these goods would earn at a destination, how long it takes, and how safe the road is. */
-export function caravanQuote(world: World, resource: string, amount: number, destId: string, guard = false): { coin: number; days: number; chance: number; label: 'Safe' | 'Some risk' | 'Dangerous'; wanted: boolean } {
+export function caravanQuote(world: World, resource: string, amount: number, destId: string, guard = false, realm?: Realm): { coin: number; days: number; chance: number; label: 'Safe' | 'Some risk' | 'Dangerous'; wanted: boolean } {
   const cfg = world.config.caravan;
-  const d = cfg.trade.destinations.find((x) => x.id === destId) ?? cfg.trade.destinations[0]!;
+  const d = destOf(world, destId, realm) ?? cfg.trade.destinations[0]!;
   const wanted = d.wants.includes(resource);
-  const coin = Math.round(sellPrice(world, resource) * d.priceMult * (wanted ? cfg.trade.wantBonus : 1) * amount);
+  const coin = Math.round(sellPrice(world, resource) * d.priceMult * demandMult(world, d.id, resource) * (wanted ? cfg.trade.wantBonus : 1) * amount);
   const chance = cfg.lossChance * d.risk * (guard ? cfg.trade.guardFactor : 1);
   return { coin, days: d.days, chance, label: chance < 0.05 ? 'Safe' : chance < 0.12 ? 'Some risk' : 'Dangerous', wanted };
 }

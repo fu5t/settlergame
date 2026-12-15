@@ -3,13 +3,13 @@
 // caravan (what to carry, where to, escort) with the pay, days and road risk shown before you send. Right: caravans
 // on the road and buying another one.
 import { type Realm } from '@game/shared';
-import { caravanQuote, fleetOf, marketStockOf, tradeCaravanProblem, tradeable, type World } from '@game/sim';
+import { caravanQuote, demandMult, destsOf, fleetOf, marketStockOf, tradeCaravanProblem, tradeRepOf, tradeable, traderPrices, type World } from '@game/sim';
 import { S } from './state';
 import { escapeHtml, toast } from './hud';
 import { caravanRows } from './economy';
 import { send, worldView, myRealm } from '../main';
 
-const T = { open: false, key: '', res: 'wood', amount: 100, dest: '', guard: false };
+const T = { open: false, tab: 'send' as 'send' | 'orders' | 'traders', key: '', res: 'wood', amount: 100, dest: '', guard: false };
 
 const box = document.createElement('div');
 box.id = 'tradepop';
@@ -37,6 +37,7 @@ style.textContent = `
 #tradepop .row .n { flex: 1; } #tradepop .row .q { width: 44px; text-align: right; }
 #tradepop .dest { border: 2px solid #8a7448; padding: 4px 6px; margin: 4px 0; cursor: pointer; background: #e0d09e; }
 #tradepop .dest.on { background: #b8d080; border-color: #3a5a1a; }
+#tradepop .head .tabs { display: flex; gap: 4px; } #tradepop .head .tabs button.on { background: var(--parch); color: var(--ink); }
 #tradepop .go { font-size: 14px; padding: 4px 14px; margin-top: 6px; }
 #tradepop .bar { height: 8px; background: #8a7a5a; margin: 3px 0; } #tradepop .bar > div { height: 100%; background: #4a8a2a; }
 `;
@@ -63,10 +64,11 @@ export function renderTrade(world: World, realm: Realm): void {
   const cfg = world.config.caravan;
   const tc = cfg.trade;
   const day = Math.floor(world.tick / world.config.time.ticksPerDay);
-  if (!tc.destinations.some((d) => d.id === T.dest)) T.dest = tc.destinations[0]!.id;
+  const dlist = destsOf(world, realm);
+  if (!dlist.some((d) => d.id === T.dest)) T.dest = dlist[0]!.id;
   const goods = tradeable(world.config).filter((r) => num(realm.stock[r] ?? 0) > 0 || marketStockOf(realm, r) > 0);
   const store = goods.map((r) => `${r}:${num(realm.stock[r] ?? 0)}:${marketStockOf(realm, r)}`).join(',');
-  const key = `${store}|${T.res}|${T.amount}|${T.dest}|${T.guard}|${day}|${Math.floor(realm.stock.coin ?? 0)}|${JSON.stringify(realm.caravans ?? [])}|${fleetOf(world, realm)}`;
+  const key = `${store}|${T.res}|${T.amount}|${T.dest}|${T.guard}|${day}|${Math.floor(realm.stock.coin ?? 0)}|${JSON.stringify(realm.caravans ?? [])}|${fleetOf(world, realm)}|${T.tab}|${JSON.stringify(realm.orders ?? [])}|${JSON.stringify(realm.traders ?? [])}|${tradeRepOf(realm)}`;
   if (key === T.key) return;
   T.key = key;
   const inStore = marketStockOf(realm, T.res);
@@ -81,12 +83,14 @@ export function renderTrade(world: World, realm: Realm): void {
   // Middle: set up.
   const pick = goods.filter((r) => marketStockOf(realm, r) > 0).map((r) => `<button data-res="${r}" class="${r === T.res ? 'on' : ''}">${rn(r)} ${marketStockOf(realm, r)}</button>`).join('');
   const amounts = [...new Set([cfg.minAmount, 100, 200, cfg.maxAmount, Math.min(cfg.maxAmount, inStore)])].filter((n) => n >= cfg.minAmount && n <= cfg.maxAmount).sort((a, b) => a - b);
-  const dests = tc.destinations
+  const dests = dlist
     .map((d) => {
-      const q = caravanQuote(world, T.res, T.amount, d.id, T.guard);
+      const q = caravanQuote(world, T.res, T.amount, d.id, T.guard, realm);
+      const dm = demandMult(world, d.id, T.res);
+      const demand = dm > 1.08 ? '<span class="good">demand high</span>' : dm < 0.92 ? '<span class="bad">demand low</span>' : '<span class="muted">demand normal</span>';
       const cls = q.label === 'Safe' ? 'good' : q.label === 'Dangerous' ? 'bad' : '';
       return `<div class="dest ${d.id === T.dest ? 'on' : ''}" data-dest="${d.id}"><b>${escapeHtml(d.name)}</b> <span class="muted">${d.days} days</span><br>` +
-        `Pays about <b>${q.coin}</b> coin${q.wanted ? ' <span class="good">(they want ' + rn(T.res).toLowerCase() + ')</span>' : ''} · road: <span class="${cls}">${q.label}</span><br>` +
+        `Pays about <b>${q.coin}</b> coin${q.wanted ? ' <span class="good">(they want ' + rn(T.res).toLowerCase() + ')</span>' : ''} · ${demand} · road: <span class="${cls}">${q.label}</span><br>` +
         `<span class="muted">Wants: ${d.wants.map(rn).join(', ')}. Sells cheaply: ${rn(d.sells).toLowerCase()}.</span></div>`;
     })
     .join('');
@@ -107,10 +111,48 @@ export function renderTrade(world: World, realm: Realm): void {
     (owned < tc.maxFleet ? `<button data-fleet="1">Buy another caravan (${cost} coin)</button>` : '<div class="muted">You run as many caravans as you can keep.</div>') +
     `<h3 style="margin-top:8px">On the road</h3>${road || '<div class="muted">None. Set one up in the middle.</div>'}` +
     `<div class="muted" style="margin-top:8px">Caravans come home to the Market store. Bring goods back to the village with All out.</div>`;
+  const tabs = (['send', 'orders', 'traders'] as const)
+    .map((t) => `<button data-tab="${t}" class="${T.tab === t ? 'on' : ''}">${t === 'send' ? 'Caravans' : t === 'orders' ? `Orders (${(realm.orders ?? []).length})` : `Traders (${(realm.traders ?? []).length})`}</button>`)
+    .join('');
+  const sendBody =
+    `<div class="col"><h3>Market store</h3><div class="row muted"><span class="n"></span><span class="q">Village</span><span class="q">Market</span></div>${left || '<div class="muted">No goods yet.</div>'}</div>` +
+    `<div class="col" style="flex:1.4"><h3>Send a caravan</h3>${mid}</div><div class="col"><h3>Caravans</h3>${right}</div>`;
+  const body = T.tab === 'orders' ? ordersBody(world, realm, day) : T.tab === 'traders' ? tradersBody(world, realm, day) : sendBody;
   box.innerHTML =
-    `<div class="win"><div class="head"><h2>Trade</h2><span class="muted">Market store holds up to ${tc.marketCap} of each good</span><button data-close="1">Close (Esc)</button></div>` +
-    `<div class="body"><div class="col"><h3>Market store</h3><div class="row muted"><span class="n"></span><span class="q">Village</span><span class="q">Market</span></div>${left || '<div class="muted">No goods yet.</div>'}</div>` +
-    `<div class="col" style="flex:1.4"><h3>Send a caravan</h3>${mid}</div><div class="col"><h3>Caravans</h3>${right}</div></div></div>`;
+    `<div class="win"><div class="head"><h2>Trade</h2><span class="tabs">${tabs}</span><span class="muted">Trade name: ${tradeRepOf(realm)} · Market store holds up to ${tc.marketCap} of each good</span><button data-close="1">Close (Esc)</button></div>` +
+    `<div class="body">${body}</div></div>`;
+}
+
+function ordersBody(world: World, realm: Realm, day: number): string {
+  const rows = (realm.orders ?? [])
+    .map((o) => {
+      const have = marketStockOf(realm, o.resource);
+      const ok = have >= o.amount;
+      return `<div class="dest"><b>${escapeHtml(o.from)}</b> want <b>${o.amount} ${rn(o.resource).toLowerCase()}</b><br>Pays <b>${o.reward}</b> coin (about ${Math.round(o.reward / o.amount * 10) / 10} each, market ${Math.round(world.market.prices[o.resource] ?? 0)}) · ${o.due - day} days left · name +${o.rep}<br>` +
+        `<span class="${ok ? 'good' : 'bad'}">Market store holds ${have}${ok ? '' : ': move more in from the village'}</span><br>` +
+        `<button data-fill="${o.id}" class="${ok ? '' : 'off'}"${ok ? '' : ' data-short="1"'}>Fill order</button><button data-refuse="${o.id}">Refuse</button></div>`;
+    })
+    .join('');
+  return `<div class="col"><h3>Purchase orders</h3>${rows || '<div class="muted">No one is asking for anything right now. New orders turn up every few days.</div>'}</div>` +
+    `<div class="col"><h3>How orders work</h3><div class="muted">Villages, far markets and the crown ask for goods by a day and pay above the market price. Fill an order from the Market store (move goods in on the Caravans tab). Filling raises your trade name, which brings better prices; letting an order lapse lowers it. Refusing costs nothing.</div></div>`;
+}
+
+function tradersBody(world: World, realm: Realm, day: number): string {
+  const rows = (realm.traders ?? [])
+    .map((t) => {
+      const sells = Object.entries(t.sells).map(([r, n]) => {
+        const p = traderPrices(world, realm, r);
+        return `<div class="row"><span class="n">${rn(r)} <span class="muted">${Math.floor(n)} left</span></span><span class="q">${p.sell.toFixed(1)}c</span><button data-deal="${t.id}:${r}:25">Buy 25</button><button data-deal="${t.id}:${r}:100">Buy 100</button></div>`;
+      }).join('');
+      const buys = Object.entries(t.buys).map(([r, n]) => {
+        const p = traderPrices(world, realm, r);
+        return `<div class="row"><span class="n">${rn(r)} <span class="muted">wants ${Math.floor(n)}</span></span><span class="q">${p.buy.toFixed(1)}c</span><button data-deal="${t.id}:${r}:-25">Sell 25</button><button data-deal="${t.id}:${r}:-100000">Sell all</button></div>`;
+      }).join('');
+      return `<div class="dest"><b>${escapeHtml(t.name)}</b> <span class="muted">stays ${Math.max(0, t.leaves - day)} more days</span><div class="muted">They sell</div>${sells || '<div class="muted">nothing</div>'}<div class="muted">They buy</div>${buys || '<div class="muted">nothing</div>'}</div>`;
+    })
+    .join('');
+  return `<div class="col"><h3>Visiting traders</h3>${rows || '<div class="muted">No trader is here now. Each people sends its own kind of trader to your Market every few days.</div>'}</div>` +
+    `<div class="col"><h3>About traders</h3><div class="muted">Goods you buy go into the Market store. Goods you sell are taken from it. Dwarves bring metal and tools, elves herbs and essence, orcs hides and bone, halflings flour and bread, humans grain. A good trade name lowers their prices.</div></div>`;
 }
 
 box.addEventListener('click', (e) => {
@@ -128,7 +170,15 @@ box.addEventListener('click', (e) => {
   else if ((b = hit('[data-amt]'))) T.amount = Number(b.dataset.amt);
   else if ((b = hit('[data-dest]'))) T.dest = b.dataset.dest!;
   else if (hit('[data-guard]')) T.guard = !T.guard;
-  else if (hit('[data-fleet]')) send({ type: 'MarketMove', realmId, resource: 'fleet', amount: 1 });
+  else if ((b = hit('[data-tab]'))) T.tab = b.dataset.tab as typeof T.tab;
+  else if ((b = hit('[data-fill]'))) {
+    if (b.dataset.short) return toast('The Market store does not hold enough yet.');
+    send({ type: 'OrderAct', realmId, orderId: Number(b.dataset.fill), action: 'fill' });
+  } else if ((b = hit('[data-refuse]'))) send({ type: 'OrderAct', realmId, orderId: Number(b.dataset.refuse), action: 'refuse' });
+  else if ((b = hit('[data-deal]'))) {
+    const [id, resource, amount] = b.dataset.deal!.split(':');
+    send({ type: 'TraderDeal', realmId, traderId: Number(id), resource: resource!, amount: Number(amount) });
+  } else if (hit('[data-fleet]')) send({ type: 'MarketMove', realmId, resource: 'fleet', amount: 1 });
   else if ((b = hit('[data-send]'))) {
     if (b.dataset.short) return toast(b.title);
     send({ type: 'Caravan', realmId, resource: T.res, amount: T.amount, dest: T.dest, guard: T.guard });

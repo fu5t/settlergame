@@ -299,6 +299,14 @@ export interface Realm extends RealmExtensions {
   marketStock?: Record<string, number>;
   /** Caravans you own (the first Market brings one; more are bought). Missing = the starting number. */
   fleet?: number;
+  /** Purchase orders waiting for you (Trade pop-up, Orders tab). */
+  orders?: TradeOrder[];
+  /** Traders visiting your Market (Traders tab). */
+  traders?: VisitingTrader[];
+  /** Trade reputation: rises when you fill orders, falls when you let them lapse. */
+  tradeRep?: number;
+  /** Next id for orders and traders (kept per village so the world's own id counter is untouched). */
+  tradeSeq?: number;
   /** Figures at the start of the year, for the yearly chronicle in the log. */
   /** Winter figures: taken when winter starts, and the report written when it ends (shown as a pop-up). */
   winterStart?: { year: number; pop: number; deaths: number; unrest: number };
@@ -888,6 +896,35 @@ export interface ChooseEventCommand {
 }
 
 /** Send goods to another player's village. */
+/** Someone wants goods by a day and pays above the market price. */
+export interface TradeOrder {
+  id: number;
+  /** Who is asking (a neighbour village, a far market or the crown). */
+  from: string;
+  resource: string;
+  amount: number;
+  /** Coin paid when filled. */
+  reward: number;
+  /** Last day it can be filled. */
+  due: number;
+  /** Trade reputation gained (lost if it lapses). */
+  rep: number;
+}
+
+/** A trader of one people who stops at your Market for a few days. */
+export interface VisitingTrader {
+  id: number;
+  /** People id (humans, dwarves ...). */
+  people: string;
+  name: string;
+  arrived: number;
+  leaves: number;
+  /** Goods on their cart, and how many are left. */
+  sells: Record<string, number>;
+  /** Goods they want to buy from you, and how many more they will take. */
+  buys: Record<string, number>;
+}
+
 export interface Caravan {
   resource: string;
   amount: number;
@@ -964,6 +1001,25 @@ export interface MarketMoveCommand {
   type: 'MarketMove';
   actor: string;
   realmId: number;
+  resource: string;
+  amount: number;
+}
+
+/** Fill or refuse a purchase order (goods come from the Market store). */
+export interface OrderActCommand {
+  type: 'OrderAct';
+  actor: string;
+  realmId: number;
+  orderId: number;
+  action: 'fill' | 'refuse';
+}
+
+/** Trade with a visiting trader through the Market store (amount > 0 buys from them, < 0 sells to them). */
+export interface TraderDealCommand {
+  type: 'TraderDeal';
+  actor: string;
+  realmId: number;
+  traderId: number;
   resource: string;
   amount: number;
 }
@@ -1047,7 +1103,7 @@ export interface TroopsCommand {
   stat?: string;
 }
 
-export type Command = MarketMoveCommand | CampOptionCommand | SetLawCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
+export type Command = OrderActCommand | TraderDealCommand | MarketMoveCommand | CampOptionCommand | SetLawCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -1073,6 +1129,8 @@ export type ClientCommand =
   | Omit<GiveCommand, 'actor'>
   | Omit<CaravanCommand, 'actor'>
   | Omit<MarketMoveCommand, 'actor'>
+  | Omit<OrderActCommand, 'actor'>
+  | Omit<TraderDealCommand, 'actor'>
   | Omit<SchemeCommand, 'actor'>
   | Omit<PeaceDealCommand, 'actor'>
   | Omit<DemolishCommand, 'actor'>

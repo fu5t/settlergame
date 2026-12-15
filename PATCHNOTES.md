@@ -5,6 +5,14 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 ---
 
 
+## Trade orders, demand and visiting traders
+- The Trade pop-up has two new tabs next to Caravans: **Orders** and **Traders**.
+- **Orders:** every few days a village, a far market or the crown asks for a pile of goods by a day and offers more than the market price. Fill it from the Market store (move goods in first) for coin and trade name, or refuse for free. Letting one lapse costs trade name. A good name raises what new orders pay and lowers what traders charge.
+- **Demand:** each far market's price for each good now drifts up and down week by week; the Caravans tab shows "demand high / normal / low" so you can pick where to send what.
+- **Visiting traders:** with a Market, a trader of one of the peoples stops by every few days for a few days: dwarves sell metal and tools, elves herbs and essence, orcs hides and bone, halflings flour and bread, humans grain. You can buy from their cart and sell them goods they want, all through the Market store.
+- **Neighbour villages** are now caravan destinations too (nearer, safer, a little better pay for allies).
+- Settings (creative mode): `caravan.trade.demand`, `orders`, `visiting`, `hamlet`.
+
 ## Trade pop-up, Market store and caravan routes
 - Click your Market (or the button in the Economy tab) to open the new Trade pop-up.
 - The Market now has its own store, separate from the village stores. Move goods in and out by hand ("+50", "All in", "All out").

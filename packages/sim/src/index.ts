@@ -10,6 +10,8 @@ export { computeStatus, updateStatuses, buildingName } from './status';
 export { log } from './log';
 export { seasonMultiplier, seasonOf, dayNumber, storageCap, storedNourishment, dailyFoodNeed, dailyUpkeep, debtMultiplier, noteFlow } from './economy';
 export { AUTO_FILL } from './workforce';
+export { orderAct, traderDeal, traderPrices, tradeRepOf } from './tradeorders';
+export { destsOf, destOf, demandMult } from './tradedest';
 export { buyPrice, sellPrice, hasMarket, tradeable, caravanProblem, caravanValue, caravanOf, caravanQuote, tradeCaravanProblem, marketMove, fleetOf, marketStockOf } from './market';
 export { SCHEME_KINDS, regardOf, schemeChance, schemeCost, schemeProblem, stealAmount, botGrudgeTurn } from './schemes';
 export { setLaw, lawsOf, lawCooldownLeft, factionApproval } from './laws';
