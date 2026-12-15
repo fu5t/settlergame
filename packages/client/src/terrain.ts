@@ -44,6 +44,8 @@ function mix(c1: string, c2: string, t: number): string {
 }
 
 const GRASS = ['#4a7a36', '#5a8a3e', '#6b9644'];
+const FLOOR = ['#3c6a30', '#355f2c', '#2e5427'];
+const STONE = ['#8f897a', '#7d7767', '#6a6455'];
 const FLOWERS = ['#e8d86a', '#e89ac8', '#f0f0e8', '#a8b8f0'];
 
 /** Paint the ground once on the square grid (1 tile = 16 px). Own pixel art. Trees come later, upright. */
@@ -57,6 +59,22 @@ function paintFlat(width: number, height: number, terrain: TerrainCode[]): HTMLC
   const shore = (x: number, y: number) => {
     for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (at(x + dx, y + dy) !== Terrain.Water) return r;
     return 4;
+  };
+  // How much of kind `k` is around a point, among land tiles only (bilinear on tile centres): 0 to 1.
+  const blend = (gx: number, gy: number, k: TerrainCode) => {
+    const x0 = Math.floor(gx);
+    const y0 = Math.floor(gy);
+    let sum = 0;
+    let tot = 0;
+    for (let j = 0; j < 2; j++)
+      for (let i = 0; i < 2; i++) {
+        const t = at(x0 + i, y0 + j);
+        if (t === Terrain.Water) continue;
+        const wt = (i ? gx - x0 : 1 - (gx - x0)) * (j ? gy - y0 : 1 - (gy - y0));
+        tot += wt;
+        if (t === k) sum += wt;
+      }
+    return tot > 0 ? sum / tot : 0;
   };
   // Pass 1: ground (grass, rock, water) per pixel block of 2x2 for soft patches.
   for (let ty = 0; ty < height; ty++) {
@@ -77,12 +95,20 @@ function paintFlat(width: number, height: number, terrain: TerrainCode[]): HTMLC
       }
       for (let y = 0; y < TILE; y += 2)
         for (let x = 0; x < TILE; x += 2) {
+          const gx = (ox + x + 1) / TILE - 0.5;
+          const gy = (oy + y + 1) / TILE - 0.5;
+          const jit = (hash(ox + x, oy + y, 41) - 0.5) * 0.35 + (noise(ox + x, oy + y, 12, 6) - 0.5) * 0.3;
           const n = noise(ox + x, oy + y, 40, 1) * 0.7 + noise(ox + x, oy + y, 9, 2) * 0.3;
-          const c = n < 0.42 ? GRASS[0]! : n < 0.62 ? GRASS[1]! : GRASS[2]!;
+          let c = n < 0.42 ? GRASS[0]! : n < 0.62 ? GRASS[1]! : GRASS[2]!;
+          if (blend(gx, gy, Terrain.Forest) + jit > 0.5) c = n < 0.45 ? FLOOR[0]! : n < 0.7 ? FLOOR[1]! : FLOOR[2]!;
+          if (blend(gx, gy, Terrain.Rock) + jit > 0.5) {
+            const m = noise(ox + x, oy + y, 6, 8);
+            c = m > 0.74 ? '#62804a' : n < 0.4 ? STONE[2]! : n < 0.64 ? STONE[1]! : STONE[0]!;
+          }
           px(ctx, ox + x, oy + y, 2, 2, c);
         }
       // Grass tufts and the odd flower.
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < (t === Terrain.Rock ? 1 : 5); i++) {
         const gx = ox + Math.floor(hash(tx, ty, i) * 15);
         const gy = oy + Math.floor(hash(tx, ty, i + 70) * 14);
         px(ctx, gx, gy, 1, 2, '#3d6a2c');
@@ -97,19 +123,18 @@ function paintFlat(width: number, height: number, terrain: TerrainCode[]): HTMLC
         px(ctx, fx + 1, fy + 2, 1, 1, fc);
       }
       if (t === Terrain.Rock) {
-        // Rocky ground with boulders, lit from the top left; darker deeper in.
+        // A few small mossy stones in the middle of the rocky ground, lit from the top left.
         const inner = [at(tx - 1, ty), at(tx + 1, ty), at(tx, ty - 1), at(tx, ty + 1)].filter((n) => n === Terrain.Rock).length;
-        const base = mix('#7a756b', '#5e5a52', inner / 4);
-        for (let y = 0; y < TILE; y += 2) for (let x = 0; x < TILE; x += 2) px(ctx, ox + x, oy + y, 2, 2, mix(base, '#4e4a44', noise(ox + x, oy + y, 7, 5) * 0.5));
-        for (let i = 0; i < 3; i++) {
-          const rx = ox + Math.floor(hash(tx, ty, i + 300) * 10);
-          const ry = oy + Math.floor(hash(tx, ty, i + 400) * 10);
-          const w = 4 + Math.floor(hash(tx, ty, i + 500) * 3);
-          px(ctx, rx + 1, ry + 4, w, 2, 'rgba(20,18,16,0.45)');
-          px(ctx, rx, ry, w, 4, '#948e82');
-          px(ctx, rx, ry, w - 1, 1, '#b8b0a2');
-          px(ctx, rx, ry + 1, 1, 2, '#aaa396');
-          px(ctx, rx + w - 1, ry + 1, 1, 3, '#6a655c');
+        for (let i = 0; i < 2; i++) {
+          if (inner < 3 || hash(tx, ty, i + 600) < 0.4) continue;
+          const rx = ox + 3 + Math.floor(hash(tx, ty, i + 300) * 7);
+          const ry = oy + 3 + Math.floor(hash(tx, ty, i + 400) * 7);
+          const w = 3 + Math.floor(hash(tx, ty, i + 500) * 2);
+          px(ctx, rx + 1, ry + 3, w, 1, 'rgba(30,28,22,0.4)');
+          px(ctx, rx, ry, w, 3, '#9a9482');
+          px(ctx, rx, ry, w - 1, 1, '#bdb6a2');
+          px(ctx, rx + w - 1, ry + 1, 1, 2, '#6c6656');
+          if (hash(tx, ty, i + 700) < 0.5) px(ctx, rx + 1, ry, 1, 1, '#6f8c52');
         }
       }
       // Sandy shore with a line of foam on the water side.
@@ -297,6 +322,18 @@ function drawTrees(g: CanvasRenderingContext2D, width: number, height: number, t
       for (const [tx, ty] of cells) if (forest(tx, ty)) items.push({ k: tx + ty, draw: () => standInTrees(g, tx, ty) });
     }
   }
+  // Undergrowth where the forest meets the grass: bushes and the odd sapling, so the edge is ragged.
+  for (let ty = 0; ty < height; ty++)
+    for (let tx = 0; tx < width; tx++) {
+      if (at(tx, ty) !== Terrain.Grass) continue;
+      const near = forest(tx - 1, ty) || forest(tx + 1, ty) || forest(tx, ty - 1) || forest(tx, ty + 1);
+      if (!near || hash(tx, ty, 900) > 0.55) continue;
+      const a = 0.2 + hash(tx, ty, 901) * 0.6;
+      const b = 0.2 + hash(tx, ty, 902) * 0.6;
+      const p = iso(tx - 0.5 + a, ty - 0.5 + b);
+      const sapling = hash(tx, ty, 903) < 0.25;
+      items.push({ k: tx + ty + a + b - 1, draw: () => (sapling ? drawTree(g, Math.round(p.x) - 4, Math.round(p.y) - 11, false) : drawBush(g, Math.round(p.x), Math.round(p.y), hash(tx, ty, 904) < 0.5)) });
+    }
   items.sort((a, b) => a.k - b.k);
   for (const it of items) it.draw();
 }
@@ -336,4 +373,22 @@ function drawTree(ctx: CanvasRenderingContext2D, cx: number, cy: number, leafy: 
     px(ctx, cx + 3, cy + 1, 1, 1, '#4a8a3a');
     px(ctx, cx + 2, cy + 4, 1, 1, '#3d7a3a');
   }
+}
+
+/** A low bush (or a fern clump) with its foot at (x, y). */
+function drawBush(ctx: CanvasRenderingContext2D, x: number, y: number, fern: boolean): void {
+  ctx.fillStyle = 'rgba(16,32,12,0.3)';
+  ctx.fillRect(x - 3, y, 7, 1);
+  if (fern) {
+    px(ctx, x - 3, y - 2, 1, 2, '#3f7a34');
+    px(ctx, x - 1, y - 4, 1, 4, '#4a8a3a');
+    px(ctx, x + 1, y - 3, 1, 3, '#3f7a34');
+    px(ctx, x + 3, y - 2, 1, 2, '#4a8a3a');
+    return;
+  }
+  px(ctx, x - 3, y - 3, 7, 3, '#2f6a2a');
+  px(ctx, x - 2, y - 4, 5, 1, '#2f6a2a');
+  px(ctx, x - 2, y - 4, 2, 1, '#4a8a3a');
+  px(ctx, x - 3, y - 3, 2, 1, '#4a8a3a');
+  px(ctx, x + 2, y - 1, 2, 1, '#245222');
 }

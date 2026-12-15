@@ -120,9 +120,21 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   const sees = o.sees ?? (() => true);
   const shows = o.shows ?? (() => 'seen' as const);
   ctx.imageSmoothingEnabled = false;
-  // Beyond the edge of the map: open sea.
-  ctx.fillStyle = '#1c4670';
+  // Beyond the edge of the map: dark earth haze in the HUD's colours, with a fixed pixel speckle.
+  ctx.fillStyle = '#14120e';
   ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#1b1812';
+  const sx0 = Math.floor((cam.x * cam.zoom) / 8);
+  const sy0 = Math.floor((cam.y * cam.zoom) / 8);
+  for (let gy = 0; gy * 8 - ((cam.y * cam.zoom) % 8) < height + 8; gy++)
+    for (let gx = 0; gx * 8 - ((cam.x * cam.zoom) % 8) < width + 8; gx++) {
+      const h = Math.sin((gx + sx0) * 12.9898 + (gy + sy0) * 78.233) * 43758.5453;
+      if (h - Math.floor(h) < 0.18) {
+        const x = Math.round(gx * 8 - ((cam.x * cam.zoom) % 8));
+        const y = Math.round(gy * 8 - ((cam.y * cam.zoom) % 8));
+        ctx.fillRect(x, y, 4, 4);
+      }
+    }
   ctx.save();
   // Snap the camera to whole screen pixels so every art pixel is the same size.
   const zx = Math.round(cam.x * cam.zoom) / cam.zoom;
