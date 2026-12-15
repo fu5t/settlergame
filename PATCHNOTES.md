@@ -4,6 +4,10 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Village walls redrawn (2026-12-15)
+- **Walls are solid isometric pieces now**, in the same warm-outlined pixel style as the buildings: a log palisade with pointed logs (level 1), a stone wall with courses (level 2) and stone with battlemented towers (level 3).
+- Segments join along the ring, corners get a thicker post, and the gate gaps have tall gate posts with a crossbeam. Buildings draw over them correctly.
+
 ## Armies now show when you look into a province (2026-12-15)
 - **Troops standing in a province are there when you look inside it.** An army from the world map (yours, an ally's or an enemy's) shows as a small camp of soldiers at the edge facing its home capital: about one soldier per 60 men, at most 30. They leave when the army marches on. Before, only your own war band showed.
 - Fog still applies: you only see them where you can see the land. They are for looking at; you cannot order them. Villages on the shared map (your own and friends') do not show them yet.
