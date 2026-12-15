@@ -10,6 +10,7 @@ import { drawWorld, footprint, paintTerrain, tintTerrain, type Camera } from '..
 import { centerCam, screenToTile } from '../iso';
 import { grandView, toggleMap } from '../main';
 import { esc } from '../grand/common';
+import { ownedCard } from '../grand/ownedVillage';
 import { conn } from './core';
 import { fogCanvas, sees as homeSees, shows as homeShows, updateFog } from './fog';
 import { colorOf, toast } from './hud';
@@ -42,7 +43,7 @@ const SIDE_NAME: Record<Side, string> = { n: 'north', e: 'east', s: 'south', w: 
 const box = document.createElement('div');
 box.id = 'visit';
 box.className = 'hidden';
-box.innerHTML = `<canvas id="visit-canvas"></canvas><div class="vbar px-panel"><div class="vtitle"></div><div class="vbtns"><button class="px-btn" data-vback>Back</button></div></div><div class="vtip hidden"></div><div class="vedges"></div>`;
+box.innerHTML = `<canvas id="visit-canvas"></canvas><div class="vbar px-panel"><div class="vtitle"></div><div class="vbtns"><button class="px-btn" data-vback>Back</button></div></div><div class="vtip hidden"></div><div class="vedges"></div><div class="vowned px-panel hidden"></div>`;
 document.body.appendChild(box);
 const style = document.createElement('style');
 style.textContent = `
@@ -54,6 +55,13 @@ style.textContent = `
 #visit .vbtns { display: flex; gap: 6px; flex-shrink: 0; }
 #visit button { font: bold 12px 'Courier New', monospace; color: #2a2014; background: #d6c494; padding: 4px 10px; cursor: pointer; border: 2px solid; border-color: #f4ead0 #5a4a2a #5a4a2a #f4ead0; border-radius: 0; white-space: nowrap; }
 #visit .vtip { position: absolute; pointer-events: none; background: #e6d8b0; color: #2a2014; padding: 2px 6px; font: bold 12px 'Courier New', monospace; border: 2px solid #5a4a2a; }
+#visit .vowned { position: absolute; left: 8px; top: 70px; width: 270px; padding: 6px 10px; color: #e6d8b0; font: 12px/1.4 'Courier New', monospace; background: #1e1a12; border: 2px solid #8a7448; }
+#visit .vowned.hidden { display: none; }
+#visit .vowned h3 { margin: 0 0 4px; font-size: 13px; color: #f4ead0; }
+#visit .vowned .bar { height: 5px; background: #000; margin: 2px 0 4px; }
+#visit .vowned .bar i { display: block; height: 100%; background: #6a9a3a; }
+#visit .vowned .muted { color: #b8a878; }
+#visit .vowned .bad { color: #e07060; }
 #visit .vtip.hidden { display: none; }
 #visit .vedge { position: absolute; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
 #visit .vedge:hover { opacity: 1; }
@@ -215,6 +223,11 @@ function renderBar(): void {
   const sight = v.know >= v.seeAt ? (v.know >= v.clearAt ? 'You see it clearly.' : 'You see it through a haze.') : 'You know too little to see its people: only its buildings, by report.';
   const band = V.band !== null ? ' <b>Your war band is here:</b> click one of its squads, right-click to move it or attack a den (Shift adds a stop).' : '';
   box.querySelector('.vtitle')!.innerHTML = `Inside ${esc(v.name)} <small>${who} · ${esc(knowledgeWord(v.know))}. ${sight}${band} Drag to look around, Esc to go back.</small>`;
+  const ob = box.querySelector('.vowned')!;
+  const gp = grandView.world?.provinces[v.province];
+  const card = gp && v.mode !== 'home' ? ownedCard(grandView, gp, false) : '';
+  ob.innerHTML = card;
+  ob.classList.toggle('hidden', !card);
   const edges = v.mode === 'home' ? {} : (v.edges ?? {});
   box.querySelector('.vedges')!.innerHTML = (Object.keys(edges) as Side[])
     .map((side) => {

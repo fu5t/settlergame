@@ -4,6 +4,9 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Villages you own now show an ownership card (2026-12-15)
+Take over a village (occupy it in a war, conquer it in a peace deal, make its nation your vassal, or install your own figure as its leader) and its province card now opens with **Yours: <village>**. It says how you hold it (occupied, conquered, realm land, vassal land, your figure leads it), your physical and leadership control, people and fighters, how many of your men are posted there, food, unrest, what it pays you each month (tax, occupation share or tribute) and its leader. Rulers get buttons right there: collect tribute, levy men, send aid, post a garrison, release a vassal. The same card (read only) shows at the left while you look inside the village.
+
 ## Research web is pixel-only (2026-12-15)
 The Research pop-up no longer uses curves or smooth lines. The School hub and every topic are pixel diamonds, connections are stair-stepped pixel lines (dotted from the School), and the topic being studied shows a stepped 10-block progress bar instead of a round arc.
 

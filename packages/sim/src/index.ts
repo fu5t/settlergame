@@ -43,7 +43,7 @@ export { villageControl, leadershipProblem } from './grand/control';
 export { dispatchProblem } from './grand/dispatch';
 export { directiveProblem, complianceScore } from './grand/directives';
 export { eventOdds } from './grand/villageEvents';
-export { leaderIf, nKey, cKey } from './grand/village';
+export { leaderIf, nKey, cKey, garrisonOf } from './grand/village';
 export type { VillageConfig } from './grand/villageConfig';
 export { syncVillage, villageOf, ensureVillages, leaderOf } from './grand/village';
 export { acceptance, alliesOf, atWar, atWarWith, baseOpinion, DIPLO_ACTIONS, diplomacy } from './grand/diplomacy';
