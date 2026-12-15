@@ -9,6 +9,9 @@ import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx
 import { diamond, diamondEdge, diamondOutline, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
 import { drawIsoFog } from './isoFog';
 import { terrainOrigin } from './terrain';
+import { idlePoseAt, lookAhead, motionOf, restPoseAt, walkPoseAt, workPoseAt, workStepAt } from './peopleMotion';
+import { workStyleOf } from './peopleAnim';
+import { drawTool } from './peopleTools';
 import { baseSheet, drawPerson, facingOf, PERSON_H, personKindOf, sheetOf, villageLeaders } from './peopleArt';
 import { banditOutfit, bodyOf, dressedOutfit, type LookDef, merchantOutfit, soldierOutfit, workerOutfit } from './peopleLooks';
 export type { LookDef } from './peopleLooks';
@@ -284,6 +287,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       for (const sq of realm.squads ?? []) {
         const members = (bySquad.get(sq.id) ?? []).sort((a, b) => a.id - b.id);
         const lunge = lungeOf(snap.battles, sq, foeAt, nowTick);
+        if (sq.state === 'fighting') FIGHTING.add(sq.id);
+        else FIGHTING.delete(sq.id);
         SQUAD_FACING.set(sq.id, sq.facing === undefined ? 0 : facingOf(Math.cos(sq.facing), Math.sin(sq.facing)));
         members.forEach((v, i) => {
           const p = formationSlot(sq.formation, sq.facing, i, members.length);
@@ -651,7 +656,6 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
         progress -= 1;
         continue;
       }
-      facing = facingOf(nx - cx, ny - cy);
       cx = cx + (nx - cx) * progress;
       cy = cy + (ny - cy) * progress;
       break;
@@ -672,7 +676,7 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   // now only the old stand-in figure fades (the art is always solid).
   const resting = v.state === 'resting';
   const walking = v.path.length > 0;
-  const step = walking ? Math.floor((v.mt + sinceTicks) * 2) % 2 : 0;
+  const step = walking ? Math.floor((v.mt + sinceTicks) * 2) % 2 : 0; // stand-in figure only
   const legs = 3 - (short ? 1 : 0);
   const body = v.sick ? '#7aa860' : color;
   const dark = 'rgba(14,12,10,0.85)';
@@ -683,11 +687,19 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   const bd = bodyOf(look.def, v.sub, v.looks, female);
   const kind = personKindOf(v.job ?? v.role, leader);
   const outfit = kind === 'base' ? workerOutfit(bd, v.job ?? v.role, female) : dressedOutfit(bd);
-  if (drawPerson(ctx, kind === 'base' ? baseSheet(female) : sheetOf(kind, female, v.id), outfit, facing, footX, footY - step)) {
+  // Animation runs on the real clock and the distance walked, not on server snapshots: smooth at any speed.
+  const now = performance.now();
+  const mo = motionOf(v.id, fx, fy, lookAhead(fx, fy, v.path), facing, now);
+  facing = mo.facing;
+  const style = workStyleOf(v.job ?? v.role);
+  const working = v.state === 'working' && !walking;
+  const pose = resting ? restPoseAt(v.id, now) : walking || mo.walking ? walkPoseAt(facing, mo.dist) : working ? workPoseAt(style, v.id, now) : idlePoseAt(v.id, now);
+  if (drawPerson(ctx, kind === 'base' ? baseSheet(female) : sheetOf(kind, female, v.id), outfit, facing, footX, footY, pose)) {
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(footX - 4, footY + 1, 9, 1);
     px(ctx, footX - 1, footY + 1, 3, 1, body);
-    villagerExtras(ctx, v, footX - 3, footY - 20, 3, sinceTicks, walking);
+    villagerExtras(ctx, v, footX - 3, footY - 20, 3, sinceTicks, walking, false);
+    if (!resting) drawTool(ctx, v.job ?? v.role, facing, footX, footY, working ? 'work' : 'carry', working ? workStepAt(v.id, now) : 0, pose.up, pose.lean, now / 1000);
     const top = footY - PERSON_H - 1;
     if (mine && v.state !== 'resting') px(ctx, footX - 1, top, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
     if (v.striking) px(ctx, footX + 6, top + 4, 2, 5, '#e06a5a'); // a raised fist
@@ -735,7 +747,7 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
 }
 
 /** What a villager carries home on their back, and the tool for their job (swinging while working). */
-function villagerExtras(ctx: CanvasRenderingContext2D, v: VillagerView, x: number, y: number, wide: number, sinceTicks: number, walking: boolean): void {
+function villagerExtras(ctx: CanvasRenderingContext2D, v: VillagerView, x: number, y: number, wide: number, sinceTicks: number, walking: boolean, tool = true): void {
   // What they carry home, on their back.
   // A sack (or bundle) big enough to read: dark outline, the goods' colour, a light top.
   if (v.carrying) {
@@ -746,7 +758,7 @@ function villagerExtras(ctx: CanvasRenderingContext2D, v: VillagerView, x: numbe
     px(ctx, x - 4 - wide, y, 3, 1, '#2a1e14');
   }
   // A tool for the job, swinging while working.
-  if (v.state === 'working' || walking) {
+  if (tool && (v.state === 'working' || walking)) {
     const swing = v.state === 'working' ? Math.floor(sinceTicks / 2) % 2 : 0;
     const hx = x + 7 + wide;
     const hy = y + 3 + swing;
@@ -1023,7 +1035,11 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   const facing = squadAt && v.squadId !== null ? (SQUAD_FACING.get(v.squadId) ?? 0) : 0;
   const footX = x + 3;
   const footY = y + 11;
-  if (drawPerson(ctx, baseSheet(!!v.female), soldierOutfit(bodyOf(look.def, v.sub, v.looks, !!v.female), era, kit.armour, color), facing, footX, footY)) {
+  const now = performance.now();
+  const mo = motionOf(v.id, base.x, base.y, -1, facing, now);
+  const fighting = v.squadId !== null && FIGHTING.has(v.squadId);
+  const pose = fighting ? workPoseAt('strike', v.id, now) : mo.walking ? walkPoseAt(facing, mo.dist) : idlePoseAt(v.id, now);
+  if (drawPerson(ctx, baseSheet(!!v.female), soldierOutfit(bodyOf(look.def, v.sub, v.looks, !!v.female), era, kit.armour, color), facing, footX, footY, pose)) {
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(footX - 4, footY + 1, 9, 1);
     soldierGear(ctx, kit, era, color, facing, footX, footY);
@@ -1124,6 +1140,8 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
 
 /** Each squad's facing as one of the 8 art facings (filled while drawing). */
 const SQUAD_FACING = new Map<number, number>();
+/** Squads in a fight: their soldiers swing weapons. */
+const FIGHTING = new Set<number>();
 
 /**
  * A soldier's weapon in the hand on the side they face, the shield on the other arm, at the same pixel
@@ -1205,9 +1223,9 @@ function drawOccupant(ctx: CanvasRenderingContext2D, kind: string, c: { id: numb
 }
 
 /** A bandit on the owner's base body, feet at (fx, fy). False while the art loads. */
-function drawBandit(ctx: CanvasRenderingContext2D, id: number, fx: number, fy: number, step: number): boolean {
+function drawBandit(ctx: CanvasRenderingContext2D, id: number, fx: number, fy: number, _step: number): boolean {
   const facing = [0, 1, 7, 2, 6][id % 5]!;
-  if (!drawPerson(ctx, baseSheet(id % 4 === 0), banditOutfit(bodyOf(LOOKS['humans'] ?? Object.values(LOOKS)[0], undefined, id * 13, id % 4 === 0)), facing, fx, fy - step)) return false;
+  if (!drawPerson(ctx, baseSheet(id % 4 === 0), banditOutfit(bodyOf(LOOKS['humans'] ?? Object.values(LOOKS)[0], undefined, id * 13, id % 4 === 0)), facing, fx, fy, idlePoseAt(id, performance.now()))) return false;
   const side = facing >= 5 ? -1 : 1;
   px(ctx, fx + side * 7, fy - 18, 1, 5, '#c8ccd4'); // the knife
   px(ctx, fx + side * 7, fy - 13, 1, 2, '#5a3a1e');

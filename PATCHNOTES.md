@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## People move properly: new animation system (2026-12-15)
+
+- **Walking is a real walk cycle now.** Legs swing apart and close, the passing foot lifts, the body rises and dips by a pixel. It follows the distance walked, so feet never slide or run in place, and it works on all 8 facings. Before, people hopped one pixel up and down on a timer.
+- **Turning is smooth.** People look a few tiles ahead along their path and hold a turn for a moment, so they no longer flicker between two facings on diagonal walks.
+- **Jobs have their own motion.** Woodcutters and miners raise the tool overhead and drive it down (chips fly on impact), builders and smiths hammer, field workers bend over the crop and work the hoe or sickle, fishers hold a rod with a bobbing float, herders lean on a staff. The tool is held in the hand on the side they face and swings with the body.
+- **Idle and rest:** people breathe slowly while standing; resting people crouch low and breathe. Soldiers march with the walk cycle and swing weapons in a fight.
+- Animations run on the real clock, not on server updates, so they stay smooth at every game speed. The new poses are made from the base sprite (no extra art needed); if you draw real walk frames later they can replace them.
+
+---
+
 ## Monsters redrawn in the new art style (2026-12-15)
 
 - **Wolves, cave trolls and drowners now look like they belong** next to the new buildings and people: pixel shapes lit from the top-left, shaded bottom-right, with the same thin warm outline, two walking frames each and a few colour variants. Wolves are side-on, trolls and drowners face you; all mirror when they turn left. Bandits already use the people art. No circles anywhere. Code: `packages/client/src/monsterArt.ts`.
