@@ -3,6 +3,7 @@ import type { Army, Nation, War } from '@game/shared';
 import { GRAND_SCHEMES, grandSchemeProblem, loyaltyTarget, SUBJECT_ACTIONS, subjectActionsFor, subjectOf, vassalAcceptance, acceptance, armyMen, atWarWith, baseOpinion, buildCost, DIPLO_ACTIONS, forceLimit, regimentCount, retrainCost, retrainOptions, unitsFor, warProblem, buildProblem, developCost, devOf, hopsFromCapital, knowledgeCost, gmod, nationMods, controlOf } from '@game/sim';
 import { RACE_COLORS } from './map';
 import { villageSection } from './paneVillages';
+import { ownedCard } from './ownedVillage';
 import type { GrandView } from './view';
 import { esc, num, signed } from './common';
 import { btn, charLine, decisionCard, bar, rulerTodo } from './paneYou';
@@ -333,6 +334,7 @@ export function provincePane(gv: GrandView): string {
   const battle = w.battles.find((b) => b.province === p.id);
   if (battle) parts.push(`<section><h3 class="bad">Battle of ${esc(p.name)}</h3><div class="small">Day ${battle.round}. Losses so far ${battle.lost[0]} and ${battle.lost[1]}.</div><div class="muted small">${battle.story.map(esc).join('<br>')}</div></section>`);
   if (owner) parts.push(relationsSection(gv, owner));
+  parts.unshift(ownedCard(gv, p, true));
   parts.push(villageSection(gv, p));
   return parts.join('');
 }
