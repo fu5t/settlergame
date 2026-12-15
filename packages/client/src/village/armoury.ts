@@ -83,6 +83,17 @@ style.textContent = `
 #armoury .smrow { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 2px 0; font-size: 13px; }
 #armoury input { width: 140px; }
 #armoury h3 { margin: 10px 0 6px; }
+/* lighter look: parchment panels with dark text (the near-black insets made the screen too dark) */
+#armoury .stats, #armoury .train .stats { background: #e8d4a0; color: #3a2a14; box-shadow: inset 2px 2px 0 #b39462, inset -2px -2px 0 #f6ead0; }
+#armoury .slotbox, #armoury .item .ic { background: #c9ad78; box-shadow: inset 2px 2px 0 #a08450, inset -2px -2px 0 #ecdcae; }
+#armoury .slotbox:hover:not(:disabled) { background: #dcc490; }
+#armoury .slotbox.on { background: #f0d890; }
+#armoury .man { background: #e8d4a0; color: #3a2a14; box-shadow: inset 1px 1px 0 #b39462, inset -1px -1px 0 #f6ead0; }
+#armoury .xp { background: #b39462; }
+#armoury .fig { background-color: #9cc4d8; box-shadow: inset 2px 2px 0 #6e94a8, inset -2px -2px 0 #d4ecf8; }
+#armoury .fig img { filter: brightness(1.25) contrast(1.05); }
+#armoury .item.locked { opacity: .8; }
+#armoury .item.locked .ic img { filter: brightness(1.3); }
 `;
 document.head.appendChild(style);
 
