@@ -106,6 +106,56 @@ function stateOf(world: World, realm: Realm, id: string): State {
   if (realm.research.current === id) return 'current';
   return studyProblem(world, realm, id) ? 'blocked' : 'ready';
 }
+
+// Pixel drawing helpers: everything is made of whole 4-unit blocks (no curves, no slanted edges).
+const G = 4;
+const snap = (v: number) => Math.round(v / G);
+const cell = (cx: number, cy: number, w = 1, h = 1) => `M${cx * G} ${cy * G}h${w * G}v${h * G}h${-w * G}z`;
+/** Stair-stepped line between two points; `dash` > 0 skips every other run of that many blocks. */
+function pixLine(ax: number, ay: number, bx: number, by: number, thick: number, dash = 0): string {
+  let x = snap(ax), y = snap(ay);
+  const x1 = snap(bx), y1 = snap(by);
+  const dx = Math.abs(x1 - x), dy = -Math.abs(y1 - y), sx = x < x1 ? 1 : -1, sy = y < y1 ? 1 : -1;
+  let err = dx + dy, n = 0, d = '';
+  for (;;) {
+    if (!dash || Math.floor(n / dash) % 2 === 0) d += cell(x, y) + (thick > 1 ? cell(x + 1, y) + cell(x, y + 1) : '');
+    n++;
+    if (x === x1 && y === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x += sx; }
+    if (e2 <= dx) { err += dx; y += sy; }
+  }
+  return d;
+}
+/** Pixel diamond of n blocks per side, as a filled stroke layer plus an inner fill layer. */
+function pixDiamond(n: number, fill: string, stroke: string): string {
+  let o = '', i = '';
+  for (let r = -n; r <= n; r++) {
+    const w = n - Math.abs(r);
+    o += cell(-w, r, 2 * w + 1);
+    if (w >= 2) i += cell(-w + 1, r, 2 * w - 1);
+  }
+  return `<path d="${o}" fill="${stroke}"/><path d="${i}" fill="${fill}"/>`;
+}
+function pixDiamondOutline(n: number, color: string): string {
+  let d = '';
+  for (let r = -n; r <= n; r++) {
+    const w = n - Math.abs(r);
+    d += w === 0 ? cell(0, r) : cell(-w, r) + cell(w, r);
+  }
+  return `<path d="${d}" fill="${color}"/>`;
+}
+/** Stepped progress bar of 10 blocks. */
+function pixBar(frac: number, y: number): string {
+  const on = Math.round(Math.max(0, Math.min(1, frac)) * 10);
+  let d = '', e = '';
+  for (let k = 0; k < 10; k++) {
+    const c = `M${-30 + k * 6} ${y}h5v4h-5z`;
+    if (k < on) d += c; else e += c;
+  }
+  return `<path d="${e}" fill="#26221a"/><path d="${d}" fill="#9adc6a"/>`;
+}
+
 const LOOK: Record<State, { fill: string; stroke: string; text: string }> = {
   done: { fill: '#c8a040', stroke: '#f4dc80', text: '#2a2014' },
   current: { fill: '#3a6a22', stroke: '#9adc6a', text: '#f4ead0' },
@@ -129,13 +179,13 @@ export function renderResearch(world: World, realm: Realm): void {
       const a = pos.get(r)!;
       const b = pos.get(id)!;
       const lit = st.get(r) === 'done';
-      return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${lit ? '#c8a040' : '#4a4230'}" stroke-width="${lit ? 4 : 3}"/>`;
+      return `<path d="${pixLine(a.x, a.y, b.x, b.y, lit ? 2 : 1)}" fill="${lit ? '#c8a040' : '#4a4230'}"/>`;
     }),
   );
   // spokes from the School in the middle to the first ring
   const spokes = ids.filter((id) => pos.get(id)!.depth === 0).map((id) => {
     const p = pos.get(id)!;
-    return `<line x1="0" y1="0" x2="${p.x}" y2="${p.y}" stroke="#3a3324" stroke-width="2" stroke-dasharray="6 6"/>`;
+    return `<path d="${pixLine(0, 0, p.x, p.y, 1, 2)}" fill="#3a3324"/>`;
   });
   const cur = realm.research.current;
   const nodes = ids.map((id) => {
@@ -144,10 +194,10 @@ export function renderResearch(world: World, realm: Realm): void {
     const L = LOOK[s];
     const r = all[id]!;
     const name = s === 'hidden' ? '?' : r.name;
-    const ring = s === 'current' ? `<circle r="34" fill="none" stroke="#9adc6a" stroke-width="4" stroke-dasharray="${Math.round((realm.research.progress / r.cost) * 213)} 213" transform="rotate(-90)"/>` : '';
-    const sel = R.picked === id ? '<circle r="38" fill="none" stroke="#f4ead0" stroke-width="2" stroke-dasharray="4 3"/>' : '';
+    const ring = s === 'current' ? pixBar(realm.research.progress / r.cost, 58) : '';
+    const sel = R.picked === id ? pixDiamondOutline(11, '#f4ead0') : '';
     return `<g class="node" data-node="${id}" transform="translate(${p.x},${p.y})"><title>${escapeHtml(s === 'hidden' ? 'Not discovered yet' : r.name)}</title>${sel}
-      <rect x="-28" y="-28" width="56" height="56" fill="${L.fill}" stroke="${L.stroke}" stroke-width="3" transform="rotate(45)"/>${ring}
+      ${pixDiamond(9, L.fill, L.stroke)}${ring}
       <text y="${s === 'hidden' ? 5 : 52}" text-anchor="middle" fill="${s === 'hidden' ? L.text : '#e6d8b0'}" ${s === 'hidden' ? 'font-size="18"' : ''}>${escapeHtml(name)}</text>
       ${s !== 'hidden' ? `<text y="4" text-anchor="middle" fill="${L.text}">${s === 'done' ? '✔' : r.cost}</text>` : ''}</g>`;
   });
@@ -156,7 +206,7 @@ export function renderResearch(world: World, realm: Realm): void {
   const x1 = Math.max(80, ...ps.map((p) => p.x)) + 70;
   const y0 = Math.min(-80, ...ps.map((p) => p.y)) - 50;
   const y1 = Math.max(80, ...ps.map((p) => p.y)) + 70;
-  const hub = `<g><circle r="56" fill="#3a2e1c" stroke="#c8a040" stroke-width="4"/><text y="-4" text-anchor="middle" fill="#f4dc80" style="font:bold 13px Georgia,serif">SCHOOL</text>
+  const hub = `<g>${pixDiamond(14, '#3a2e1c', '#c8a040')}<text y="-4" text-anchor="middle" fill="#f4dc80" style="font:bold 13px Georgia,serif">SCHOOL</text>
     <text y="14" text-anchor="middle" fill="#e6d8b0" style="font:bold 11px 'Courier New',monospace">${realm.research.done.length}/${ids.length}</text></g>`;
   const svg = `<svg shape-rendering="crispEdges" viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}" preserveAspectRatio="xMidYMid meet">${spokes.join('')}${edges.join('')}${hub}${nodes.join('')}</svg>`;
   const curLine = cur && all[cur]
