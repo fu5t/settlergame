@@ -526,7 +526,17 @@ export const DEFAULT_CONFIG: GameConfig = {
   festival: { coin: 40, food: 40, grievance: -15, everyDays: 30 },
   ages: { soldier: [0, 0, 0.15, 0.15, 0.3, 0.3], workshop: [0, 0.05, 0.05, 0.1, 0.15, 0.2], mana: [0, 0, 0, -0.05, -0.1, -0.15], workshopJobs: ['milling', 'baking', 'sawing', 'smelting', 'smithing'] },
   alliance: { helpShare: 0.35, helpCap: 12, studyBonus: 0.1, maxAllies: 3 },
-  caravan: { minAmount: 40, maxAmount: 400, days: 12, priceMult: 1.4, lossChance: 0.12, lossShare: 0.5, maxOut: 2, places: ['the river towns', 'the southern ports', 'the hill holds', 'the great autumn fair', 'the capital', 'the salt road markets'], offerLow: 0.85, offerHigh: 1.2, waitDays: 2, waitRisk: 0.25, buySpend: 0.5, buyPriceMult: 0.7, roadEventChance: 0.5, detourDays: 2 },
+  caravan: { minAmount: 40, maxAmount: 400, days: 12, priceMult: 1.4, lossChance: 0.12, lossShare: 0.5, maxOut: 2, places: ['the river towns', 'the southern ports', 'the hill holds', 'the great autumn fair', 'the capital', 'the salt road markets'], offerLow: 0.85, offerHigh: 1.2, waitDays: 2, waitRisk: 0.25, buySpend: 0.5, buyPriceMult: 0.7, roadEventChance: 0.5, detourDays: 2,
+    trade: {
+      startFleet: 1, maxFleet: 4, fleetCost: 60, fleetCostStep: 40, marketCap: 400, guardCost: 25, guardFactor: 0.35, wantBonus: 1.25,
+      destinations: [
+        { id: 'river', name: 'the river towns', days: 8, risk: 0.7, priceMult: 1.15, wants: ['grain', 'fish', 'planks'], sells: 'fish' },
+        { id: 'hill', name: 'the hill holds', days: 10, risk: 1, priceMult: 1.3, wants: ['bread', 'tools', 'meat'], sells: 'ore' },
+        { id: 'ports', name: 'the southern ports', days: 14, risk: 1.2, priceMult: 1.55, wants: ['metal', 'tools', 'horses'], sells: 'hide' },
+        { id: 'fair', name: 'the great autumn fair', days: 12, risk: 0.9, priceMult: 1.4, wants: ['bread', 'herbs', 'essence'], sells: 'herbs' },
+        { id: 'salt', name: 'the salt road markets', days: 16, risk: 1.5, priceMult: 1.8, wants: ['stone', 'metal', 'bone'], sells: 'bone' },
+      ],
+    } },
   schemes: {
     everyDays: 5,
     travelDays: 2,

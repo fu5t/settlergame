@@ -8,6 +8,17 @@ export type NearbyRule = 'forest' | 'rock' | 'water' | null;
 export type SeasonCurve = 'farm' | 'fish' | 'forage' | null;
 export type StorageClass = 'food' | 'goods' | 'none';
 
+/**
+ * Trade pop-up: the Market's own storage and caravans with a chosen destination.
+ * startFleet: caravans you own when the first Market is built; maxFleet / fleetCost(+fleetCostStep each): buying more.
+ * marketCap: most of one good the Market store holds. guardCost: coin for an escort; guardFactor: shrinks the loss chance (escorted).
+ * wantBonus: price boost where a destination wants the good. destinations: days = whole trip, risk = x loss chance, priceMult = pay vs home price,
+ * wants = goods they pay extra for, sells = the good they sell cheaply (brought home).
+ */
+export interface CaravanTradeConfig {
+  startFleet: number; maxFleet: number; fleetCost: number; fleetCostStep: number; marketCap: number; guardCost: number; guardFactor: number; wantBonus: number;
+  destinations: { id: string; name: string; days: number; risk: number; priceMult: number; wants: string[]; sells: string }[];
+}
 export interface ResourceDef {
   name: string;
   /** Nourishment per unit if edible (0 = not food). */
@@ -721,7 +732,7 @@ export interface GameConfig {
    * Selling and buying: buySpend share of the coin buys the market's cheap good at its base price times buyPriceMult.
    * roadEventChance: chance a road card (bandits seen ahead) comes up on each leg; a detour round them adds detourDays.
    */
-  caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[]; offerLow: number; offerHigh: number; waitDays: number; waitRisk: number; buySpend: number; buyPriceMult: number; roadEventChance: number; detourDays: number };
+  caravan: { minAmount: number; maxAmount: number; days: number; priceMult: number; lossChance: number; lossShare: number; maxOut: number; places: string[]; offerLow: number; offerHigh: number; waitDays: number; waitRisk: number; buySpend: number; buyPriceMult: number; roadEventChance: number; detourDays: number; trade: CaravanTradeConfig };
   /**
    * Schemes and courtesies toward another village (Diplomacy tab). everyDays: days between two schemes against the same village. travelDays: days before
    * the first news comes back. steal: base success chance, minus perGuard for each guard on duty there and minus nightWatch while they keep a night watch (plus withEnvoy if your envoy is there),

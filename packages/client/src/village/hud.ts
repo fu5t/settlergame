@@ -19,6 +19,7 @@ import { renderDangers } from './dangers';
 import { syncVillageWars } from './warAlerts';
 import { renderCrownBox } from './leftStack';
 import { isResearchOpen, renderResearch } from './researchWeb';
+import { isTradeOpen, renderTrade } from './tradePopup';
 import { renderFolk } from './folkPane';
 import { renderTown } from './town';
 import { renderCaravans, renderGoods } from './economy';
@@ -299,6 +300,7 @@ export function updateHud() {
   syncVillageWars();
   renderCrownBox();
   if (isResearchOpen()) renderResearch(world, realm);
+  if (isTradeOpen()) renderTrade(world, realm);
   if (S.tab === 'town' || S.tab === 'research') renderTown(world, realm);
   if (S.tab === 'economy') {
     renderGoods(world, realm);
