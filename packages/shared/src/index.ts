@@ -550,6 +550,8 @@ export interface DenBattle {
   /** Expedition fights: the stage being fought (0-based) and how many stages the cave has. */
   stage?: number;
   stages?: number;
+  /** Expedition waiting for a choice between two stages (cave event uid); done once it is decided. */
+  pause?: { uid: number; done?: boolean };
   /** Recent blows, for the screen. */
   hits?: BattleHit[];
 }
@@ -610,6 +612,8 @@ export interface EventCtx {
   realm?: number;
   caravan?: number;
   n?: number;
+  /** Cave expedition events: the den the party is in. */
+  den?: number;
 }
 
 /** A monster lair near a realm. */
@@ -663,7 +667,7 @@ export interface Den {
   /** Day the monsters retake the next cleared stage. */
   regrowDay?: number;
   /** An expedition under way: the realm, and the stage it is fighting (0-based). */
-  expedition?: { realmId: number; stage: number; day: number } | null;
+  expedition?: { realmId: number; stage: number; day: number; mods?: { next?: number; boss?: number; skip?: boolean; loot?: number; relics?: number }; seen?: string[] } | null;
   /** Cleared for good: it raids no more and became a site that yields every day. */
   cleared?: { day: number; realmId: number; site: string } | null;
   /** Who lives there and their routine (made on the den's first tick; missing in older saves until then). */

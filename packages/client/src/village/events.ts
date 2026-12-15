@@ -40,7 +40,7 @@ export function renderEventPopup(world: World, realm: Realm): void {
   if (key !== S.popupKey) {
     if (pending && !S.popupKey.startsWith(`${pending.uid}:`)) play('event');
     S.popupKey = key;
-    el.innerHTML = pending ? `<div class="evbox"><div class="evhead">A decision for ${escapeHtml(realm.name)}</div>${eventCard(world, realm, pending, true)}</div>` : '';
+    el.innerHTML = pending ? `<div class="evbox"><div class="evhead">${def?.cave ? 'Down in the cave' : `A decision for ${escapeHtml(realm.name)}`}</div>${eventCard(world, realm, pending, true)}</div>` : '';
     el.classList.toggle('hidden', !pending);
   }
   if (pending) {

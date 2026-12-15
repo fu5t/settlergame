@@ -171,6 +171,40 @@ export interface EventEffects {
   joinPeople?: { people: string; sub?: string; count: number };
   /** A pack of animals turns up near the village and your nearest free squad goes after it (needs a squad with fit soldiers). */
   hunt?: { kind: string; count: number; power: number };
+  /** Only on cave events (EventDef.cave): what this choice does to the expedition waiting at the next stage. */
+  cave?: CaveEffect;
+}
+
+/** What a cave choice changes about the rest of the expedition. Multipliers stack; "next" only touches the very next fight. */
+export interface CaveOutcome {
+  /** Log line: what happened down there. */
+  text: string;
+  /** Strength of the next fight times this (below 1: they are caught off guard). */
+  next?: number;
+  /** Strength of the cave's boss times this. */
+  boss?: number;
+  /** Skip the next fight altogether (never the boss). */
+  skip?: boolean;
+  /** Share of the party's health lost right now (spread over the fit soldiers; the unlucky may die). */
+  wounds?: number;
+  /** Loot at the bottom times this, and extra relics found there. */
+  loot?: number;
+  relics?: number;
+  /** Ordinary event effects on the village (coin, people, unrest...). */
+  effects?: EventEffects;
+}
+
+/** A cave choice. With a check, the party's strength decides which outcome happens; without, "ok" always does. */
+export interface CaveEffect {
+  /** Shown on the button: what this choice is good for (no numbers: it depends on the party). */
+  hint: string;
+  /**
+   * Chance of "ok" = base + edge x (party power / next fight's strength - 1) + ranged x (share of archers) + spare x (soldiers above the minimum).
+   * Kept between 5% and 95%.
+   */
+  check?: { base: number; edge?: number; ranged?: number; spare?: number };
+  ok: CaveOutcome;
+  bad?: CaveOutcome;
 }
 
 export interface EventOption {
@@ -185,6 +219,8 @@ export interface EventOption {
 }
 
 export interface EventDef {
+  /** Cave expedition events: they come up between the stages of a cave (never at random), only in these cave tiers (1 Lair, 2 Cave, 3 Deep warren). */
+  cave?: { tiers: number[]; /** true: only before the boss. false/missing: only before ordinary stages. */ boss?: boolean };
   title: string;
   text: string;
   /** Relative chance among the events that can happen today. */
@@ -652,6 +688,8 @@ export interface GameConfig {
     startTiers: number[];
     /** Cave tiers 1, 2, 3...: see CaveTier. */
     tiers: CaveTier[];
+    /** Chance that the way down is broken by a choice event between two stages (the boss's lair always has one if any fits). */
+    caveEventChance: number;
     /** Deeper caves that open up later: on this day of the village a new den of this tier appears, further out than the first ones, and first raids firstRaidAfter days later. */
     awaken: { day: number; tier: number; firstRaidAfter: number }[];
     /** A cave boss lands all its blows on one soldier (the most hurt), at this share of what it would spread over the squad: it can kill. */

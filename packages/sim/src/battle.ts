@@ -5,7 +5,7 @@
 // Hurt squads lose heart and can break and run home; monsters break too. Right-click a monster to
 // send a squad after that one.
 import type { BattleHit, Den, DenBattle as Battle, Foe, Realm, Squad } from '@game/shared';
-import { expeditionFailed, expeditionStageWon, spawnStage, stageStrength, tierOf } from './caves';
+import { enterNextStage, expeditionFailed, expeditionStageWon, spawnStage, stageStrength, tierOf } from './caves';
 import { addStock, dayNumber } from './economy';
 import { log } from './log';
 import { isWalkable } from './map';
@@ -241,6 +241,22 @@ export function updateBattles(world: World): void {
     const squads = realm.squads.filter((s) => squadMembers(world, s).some((v) => isFit(world, v)));
     const near = squads.filter((s) => inFight(world, b, s));
     if (near.length) b.lastContact = world.tick;
+    // An expedition waiting on a choice between two stages: nobody fights until it is decided.
+    if (b.pause && den) {
+      if (!b.pause.done) {
+        if (realm.squads.some((s) => sentHere(s, b))) b.lastContact = world.tick;
+        else {
+          realm.events = realm.events.filter((e) => e.uid !== b.pause!.uid);
+          delete b.pause;
+          expeditionFailed(world, realm, den, 'the squads pulled out');
+        }
+        continue;
+      }
+      delete b.pause;
+      const face = near[0] ? angleTo(den, near[0]) : 0;
+      enterNextStage(world, realm, b, den, (n) => spotsAround(world, den, n), face);
+      continue;
+    }
     // Squads sent after one monster: follow it.
     for (const s of realm.squads) {
       if (s.order.kind !== 'engage' || s.order.battleId !== b.id || isRouting(world, s)) continue;
@@ -430,7 +446,7 @@ export function updateBattles(world: World): void {
     } else if (b.foes.length === 0) win(world, realm, b, den, ran);
     else if (world.tick - b.lastContact > cfg.giveUpTicks) giveUp(world, realm, b, den);
   }
-  world.battles = world.battles.filter((x) => x.foes.length > 0);
+  world.battles = world.battles.filter((x) => x.foes.length > 0 || x.pause);
 }
 
 function sentHere(s: Squad, b: Battle): boolean {

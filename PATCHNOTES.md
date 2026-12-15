@@ -4,6 +4,13 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Choices down the cave (2026-12-15)
+- **A cave expedition is now a journey with decisions, not just a row of fights.** After you win a stage, the party often stops and a card appears ("Down in the cave"): a fork in the tunnel, a collapsed passage, a sleeping nest, captives, a trapped chest, foul air, rival bandits, a flooded gallery, webs, an ambush in the narrows, a sealed rune door and more. Fighting stays paused until you choose (or the safe choice is taken for you after a few days). The fight bar says the party is waiting and has a "Show the choice" button.
+- **Right before the boss** there is always a special card (scout it, poison its meat, bring the roof down, draw it off its hoard, feed it).
+- **Your choice matters.** Options can make the next fight weaker or stronger, weaken the boss, skip a fight through a hidden passage, hurt some of the party, give coin/ore/people, or raise the loot at the bottom. Many are a gamble: the chance depends on your party's power against the next fight, how many archers you have, and spare soldiers. Others cost wood, herbs, grain or coin and are sure. Each card has one free safe choice.
+- 22 events: Lair (2 stages) gets one card, Cave two, Deep warren three. Luring monsters out to the surface works as before.
+- Numbers: `monsters.caveEventChance` (chance of a card between ordinary stages; the boss card always comes; 0 turns them all off). Cards live in `content/caveEvents.ts`.
+
 ## Prowling monsters meet your people (2026-12-15)
 - **Beasts walking out from a den no longer ignore your villagers.** When a pack on its night loop comes within 5 tiles of your people (walls block sight), the workers it sees drop their tools and run home, and now and then one is caught and hurt (falls sick). You get a log line and a "Beasts!" marker where it happened.
 - **Soldiers answer.** If a soldier stands within sight, the pack is driven back to its den (marker "Driven off!"), stays home for about a day and the den loses a little threat. Station a squad at the village edge to keep fields safe.

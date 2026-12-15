@@ -18,6 +18,7 @@ import { activeFlags } from './unrest';
 import { pickLeast, removePeople } from './workforce';
 import { buildingsOf, hutOf, spawnVillager, villagersOf, type World } from './world';
 import { startHunt } from './battle';
+import { applyCaveChoice } from './caveEvents';
 import { freeSquad } from './squads';
 
 export function eventDef(world: World, id: string): EventDef | undefined {
@@ -226,6 +227,7 @@ export function applyEffects(world: World, realm: Realm, def: EventDef, eff: Eve
     const event = f.pool ? pickFollowUp(world, realm, f.pool) : f.or && random(world) < f.or.chance ? f.or.event : f.event;
     if (event) realm.scheduled.push({ event, day: day + f.inDays, ...(ctx ? { ctx } : {}) });
   }
+  if (eff.cave) applyCaveChoice(world, realm, def, eff.cave, ctx?.den);
   applyOtherEffects(world, realm, eff, ctx);
   if (eff.villagers && eff.villagers > 0) for (let i = 0; i < eff.villagers; i++) {
       const kin = birthPeople(world, realm);

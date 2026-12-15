@@ -36,9 +36,13 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "events.dailyChance": "Daily chance of a new event card when none is waiting and the gap has passed.",
  "events.decideDays": "Roadmap default: an undecided event takes its mildest option after 3 game days. CHANGED: 8 days, owner found 3 too short.",
  "events.flagEffects": "What story flags do while set.",
+ "events.list.*.cave": "Cave expedition events: they come up between the stages of a cave (never at random), only in these cave tiers (1 Lair, 2 Cave, 3 Deep warren).",
  "events.list.*.incident": "Shown on the map where it happens.",
  "events.list.*.options.*.cost": "Must be paid to pick this option.",
  "events.list.*.options.*.effects.caravan": "For caravan cards: what the caravan does.",
+ "events.list.*.options.*.effects.cave": "Only on cave events (EventDef.cave): what this choice does to the expedition waiting at the next stage.",
+ "events.list.*.options.*.effects.cave.check": "Chance of \"ok\" = base + edge x (party power / next fight's strength - 1) + ranged x (share of archers) + spare x (soldiers above the minimum). Kept between 5% and 95%.",
+ "events.list.*.options.*.effects.cave.hint": "Shown on the button: what this choice is good for (no numbers: it depends on the party).",
  "events.list.*.options.*.effects.damage": "Random buildings damaged (never the hut).",
  "events.list.*.options.*.effects.envoyDays": "For cards about another village: your envoy may stay there this many days for free.",
  "events.list.*.options.*.effects.followUp": "Another event that will follow after some days (a chain). With `or`, the other event comes instead with that chance. It keeps the card's village or caravan.",
@@ -149,7 +153,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "market.meanReversion": "Share of the gap to the base price closed each day.",
  "market.priceImpactPerUnit": "Each unit sold lowers the price by this share (bought raises it).",
  "market.spread": "Gap between buying and selling price (0.2 = buy 10% above, sell 10% below).",
- "monsters.awaken": "A deep warren opens up around day 70 of the village; its monsters first come up some 40 days later.",
+ "monsters.awaken": "Deeper caves that open up later: on this day of the village a new den of this tier appears, further out than the first ones, and first raids firstRaidAfter days later.",
  "monsters.bossFocus": "A cave boss lands all its blows on one soldier (the most hurt), at this share of what it would spread over the squad: it can kill.",
  "monsters.camps": "Living camps: who lives at each den and what they do through the day.",
  "monsters.camps.growDays": "New occupants join one per this many days while the camp is below its size (size follows den strength like the fight did).",
@@ -167,6 +171,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "monsters.camps.options.waitDays": "Wait for the patrol: the squads set out when the camp's out-goers leave, and give up after this many days.",
  "monsters.camps.robThreat": "Threat a camp gains each time it robs a trader cart.",
  "monsters.camps.ticksPerTile": "Game ticks per route tile for occupants out on their loop.",
+ "monsters.caveEventChance": "A deep warren opens up around day 70 of the village; its monsters first come up some 40 days later.",
  "monsters.clearCalm": "Share of the village's grievance lifted when a cave is cleared for good, per tier.",
  "monsters.denBase": "Strength of a den when your squads attack it.",
  "monsters.discoverRadius": "A villager this close finds a den.",
@@ -742,6 +747,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village"
  ],
  "base": [
+  "caveEvents",
   "food, storage and coin",
   "intel",
   "unrest and policies",
@@ -793,6 +799,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "boss": [
   "battle",
+  "caveEvents",
   "caves"
  ],
  "bossFocus": [
@@ -908,6 +915,13 @@ export const USED_IN: Record<string, string[]> = {
  "carryFood": [
   "town hall, research and magic"
  ],
+ "cave": [
+  "caveEvents",
+  "village events"
+ ],
+ "caveEventChance": [
+  "caveEvents"
+ ],
  "chainOnly": [
   "village events",
   "world map: village events",
@@ -933,6 +947,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "chargeTiles": [
   "stances"
+ ],
+ "check": [
+  "caveEvents",
+  "goals"
  ],
  "claim": [
   "world map: intel"
@@ -1641,6 +1659,7 @@ export const USED_IN: Record<string, string[]> = {
   "stances"
  ],
  "loot": [
+  "caveEvents",
   "caves",
   "gearwear",
   "villagewar",
@@ -1764,6 +1783,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "minSoldiers": [
+  "caveEvents",
   "caves"
  ],
  "minThreat": [
@@ -1776,6 +1796,8 @@ export const USED_IN: Record<string, string[]> = {
   "peoples"
  ],
  "mods": [
+  "caveEvents",
+  "caves",
   "world map: ai",
   "world map: battle",
   "world map: food, storage and coin",
@@ -1786,6 +1808,7 @@ export const USED_IN: Record<string, string[]> = {
   "battle",
   "campOptions",
   "camps",
+  "caveEvents",
   "caves",
   "encounters",
   "monsters and raids",
@@ -1861,6 +1884,8 @@ export const USED_IN: Record<string, string[]> = {
   "world map: intel"
  ],
  "next": [
+  "caveEvents",
+  "caves",
   "world map: villageEvents"
  ],
  "noClaimStability": [
@@ -2171,6 +2196,7 @@ export const USED_IN: Record<string, string[]> = {
   "caves"
  ],
  "relics": [
+  "caveEvents",
   "caves"
  ],
  "repairShare": [
@@ -2433,6 +2459,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "stages": [
   "battle",
+  "caveEvents",
   "caves",
   "steward and computer players"
  ],
@@ -2695,6 +2722,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: player"
  ],
  "tiers": [
+  "caveEvents",
   "caves",
   "food, storage and coin",
   "gear",
@@ -2941,6 +2969,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: food, storage and coin"
  ],
  "weight": [
+  "caveEvents",
   "chains",
   "folkRoll",
   "intel",
