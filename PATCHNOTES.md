@@ -4,6 +4,9 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Research web is pixel-only (2026-12-15)
+The Research pop-up no longer uses curves or smooth lines. The School hub and every topic are pixel diamonds, connections are stair-stepped pixel lines (dotted from the School), and the topic being studied shows a stepped 10-block progress bar instead of a round arc.
+
 ## People move properly: new animation system (2026-12-15)
 
 - **Walking is a real walk cycle now.** Legs swing apart and close, the passing foot lifts, the body rises and dips by a pixel. It follows the distance walked, so feet never slide or run in place, and it works on all 8 facings. Before, people hopped one pixel up and down on a timer.
