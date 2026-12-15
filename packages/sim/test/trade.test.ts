@@ -1,6 +1,6 @@
 // Trade pop-up: the Market's own store, caravans with a destination, the starting caravan.
 import { describe, expect, it } from 'vitest';
-import { addBuilding, applyCommand, hutOf } from '../src/index';
+import { addBuilding, applyCommand, demandMult, destsOf, hutOf, sellPrice, tick, tradeRepOf } from '../src/index';
 import { caravansEndOfDay, fleetOf, caravanQuote } from '../src/market';
 import { calm, newWorld } from './helpers';
 
@@ -52,5 +52,68 @@ describe('trade pop-up', () => {
     expect(realm.marketStock!.fish).toBe(40);
     expect(cmd({ type: 'MarketMove', resource: 'fish', amount: -100 }).ok).toBe(true);
     expect(realm.marketStock!.fish).toBe(0);
+  });
+});
+
+describe('trade orders, demand and visiting traders', () => {
+  const runDays = (world: ReturnType<typeof setup>['world'], n: number) => {
+    for (let i = 0; i < n * world.config.time.ticksPerDay; i++) tick(world);
+  };
+
+  it('issues orders, fills them from the Market store for coin and reputation, and lapses late ones', () => {
+    const { world, realm, cmd } = setup();
+    runDays(world, 12);
+    expect(realm.orders!.length).toBeGreaterThan(0);
+    const o = realm.orders![0]!;
+    expect(o.reward).toBeGreaterThan(Math.round(sellPrice(world, o.resource) * o.amount));
+    expect(cmd({ type: 'OrderAct', orderId: o.id, action: 'fill' }).ok).toBe(false); // store empty
+    realm.stock[o.resource] = 1000;
+    cmd({ type: 'MarketMove', resource: o.resource, amount: 400 });
+    const coin = realm.stock.coin!;
+    expect(cmd({ type: 'OrderAct', orderId: o.id, action: 'fill' }).ok).toBe(true);
+    expect(realm.stock.coin).toBe(coin + o.reward);
+    expect(tradeRepOf(realm)).toBe(o.rep);
+    const left = realm.orders![0];
+    if (left) {
+      runDays(world, 40);
+      expect(realm.orders!.find((x) => x.id === left.id)).toBeUndefined();
+    }
+  });
+
+  it('visiting traders sell into and buy from the Market store', () => {
+    const { world, realm, cmd } = setup();
+    runDays(world, 14);
+    const t = realm.traders![0]!;
+    expect(t).toBeDefined();
+    const g = Object.keys(t.sells)[0]!;
+    realm.stock.coin = 1000;
+    expect(cmd({ type: 'TraderDeal', traderId: t.id, resource: g, amount: 30 }).ok).toBe(true);
+    expect(realm.marketStock![g]).toBe(30);
+    expect(t.sells[g]).toBe(world.config.caravan.trade.visiting.stock - 30);
+    expect(cmd({ type: 'TraderDeal', traderId: t.id, resource: g, amount: -10 }).ok).toBe(false); // they do not buy what they sell
+    const w = Object.keys(t.buys)[0]!;
+    realm.stock[w] = 100;
+    cmd({ type: 'MarketMove', resource: w, amount: 50 });
+    const coin = realm.stock.coin;
+    expect(cmd({ type: 'TraderDeal', traderId: t.id, resource: w, amount: -20 }).ok).toBe(true);
+    expect(realm.stock.coin).toBeGreaterThan(coin);
+  });
+
+  it('demand moves quotes, and a neighbour village is a destination', () => {
+    const { world, realm } = setup();
+    const other = newWorld(7, 2, calm);
+    const o = other.realms[1]!;
+    const near = destsOf(other, other.realms[0]!).find((d) => d.id === `r${o.id}`)!;
+    expect(near.name).toBe(o.name);
+    const q = caravanQuote(other, 'grain', 100, near.id, false, other.realms[0]!);
+    void world; void realm;
+    expect(q.days).toBeGreaterThan(1);
+    expect(q.coin).toBeGreaterThan(0);
+    const mults = new Set<number>();
+    for (let d = 0; d < 6; d++) {
+      world.tick = d * 7 * world.config.time.ticksPerDay;
+      mults.add(demandMult(world, 'river', 'grain'));
+    }
+    expect(mults.size).toBeGreaterThan(1);
   });
 });

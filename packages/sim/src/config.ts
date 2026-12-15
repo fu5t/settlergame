@@ -536,6 +536,21 @@ export const DEFAULT_CONFIG: GameConfig = {
         { id: 'fair', name: 'the great autumn fair', days: 12, risk: 0.9, priceMult: 1.4, wants: ['bread', 'herbs', 'essence'], sells: 'herbs' },
         { id: 'salt', name: 'the salt road markets', days: 16, risk: 1.5, priceMult: 1.8, wants: ['stone', 'metal', 'bone'], sells: 'bone' },
       ],
+      /** Demand: each far market's price for each good drifts by up to +/- swing, and changes every weekDays days. */
+      demand: { swing: 0.25, weekDays: 7 },
+      /** Purchase orders: with a Market, every everyDays days there is a chance (chance) of a new order, at most max open; due in days [min,max]; pays rewardMult [min,max] times the market price; amount [min,max]; rep gained when filled, lapseRep lost when it lapses; each repBonus per 10 rep adds to rewards (up to repBonusMax). */
+      orders: { everyDays: 3, chance: 0.6, max: 4, days: [10, 25], rewardMult: [1.25, 1.7], amount: [30, 120], rep: 4, lapseRep: 3, repBonus: 0.01, repBonusMax: 0.2, issuers: ['the crown', 'the river towns', 'the hill holds', 'a travelling guild', 'the autumn fair'], goods: ['grain', 'fish', 'bread', 'planks', 'stone', 'metal', 'tools', 'meat', 'herbs', 'hide'] },
+      /** Visiting traders: with a Market, one comes every everyDays days, stays stayDays, at most max at once. They sell cart goods (stock each) at sellMult of the market price and buy what they want (wantStock each) at buyMult. Your trade reputation lowers their prices by repDiscount per 10 rep (up to repDiscountMax). */
+      visiting: { everyDays: 6, stayDays: 4, max: 2, sellMult: 0.85, buyMult: 1.2, stock: 120, wantStock: 100, repDiscount: 0.01, repDiscountMax: 0.12,
+        peoples: [
+          { id: 'humans', name: 'Human pedlar', sells: ['grain', 'bread', 'tools'], buys: ['wood', 'hide', 'bone'] },
+          { id: 'dwarves', name: 'Dwarf metalmonger', sells: ['metal', 'ore', 'tools'], buys: ['bread', 'herbs', 'meat'] },
+          { id: 'elves', name: 'Elf herb-seller', sells: ['herbs', 'essence', 'planks'], buys: ['metal', 'meat', 'tools'] },
+          { id: 'orcs', name: 'Orc hide-trader', sells: ['hide', 'bone', 'meat'], buys: ['tools', 'bread', 'metal'] },
+          { id: 'halflings', name: 'Halfling grocer', sells: ['flour', 'bread', 'berries'], buys: ['horses', 'fish', 'hide'] },
+        ] },
+      /** Neighbour villages (the other villages in the world) as caravan destinations: days = baseDays + perTile * distance; they want 3 of the goods. Pact villages pay pactMult more. */
+      hamlet: { baseDays: 4, perTile: 0.12, risk: 0.6, priceMult: 1.2, pactMult: 1.1, goods: ['grain', 'fish', 'bread', 'planks', 'stone', 'tools', 'meat', 'herbs', 'wood', 'hide', 'metal'] },
     } },
   schemes: {
     everyDays: 5,

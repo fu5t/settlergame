@@ -18,6 +18,11 @@ export type StorageClass = 'food' | 'goods' | 'none';
 export interface CaravanTradeConfig {
   startFleet: number; maxFleet: number; fleetCost: number; fleetCostStep: number; marketCap: number; guardCost: number; guardFactor: number; wantBonus: number;
   destinations: { id: string; name: string; days: number; risk: number; priceMult: number; wants: string[]; sells: string }[];
+  /** Demand swings, purchase orders, visiting traders and neighbour villages as destinations (see config.ts caravan.trade). */
+  demand: { swing: number; weekDays: number };
+  orders: { everyDays: number; chance: number; max: number; days: [number, number]; rewardMult: [number, number]; amount: [number, number]; rep: number; lapseRep: number; repBonus: number; repBonusMax: number; issuers: string[]; goods: string[] };
+  visiting: { everyDays: number; stayDays: number; max: number; sellMult: number; buyMult: number; stock: number; wantStock: number; repDiscount: number; repDiscountMax: number; peoples: { id: string; name: string; sells: string[]; buys: string[] }[] };
+  hamlet: { baseDays: number; perTile: number; risk: number; priceMult: number; pactMult: number; goods: string[] };
 }
 export interface ResourceDef {
   name: string;
