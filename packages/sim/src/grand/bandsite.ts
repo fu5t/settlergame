@@ -4,7 +4,7 @@
 // band on the world map (hired swords first, as in every band fight). When the band marches on, or nobody looks
 // any more, the camp is struck and the band is numbers again. Only the band's own camp realm is touched; the
 // grand world's random stream is never used.
-import type { Character, GrandWorld } from '@game/shared';
+import type { Army, Character, GrandWorld } from '@game/shared';
 import { reconcile } from '../workforce';
 import { syncSquads } from '../squads';
 import { addRealm, footprintAt, getRealm, spawnVillager, villagersOf, type World } from '../world';
@@ -72,35 +72,62 @@ function campSpot(world: World, side: Side, inset: number, size: number): { x: n
   return { x: Math.floor(w / 2), y: Math.floor(h / 2) };
 }
 
-/** Pitch the band's camp in a province's tile world: its soldiers as squads, at the edge they came in from. */
-export function pitchBandCamp(grand: GrandWorld, world: World, c: Character, province: number): BandCamp {
-  const band = c.band!;
+/** A camp of soldiers in a province's tile world, at one side of the map. */
+interface CampSpec { owner: string; name: string; race: string; sub: string; men: number; side: Side }
+function pitchCamp(grand: GrandWorld, world: World, spec: CampSpec): { realmId: number; men: number } {
   const bc = cfgOf(grand).band;
-  const n = Math.max(1, Math.min(bc.siteMax ?? 30, band.men));
-  const side = arrivalSide(grand, c, province);
-  const realm = addRealm(world, { owner: c.player!, name: `${c.name}'s war band`, people: c.race, sub: c.sub });
+  const n = Math.max(1, Math.min(bc.siteMax ?? 30, spec.men));
+  const realm = addRealm(world, { owner: spec.owner, name: spec.name, people: spec.race, sub: spec.sub });
   realm.computer = false;
   realm.hamlets = [];
-  // A war camp has none of a village's own lairs (those belong to the village that lives here).
   world.dens = world.dens.filter((d) => d.realmId !== realm.id);
   const hut = world.buildings.find((b) => b.id === realm.hutId)!;
-  const spot = campSpot(world, side, (visitCfg(grand).border ?? 6) + 2, hut.size ?? 1);
+  const spot = campSpot(world, spec.side, (visitCfg(grand).border ?? 6) + 2, hut.size ?? 1);
   hut.x = spot.x;
   hut.y = spot.y;
   const f = footprintAt(hut.x, hut.y, hut.size ?? 1);
   for (let y = f.y0; y < f.y0 + f.s; y++) for (let x = f.x0; x < f.x0 + f.s; x++) if (inBounds(world, x, y)) world.terrain[y * world.width + x] = Terrain.Grass;
-  // Only soldiers: the starting villagers stay home.
   world.villagers = world.villagers.filter((v) => v.realmId !== realm.id);
-  // They carry their own food, and want nothing else.
   realm.stock = Object.fromEntries(Object.keys(realm.stock).map((r) => [r, 0]));
   const food = Object.entries(world.config.resources).find(([, d]) => (d.nourishment ?? 0) > 0)?.[0];
   if (food) realm.stock[food] = bc.siteFood ?? 400;
   realm.dayStartStock = { ...realm.stock };
   realm.workforce = { jobs: { guard: n }, lockedUntil: {}, autoAssign: null };
-  for (let i = 0; i < n; i++) spawnVillager(world, realm, false, c.race, c.sub, 25);
+  for (let i = 0; i < n; i++) spawnVillager(world, realm, false, spec.race, spec.sub, 25);
   reconcile(world, realm);
   syncSquads(world, realm);
-  return { charId: c.id, realmId: realm.id, men: villagersOf(world, realm.id).length, side };
+  return { realmId: realm.id, men: villagersOf(world, realm.id).length };
+}
+
+/** Pitch the band's camp in a province's tile world: its soldiers as squads, at the edge they came in from. */
+export function pitchBandCamp(grand: GrandWorld, world: World, c: Character, province: number): BandCamp {
+  const side = arrivalSide(grand, c, province);
+  const r = pitchCamp(grand, world, { owner: c.player!, name: `${c.name}'s war band`, race: c.race, sub: c.sub, men: c.band!.men, side });
+  return { charId: c.id, realmId: r.realmId, men: r.men, side };
+}
+
+/** An army of the world map standing in a province someone looks inside (not a player's band: that has its own camp). */
+export interface ArmyCamp { armyId: number; realmId: number; men: number }
+
+export function armiesIn(grand: GrandWorld, province: number): Army[] {
+  return grand.armies.filter((a) => a.at === province && a.ledBy === undefined && a.regiments.some((r) => r.men > 0));
+}
+
+/** Pitch an army's camp: one soldier per menPerSoldier men, on the side facing its nation's capital. Shown only; nobody here gives it orders. */
+export function pitchArmyCamp(grand: GrandWorld, world: World, a: Army, province: number): ArmyCamp {
+  const nation = grand.nations[a.nation];
+  const total = a.regiments.reduce((t, r) => t + r.men, 0);
+  const here = grand.provinces[province]!;
+  const home = nation ? grand.provinces[nation.capital] : undefined;
+  let side: Side = 's';
+  if (home) {
+    const dx = home.cx - here.cx;
+    const dy = home.cy - here.cy;
+    side = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : dy > 0 ? 's' : 'n';
+  }
+  const per = Math.max(1, cfgOf(grand).band.menPerSoldier ?? 60);
+  const r = pitchCamp(grand, world, { owner: '', name: a.name, race: nation?.race ?? 'human', sub: nation?.sub ?? '', men: Math.round(total / per), side });
+  return { armyId: a.id, realmId: r.realmId, men: r.men };
 }
 
 /** Men who fell on the ground since the last count come off the band (hired swords first). Returns how many.
@@ -132,7 +159,7 @@ export function countBandLosses(grand: GrandWorld, world: World, c: Character, c
 }
 
 /** Strike the camp: its people, squads, fights and the camp itself leave the tile world. */
-export function strikeBandCamp(world: World, camp: BandCamp): void {
+export function strikeBandCamp(world: World, camp: { realmId: number }): void {
   const id = camp.realmId;
   if (!getRealm(world, id)) return;
   world.villagers = world.villagers.filter((v) => v.realmId !== id);
