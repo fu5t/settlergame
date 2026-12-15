@@ -4,6 +4,12 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Villages start further apart (2026-12-15)
+
+- **New villages now spawn much further from each other** (at least 36 tiles apart on the 96x96 map, was 20), so neighbours no longer appear almost next door. If the map gets crowded the gap shrinks step by step instead of failing. Setting: `map.minSpawnDistance`.
+
+---
+
 ## Drawn buildings now match the hand-drawn ones (2026-12-14)
 
 - **Every building without a hand-drawn picture was redrawn** (watchtower, mill, bakery, smithy, tavern, storehouse, granary, school, barracks, guild hall and the rest, every level and building site, plus the Hall at levels 2-4). They now sit naturally next to the hand-drawn house, field, fishing hut, chicken farm, mine, quarry and woodcutter.

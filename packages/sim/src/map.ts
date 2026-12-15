@@ -109,16 +109,31 @@ function stamp(world: WorldState, cx: number, cy: number, code: TerrainCode, rad
 export function chooseSpawn(world: WorldState, config: GameConfig, others: Tile[]): Tile {
   const { minSpawnDistance, spawnResourceRadius } = config.map;
   const margin = 4;
-  const farEnough = (t: Tile) => others.every((o) => distance(o, t) >= minSpawnDistance);
+  // Wide spacing first; if the map is crowded, ease off in steps (never below a third of the setting).
+  for (let f = 1; f >= 0.34; f -= 0.11) {
+    const spot = trySpawn(world, spawnResourceRadius, margin, minSpawnDistance * f, others, false);
+    if (spot) return spot;
+  }
+  const spot = trySpawn(world, spawnResourceRadius, margin, minSpawnDistance * 0.34, others, true);
+  if (!spot) throw new Error('No room on the map for another realm.');
+  // Paint forest and rock a few tiles away so the realm can still work.
+  stamp(world, Math.min(world.width - 2, spot.x + 6), spot.y, Terrain.Forest, 2);
+  stamp(world, Math.max(1, spot.x - 6), spot.y, Terrain.Rock, 1.5);
+  world.terrain[spot.y * world.width + spot.x] = Terrain.Grass;
+  return spot;
+}
+
+/** One spawn attempt at a given minimum distance. Prefers spots with forest, rock and room; `any` takes the farthest grass. */
+function trySpawn(world: WorldState, radius: number, margin: number, minDist: number, others: Tile[], any: boolean): Tile | undefined {
   const candidates: Tile[] = [];
   const fallback: Tile[] = [];
   for (let y = margin; y < world.height - margin; y++) {
     for (let x = margin; x < world.width - margin; x++) {
-      if (terrainAt(world, x, y) !== Terrain.Grass || !farEnough({ x, y })) continue;
+      if (terrainAt(world, x, y) !== Terrain.Grass || !others.every((o) => distance(o, { x, y }) >= minDist)) continue;
       fallback.push({ x, y });
       if (
-        hasTerrainNear(world, x, y, spawnResourceRadius, Terrain.Forest) &&
-        hasTerrainNear(world, x, y, spawnResourceRadius, Terrain.Rock) &&
+        hasTerrainNear(world, x, y, radius, Terrain.Forest) &&
+        hasTerrainNear(world, x, y, radius, Terrain.Rock) &&
         // room to build: most tiles close by are grass
         tilesWithin(world, x, y, 3).filter((t) => terrainAt(world, t.x, t.y) === Terrain.Grass).length >= 20
       ) {
@@ -129,13 +144,7 @@ export function chooseSpawn(world: WorldState, config: GameConfig, others: Tile[
   const pick = (list: Tile[]) => list[Math.floor(random(world) * list.length)];
   const chosen = pick(candidates);
   if (chosen) return chosen;
-  const spot = pick(fallback);
-  if (!spot) throw new Error('No room on the map for another realm.');
-  // Paint forest and rock a few tiles away so the realm can still work.
-  stamp(world, Math.min(world.width - 2, spot.x + 6), spot.y, Terrain.Forest, 2);
-  stamp(world, Math.max(1, spot.x - 6), spot.y, Terrain.Rock, 1.5);
-  world.terrain[spot.y * world.width + spot.x] = Terrain.Grass;
-  return spot;
+  return any ? pick(fallback) : undefined;
 }
 
 /** A land tile with water right next to it (4 directions). */
