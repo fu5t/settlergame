@@ -27,6 +27,7 @@ export function worldSnapshot(world: World, speed: number, players: PlayerView[]
       eff: Math.round(efficiency(world, v) * 100) / 100,
       squadId: v.squadId,
       hp: v.hp,
+      ...(v.fx ? { fx: v.fx } : {}),
       prevRole: v.prevRole,
       people: v.people,
       sub: v.sub,
@@ -51,5 +52,5 @@ export function worldSnapshot(world: World, speed: number, players: PlayerView[]
     log.push(e);
   }
   log.reverse();
-  return { tick: world.tick, speed: speed, realms: world.realms, buildings: world.buildings, villagers, players, log, market: world.market, harvestQuality: world.harvestHinted ? world.harvestQuality : null, dens: world.dens.map((d) => (d.camp ? { ...d, camp: { ...d.camp, occupants: d.camp.occupants.map((o) => (o.path && o.path.length > 4 ? { ...o, path: o.path.slice(0, 4) } : o)) } } : d)), incidents: world.incidents, visitors: (world.visitors ?? []).map((v) => ({ ...v, path: v.path.slice(0, 8) })), battles: (world.battles ?? []).map((b) => ({ ...b, foes: b.foes.map((f) => ({ ...f, path: f.path.slice(0, 4) })) })), ...(world.forest ? { forest: forestView(world) } : {}) };
+  return { tick: world.tick, speed: speed, realms: world.realms, buildings: world.buildings, villagers, players, log, market: world.market, harvestQuality: world.harvestHinted ? world.harvestQuality : null, dens: world.dens.map((d) => (d.camp ? { ...d, camp: { ...d.camp, occupants: d.camp.occupants.map((o) => (o.path && o.path.length > 4 ? { ...o, path: o.path.slice(0, 4) } : o)) } } : d)), incidents: world.incidents, visitors: (world.visitors ?? []).map((v) => ({ ...v, path: v.path.slice(0, 8) })), battles: (world.battles ?? []).map((b) => ({ ...b, foes: b.foes.map((f) => ({ ...f, path: f.path.slice(0, 4) })) })), ...(world.clashBlows?.length ? { clashBlows: world.clashBlows } : {}), ...(world.forest ? { forest: forestView(world) } : {}) };
 }

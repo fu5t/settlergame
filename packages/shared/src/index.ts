@@ -139,6 +139,8 @@ export interface Villager {
   squadId: number | null;
   /** Soldier health 0..1 (wounded soldiers recover over days). */
   hp: number;
+  /** In a live fight: his swing and how far blows have shoved him (see FightState). */
+  fx?: FightState;
   /** Days of sickness left (0 = healthy). Sick villagers rest and do not work. */
   sick: number;
   /** On strike today (high unrest). */
@@ -520,6 +522,33 @@ export interface Foe {
   occ?: number;
   /** Where its current path leads (so it re-routes as soon as its goal moves). */
   goal?: Tile;
+  /** Its swing and how far blows have shoved it (see FightState). */
+  fx?: FightState;
+}
+
+/**
+ * One fighter's body in a live fight: blows come in swings (wind up, strike, recover) and shove.
+ * ox/oy: tiles he is pushed off his spot (springs back); wind: tick his raised blow lands; next: earliest
+ * tick he can raise the next one; down: knocked off his feet until this tick.
+ */
+export interface FightState {
+  ox: number;
+  oy: number;
+  wind?: number;
+  next: number;
+  down?: number;
+}
+
+/** One blow in a live fight, for the screen: who swung (soldier = villager id, monster = foe id), at whom, and what came of it. */
+export interface Blow {
+  tick: number;
+  by: 'squad' | 'foe';
+  u: number;
+  to: number;
+  /** 'hit' plain; 'miss' dodged; 'block' on a shield; 'crit' a heavy one; 'stagger' broke his swing; 'cover' a mate stepped in; 'charge' ran in; 'kill' the last one. */
+  out: 'hit' | 'miss' | 'block' | 'crit' | 'stagger' | 'cover' | 'charge' | 'kill';
+  /** Share of the victim's life it took (0..1). */
+  dmg: number;
 }
 
 /** A live raid: its target and how it is going. */
@@ -582,6 +611,8 @@ export interface DenBattle {
   pause?: { uid: number; done?: boolean };
   /** Recent blows, for the screen. */
   hits?: BattleHit[];
+  /** Every single blow of the last moments (soldier by soldier), for the screen. */
+  blows?: Blow[];
 }
 
 export interface Policy {
@@ -822,6 +853,8 @@ export interface WorldState<C = unknown> {
   visitors?: Visitor[];
   /** Live fights at monster dens. Missing in older saves. */
   battles?: DenBattle[];
+  /** Blows of the last moments in fights between villages (soldier by soldier), for the screen. */
+  clashBlows?: Blow[];
 }
 
 // ---- Commands (what clients ask for; the sim validates and applies them) ----
@@ -1304,6 +1337,8 @@ export interface VillagerView {
   eff: number;
   squadId: number | null;
   hp: number;
+  /** In a live fight: swing and shove (soldiers only). */
+  fx?: FightState;
   prevRole: JobKind | null;
   people: string;
   sub: string;
@@ -1354,6 +1389,8 @@ export interface Snapshot {
   visitors?: Visitor[];
   /** Live fights at monster dens. Missing in older saves. */
   battles?: DenBattle[];
+  /** Blows of the last moments in fights between villages (soldier by soldier), for the screen. */
+  clashBlows?: Blow[];
   /** Felled and regrown woods (missing until the first tree falls). */
   forest?: ForestView;
 }

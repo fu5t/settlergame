@@ -16,7 +16,8 @@ import { campAway, campBeaten, campDefenders, campFallen, campSize, ensureCamp }
 import { routeFor } from './roads';
 import { random, randomInt } from './rng';
 import { chaseTo, fallInBattle, freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
-import { engageCfg, frontUnit, pickTarget, unitsOf, type Unit } from './engage';
+import { engageCfg, frontUnit, nearUnit, pickTarget, unitsOf, type Unit } from './engage';
+import { bodyOf, brawlCfg, brawlOn, cycleTicks, keepBlow, pruneBlows, rollBlow, separate, settle, shove, swing, type Body } from './brawl';
 import { chargeSpent, dealtMult, isCharging, lineOfFire, stanceOf, takenMultFor } from './stances';
 import { inRaid, raidEnds, raidFleeGoal, raidGoal, raidPool, raidTick } from './raids';
 import { squadStat } from './training';
@@ -241,7 +242,9 @@ export function updateBattles(world: World): void {
   const hitRate = 1 / cfg.evenFightTicks;
   // ...and over that time a squad loses woundShare of its health: health per tick per point of monster power.
   const woundRate = cfg.woundShare / (guard * cfg.evenFightTicks);
+  const brawl = brawlOn(world);
   for (const b of world.battles) {
+    pruneBlows(world, b);
     const realm = world.realms.find((r) => r.id === b.realmId);
     if (!realm) continue;
     const pack = b.kind === 'pack';
@@ -355,29 +358,57 @@ export function updateBattles(world: World): void {
       }
       f.path = [];
       f.facing = angleTo(f, target);
+      // Blow by blow: the monster raises its blow and it lands a moment later (nothing this tick otherwise).
+      if (brawl && swing(world, bodyOf(world, f, f.id), true, f.id) !== 'strike') return;
       // Strike: the blow lands on one soldier (the freshest in reach steps up; a boss picks off the most hurt),
-      // harder from the side and back, softer into a shield wall.
+      // harder from the side and back, softer into a shield wall. Blow by blow: the nearest takes it, unless
+      // he is badly hurt and a mate steps in.
       const units = unitsOf(world, target, squadMembers(world, target));
       if (!units.length) return;
       const ranged = reach > cfg.reach + 0.5;
-      const victimUnit = f.boss ? [...units].sort((p, q) => p.v.hp - q.v.hp || p.v.id - q.v.id)[0]! : frontUnit(f, units, reach + engageCfg(world).step)!;
+      const bc = brawlCfg(world);
+      const picked = f.boss ? { unit: [...units].sort((p, q) => p.v.hp - q.v.hp || p.v.id - q.v.id)[0]!, covered: false } : brawl ? nearUnit(f, units, reach + engageCfg(world).step, bc.cover, bc.coverReach)! : { unit: frontUnit(f, units, reach + engageCfg(world).step)!, covered: false };
+      const victimUnit = picked.unit;
+      const roll = brawl ? rollBlow(world, f.id, victimUnit.v.id, victimUnit.shield, side === 'front') : { mult: 1, out: 'hit' as const };
       const onArchers = !ranged && victimUnit.ranged ? t.meleeOnArchers : 1;
-      const loss = f.power * woundRate * sideMult(world, side) * takenMult(world, target, side, ranged) * onArchers * takenMultFor(world, target, victimUnit, side, ranged);
+      const loss = f.power * woundRate * sideMult(world, side) * takenMult(world, target, side, ranged) * onArchers * takenMultFor(world, target, victimUnit, side, ranged) * (brawl ? cycleTicks(world) * roll.mult : 1);
       const victim = victimUnit.v;
+      if (brawl) {
+        const vst = bodyOf(world, victim, victim.id);
+        const staggered = loss > 0 && !ranged && shove(world, vst, f, victimUnit, loss, f.maxHp / guard);
+        const out = picked.covered && roll.out === 'hit' ? 'cover' : staggered && roll.out === 'hit' ? 'stagger' : roll.out;
+        keepBlow(world, b, { by: 'foe', u: f.id, to: victim.id, out, dmg: loss });
+        if (loss <= 0) return;
+      }
       let died = woundSoldiers(world, realm, [victim], f.boss ? loss * world.config.monsters.bossFocus : loss, true);
+      if (brawl && died) b.blows![b.blows!.length - 1]!.out = 'kill';
       // Whoever the boss knocks out of the fight does not get up again.
       if (f.boss && !died && !isFit(world, victim)) {
         fallInBattle(world, realm, [victim]);
         died = 1;
         log(world, realm.id, 'squad', `${victim.name} of ${target.name} was cut down by ${world.config.monsters.kinds[f.kind]?.boss ?? 'the boss'}.`, target);
       }
-      record(world, b, { by: 'foe', from: f.id, to: target.id, amount: loss, ...(side !== 'front' ? { tag: side } : ranged ? { tag: 'shot' } : {}) }, 6);
+      record(world, b, { by: 'foe', from: f.id, to: target.id, amount: loss, ...(side !== 'front' ? { tag: side } : ranged ? { tag: 'shot' } : {}) }, brawl ? 1 : 6);
       if (shakeSquad(world, realm, target, loss / units.length, side, died)) record(world, b, { by: 'squad', from: target.id, to: target.id, amount: 0, tag: 'break' }, 1);
     });
     // Each soldier strikes from where he stands: the monster his squad was sent after if he can reach it,
     // else the nearest in his reach. Archers reach further (but not through their own side); a squad that ran in charges.
     const unitsBy = new Map<number, Unit[]>(near.map((s) => [s.id, unitsOf(world, s, squadMembers(world, s))]));
     const friends = [...unitsBy.values()].flat();
+    if (brawl) {
+      // Bodies take up room: soldiers (of every squad here) and monsters are pushed apart, never on top of each other.
+      const bodies: Body[] = friends.map((u) => ({ x: u.x, y: u.y, st: bodyOf(world, u.v, u.v.id), mass: 1 }));
+      for (const f of b.foes) {
+        if (f.hp <= 0) continue;
+        const st = bodyOf(world, f, f.id);
+        bodies.push({ x: f.x + st.ox, y: f.y + st.oy, st, mass: Math.max(0.5, f.maxHp / guard) });
+      }
+      separate(world, bodies);
+      friends.forEach((u, i) => {
+        u.x = bodies[i]!.x;
+        u.y = bodies[i]!.y;
+      });
+    }
     for (const s of near) {
       if (isRouting(world, s) || stanceOf(s) === 'fallback') continue;
       const units = unitsBy.get(s.id) ?? [];
@@ -391,6 +422,12 @@ export function updateBattles(world: World): void {
       let turned = false;
       for (const u of units) {
         const foe = pickTarget(u, live, focusId);
+        if (brawl) {
+          const st = bodyOf(world, u.v, u.v.id);
+          settle(world, st);
+          // Blow by blow: he strikes when his raised blow comes down (a charge lands at once).
+          if (swing(world, st, !!foe, u.v.id) !== 'strike' && !(foe && charging && !u.ranged)) continue;
+        }
         if (!foe) continue;
         if (!turned) {
           turned = true;
@@ -400,6 +437,8 @@ export function updateBattles(world: World): void {
         const down = (foe.stunUntil ?? -1) > world.tick || foe.fleeing ? 1.25 : 1;
         let dmg = u.power * hitRate * form.attack * sideMult(world, side) * down * groundTaken(world, foe, u.ranged) * dealtMult(world, s, u) * lineOfFire(world, u, foe, friends);
         let tag: BattleHit['tag'] = side !== 'front' ? side : u.ranged ? 'shot' : undefined;
+        const roll = brawl ? rollBlow(world, u.v.id, foe.id, false, side === 'front') : { mult: 1, out: 'hit' as const };
+        if (brawl) dmg *= cycleTicks(world) * roll.mult;
         // Ran into them: a charge lands many blows at once and knocks the monster down.
         if (!u.ranged && charging) {
           dmg += u.power * hitRate * t.chargeTicks * squadStat(s, 'initiative') * form.charge * groundCharge(world, u, foe) * sideMult(world, side);
@@ -408,6 +447,13 @@ export function updateBattles(world: World): void {
           charged ??= foe;
         }
         foe.hp -= dmg;
+        if (brawl) {
+          const fst = bodyOf(world, foe, foe.id);
+          const staggered = dmg > 0 && !u.ranged && shove(world, fst, u, foe, dmg / foe.maxHp, (guard / Math.max(0.5, foe.maxHp)) * (tag === 'charge' ? 3 : 1));
+          const out = tag === 'charge' ? 'charge' : foe.hp <= 0 ? 'kill' : staggered && roll.out === 'hit' ? 'stagger' : roll.out;
+          keepBlow(world, b, { by: 'squad', u: u.v.id, to: foe.id, out, dmg: dmg / foe.maxHp });
+          if (dmg <= 0) continue;
+        }
         if (!foe.fleeing) foe.morale = Math.max(0, moraleOf(foe) - (dmg / foe.maxHp) * t.foeMoraleHit * sideMult(world, side));
         const prev = dealt.get(foe.id);
         dealt.set(foe.id, { amount: (prev?.amount ?? 0) + dmg, tag: prev?.tag === 'charge' ? 'charge' : (tag ?? prev?.tag) });
@@ -421,7 +467,7 @@ export function updateBattles(world: World): void {
         const side = sideOf(charged, charged.facing, s);
         log(world, realm.id, 'squad', `${s.name} charges into the ${world.config.monsters.kinds[charged.kind]?.monsters.toLowerCase() ?? charged.kind}${side !== 'front' ? ` from the ${side === 'rear' ? 'back' : 'side'}` : ''}!`, s);
       }
-      for (const [id, d] of dealt) record(world, b, { by: 'squad', from: s.id, to: id, amount: d.amount, ...(d.tag ? { tag: d.tag } : {}) }, 6);
+      for (const [id, d] of dealt) record(world, b, { by: 'squad', from: s.id, to: id, amount: d.amount, ...(d.tag ? { tag: d.tag } : {}) }, brawl ? 1 : 6);
     }
     // The fallen dishearten the rest; the broken run.
     for (const f of b.foes) {

@@ -6,6 +6,7 @@ import { drawBuildingPicture, hasBuildingArt } from './buildingArt';
 import { drawFoeIntent } from './foeIntent';
 import { drawOrderFx } from './orderFx';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
+import { aimOf, relaxBodies, drawBlowFx, drawCorpses, endBodies, fallAngle, flashOf, lungeOf as brawlLunge, noteBody, phaseOf, readBlows, shoveOf } from './brawlfx';
 import { diamond, diamondEdge, diamondOutline, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
 import { drawIsoFog } from './isoFog';
 import { drawWallPiece } from './wallArt';
@@ -265,24 +266,51 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   // Live fights: where each monster is now, and where each soldier stands in its squad's formation (lunging as it strikes).
   const nowTick = snap.tick + ticksSinceSnapshot;
   const foeAt = new Map<number, { x: number; y: number }>();
-  for (const b of snap.battles ?? []) for (const f of b.foes) foeAt.set(f.id, along(f.x, f.y, f.path, f.moveTicks, ticksSinceSnapshot, 4));
+  readBlows(snap);
+  NOW_TICK = nowTick;
+  for (const b of snap.battles ?? []) {
+    for (const f of b.foes) {
+      // Where it walks, plus how far blows have shoved it.
+      const w = along(f.x, f.y, f.path, f.moveTicks, ticksSinceSnapshot, 4);
+      const sh = shoveOf(`f${f.id}`, f.fx);
+      foeAt.set(f.id, { x: w.x + sh.x, y: w.y + sh.y });
+    }
+  }
   const slotOf = new Map<number, { x: number; y: number }>();
+  SOLDIER_AT.clear();
+  const posOf = (key: string) => (key[0] === 'f' ? foeAt.get(Number(key.slice(1))) : SOLDIER_AT.get(Number(key.slice(1))));
+  POS_OF = posOf;
   {
     const bySquad = new Map<number, VillagerView[]>();
     for (const v of snap.villagers) if (v.squadId !== null && v.hp >= 0.3) (bySquad.get(v.squadId) ?? bySquad.set(v.squadId, []).get(v.squadId)!).push(v);
+    const placed: { id: number; p: { x: number; y: number }; x: number; y: number; x0: number; y0: number; lu: { x: number; y: number }; m: number }[] = [];
     for (const realm of snap.realms) {
       for (const sq of realm.squads ?? []) {
         const members = (bySquad.get(sq.id) ?? []).sort((a, b) => a.id - b.id);
         const lunge = lungeOf(snap.battles, sq, foeAt, nowTick);
+        const sqAt = squadAt.get(sq.id) ?? sq;
         if (sq.state === 'fighting') FIGHTING.add(sq.id);
         else FIGHTING.delete(sq.id);
         SQUAD_FACING.set(sq.id, sq.facing === undefined ? 0 : facingOf(Math.cos(sq.facing), Math.sin(sq.facing)));
         members.forEach((v, i) => {
           const p = formationSlot(sq.formation, sq.facing, i, members.length);
-          slotOf.set(v.id, { x: p.x + lunge.x, y: p.y + lunge.y });
+          const key = `v${v.id}`;
+          // Blow by blow: each soldier on his own, shoved by blows, lunging in as his blow lands.
+          const sh = v.fx ? shoveOf(key, v.fx) : { x: 0, y: 0 };
+          const at = { x: sqAt.x + (p.x - 5) / TILE + sh.x, y: sqAt.y + (p.y - 2) / TILE + sh.y };
+          const lu = v.fx ? brawlLunge(key, v.fx, nowTick, at, posOf) : { x: lunge.x / TILE, y: lunge.y / TILE };
+          placed.push({ id: v.id, p, x: at.x, y: at.y, x0: at.x - sh.x, y0: at.y - sh.y, lu, m: 1 });
         });
       }
     }
+    // Bodies take up room: nobody is drawn on top of anyone else (squads sharing a spot, monsters on one tile).
+    const foeBodies = [...foeAt.entries()].map(([id, at]) => ({ id, x: at.x, y: at.y, m: 2 }));
+    relaxBodies([...placed, ...foeBodies], 0.62);
+    for (const e of placed) {
+      SOLDIER_AT.set(e.id, { x: e.x + e.lu.x, y: e.y + e.lu.y });
+      slotOf.set(e.id, { x: e.p.x + (e.x - e.x0 + e.lu.x) * TILE, y: e.p.y + (e.y - e.y0 + e.lu.y) * TILE });
+    }
+    for (const f of foeBodies) foeAt.set(f.id, { x: f.x, y: f.y });
   }
 
   // Villagers, smoothly walking along their next few tiles. Soldiers stand with their squad.
@@ -291,7 +319,18 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     if (v.realmId !== myRealmId && !sees(v.x, v.y)) continue;
     const sq = v.squadId !== null ? squadAt.get(v.squadId) : undefined;
     const at = v.role === 'guard' ? (sq && v.hp >= 0.3 ? sq : { x: v.x, y: v.y }) : along(v.x, v.y, v.path, v.mt, ticksSinceSnapshot, v.tpt ?? ticksPerTile);
-    layer.push({ k: at.x + at.y + 0.2, draw: () => lifted(ctx, at.x, at.y, () => drawVillager(ctx, v, colorOf(v.realmId), ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, leaders.has(v.id), sq && v.hp >= 0.3 ? sq : undefined, slotOf.get(v.id))) });
+    const color = colorOf(v.realmId);
+    const sqHere = sq && v.hp >= 0.3 ? sq : undefined;
+    layer.push({ k: at.x + at.y + 0.2, draw: () => lifted(ctx, at.x, at.y, () => {
+      const foot = drawVillager(ctx, v, color, ticksSinceSnapshot, v.tpt ?? ticksPerTile, v.realmId === myRealmId, leaders.has(v.id), sqHere, slotOf.get(v.id));
+      // A soldier in a fight: remembered, so he falls over if he is cut down.
+      if (foot && v.fx && sqHere) {
+        const still = { ...v, hp: 1, rank: 0, fx: undefined };
+        const slot = slotOf.get(v.id);
+        const me = SOLDIER_AT.get(v.id) ?? at;
+        noteBody(`v${v.id}`, { tile: at, foot, away: fallAngle(`v${v.id}`, me, posOf), draw: (c) => drawVillager(c, still, color, 0, 1, false, false, sqHere, slot) });
+      }
+    }) });
   }
 
   // Visitors: a merchant with his mule cart, a trader's wagon at the market.
@@ -303,6 +342,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   layer.sort((a, b) => a.k - b.k);
+  drawCorpses(ctx, performance.now());
   for (const l of layer) l.draw();
 
   // Fog of war: land you cannot see now is darker. Buildings you only know of sit under it;
@@ -383,8 +423,14 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
       const at0 = foeAt.get(f.id)!;
       // Lunge at the squad it just struck.
       const hit = [...(b.hits ?? [])].reverse().find((h) => h.by === 'foe' && h.from === f.id && nowTick - h.tick <= 4 && nowTick >= h.tick);
-      const k = hit ? 0.15 * (1 - (nowTick - hit.tick) / 4) : 0;
-      const at = { x: at0.x + Math.cos(f.facing ?? 0) * k, y: at0.y + Math.sin(f.facing ?? 0) * k };
+      const k = hit && !f.fx ? 0.15 * (1 - (nowTick - hit.tick) / 4) : 0;
+      const lu = f.fx ? brawlLunge(`f${f.id}`, f.fx, nowTick, at0, posOf) : { x: 0, y: 0 };
+      const at = { x: at0.x + Math.cos(f.facing ?? 0) * k + lu.x, y: at0.y + Math.sin(f.facing ?? 0) * k + lu.y };
+      const flash = flashOf(`f${f.id}`, nowTick);
+      if (!f.fleeing) {
+        const fr = { id: f.id, kind: f.kind };
+        noteBody(`f${f.id}`, { tile: at, foot: { x: at.x * TILE + 8, y: at.y * TILE + 12 }, away: fallAngle(`f${f.id}`, at0, posOf), draw: (c) => drawMonster(c, fr, at, 0) });
+      }
       const left = Math.cos(f.facing ?? 0) - Math.sin(f.facing ?? 0) < -0.1;
       lifted(ctx, at.x, at.y, () => {
         if (f.fleeing) ctx.globalAlpha = 0.6;
@@ -394,7 +440,9 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
           ctx.scale(-1, 1);
         }
         // The cave's boss is told apart by its wide gold health bar, not by stretching its pixels.
+        if (flash) ctx.filter = 'brightness(2.6)';
         drawMonster(ctx, f, at, now);
+        ctx.filter = 'none';
       });
       const p = iso(at.x, at.y);
       if (f.boss) healthBar(ctx, Math.round(p.x) - 12, Math.round(p.y) - 24, 24, f.hp / f.maxHp, '#e0a020');
@@ -413,6 +461,14 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   drawBattleFx(ctx, snap, squadAt, foeAt, nowTick, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]));
+  drawBlowFx(ctx, nowTick, posOf);
+  {
+    // Fighters gone from the game since last frame fall over where they stood.
+    const ids = new Set<string>();
+    for (const v of snap.villagers) ids.add(`v${v.id}`);
+    for (const b of snap.battles ?? []) for (const f of b.foes) ids.add(`f${f.id}`);
+    endBodies((key) => ids.has(key), performance.now());
+  }
   drawFoeIntent(ctx, snap, squadAt, foeAt, nowTick, myRealmId);
   drawOrderFx(ctx, snap, squadAt, foeAt, myRealmId, new Set([...(o.selectedSquad !== null ? [o.selectedSquad] : []), ...(o.selectedGroup ?? [])]), nowTick, sees);
   if (o.facingDrag) drawFacingDrag(ctx, o.facingDrag.from, o.facingDrag.to, o.facingDrag.spots);
@@ -624,7 +680,7 @@ export function lookOf(v: { people: string; looks: number }): { skin: string; ha
   };
 }
 
-function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, leader: boolean, squadAt?: { x: number; y: number }, slot?: { x: number; y: number }) {
+function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, sinceTicks: number, ticksPerTile: number, mine: boolean, leader: boolean, squadAt?: { x: number; y: number }, slot?: { x: number; y: number }): { x: number; y: number } | undefined {
   if (v.role === 'guard') return drawSoldier(ctx, v, color, squadAt, squadAt ? slot : undefined);
   // Where along the path are we now, and which way are we facing?
   let fx = v.x;
@@ -1014,7 +1070,7 @@ function drawOrder(ctx: CanvasRenderingContext2D, sq: Squad, at: { x: number; y:
   }
 }
 
-function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, squadAt?: { x: number; y: number }, place?: { x: number; y: number }) {
+function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: string, squadAt?: { x: number; y: number }, place?: { x: number; y: number }): { x: number; y: number } | undefined {
   const base = squadAt ?? { x: v.x, y: v.y };
   // Each soldier has a place in the squad's formation (a line across the way it faces, a tight wall, a wedge...).
   const slot = v.id % 5;
@@ -1035,14 +1091,22 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   const era = ERA >= 4 ? 2 : ERA >= 2 ? 1 : 0;
   const kit = v.kit ?? { weapon: 'club', armour: '', shield: '' };
   // The owner's base body in armour; weapon and shield drawn over it in the same pixel size.
-  const facing = squadAt && v.squadId !== null ? (SQUAD_FACING.get(v.squadId) ?? 0) : 0;
+  // In a fight each soldier turns to the one he is trading blows with.
+  const me = v.fx ? SOLDIER_AT.get(v.id) : undefined;
+  const aim = me && POS_OF ? aimOf(`v${v.id}`, me, POS_OF) : undefined;
+  const facing = aim !== undefined ? facingOf(Math.cos(aim), Math.sin(aim)) : squadAt && v.squadId !== null ? (SQUAD_FACING.get(v.squadId) ?? 0) : 0;
   const footX = x + 3;
   const footY = y + 11;
   const now = performance.now();
   const mo = motionOf(v.id, base.x, base.y, -1, facing, now);
   const fighting = v.squadId !== null && FIGHTING.has(v.squadId);
-  const pose = fighting ? fightActAt(v.id, now).pose : mo.walking ? walkPoseAt(facing, mo.dist) : idleActAt(v.id, facing, now).pose;
-  if (drawPerson(ctx, baseSheet(!!v.female), soldierOutfit(bodyOf(look.def, v.sub, v.looks, !!v.female), era, kit.armour, color), facing, footX, footY, pose)) {
+  const key = `v${v.id}`;
+  const pose = fighting ? fightActAt(v.id, now, v.fx ? phaseOf(key, v.fx, NOW_TICK) : undefined).pose : mo.walking ? walkPoseAt(facing, mo.dist) : idleActAt(v.id, facing, now).pose;
+  const flash = !!v.fx && flashOf(key, NOW_TICK);
+  if (flash) ctx.filter = 'brightness(2.6)';
+  const drawn = drawPerson(ctx, baseSheet(!!v.female), soldierOutfit(bodyOf(look.def, v.sub, v.looks, !!v.female), era, kit.armour, color), facing, footX, footY, pose);
+  ctx.filter = 'none';
+  if (drawn) {
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(footX - 4, footY + 1, 9, 1);
     soldierGear(ctx, kit, era, color, facing, footX, footY);
@@ -1053,7 +1117,7 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
       px(ctx, footX - 4, top, Math.max(1, Math.round(8 * v.hp)), 1, v.hp < 0.3 ? DANGER : '#7cc46a');
     }
     ctx.globalAlpha = 1;
-    return;
+    return { x: footX, y: footY };
   }
   ctx.globalAlpha = wounded ? 0.55 : 1; // the art stays solid; its health bar shows wounds
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
@@ -1145,6 +1209,10 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
 const SQUAD_FACING = new Map<number, number>();
 /** Squads in a fight: their soldiers swing weapons. */
 const FIGHTING = new Set<number>();
+/** This frame's game tick (with the part since the last snapshot), and where each fighting soldier stands (tiles). */
+let NOW_TICK = 0;
+let POS_OF: ((key: string) => { x: number; y: number } | undefined) | undefined;
+const SOLDIER_AT = new Map<number, { x: number; y: number }>();
 
 /**
  * A soldier's weapon in the hand on the side they face, the shield on the other arm, at the same pixel

@@ -309,6 +309,18 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "sickness.treatedRecovery": "Days of sickness a treated patient recovers per day.",
  "sickness.variety": "By kinds of food eaten yesterday (0, 1, 2, 3, 4+).",
  "squads.battle": "Live den fights. foePower: strength of one defender (the den's strength is split into this many). maxFoes: most defenders that come out. reach: tiles at which squads and monsters hit each other. aggro: monsters go for squads this close to their den. evenFightTicks: how long an even fight takes. woundShare: health a squad loses over an even fight (share of its soldiers' total). giveUpTicks: monsters go back in when nobody has come near for this long. leash: den monsters never chase further than this many tiles from their den; past it they let go and walk home.",
+ "squads.brawl": "Blow by blow: every soldier and monster swings on his own rhythm (raise 0.6 s, land, recover 1 s), some blows miss, some land heavy, shields catch some, and blows shove (a big monster sends men flying). Picked from 21 rule sets run in packages/sim/harness/brawl.ts. on=false: the old steady drip of damage.",
+ "squads.brawl.block": "Shield bearers catch this share of blows from the front; a caught blow does blockMult.",
+ "squads.brawl.cover": "A soldier below this share of life, with a fresher mate within coverReach tiles: the mate steps in and takes the blow.",
+ "squads.brawl.jitter": "Each fighter's rhythm is off by up to this many ticks, so a line does not swing as one.",
+ "squads.brawl.knock": "Tiles a blow shoves its victim per share of his life it takes (heavier attackers shove more), at most maxKnock off his spot.",
+ "squads.brawl.miss": "Share of blows that miss (dodged) and that land heavy (critMult x); the rest vary by +-spread. Averages stay the same.",
+ "squads.brawl.on": "Off: damage drips every tick as before (no swings, no shoves).",
+ "squads.brawl.room": "Tiles each body keeps to itself: fighters closer than this are pushed apart (0 = they may stack).",
+ "squads.brawl.showTicks": "Ticks a blow stays listed for the screen.",
+ "squads.brawl.spring": "Share of the shove a fighter walks back each tick.",
+ "squads.brawl.stagger": "A blow taking this share of a fighter's life while his own blow is raised breaks his swing.",
+ "squads.brawl.windup": "Ticks a blow is raised before it lands, and ticks to recover after (10 ticks = 1 second).",
  "squads.defendRadius": "Soldiers within this many tiles of a raid's target fight it.",
  "squads.engage": "Soldiers fight one by one from their place in the formation: each may step this many tiles off his slot to reach a foe (archers step up to shoot).",
  "squads.fitHp": "Soldiers below this health cannot fight (they rest).",
@@ -795,6 +807,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "battle": [
   "battle",
+  "brawl",
   "camps",
   "caves",
   "engage",
@@ -808,6 +821,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "battleKill": [
   "world map: battle"
+ ],
+ "block": [
+  "brawl"
  ],
  "blockedShot": [
   "stances"
@@ -833,6 +849,10 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "braceCharge": [
   "stances"
+ ],
+ "brawl": [
+  "brawl",
+  "engage"
  ],
  "breakLoyalty": [
   "world map: subjects"
@@ -1063,6 +1083,10 @@ export const USED_IN: Record<string, string[]> = {
   "village events",
   "world map: nations",
   "world map: player orders"
+ ],
+ "cover": [
+  "battle",
+  "villagewar"
  ],
  "coverRadius": [
   "stances"
@@ -1641,6 +1665,9 @@ export const USED_IN: Record<string, string[]> = {
  "inviteOpinion": [
   "neighbour villages"
  ],
+ "jitter": [
+  "brawl"
+ ],
  "job": [
   "building status",
   "food, storage and coin",
@@ -1688,6 +1715,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "killLeader": [
   "world map: villageEvents"
+ ],
+ "knock": [
+  "brawl"
  ],
  "knowBuildingsAt": [
   "fog"
@@ -1899,6 +1929,9 @@ export const USED_IN: Record<string, string[]> = {
  "minVillagers": [
   "world map: hydrate"
  ],
+ "miss": [
+  "brawl"
+ ],
  "mixUnrest": [
   "peoples"
  ],
@@ -1992,6 +2025,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: intel"
  ],
  "next": [
+  "brawl",
   "caveEvents",
   "caves",
   "world map: villageEvents"
@@ -2371,6 +2405,9 @@ export const USED_IN: Record<string, string[]> = {
   "engage",
   "stances"
  ],
+ "room": [
+  "brawl"
+ ],
  "routAt": [
   "battle",
   "stances"
@@ -2480,6 +2517,10 @@ export const USED_IN: Record<string, string[]> = {
   "world map: nations",
   "world map: war"
  ],
+ "showTicks": [
+  "brawl",
+  "villagewar"
+ ],
  "sick": [
   "encounters",
   "job assignment",
@@ -2575,12 +2616,16 @@ export const USED_IN: Record<string, string[]> = {
   "world map: control"
  ],
  "spread": [
+  "brawl",
   "folkRoll",
   "market and caravans",
   "world map: villageEvents"
  ],
  "spreadHops": [
   "world map: directives"
+ ],
+ "spring": [
+  "brawl"
  ],
  "spyCost": [
   "intel"
@@ -2590,6 +2635,10 @@ export const USED_IN: Record<string, string[]> = {
   "caveEvents",
   "caves",
   "steward and computer players"
+ ],
+ "stagger": [
+  "brawl",
+  "roam"
  ],
  "staleDays": [
   "campOptions"
@@ -2966,6 +3015,7 @@ export const USED_IN: Record<string, string[]> = {
   "world map: village events"
  ],
  "unit": [
+  "battle",
   "tradebuy",
   "villagewar",
   "world map: battle",
@@ -3025,6 +3075,7 @@ export const USED_IN: Record<string, string[]> = {
   "peoples",
   "steward and computer players",
   "unrest and policies",
+  "villagewar",
   "work output",
   "world map: ai",
   "world map: diplomacy",
@@ -3156,6 +3207,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "wild": [
   "world map: war"
+ ],
+ "windup": [
+  "brawl"
  ],
  "winMonths": [
   "world map: war"

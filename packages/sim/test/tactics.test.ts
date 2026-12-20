@@ -8,10 +8,16 @@ import { sideOf } from '../src/tactics';
 import { chooseEvent, missingForOption } from '../src/events';
 import { calm, giveBuilding, newWorld } from './helpers';
 
+/** These check the rule maths tick by tick, so damage drips steadily here (blow by blow is tested in brawl.test.ts). */
+const steady = (c: Parameters<typeof calm>[0]) => {
+  calm(c);
+  c.squads.brawl.on = false;
+};
+
 const realmOf = (w: World) => w.realms[0]!;
 
 function withSoldiers(n: number, seed = 8) {
-  const w = newWorld(seed, 1, calm);
+  const w = newWorld(seed, 1, steady);
   const r = realmOf(w);
   giveBuilding(w, r, 'watchtower');
   applyCommand(w, { type: 'SetWorkforce', actor: r.owner, realmId: r.id, jobs: { food: 20 - n - 2, build: 2, guard: n } });
@@ -50,7 +56,8 @@ describe('facing and flanks', () => {
 
   it('a blow in the back does twice the damage of one in the face', () => {
     const hit = (facing: number) => {
-      const { w, r } = withSoldiers(5);
+      // A short line, so every man stands squarely behind (or in front of) the wolf.
+      const { w, r } = withSoldiers(3);
       const sq = r.squads[0]!;
       sq.run = 0;
       const b = duel(w, facing, { dx: 1, dy: 0 });
