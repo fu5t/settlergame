@@ -175,7 +175,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "monsters.awaken": "Deeper caves that open up later: on this day of the village a new den of this tier appears, further out than the first ones, and first raids firstRaidAfter days later.",
  "monsters.bossFocus": "A cave boss lands all its blows on one soldier (the most hurt), at this share of what it would spread over the squad: it can kill.",
  "monsters.camps": "Living camps: who lives at each den and what they do through the day.",
- "monsters.camps.field": "Hunting them down in the open: your squad starts the fight within catchRange tiles; out-goers within packRange of the one you went for fight with it; each one killed takes this much threat off its den.",
+ "monsters.camps.field": "Squads on guard start the fight with an out-goer that wanders within guardRange tiles on their own. Hunting them down in the open: your squad starts the fight within catchRange tiles; out-goers within packRange of the one you went for fight with it; each one killed takes this much threat off its den.",
  "monsters.camps.growDays": "New occupants join one per this many days while the camp is below its size (size follows den strength like the fight did).",
  "monsters.camps.hearRange": "Out-goers within this many tiles come back to help when the den is attacked; farther ones miss the fight.",
  "monsters.camps.meet": "Out-goers meeting your people: how far they see (tiles), ticks between meetings, chance a caught worker is hurt (falls sick), ticks the out-goers stay home once soldiers drive them off, and threat the camp loses from that.",

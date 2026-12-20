@@ -223,6 +223,13 @@ export function updateCamps(world: World): void {
       }
       if (!camp.away.ids.length) camp.away = null;
     }
+    // A den cleared for good has no one left: no ghosts out roaming.
+    if (den.cleared && (camp.occupants.length || camp.outing || camp.away)) {
+      camp.occupants = [];
+      delete camp.outing;
+      camp.away = null;
+      continue;
+    }
     const kind = campKind(world, den);
     if (kind && !den.cleared) updateRoam(world, den, camp, kind);
     if (rob && !den.cleared && kind && kind.robRange > 0 && !truceActive(world, den, den.realmId)) robCarts(world, den, camp, kind);

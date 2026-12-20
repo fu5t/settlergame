@@ -231,7 +231,29 @@ export function startFieldFight(world: World, realm: Realm, den: Den, occ: Occup
 /** Each tick: squads hunting an out-goer follow it, and fight once they catch up. It got home first: they stop. */
 export function updateHunts(world: World): void {
   const range = world.config.monsters.camps.field.catchRange;
+  const guardRange = world.config.monsters.camps.field.guardRange;
   for (const realm of world.realms) {
+    // Squads on guard fight out-goers that wander within reach, without waiting for an order.
+    if (world.tick % 4 === 0) {
+      for (const s of realm.squads) {
+        if (s.order.kind !== 'guard' || s.state === 'fighting' || isRouting(world, s)) continue;
+        if (!squadMembers(world, s).some((v) => isFit(world, v))) continue;
+        let found: { den: Den; occ: Occupant } | null = null;
+        for (const den of world.dens) {
+          if (den.cleared || !den.camp) continue;
+          for (const occ of den.camp.occupants) {
+            if (!occ.trip || den.camp.away?.ids.includes(occ.id)) continue;
+            if (distance(s, occAt(den, occ)) <= guardRange) { found = { den, occ }; break; }
+          }
+          if (found) break;
+        }
+        if (found) {
+          const at = occAt(found.den, found.occ);
+          const team = realm.squads.filter((q) => q.order.kind === 'guard' && q.state !== 'fighting' && distance(q, at) <= guardRange);
+          startFieldFight(world, realm, found.den, found.occ, team.length ? team : [s]);
+        }
+      }
+    }
     for (const s of realm.squads) {
       const prey = s.order.kind === 'attack' ? s.order.prey : undefined;
       if (!prey || s.state === 'fighting' || isRouting(world, s)) continue;
