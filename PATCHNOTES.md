@@ -4,6 +4,18 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Fights blow by blow (Dec 20)
+
+Fights used to be a steady drip of damage: every soldier took a tiny bite every tick, nobody fell until the very end, and a squad looked like one block sliding back and forth. Now every soldier and every monster fights on his own, in the spirit of Totally Accurate Battle Simulator and Bannerlord.
+
+- **Real swings.** Each fighter raises his blow (0.6 s), brings it down, and needs a second to recover (`squads.brawl.windup`, `recover`). Everyone has his own rhythm, so a line does not swing as one. Soldiers lean back as they wind up and lunge in as the blow lands; a charge sends them in hard.
+- **Blows differ.** About 1 in 6 blows misses (*miss*), about 1 in 8 lands heavy (*CRUNCH!*, double), the rest vary a little. Shield bearers catch some blows from the front (*BLOCK*, a quarter of the damage). Over a whole fight the damage is the same as before: these only change how it comes.
+- **Blows shove.** Whoever is hit is pushed back (big monsters send men flying further, a charging squad bowls monsters over), then steps back to his place in the formation. A heavy enough blow while someone has his own blow raised breaks his swing (*STAGGER*).
+- **Men fall during the fight, not all at the end.** A blow lands on the soldier nearest the striker. If he is badly hurt and a fresher mate stands right beside him, the mate steps in and takes it (*COVER*), so a squad still shields its wounded.
+- **You see every blow.** Each soldier turns to the enemy he is fighting, flashes white when hit, and blood (or yellow sparks off a shield) flies away from the blow. The fallen are thrown back and tumble over, lie a few seconds, then fade.
+- Same rules in fights against monsters (dens, hunts, raids, caves) and in fights between villages.
+- **How it was picked:** a test arena with no village around it ran 21 different rule sets (steady drip, swings, swings + knockback, stagger, charges, free movement, fast jabs, heavy blows and mixes) 80 times each over 4 match-ups and scored how each one feels. The winner is this mix. Checked in the real game: hunts are won and lost as often as before, with the same losses. Try it: `npx tsx packages/sim/harness/brawl.ts` and `npx tsx packages/sim/harness/brawlReal.ts`.
+
 ## People move like people (Dec 20)
 
 - **Clean pixels.** Walking and working people no longer "melt": every pose now moves whole parts of the small figure (head, chest, hips, each leg) by whole pixels, and one clean outline exactly one pixel wide goes round the result. Body pixels keep their colour from frame to frame, and the outline no longer smears 2-3 pixels wide. Side-on walkers show two real legs (the far one a shade darker) instead of a split blob.

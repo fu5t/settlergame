@@ -24,6 +24,7 @@ import { updateStatuses } from './status';
 import { updateVillager } from './villager';
 import { updateVisitors } from './visitors';
 import { updateBattles } from './battle';
+import { restIdle } from './brawl';
 import { updateHunts } from './roam';
 import { campsEndOfDay, updateCamps } from './camps';
 import { updatePlans } from './campOptions';
@@ -54,6 +55,8 @@ export function tick(world: World): void {
   updateStances(world);
   updateHunts(world);
   updateBattles(world);
+  restIdle(world, world.villagers);
+  for (const b of world.battles ?? []) restIdle(world, b.foes);
   updateCamps(world);
   updatePlans(world);
   updateVisitors(world);

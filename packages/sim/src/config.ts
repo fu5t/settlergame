@@ -735,6 +735,12 @@ export const DEFAULT_CONFIG: GameConfig = {
     battle: { foePower: 4, maxFoes: 8, reach: 1.5, aggro: 6, leash: 10, foeTicksPerTile: 4, evenFightTicks: 360, woundShare: 0.55, giveUpTicks: 600 },
     /** Soldiers fight one by one from their place in the formation: each may step this many tiles off his slot to reach a foe (archers step up to shoot). */
     engage: { step: 0.75 },
+    /**
+     * Blow by blow: every soldier and monster swings on his own rhythm (raise 0.6 s, land, recover 1 s),
+     * some blows miss, some land heavy, shields catch some, and blows shove (a big monster sends men flying).
+     * Picked from 21 rule sets run in packages/sim/harness/brawl.ts. on=false: the old steady drip of damage.
+     */
+    brawl: { on: true, windup: 6, recover: 10, jitter: 3, miss: 0.16, crit: 0.12, critMult: 2, spread: 0.45, knock: 14, maxKnock: 1, spring: 0.06, stagger: 0.04, block: 0.25, blockMult: 0.25, cover: 0.4, coverReach: 1, showTicks: 20 },
     /** Positioning in live fights: where you stand and which way you face matter. */
     tactics: {
       /** Blows from the side do 1.5x, from behind 2x: pin the enemy with one squad, hit it from the side with another. */
