@@ -4,6 +4,19 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## People animated at full detail (Dec 20, second pass)
+
+The last animation pass was not good enough: people looked like blurred copies of the base character and the moves were stiff. This pass starts again.
+
+- **Your base character, at full detail.** People are no longer shrunk: every villager, soldier, bandit and merchant is drawn from the owner's 32x64 base art pixel for pixel, at whole-pixel sizes on screen, so the face, muscles, clothes and the 1-pixel outline look exactly like the base sheet. No more smeared pixels or thick, spongy outlines.
+- **Real joints.** Arms and legs are separate parts that bend at the elbow and knee, painted from your own arm and leg pixels. Heads nod and look around, the chest rises when breathing, skirts and coats swing.
+- **Proper walk.** An 8-frame walk in all 8 directions, built on the classic contact / down / passing / up poses: heel strike, knee bend, toe push-off, a body bob and arms swinging opposite the legs. Tools are carried low in the hand while walking.
+- **Idle that is alive.** Idle people breathe, look around, shift weight, scratch their head, put hands on hips, fold their arms, wipe their brow, stretch and tap a foot, each on their own timing.
+- **Jobs as multi-stage loops**, with wind-up, a fast swing and a held impact: fishers bait, cast, wait, strike, reel, unhook and drop the fish in the basket; miners and stonecutters swing the pick, pick up the ore and drop it in the basket; woodcutters chop with an overhead swing; farmers hoe, sow and reap; builders, smiths, sawyers, bakers, herders, hunters, scholars and mystics each have their own loop.
+- Previews: `art/previews/anim-v2/` (GIFs per job, walk, idle, and a before/after picture).
+
+---
+
 ## People move like people (Dec 20)
 
 - **Clean pixels.** Walking and working people no longer "melt": every pose now moves whole parts of the small figure (head, chest, hips, each leg) by whole pixels, and one clean outline exactly one pixel wide goes round the result. Body pixels keep their colour from frame to frame, and the outline no longer smears 2-3 pixels wide. Side-on walkers show two real legs (the far one a shade darker) instead of a split blob.

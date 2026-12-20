@@ -646,7 +646,34 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
     }
     for (const [k1, c] of L.px) img.set(k1, c);
   }
+  thinLines(img);
   const data = finish(img);
+  {
+    // Again after the outside ring: a thin gap between two limbs is filled with outline too.
+    const m = new Map<number, RGBA>();
+    for (let k = 0; k < PW * PH; k++) if (data[k * 4 + 3]! > 0) m.set(k, [data[k * 4]!, data[k * 4 + 1]!, data[k * 4 + 2]!, 255]);
+    thinLines(m);
+    for (const [k, c] of m) data.set(c, k * 4);
+    // Outline pixels with no colour next to them (a doubled edge, a toe corner) are taken off.
+    const dark = (k: number): boolean => data[k * 4 + 3]! > 0 && data[k * 4]! + data[k * 4 + 1]! + data[k * 4 + 2]! < 60;
+    for (let pass = 0; pass < 3; pass++) {
+      const off: number[] = [];
+      for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+        const k = key(x, y);
+        if (!dark(k)) continue;
+        let near = false, open = false;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx, yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= PW || yy >= PH) { open = true; continue; }
+          const j = key(xx, yy);
+          if (data[j * 4 + 3] === 0) { if (dx === 0 || dy === 0) open = true; } else if (!dark(j)) near = true;
+        }
+        if (!near && open) off.push(k);
+      }
+      if (!off.length) break;
+      for (const k of off) data[k * 4 + 3] = 0;
+    }
+  }
   // Thin things with no outline (a fishing rod) go on last: over the figure, or only round it when behind.
   for (const L of layers) {
     if (!L.late) continue;
@@ -657,6 +684,34 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
     }
   }
   return { data, hands, tip };
+}
+
+/**
+ * Lines inside the figure stay one pixel wide: where two limb rings meet (a leg crossing the other), a dark
+ * pixel with no colour round it takes the colour of the nearest limb beside it.
+ */
+function thinLines(img: Map<number, RGBA>): void {
+  const dark = (c: RGBA | undefined): boolean => !!c && c[0] + c[1] + c[2] < 60;
+  for (let pass = 0; pass < 3; pass++) {
+    const fix: [number, RGBA][] = [];
+    for (const [k, c] of img) {
+      if (!dark(c)) continue;
+      const x = k % PW, y = (k - x) / PW;
+      let lonely = true;
+      for (let dy = -1; dy <= 1 && lonely; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const n = img.get(key(x + dx, y + dy));
+        if (!n || !dark(n)) { lonely = false; break; }
+      }
+      if (!lonely) continue;
+      for (let r = 2; r < 5; r++) {
+        const a = img.get(key(x + r, y)), b = img.get(key(x - r, y));
+        const pick = a && !dark(a) ? a : b && !dark(b) ? b : null;
+        if (pick) { fix.push([k, pick]); break; }
+      }
+    }
+    if (!fix.length) break;
+    for (const [k, c] of fix) img.set(k, c);
+  }
 }
 
 /**

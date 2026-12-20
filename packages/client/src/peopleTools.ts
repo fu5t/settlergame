@@ -10,11 +10,6 @@ export { toolOf } from './peopleRoutines';
 type Ctx = CanvasRenderingContext2D;
 
 const OUT = '#261814';
-const WOOD = '#6a4a2a';
-const WOOD_D = '#4a321c';
-const STEEL = '#b8bcc4';
-const STEEL_L = '#e8ecf2';
-const STEEL_D = '#7a7e86';
 
 function dot(ctx: Ctx, x: number, y: number, c: string): void {
   ctx.fillStyle = c;
@@ -76,19 +71,16 @@ function sprite(ctx: Ctx, rows: string[], x: number, y: number, flip: boolean): 
   }
 }
 
-/** Width of a prop picture. */
-function propW(k: PropKind): number {
-  return Math.max(...PROPS[k].map((r) => r.length));
-}
-
 /** The tool carried while walking, and where the working hand holds it (null: the arm swings with it). */
 export function carryTool(kind: ToolKind): { tool: ToolPose; hand: Reach | null } | null {
   switch (kind) {
     case 'none': return null;
     case 'axe':
     case 'pick':
+      // Low in the swinging hand, the head forward: reads clearly at village size.
+      return { tool: { kind, angle: -55 }, hand: null };
     case 'hoe':
-      // Over the shoulder, the head behind.
+      // Over the shoulder, the blade behind.
       return { tool: { kind, angle: 150 }, hand: hand(3, 1) };
     case 'rod': return { tool: { kind, angle: 115 }, hand: hand(3, 0) };
     case 'staff': return { tool: { kind, angle: -84 }, hand: hand(7, -8) };

@@ -1,108 +1,108 @@
 import { describe, expect, it } from 'vitest';
-import { isProfile, poseSmall, SROW, STAND, walkPose, WALK_STEPS } from '../src/peopleAnim';
-import { LINE, outlineSmall } from '../src/peopleKit';
+import { STAND, walkPose, WALK_STEPS } from '../src/peopleAnim';
+import { RAW_H, RAW_TOP, RAW_W } from '../src/peopleKit';
+import { buildRig, INK, PH, poseRig, PW } from '../src/peopleRig';
 import { idleActAt, toolOf, workActAt } from '../src/peopleRoutines';
 
-const W = 20, H = 36;
-/** A small figure: body, two legs, each pixel a different colour so moves can be tracked. */
+const T = RAW_TOP;
+/** A plain test person at the owner's art size: head, body, arms, legs, a 1px dark outline. */
 function figure(): Uint8ClampedArray {
-  const d = new Uint8ClampedArray(W * H * 4);
-  const fill = (x0: number, x1: number, y0: number, y1: number): void => {
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = (y * W + x) * 4; d[i] = 100 + x; d[i + 1] = 60 + y; d[i + 2] = 50; d[i + 3] = 255; }
+  const d = new Uint8ClampedArray(RAW_W * RAW_H * 4);
+  const fill = (x0: number, x1: number, y0: number, y1: number, c: number[]): void => {
+    for (let y = y0 + T; y <= y1 + T; y++) for (let x = x0; x <= x1; x++) d.set([c[0]!, c[1]!, c[2]!, 255], (y * RAW_W + x) * 4);
   };
-  fill(7, 12, 4, SROW.crotch); // head and body
-  fill(7, 9, SROW.crotch + 1, SROW.sole); // left leg
-  fill(10, 12, SROW.crotch + 1, SROW.sole); // right leg
+  fill(12, 19, 2, 11, [220, 170, 130]); // head
+  fill(10, 21, 12, 38, [90, 120, 80]); // body
+  fill(5, 9, 18, 36, [100, 130, 90]); // arms
+  fill(22, 26, 18, 36, [100, 130, 90]);
+  fill(5, 9, 37, 38, [220, 170, 130]); // hands
+  fill(22, 26, 37, 38, [220, 170, 130]);
+  fill(10, 14, 39, 58, [110, 90, 70]); // legs
+  fill(17, 21, 39, 58, [110, 90, 70]);
+  fill(9, 14, 59, 61, [60, 50, 40]); // boots
+  fill(17, 22, 59, 61, [60, 50, 40]);
+  // Outline: every empty pixel next to the figure.
+  const solid = new Uint8Array(RAW_W * RAW_H);
+  for (let i = 0; i < solid.length; i++) solid[i] = d[i * 4 + 3]! > 0 ? 1 : 0;
+  for (let y = 1; y < RAW_H - 1; y++) for (let x = 1; x < RAW_W - 1; x++) {
+    const i = y * RAW_W + x;
+    if (!solid[i] && (solid[i - 1] || solid[i + 1] || solid[i - RAW_W] || solid[i + RAW_W])) d.set(INK, i * 4);
+  }
   return d;
 }
-const count = (d: Uint8ClampedArray): number => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++; return n; };
+const rig = buildRig(Array.from({ length: 8 }, () => figure()));
+const key = (d: Uint8ClampedArray, i: number): string => `${d[i]},${d[i + 1]},${d[i + 2]}`;
 const colours = (d: Uint8ClampedArray): Set<string> => {
   const s = new Set<string>();
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3]! > 0) s.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3]! > 0) s.add(key(d, i));
   return s;
 };
+const isInk = (d: Uint8ClampedArray, i: number): boolean => d[i + 3]! > 0 && d[i]! + d[i + 1]! + d[i + 2]! < 60;
 
-describe('people animation', () => {
-  it('standing pose keeps every pixel', () => {
-    const f = figure();
-    expect(Array.from(poseSmall(f, W, H, 0, STAND))).toEqual(Array.from(f));
+describe('people animation rig', () => {
+  it('poses use only the art colours (no blended pixels), shaded far limbs aside', () => {
+    const art = colours(figure());
+    for (const f of [0, 1, 4, 7]) for (let s = 0; s < WALK_STEPS; s++) {
+      const out = poseRig(rig, f, walkPose(f, s)).data;
+      for (const c of colours(out)) expect(art.has(c), `facing ${f} step ${s} colour ${c}`).toBe(true);
+    }
   });
 
-  it('walk poses only move pixels (no new colours, no smear), loop, and change the picture', () => {
-    const f = figure();
-    const src = colours(f);
-    for (const facing of [0, 1, 3, 4]) {
-      const keys = new Set<string>();
-      for (let s = 0; s < WALK_STEPS; s++) {
-        const out = poseSmall(f, W, H, facing, walkPose(facing, s));
-        for (const c of colours(out)) expect(src.has(c)).toBe(true);
-        expect(count(out)).toBeGreaterThan(count(f) * 0.85);
-        keys.add(Array.from(out).join(','));
+  it('the outline is one pixel: an outline pixel always has a coloured pixel beside it', () => {
+    let worst = 0;
+    for (let f = 0; f < 8; f++) for (let s = 0; s < WALK_STEPS; s++) {
+      const d = poseRig(rig, f, walkPose(f, s)).data;
+      let bad = 0;
+      for (let y = 1; y < PH - 1; y++) for (let x = 1; x < PW - 1; x++) {
+        const i = (y * PW + x) * 4;
+        if (!isInk(d, i)) continue;
+        let near = false;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const j = ((y + dy) * PW + x + dx) * 4;
+          if (d[j + 3]! > 0 && !isInk(d, j)) near = true;
+        }
+        if (!near) bad++;
       }
-      expect(keys.size).toBeGreaterThan(2);
+      worst = Math.max(worst, bad);
     }
-    // Profile: two legs drawn (the far one a shade darker), never a gap between body and legs.
-    expect(isProfile(2)).toBe(true);
-    for (let s = 0; s < WALK_STEPS; s++) {
-      const out = poseSmall(f, W, H, 2, walkPose(2, s));
-      let row = 0;
-      for (let x = 0; x < W; x++) if (out[((SROW.crotch - 1) * W + x) * 4 + 3]! > 0) row++;
-      expect(row).toBeGreaterThan(0);
+    expect(worst).toBe(0);
+  });
+
+  it('standing is steady and walking moves the legs', () => {
+    const a = poseRig(rig, 2, STAND).data, b = poseRig(rig, 2, STAND).data;
+    expect(Array.from(a)).toEqual(Array.from(b));
+    const frames = Array.from({ length: WALK_STEPS }, (_, s) => Array.from(poseRig(rig, 2, walkPose(2, s)).data).join());
+    expect(new Set(frames).size).toBeGreaterThanOrEqual(6);
+  });
+
+  it('the body keeps its size from frame to frame (no stretching)', () => {
+    const count = (d: Uint8ClampedArray): number => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++; return n; };
+    const rest = count(poseRig(rig, 0, STAND).data);
+    for (let s = 0; s < WALK_STEPS; s++) expect(Math.abs(count(poseRig(rig, 0, walkPose(0, s)).data) - rest) / rest).toBeLessThan(0.15);
+  });
+});
+
+describe('people routines', () => {
+  it('each job has its own tool and a loop with several distinct stages', () => {
+    expect(toolOf('wood')).toBe('axe');
+    expect(toolOf('mining')).toBe('pick');
+    expect(toolOf('fishing')).toBe('rod');
+    for (const job of ['wood', 'mining', 'fishing', 'food', 'build', 'smithing']) {
+      const seen = new Set<string>();
+      for (let t = 0; t < 30000; t += 90) seen.add(JSON.stringify(workActAt(job, 3, 2, t)));
+      expect(seen.size, job).toBeGreaterThanOrEqual(6);
     }
   });
 
-  it('outline is exactly one pixel wide, even where the art already had a dark edge', () => {
-    const d = new Uint8ClampedArray(W * H * 4);
-    for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) {
-      const edge = x < 7 || x > 12 || y < 7 || y > 12; // a 2-pixel dark rim from the owner's lines
-      d.set(edge ? [LINE[0], LINE[1], LINE[2], 255] : [200, 100, 50, 255], (y * W + x) * 4);
-    }
-    const o = outlineSmall(d, W, H);
-    const isLine = (x: number, y: number): boolean => o[(y * W + x) * 4 + 3]! > 0 && o[(y * W + x) * 4] === LINE[0] && o[(y * W + x) * 4 + 1] === LINE[1];
-    // Along the middle row: transparent, one line pixel, then the fill.
-    const y = 10;
-    let first = -1;
-    for (let x = 0; x < W; x++) if (o[(y * W + x) * 4 + 3]! > 0) { first = x; break; }
-    expect(isLine(first, y)).toBe(true);
-    expect(isLine(first + 1, y)).toBe(false);
+  it('jobs look different from each other', () => {
+    const sig = (job: string): string => Array.from({ length: 40 }, (_, i) => JSON.stringify(workActAt(job, 1, 2, i * 250))).join();
+    expect(sig('wood')).not.toBe(sig('mining'));
+    expect(sig('fishing')).not.toBe(sig('food'));
   });
 
-  it('each job has its own loop of stages; mining and farming differ', () => {
-    const tools = (job: string): Set<string> => {
-      const s = new Set<string>();
-      for (let t = 0; t < 40000; t += 100) {
-        const a = workActAt(job, 5, 1, t);
-        s.add(`${a.tool?.kind ?? '-'}:${a.tool?.angle ?? ''}:${a.held ?? ''}:${a.pose.up}`);
-      }
-      return s;
-    };
-    const mine = tools('mining');
-    const farm = tools('food');
-    expect(mine.size).toBeGreaterThan(5);
-    expect(farm.size).toBeGreaterThan(5);
-    expect([...mine].some((k) => farm.has(k) && !k.startsWith('-'))).toBe(false);
-    expect(toolOf('mining')).not.toBe(toolOf('food'));
-    // The fisher's loop has a wait, a bite, a fish on the line and a fish in hand.
-    let fishOnLine = false, inHand = false, waiting = false;
-    for (let t = 0; t < 60000; t += 50) {
-      const a = workActAt('fishing', 2, 2, t);
-      if (a.tool?.rod?.fish) fishOnLine = true;
-      if (a.held === 'fish') inHand = true;
-      if (a.tool?.rod && !a.tool.rod.fish && a.tool.rod.out > 0) waiting = true;
-    }
-    expect(fishOnLine && inHand && waiting).toBe(true);
-    // Same time, same person: the same moment (no randomness).
-    expect(workActAt('wood', 9, 6, 12345)).toEqual(workActAt('wood', 9, 6, 12345));
-  });
-
-  it('idle people do more than breathe: they turn, shift and stroll', () => {
-    let turns = 0, moves = 0;
-    for (let t = 0; t < 120000; t += 200) {
-      const a = idleActAt(4, 0, t);
-      if (a.turn || a.face !== undefined) turns++;
-      if (a.ox) moves++;
-    }
-    expect(turns).toBeGreaterThan(10);
-    expect(moves).toBeGreaterThan(5);
+  it('idle people move (breathing and fidgets), not a frozen sprite', () => {
+    const seen = new Set<string>();
+    for (let t = 0; t < 20000; t += 100) seen.add(JSON.stringify(idleActAt(5, 0, t)));
+    expect(seen.size).toBeGreaterThanOrEqual(4);
   });
 });

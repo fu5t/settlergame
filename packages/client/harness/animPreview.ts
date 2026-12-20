@@ -59,10 +59,11 @@ class Pix {
   }
   /** A world-pixel view: (x, y) in world pixels round an origin (ox, oy) in art pixels. */
   world(ox: number, oy: number): CanvasRenderingContext2D {
-    const self = this;
+    const setFill = (c: string): void => { this.fillStyle = c; };
+    const rect = (x: number, y: number, w: number, h: number): void => this.rect(ox + x * 2, oy + y * 2, w * 2, h * 2);
     return {
-      set fillStyle(c: string) { self.fillStyle = c; },
-      fillRect(x: number, y: number, w: number, h: number) { self.rect(ox + x * 2, oy + y * 2, w * 2, h * 2); },
+      set fillStyle(c: string) { setFill(c); },
+      fillRect(x: number, y: number, w: number, h: number) { rect(x, y, w, h); },
     } as unknown as CanvasRenderingContext2D;
   }
   blit(src: Uint8ClampedArray, sw: number, sh: number, x: number, y: number): void {
