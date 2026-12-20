@@ -4,6 +4,19 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## People move like people (Dec 20)
+
+- **Clean pixels.** Walking and working people no longer "melt": every pose now moves whole parts of the small figure (head, chest, hips, each leg) by whole pixels, and one clean outline exactly one pixel wide goes round the result. Body pixels keep their colour from frame to frame, and the outline no longer smears 2-3 pixels wide. Side-on walkers show two real legs (the far one a shade darker) instead of a split blob.
+- **Real idle animation.** People with nothing to do breathe (the head sinks a pixel on the out-breath), look one way and the other, shift their weight onto one foot, tap a foot, stretch, scuff the ground, or wander a few steps and come back.
+- **Work in stages.** Every job is now a loop of stages with its own tools and props:
+  - *Fishers* bait the hook, wind back and cast, wait while the float bobs, strike when it dips, reel the fish in on the line, take it off the hook and drop it in the basket at their feet; when the basket is full they carry it off and come back.
+  - *Miners and quarry workers* swing the pick overhead three times (chips fly), crouch for the loose chunk, toss it in the basket, straighten up and wipe the brow; a full basket gets carried away.
+  - *Field workers* hoe a row with low strokes, stepping back as they go, kneel and sow seed, then stand and rub their back (nothing like mining any more).
+  - *Woodcutters* chop sideways into the trunk, lean on the axe to catch their breath, and stack each log on a growing pile.
+  - *Herb gatherers* kneel and cut with small strokes, lay the bundle in the basket and look about for the next patch. *Builders* kneel and hammer, fetch a plank and lay it. *Smiths* strike with sparks and quench the piece (steam). *Sawyers* saw back and forth, *millers and bakers* knead, *herders* lean on the staff, look over the herd and wave it, *hunters* crouch, draw and loose, *scholars* read and turn pages, *mystics* raise a glowing staff, *healers* grind in a bowl.
+- **Less straight walking.** People weave a little to one side and the other as they walk instead of moving along ruler-straight lines (only how it looks: they still arrive exactly where they are going).
+- For the curious: `npx tsx packages/client/harness/animPreview.ts` renders every walk, idle and work loop to PNG sheets and GIFs without starting the game.
+
 ## Living woods (Dec 20)
 
 - **Trees are used up.** Each forest tile holds 40 wood (`forest.woodPerTile`). Woodcutter camp workers now walk out to the nearest tree, chop there and carry the wood home, so you see them working in the woods. When a tile runs out it becomes grass with a small stump.
