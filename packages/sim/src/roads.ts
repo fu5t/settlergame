@@ -22,7 +22,7 @@ function keyOf(world: World): string {
   for (const b of world.buildings) if (b.built) built += b.id;
   let walls = '';
   for (const r of world.realms) if ((r.works?.walls ?? 0) > 0) walls += `${r.id}w${r.works!.walls}`;
-  return `${world.buildings.length}:${built}:${world.width}:${walls}`;
+  return `${world.buildings.length}:${built}:${world.width}:${walls}:${world.forest?.rev ?? 0}`;
 }
 
 function build(world: World): Cache {

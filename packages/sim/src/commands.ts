@@ -5,6 +5,7 @@ import { commandShapeProblem } from './commandShape';
 import { hamletAction } from './hamlets';
 import { Terrain, type StewardRules, type BuildingType, type Command, type CommandResult, type Realm, type Tile } from '@game/shared';
 import { log } from './log';
+import { markClear } from './forest';
 import { distance, hasTerrainNear, inBounds, isShore, isWalkable, terrainAt, tilesWithin } from './map';
 import { chooseEvent } from './events';
 import { marketMove, sendCaravan, trade } from './market';
@@ -188,6 +189,10 @@ export function applyCommand(world: World, command: Command): CommandResult {
     }
     case 'CampOption': {
       const error = campOption(world, realm, command.denId, command.option, playerName(world, command.actor));
+      return error ? fail(error) : { ok: true };
+    }
+    case 'MarkClear': {
+      const error = markClear(world, realm, command.x, command.y, command.w ?? 1, command.h ?? 1, command.on);
       return error ? fail(error) : { ok: true };
     }
     case 'ClearDen': {

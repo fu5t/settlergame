@@ -8,6 +8,7 @@ import { workerMultiplier } from './workforce';
 import { smithBatchDone } from './gear';
 import { toolWornOut } from './gearwear';
 import { carryCapacityFor, growthMultiplier } from './growth';
+import { campCut, cutWood, cuttable, depletes } from './forest';
 import { log } from './log';
 import { onRoad, routeFor } from './roads';
 import { buildingName } from './status';
@@ -224,6 +225,28 @@ function work(world: World, v: Villager): void {
     return;
   }
   const res = output.resource;
+  // Living woods: wood comes from a real forest tile, which runs out. Camp workers walk to the nearest forest in reach.
+  if (res === 'wood' && depletes(world) && !cuttable(world, job.x, job.y)) {
+    if (!building) {
+      v.job = null;
+      v.state = 'idle';
+      return;
+    }
+    const pick = campCut(world, building);
+    if (!pick) {
+      building.blocked = { status: 'noForest', reason: `No forest left within ${cfg.forest!.campReach} tiles. Build a new camp by the woods (stumps grow back slowly).` };
+      if (v.x !== building.x || v.y !== building.y) {
+        job.x = building.x;
+        job.y = building.y;
+        v.state = 'idle';
+      }
+      return;
+    }
+    job.x = pick.x;
+    job.y = pick.y;
+    v.state = 'idle';
+    return;
+  }
   // Baskets only help raw food (farms, fishing, foraging); batches that fetch ingredients stay as they were.
   const unit = Object.keys(def?.inputs ?? {}).length > 0 ? cfg.villager.carryCapacity : carryCapacityFor(world, realm, res);
   if (!v.batchPaid) {
@@ -262,6 +285,7 @@ function work(world: World, v: Villager): void {
       goHome(world, v, 'toStore');
       return;
     }
+    if (res === 'wood') cutWood(world, job.x, job.y, unit);
     v.carrying = res;
     v.carryAmount = unit;
     realm.produced += unit;

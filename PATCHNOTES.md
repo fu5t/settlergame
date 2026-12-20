@@ -4,6 +4,15 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Living woods (Dec 20)
+
+- **Trees are used up.** Each forest tile holds 40 wood (`forest.woodPerTile`). Woodcutter camp workers now walk out to the nearest tree, chop there and carry the wood home, so you see them working in the woods. When a tile runs out it becomes grass with a small stump.
+- **Walking further.** As the near woods are cut down, camp workers walk further for wood (up to 10 tiles from the camp, `forest.campReach`). If nothing is left in reach, the camp says *Stopped: no forest left in reach*: build a new camp by the woods. Hand gatherers walk out to 22 tiles from the hall when the near woods are gone (`forest.gatherFarRadius`).
+- **Trees grow back slowly.** After 40 days a stump next to at least 2 living trees can grow back into forest, a little chance each day, never in winter (`forest.regrowDays`, `regrowChance`, `regrowNeighbours`). A stump you build on is gone for good.
+- **Clear forest (Woodcutter camp level 2).** Click a level-2 Woodcutter camp and press **Clear forest**, then click or drag over trees to mark them (orange marks; up to 60 at once). Your woodcutters cut marked trees first, clearing is quick (only 8 wood comes out, the brush is burnt) and the ground **stays open for building**: it never grows back. Click a marked tree again to take the mark off; Esc stops the tool.
+- **Thick woods hide things.** You see less far into forest: thin woods at 85% of your normal sight, medium woods at 60%, thick woods only 35% (`forest.sight`). Enemy squads, raiders and creatures standing deep in the woods stay hidden in the fog until you get close. Your own squads in thick woods are noticed by den monsters only that much closer, until the fighting starts, so you can sneak up on a den through the trees.
+- **Balance:** Woodcutter camps make 2.5 wood per worker a day (was 2), because the walk to the trees and back takes time.
+
 ## Zoom buttons (Dec 20)
 The village view and the world map each have a small + and - button in the bottom-right corner. They zoom the same way the mouse wheel does, so a touchpad or a click is enough. Try it: open any village or the map and click + / -.
 

@@ -534,6 +534,12 @@ export interface GameConfig {
     /** How dark unseen land is drawn, 0 (clear) to 1 (black). */
     shade: number;
   };
+  /**
+   * Living woods: forest tiles hold a stock of wood. Woodcutters and wood gatherers use it up; a felled tile
+   * becomes grass with a stump, and stumps next to living forest slowly grow back. Thick woods also block sight.
+   * Missing in old saves (then woods never run out and do not block sight).
+   */
+  forest?: ForestConfig;
   /** Visitors you can see on the map. events: event ids that bring a merchant to the hut while they wait for your answer. */
   visitors: { events: string[]; traderEveryDays: number; traderStayDays: number; ticksPerTile: number };
   policy: {
@@ -1158,4 +1164,35 @@ export interface LawDef {
   unrest?: number;
   /** What each village faction (config folk.factions key) thinks of it, -3 (hated) .. +3 (loved). */
   approval: Record<string, number>;
+}
+
+/** Living woods (see GameConfig.forest). */
+export interface ForestConfig {
+  /** 1 = woods run out and grow back; 0 = endless wood (the old way). Sight in thick woods works either way. */
+  depletion: number;
+  /** Wood a forest tile holds before it is felled. */
+  woodPerTile: number;
+  /** Woodcutter camp workers walk to the nearest forest within this many tiles of the camp, cut there and carry the wood home. Nothing left in reach: the camp stops. */
+  campReach: number;
+  /** Hand gatherers look this far from the town hall when nothing is left within the normal gather radius. */
+  gatherFarRadius: number;
+  /** A stump can grow back into forest after this many days... */
+  regrowDays: number;
+  /** ...with this chance each day (not in winter)... */
+  regrowChance: number;
+  /** ...when at least this many of its 8 neighbours are living forest. */
+  regrowNeighbours: number;
+  /** Woodcutter camp level needed to mark forest for clearing (cleared ground never grows back). */
+  clearLevel: number;
+  /** Wood a marked tile still yields when cleared (the rest is burnt with the brush, so clearing is quick). */
+  clearWood: number;
+  /** Most tiles one village may have marked for clearing at once. */
+  clearMaxMarked: number;
+  /**
+   * Sight through woods. Thickness = forest tiles in the 3 by 3 around a tile (0..9). Thick woods (at or above
+   * denseAt) are seen only from `dense` times the normal sight, medium woods (at or above midAt) from `mid`
+   * times, thin woods from `sparse` times. Within `near` tiles you always see. Squads in thick woods are also
+   * noticed by monsters only that much closer.
+   */
+  sight: { midAt: number; denseAt: number; sparse: number; mid: number; dense: number; near: number };
 }

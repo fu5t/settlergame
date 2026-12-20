@@ -5,6 +5,7 @@ import { type Realm } from '@game/shared';
 import { footprint } from '../render';
 import { buildingCard, ledgerCard, personCard } from '../inspect';
 import { S } from './state';
+import { clearing, setClearing } from './woods';
 import { escapeHtml, toast, updateHud } from './hud';
 import { resText } from './town';
 import { ORDER_TEXT, squadPlace } from './security';
@@ -24,7 +25,7 @@ import { openNeighbour } from './neighbour';
 import { shows } from './fog';
 
 // ---- Selection bar ----
-export const STATUS_LABEL: Record<string, string> = { damaged: 'Damaged: needs repair', working: 'Working', idle: 'Idle', noInput: 'Blocked: missing input', outputFull: 'Blocked: storage full', waiting: 'Waiting for builders', construction: 'Under construction', ok: 'OK' };
+export const STATUS_LABEL: Record<string, string> = { damaged: 'Damaged: needs repair', working: 'Working', idle: 'Idle', noInput: 'Blocked: missing input', outputFull: 'Blocked: storage full', noForest: 'Stopped: no forest left in reach', waiting: 'Waiting for builders', construction: 'Under construction', ok: 'OK' };
 export function renderSelection(world: World, realm: Realm) {
   let html = '';
   if (S.orderMode) html = `<b>${S.orderMode === 'move' ? 'Move' : S.orderMode === 'guard' ? 'Guard' : 'Scout'}:</b> click a place on the map. Esc or right-click cancels.`;
@@ -98,6 +99,7 @@ function renderInspector(world: World, realm: Realm): void {
       let up = '';
       const bdef = S.config!.buildings[b.type];
       if (b.realmId === realm.id && b.built && ((bdef?.output && bdef.workers) || bdef?.housingLevels)) up = upgradeButton(world, realm, b);
+      if (b.realmId === realm.id && b.type === 'woodcutter' && b.built && S.config!.forest) up += ` ${clearButton(b.level)}`;
       if (b.realmId === realm.id && b.type !== 'hut') up += ` <button data-demolish="${b.id}" title="${b.type === 'road' ? 'Remove this road tile.' : 'Pull it down for good. Nothing is paid back.'}">${b.type === 'road' ? 'Remove road' : 'Pull down'}</button>`;
       html = buildingCard(world, S.snap!, S.config!, realm, b, up);
     }
@@ -130,6 +132,14 @@ $('inspect').addEventListener('click', (e) => {
   if (em) return openEdgeOnMap(Number(em.dataset.edgeMap));
   if (t.closest('[data-ins-close]')) {
     S.sel = null;
+    return updateHud();
+  }
+  const cf = t.closest<HTMLButtonElement>('button[data-clear-forest]');
+  if (cf) {
+    if (cf.dataset.short) return toast(cf.title);
+    setClearing(!clearing());
+    if (clearing()) toast('Clear forest: click or drag over trees to mark them. Your woodcutters cut marked trees first and the ground stays open for building. Click a marked tree to take the mark off. Esc to stop.', true);
+    S.inspectKey = '';
     return updateHud();
   }
   const up = t.closest<HTMLButtonElement>('button[data-upgrade]');
@@ -285,6 +295,13 @@ function levelText(world: World, b: B): string {
   const lvl = b.level ?? 1;
   const up = lvl > 1 ? `: ${S.config!.buildings[b.type]?.housingLevels ? `houses ${buildingHousing(S.config!, b)}` : `+${pctUp(world, lvl)}% per worker`}, ${levelMaintenance(world, lvl)} coin a day` : '';
   return `<span class="muted">level ${lvl}/${maxLevelOf(world, b.type)}${up}</span>`;
+}
+
+/** Clear forest tool button (needs a Woodcutter camp at the clearing level). */
+function clearButton(level: number): string {
+  const need = S.config!.forest!.clearLevel;
+  if (level < need) return `<button data-clear-forest="1" data-short="1" title="Upgrade this camp to level ${need}: its crew can then clear forest for good, to make room for building.">Clear forest (level ${need})</button>`;
+  return `<button data-clear-forest="1" title="Mark trees for clearing: cut first, and the ground stays open for building.">${clearing() ? 'Stop marking trees' : 'Clear forest'}</button>`;
 }
 
 /** Upgrade button with its cost, what the next level gives and what it costs every day (empty at the top level). */

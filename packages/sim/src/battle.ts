@@ -7,6 +7,7 @@
 import type { BattleHit, Den, DenBattle as Battle, Foe, Realm, Squad } from '@game/shared';
 import { enterNextStage, expeditionFailed, expeditionStageWon, spawnStage, stageStrength, tierOf } from './caves';
 import { addStock, dayNumber } from './economy';
+import { hiddenFactor } from './forest';
 import { log } from './log';
 import { isWalkable } from './map';
 import { denLabel, denStrength, dropsText } from './monsters';
@@ -319,8 +320,10 @@ export function updateBattles(world: World): void {
         stepFoe(world, f, { x: Math.round(f.x + Math.cos(a) * 6), y: Math.round(f.y + Math.sin(a) * 6) }, speed, false);
         return;
       }
+      // Squads in thick woods are noticed only when much closer, until they start fighting.
+      const seen = (s: Squad) => (s.state === 'fighting' ? 1 : hiddenFactor(world, s));
       // Den monsters guard their den (and let go past the leash); a hunted pack fights anyone who comes after it; raiders turn on squads that come near.
-      const pool = pack ? near : raid ? raidPool(world, f, near) : dist(f, b) > cfg.leash ? [] : near.filter((s) => dist(s, b) <= cfg.leash && (dist(s, b) <= cfg.aggro || dist(s, f) <= cfg.aggro));
+      const pool = pack ? near : raid ? raidPool(world, f, near) : dist(f, b) > cfg.leash ? [] : near.filter((s) => dist(s, b) <= cfg.leash && (dist(s, b) <= cfg.aggro * seen(s) || dist(s, f) <= cfg.aggro * seen(s)));
       let target = pool.find((s) => s.id === f.target);
       if (!target) target = [...pool].sort((p, q) => dist(p, f) - dist(q, f) || p.id - q.id)[0];
       f.target = target ? target.id : null;

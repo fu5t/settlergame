@@ -31,6 +31,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "buildings.*.workers": "Max workers; 0 = no workers.",
  "buildings.chickenfarm": "Livestock: unlocked by studies at the School (growth.research), each discovered by growing the one before.",
  "buildings.farm": "CHANGED output 2 -> 3 grain (M6): with seasons a Field yields almost nothing for a quarter of the year.",
+ "buildings.woodcutter": "CHANGED output 2 -> 2.5 wood (living woods, Dec 20): workers now walk out to the trees and back, so each batch takes longer.",
  "caravan": "Caravans to far markets. days: the whole trip (half out, half back). At the far market a card asks what to do: the offer is the expected coin times a random factor between offerLow and offerHigh. Waiting for a better price takes waitDays and raises the road danger by waitRisk. Selling and buying: buySpend share of the coin buys the market's cheap good at its base price times buyPriceMult. roadEventChance: chance a road card (bandits seen ahead) comes up on each leg; a detour round them adds detourDays.",
  "caravan.trade.buy": "Visiting traders: with a Market, one comes every everyDays days, stays stayDays, at most max at once. They sell cart goods (stock each) at sellMult of the market price and buy what they want (wantStock each) at buyMult. Your trade reputation lowers their prices by repDiscount per 10 rep (up to repDiscountMax). */ /** Buy requests (your shopping list): up to max open at once, each minAmount-maxAmount goods, you give it days (min, max) days. Commission: feePct of the goods' price (at least feeMin coin), paid as goods arrive. A caravan sent to a far market pays the market's price (sellsMult times normal where it sells that good, otherwise otherMult) up front plus commission, and uses one caravan slot. Safe delivery gives deliverRep trade reputation, a failed or lapsed request costs failRep. keep: finished requests kept on the list.",
  "caravan.trade.demand": "Demand swings, purchase orders, visiting traders and neighbour villages as destinations (see config.ts caravan.trade).",
@@ -99,6 +100,18 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "fog.shareAllies": "1 = allies share what they see with you.",
  "fog.watchtower": "Watchtowers see far: build one toward a neighbour to watch them.",
  "food.eatPerVillagerPerDay": "Nourishment each villager needs per game day (1 grain = 1).",
+ "forest": "Living woods: forest tiles hold a stock of wood. Woodcutters and wood gatherers use it up; a felled tile becomes grass with a stump, and stumps next to living forest slowly grow back. Thick woods also block sight. Missing in old saves (then woods never run out and do not block sight).",
+ "forest.campReach": "Woodcutter camp workers walk to the nearest forest within this many tiles of the camp, cut there and carry the wood home. Nothing left in reach: the camp stops.",
+ "forest.clearLevel": "Woodcutter camp level needed to mark forest for clearing (cleared ground never grows back).",
+ "forest.clearMaxMarked": "Most tiles one village may have marked for clearing at once.",
+ "forest.clearWood": "Wood a marked tile still yields when cleared (the rest is burnt with the brush, so clearing is quick).",
+ "forest.depletion": "1 = woods run out and grow back; 0 = endless wood (the old way). Sight in thick woods works either way.",
+ "forest.gatherFarRadius": "Hand gatherers look this far from the town hall when nothing is left within the normal gather radius.",
+ "forest.regrowChance": "...with this chance each day (not in winter)...",
+ "forest.regrowDays": "A stump can grow back into forest after this many days...",
+ "forest.regrowNeighbours": "...when at least this many of its 8 neighbours are living forest.",
+ "forest.sight": "Sight through woods. Thickness = forest tiles in the 3 by 3 around a tile (0..9). Thick woods (at or above denseAt) are seen only from `dense` times the normal sight, medium woods (at or above midAt) from `mid` times, thin woods from `sparse` times. Within `near` tiles you always see. Squads in thick woods are also noticed by monsters only that much closer.",
+ "forest.woodPerTile": "Wood a forest tile holds before it is felled.",
  "goals": "Goals that guide a new player, in order; a few are shown at a time.",
  "growth.hall": "Town hall levels: [0] is the starting hut.",
  "growth.manaByPower": "Mana from a Shrine is multiplied by the land's magic (power 0..3).",
@@ -865,6 +878,7 @@ export const USED_IN: Record<string, string[]> = {
   "encounters",
   "fog",
   "food, storage and coin",
+  "forest",
   "gear",
   "intel",
   "job assignment",
@@ -913,6 +927,10 @@ export const USED_IN: Record<string, string[]> = {
   "campOptions",
   "camps",
   "roam"
+ ],
+ "campReach": [
+  "forest",
+  "work output"
  ],
  "camps": [
   "battle",
@@ -984,6 +1002,15 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "clearCalm": [
   "caves"
+ ],
+ "clearLevel": [
+  "forest"
+ ],
+ "clearMaxMarked": [
+  "forest"
+ ],
+ "clearWood": [
+  "forest"
  ],
  "cohesionLearning": [
   "peoples"
@@ -1129,6 +1156,9 @@ export const USED_IN: Record<string, string[]> = {
  "denBase": [
   "caves",
   "monsters and raids"
+ ],
+ "depletion": [
+  "forest"
  ],
  "desertAt": [
   "unrest and policies"
@@ -1362,6 +1392,16 @@ export const USED_IN: Record<string, string[]> = {
  "foreignRaceTax": [
   "world map: food, storage and coin"
  ],
+ "forest": [
+  "fog",
+  "forest",
+  "job assignment",
+  "roads",
+  "tactics",
+  "work output",
+  "world map: borders",
+  "world map: hydrate"
+ ],
  "frailty": [
   "peoples",
   "sickness"
@@ -1404,6 +1444,9 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids",
   "unlocks",
   "work output"
+ ],
+ "gatherFarRadius": [
+  "job assignment"
  ],
  "gear": [
   "gear",
@@ -1525,6 +1568,7 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "height": [
   "fog",
+  "forest",
   "map making",
   "new villages",
   "roads",
@@ -1772,6 +1816,7 @@ export const USED_IN: Record<string, string[]> = {
   "monsters and raids"
  ],
  "maxDistanceFromHut": [
+  "forest",
   "player orders"
  ],
  "maxLevel": [
@@ -2004,6 +2049,7 @@ export const USED_IN: Record<string, string[]> = {
   "roam"
  ],
  "output": [
+  "job assignment",
   "laws",
   "town hall, research and magic",
   "unrest and policies",
@@ -2254,8 +2300,15 @@ export const USED_IN: Record<string, string[]> = {
  "regimentUpkeep": [
   "world map: food, storage and coin"
  ],
+ "regrowChance": [
+  "forest"
+ ],
  "regrowDays": [
-  "caves"
+  "caves",
+  "forest"
+ ],
+ "regrowNeighbours": [
+  "forest"
  ],
  "releaseOpinion": [
   "world map: subjects"
@@ -2459,6 +2512,7 @@ export const USED_IN: Record<string, string[]> = {
  "sight": [
   "encounters",
   "fog",
+  "forest",
   "raids"
  ],
  "site": [
@@ -2709,6 +2763,8 @@ export const USED_IN: Record<string, string[]> = {
  "terrain": [
   "camps",
   "caves",
+  "fog",
+  "forest",
   "job assignment",
   "map making",
   "monsters and raids",
@@ -3085,6 +3141,8 @@ export const USED_IN: Record<string, string[]> = {
  "width": [
   "encounters",
   "fog",
+  "forest",
+  "job assignment",
   "map making",
   "new villages",
   "player orders",
@@ -3104,6 +3162,9 @@ export const USED_IN: Record<string, string[]> = {
  ],
  "wLeadership": [
   "world map: directives"
+ ],
+ "woodPerTile": [
+  "forest"
  ],
  "wOpinion": [
   "world map: control"
