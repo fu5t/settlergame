@@ -358,6 +358,16 @@ function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: num
   }
   moveSquads(t, undefined, queue);
 }
+function zoomAt(mx: number, my: number, dir: number) {
+    const before = { x: mx / cam.zoom + cam.x, y: my / cam.zoom + cam.y };
+    cam.zoom = Math.min(6, Math.max(1, cam.zoom + dir));
+    cam.x = before.x - mx / cam.zoom;
+    cam.y = before.y - my / cam.zoom;
+}
+document.getElementById('vzoom')?.addEventListener('click', (e) => {
+  const d = Number((e.target as HTMLElement).closest<HTMLElement>('[data-z]')?.dataset.z);
+  if (d) zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, d);
+});
 canvas.addEventListener(
   'wheel',
   (e) => {
@@ -365,10 +375,7 @@ canvas.addEventListener(
     const rect = canvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    const before = { x: mx / cam.zoom + cam.x, y: my / cam.zoom + cam.y };
-    cam.zoom = Math.min(6, Math.max(1, cam.zoom + (e.deltaY < 0 ? 1 : -1)));
-    cam.x = before.x - mx / cam.zoom;
-    cam.y = before.y - my / cam.zoom;
+    zoomAt(mx, my, e.deltaY < 0 ? 1 : -1);
   },
   { passive: false },
 );

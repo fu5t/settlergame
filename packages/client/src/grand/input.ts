@@ -79,6 +79,19 @@ export function wire(gv: GrandView): void {
     },
     { passive: false },
   );
+  document.getElementById('gzoom')?.addEventListener('click', (e) => {
+    const d = Number((e.target as HTMLElement).closest<HTMLElement>('[data-z]')?.dataset.z);
+    if (!d) return;
+    const r = c.getBoundingClientRect();
+    const mx = r.width / 2;
+    const my = r.height / 2;
+    const bx = gv.cam.x + mx / gv.cam.zoom;
+    const by = gv.cam.y + my / gv.cam.zoom;
+    const z = S * pixelOf(gv.cam.zoom + d * S);
+    gv.cam.zoom = z;
+    gv.cam.x = bx - mx / z;
+    gv.cam.y = by - my / z;
+  });
   installPeaceInput(gv);
   gv.panel.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd],[data-goto],[data-tab],[data-army],[data-visit]');
