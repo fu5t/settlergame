@@ -4,6 +4,9 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
+## Zoom buttons (Dec 20)
+The village view and the world map each have a small + and - button in the bottom-right corner. They zoom the same way the mouse wheel does, so a touchpad or a click is enough. Try it: open any village or the map and click + / -.
+
 ## Den monsters are real creatures now (Dec 15)
 
 - Wolves, trolls, drowners and bandits no longer walk a painted loop. At their hours the hunters (or a bandit patrol) **really leave the den** one after another, head out to a spot, linger there hunting or foraging, move on, and **walk home** when their hours end. They are only back at the den once they have arrived.

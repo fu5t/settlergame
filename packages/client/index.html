@@ -209,6 +209,8 @@
       #ghud .minibar i { display: block; height: 100%; background: var(--accent); }
       #ghud .good { color: #8fd07a; }
       #ghud button[data-act='village'] { margin-left: auto; border-color: var(--accent); }
+      .zoombtns { position: absolute; right: 8px; bottom: 8px; z-index: 20; display: flex; flex-direction: column; gap: 3px; padding: 3px; }
+      .zoombtns button { width: 30px; height: 30px; font-size: 18px; line-height: 1; padding: 0; cursor: pointer; }
       #gmodes { position: absolute; bottom: 8px; left: 8px; display: flex; gap: 2px; background: rgba(20, 22, 27, 0.88); padding: 3px; border: 1px solid var(--line); }
       #gmodes button { padding: 3px 8px; font-size: 11px; }
       #glegend { position: absolute; bottom: 44px; left: 8px; max-width: 520px; display: flex; flex-wrap: wrap; gap: 3px 10px; background: rgba(20, 22, 27, 0.82); padding: 5px 8px; border: 1px solid var(--line); font-size: 11px; pointer-events: none; }
@@ -410,6 +412,7 @@
       </div>
       <div id="view">
         <canvas id="game"></canvas>
+        <div class="zoombtns px-panel" id="vzoom"><button class="px-btn" data-z="1" title="Zoom in">+</button><button class="px-btn" data-z="-1" title="Zoom out">-</button></div>
         <div id="alerts"></div>
         <div id="battlebar" class="hidden"></div>
         <div id="leftcol"><div id="goals"></div><div id="lstack"></div></div>
@@ -489,7 +492,7 @@
       </div>
       <div id="selbar"></div>
       <div id="grand" class="hidden">
-        <div id="gview"><canvas id="gmap"></canvas><div id="ghud"></div><div id="gmodes"></div><div id="glegend"></div><div id="gtoasts"></div></div>
+        <div id="gview"><canvas id="gmap"></canvas><div class="zoombtns px-panel" id="gzoom"><button class="px-btn" data-z="1" title="Zoom in">+</button><button class="px-btn" data-z="-1" title="Zoom out">-</button></div><div id="ghud"></div><div id="gmodes"></div><div id="glegend"></div><div id="gtoasts"></div></div>
         <div id="gtabs"></div>
         <div id="gpanel"></div>
         <div id="gtip" class="hidden"></div>
