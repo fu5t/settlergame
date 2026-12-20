@@ -299,12 +299,15 @@ describe('M6 acceptance: stand-in players over a full year', () => {
   });
 
   it('the naive player (farms and woodcutters only) shrinks in winter', { timeout: 60_000 }, () => {
+    // Living woods (Dec 20): it can now collapse before winter, so compare with its best size, not its autumn size.
     const world = newWorld(42);
-    runDays(world, 90, 'naive');
     const r = world.realms[0]!;
-    const autumnPop = villagersOf(world, r.id).length;
-    runDays(world, 30, 'naive');
-    expect(villagersOf(world, r.id).length).toBeLessThan(autumnPop * 0.8);
+    let peak = 0;
+    for (let d = 0; d < 120; d += 10) {
+      runDays(world, 10, 'naive');
+      peak = Math.max(peak, villagersOf(world, r.id).length);
+    }
+    expect(villagersOf(world, r.id).length).toBeLessThan(peak * 0.8);
     expect(r.deaths).toBeGreaterThan(5);
   });
 

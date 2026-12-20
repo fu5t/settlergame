@@ -155,7 +155,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     /** CHANGED output 2 -> 3 grain (M6): with seasons a Field yields almost nothing for a quarter of the year. */
     farm: b({ name: 'Field', group: 'Food', desc: 'Grain. Strong in autumn, almost nothing in winter.', cost: { wood: 15 }, buildDays: 2, workers: 3, job: 'food', output: { resource: 'grain', perDay: 3, season: 'farm' } }),
     fishinghut: b({ name: 'Fishing hut', group: 'Food', desc: 'Fish all year, less in winter. Next to water.', cost: { wood: 12 }, buildDays: 1, workers: 2, job: 'fishing', output: { resource: 'fish', perDay: 2, season: 'fish' }, needsNearby: 'water' }),
-    woodcutter: b({ name: 'Woodcutter camp', group: 'Materials', desc: 'Wood. Near forest.', cost: { wood: 10 }, buildDays: 1, workers: 3, job: 'wood', output: { resource: 'wood', perDay: 2, season: null }, needsNearby: 'forest' }),
+    /** CHANGED output 2 -> 2.5 wood (living woods, Dec 20): workers now walk out to the trees and back, so each batch takes longer. */
+    woodcutter: b({ name: 'Woodcutter camp', group: 'Materials', desc: 'Wood. Near forest.', cost: { wood: 10 }, buildDays: 1, workers: 3, job: 'wood', output: { resource: 'wood', perDay: 2.5, season: null }, needsNearby: 'forest' }),
     quarry: b({ name: 'Quarry', group: 'Materials', desc: 'Stone. Near rock.', cost: { wood: 20 }, buildDays: 2, workers: 3, job: 'stone', output: { resource: 'stone', perDay: 1.5, season: null }, needsNearby: 'rock' }),
     mine: b({ name: 'Mine', group: 'Materials', requires: ['quarry'], desc: 'Ore for metal. Near rock.', cost: { wood: 20, stone: 5 }, buildDays: 2, workers: 3, job: 'mining', output: { resource: 'ore', perDay: 1.2, season: null }, needsNearby: 'rock' }),
     /** Livestock: unlocked by studies at the School (growth.research), each discovered by growing the one before. */
@@ -282,6 +283,19 @@ export const DEFAULT_CONFIG: GameConfig = {
     knowBuildingsAt: 0.5,
     knowSitesAt: 0.85,
     shade: 0.55,
+  },
+  forest: {
+    depletion: 1,
+    woodPerTile: 40,
+    campReach: 10,
+    gatherFarRadius: 22,
+    regrowDays: 40,
+    regrowChance: 0.04,
+    regrowNeighbours: 2,
+    clearLevel: 2,
+    clearWood: 8,
+    clearMaxMarked: 60,
+    sight: { midAt: 4, denseAt: 7, sparse: 0.85, mid: 0.6, dense: 0.35, near: 1.5 },
   },
   roads: {
     /** People walk this many times faster on a road tile. */

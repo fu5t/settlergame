@@ -21,7 +21,7 @@ export function updateFog(): void {
   forSnap = S.snap;
   width = S.welcome.width;
   const height = S.welcome.height;
-  const input = { width, height, realms: S.snap.realms, buildings: S.snap.buildings, villagers: S.snap.villagers };
+  const input = { width, height, realms: S.snap.realms, buildings: S.snap.buildings, villagers: S.snap.villagers, terrain: S.welcome.terrain };
   grid = sightGrid(S.config, input, S.welcome.realmId, today());
   intel.clear();
   const me = S.snap.realms.find((r) => r.id === S.welcome!.realmId);

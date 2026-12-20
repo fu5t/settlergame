@@ -3,13 +3,15 @@
 import { Terrain, type Job, type JobKind, type Realm, type Tile, type Villager } from '@game/shared';
 import { jobIds } from './config';
 import { distributeTools } from './economy';
+import { cuttable, depletes } from './forest';
 import { distance, isShore, terrainAt, tilesWithin } from './map';
 import { buildingsOf, hutOf, villagersOf, type World } from './world';
 
 const TERRAIN_CODE = { grass: Terrain.Grass, forest: Terrain.Forest, rock: Terrain.Rock, water: Terrain.Water } as const;
 
 function jobStillValid(world: World, job: Job): boolean {
-  if (job.buildingId === null) return true;
+  // Hand wood-cutting stops when the tile has been felled.
+  if (job.buildingId === null) return !(world.config.jobs[job.kind]?.gather?.output === 'wood' && depletes(world) && !cuttable(world, job.x, job.y));
   const b = world.buildings.find((x) => x.id === job.buildingId);
   if (!b) return false;
   return job.kind === 'build' ? !b.built : b.built;
@@ -26,15 +28,25 @@ function dropJob(v: Villager): void {
   }
 }
 
-/** Tiles near the hut where a job can be done by hand, nearest first. */
+/** Tiles near the hut where a job can be done by hand, nearest first. When the woods near the hut are cut down, wood gatherers walk further. */
 export function gatherTiles(world: World, realm: Realm, job: JobKind): Tile[] {
   const gather = world.config.jobs[job]?.gather;
   if (!gather) return [];
   const hut = hutOf(world, realm);
-  return tilesWithin(world, hut.x, hut.y, world.config.work.gatherRadius)
-    .filter((t) => gather.terrain.some((g) => (g === 'shore' ? isShore(world, t.x, t.y) : terrainAt(world, t.x, t.y) === TERRAIN_CODE[g])))
-    .filter((t) => !(t.x === hut.x && t.y === hut.y))
-    .sort((a, b) => distance(a, hut) - distance(b, hut));
+  const within = (r: number) =>
+    tilesWithin(world, hut.x, hut.y, r)
+      .filter((t) => gather.terrain.some((g) => (g === 'shore' ? isShore(world, t.x, t.y) : terrainAt(world, t.x, t.y) === TERRAIN_CODE[g])))
+      .filter((t) => !(t.x === hut.x && t.y === hut.y))
+      .sort((a, b) => distance(a, hut) - distance(b, hut));
+  const woodcut = gather.output === 'wood' && depletes(world);
+  let tiles = within(world.config.work.gatherRadius);
+  if (woodcut) tiles = tiles.filter((t) => cuttable(world, t.x, t.y));
+  if (tiles.length === 0 && woodcut) tiles = within(world.config.forest!.gatherFarRadius).filter((t) => cuttable(world, t.x, t.y));
+  if (!woodcut) return tiles;
+  // Forest marked for clearing is cut first.
+  const marks = world.forest?.marked ?? {};
+  const marked = (t: Tile) => (marks[t.y * world.width + t.x] === realm.id ? 0 : 1);
+  return tiles.sort((a, b) => marked(a) - marked(b));
 }
 
 /** Find a workplace for a villager doing `job`, or null if there is none. */

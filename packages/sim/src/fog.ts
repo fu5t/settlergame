@@ -2,6 +2,7 @@
 // Pure functions over plain state, so the client (drawing) and tests use the same rules.
 import type { Building, Realm } from '@game/shared';
 import type { GameConfig } from './configTypes';
+import { sightFactor, thickness } from './forest';
 import { intelAccuracy, networkBonus } from './intel';
 
 /** The parts of a world (or a client snapshot) that sight depends on. */
@@ -11,6 +12,8 @@ export interface SightInput {
   realms: Realm[];
   buildings: Building[];
   villagers: { x: number; y: number; realmId: number }[];
+  /** Terrain codes: thick woods block sight (see config.forest.sight). Missing = open ground everywhere. */
+  terrain?: ArrayLike<number>;
 }
 
 /** Every tile one realm sees now: 1 = in sight, 0 = fog. Row by row (index = y * width + x). */
@@ -18,6 +21,10 @@ export function sightGrid(c: GameConfig, s: SightInput, realmId: number, day: nu
   const f = c.fog;
   const grid = new Uint8Array(s.width * s.height);
   if (!f) return grid.fill(1);
+  // How far sight reaches into each tile: 1 on open ground, less the thicker the woods.
+  const woods = c.forest && s.terrain ? new Float32Array(s.width * s.height) : null;
+  if (woods) for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) woods[y * s.width + x] = sightFactor(c.forest, thickness(s.terrain!, s.width, s.height, x, y));
+  const near2 = (c.forest?.sight.near ?? 0) ** 2;
   const reveal = (cx: number, cy: number, r: number) => {
     const x0 = Math.max(0, Math.floor(cx - r));
     const x1 = Math.min(s.width - 1, Math.ceil(cx + r));
@@ -28,7 +35,11 @@ export function sightGrid(c: GameConfig, s: SightInput, realmId: number, day: nu
       const dy = y - cy;
       for (let x = x0; x <= x1; x++) {
         const dx = x - cx;
-        if (dx * dx + dy * dy <= r2) grid[y * s.width + x] = 1;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > r2) continue;
+        const i = y * s.width + x;
+        if (woods && d2 > near2 && d2 > r2 * woods[i]! * woods[i]!) continue;
+        grid[i] = 1;
       }
     }
   };

@@ -54,7 +54,7 @@ export interface Building {
   status: BuildingStatus;
   statusReason: string;
   /** Set by a worker who could not start (missing input / storage full); read by the status update. */
-  blocked: { status: 'noInput' | 'outputFull'; reason: string } | null;
+  blocked: { status: 'noInput' | 'outputFull' | 'noForest'; reason: string } | null;
   /** Damaged by a raid, fire or storm: it works again once builders repair it (built is false meanwhile). */
   damaged: string | null;
   /** Upgrade level, 1 to 3: each level above 1 makes it work faster. */
@@ -68,7 +68,7 @@ export interface Building {
  * outputFull: storage for its product is full. waiting: a site with no builders.
  * construction: being built. ok: needs no workers (huts, houses).
  */
-export type BuildingStatus = 'working' | 'idle' | 'noInput' | 'outputFull' | 'waiting' | 'construction' | 'ok';
+export type BuildingStatus = 'working' | 'idle' | 'noInput' | 'outputFull' | 'noForest' | 'waiting' | 'construction' | 'ok';
 
 export type LogType = 'birth' | 'death' | 'starvation' | 'shortage' | 'built' | 'placed' | 'idle' | 'blocked' | 'info' | 'season' | 'trade' | 'coin' | 'unrest' | 'sickness' | 'event' | 'raid' | 'den' | 'unlock' | 'squad' | 'work' | 'people' | 'knowledge';
 
@@ -804,6 +804,8 @@ export interface WorldState<C = unknown> {
   height: number;
   /** Terrain codes, row by row: index = y * width + x. */
   terrain: TerrainCode[];
+  /** Living woods: wood left, stumps, tiles marked for clearing. Missing until the first tree falls. */
+  forest?: ForestState;
   realms: Realm[];
   buildings: Building[];
   villagers: Villager[];
@@ -1149,6 +1151,46 @@ export interface CampOptionCommand {
   option: string;
 }
 
+/** Mark forest tiles (a rectangle from x, y, w by h tiles) for clearing, or take the marks off. Needs a Woodcutter camp at level 2. */
+export interface MarkClearCommand {
+  type: 'MarkClear';
+  actor: string;
+  realmId: number;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  on: boolean;
+}
+
+/** Tile index (y * width + x) to a number, kept sparse. */
+export type TileNumbers = Record<number, number>;
+
+/** Living woods in the world state. */
+export interface ForestState {
+  /** Wood left on forest tiles that have been cut (missing = full). */
+  wood: TileNumbers;
+  /** Stumps: tile -> day it was felled (they may grow back). */
+  felled: TileNumbers;
+  /** Forest marked for clearing: tile -> realm id. */
+  marked: TileNumbers;
+  /** Bumped on every terrain change or mark. */
+  rev: number;
+  /** Recent terrain changes, oldest first: [rev, tile, new terrain code]. */
+  edits: [number, number, number][];
+}
+
+/** What clients get of the woods with each update. */
+export interface ForestView {
+  rev: number;
+  /** Recent terrain changes: [rev, tile, code]. Apply the ones newer than what you have. */
+  edits: [number, number, number][];
+  /** Stump tiles. */
+  stumps: number[];
+  /** Marked tiles as pairs: tile, realm id. */
+  marked: number[];
+}
+
 export interface ClearDenCommand {
   type: 'ClearDen';
   actor: string;
@@ -1179,7 +1221,7 @@ export interface TroopsCommand {
   stat?: string;
 }
 
-export type Command = BuyRequestCommand | BuyCancelCommand | OrderActCommand | TraderDealCommand | MarketMoveCommand | CampOptionCommand | SetLawCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
+export type Command = MarkClearCommand | BuyRequestCommand | BuyCancelCommand | OrderActCommand | TraderDealCommand | MarketMoveCommand | CampOptionCommand | SetLawCommand | PeaceDealCommand | SchemeCommand | TroopsCommand | DemolishCommand | AllianceCommand | CaravanCommand | GiveCommand | HamletCommand | GrowthCommand | PlaceBuildingCommand | SetWorkforceCommand | TradeCommand | SetPolicyCommand | ChooseEventCommand | ClearDenCommand | SquadOrderCommand | SquadFormationCommand | SquadStanceCommand | SquadMoveCommand;
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
@@ -1187,6 +1229,7 @@ export type CommandResult = { ok: true } | { ok: false; error: string };
 
 /** A command as a client sends it. The server fills in who is acting. */
 export type ClientCommand =
+  | Omit<MarkClearCommand, 'actor'>
   | Omit<PlaceBuildingCommand, 'actor'>
   | Omit<SetLawCommand, 'actor'>
   | Omit<SetWorkforceCommand, 'actor'>
@@ -1311,6 +1354,8 @@ export interface Snapshot {
   visitors?: Visitor[];
   /** Live fights at monster dens. Missing in older saves. */
   battles?: DenBattle[];
+  /** Felled and regrown woods (missing until the first tree falls). */
+  forest?: ForestView;
 }
 
 export interface Welcome {

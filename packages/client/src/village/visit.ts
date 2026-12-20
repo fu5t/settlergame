@@ -270,7 +270,7 @@ function terrainImage(o: Visit, tick: number): HTMLCanvasElement {
 function liveSees(o: Visit): ((x: number, y: number) => boolean) | undefined {
   if (o.view.know < o.view.seeAt || !S.config) return homeSees;
   if (V.sight?.snap !== o.snap) {
-    const input = { width: o.width, height: o.height, realms: o.snap.realms, buildings: o.snap.buildings, villagers: o.snap.villagers };
+    const input = { width: o.width, height: o.height, realms: o.snap.realms, buildings: o.snap.buildings, villagers: o.snap.villagers, terrain: o.terrain };
     const day = Math.floor(o.snap.tick / S.config.time.ticksPerDay);
     V.sight = { snap: o.snap, grid: sightGrid(S.config, input, o.view.realmId, day) };
   }

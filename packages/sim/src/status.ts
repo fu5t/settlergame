@@ -61,6 +61,6 @@ export function updateStatuses(world: World, realm: Realm): void {
     if (!shouldWarn(world, realm, `b${b.id}-${status}`, 2)) continue;
     if (status === 'idle') log(world, realm.id, 'idle', `${buildingName(world, b.type)} idle. ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
     if (status === 'waiting') log(world, realm.id, 'idle', `${buildingName(world, b.type)} site: ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
-    if (status === 'noInput' || status === 'outputFull') log(world, realm.id, 'blocked', `${buildingName(world, b.type)} blocked. ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
+    if (status === 'noInput' || status === 'outputFull' || status === 'noForest') log(world, realm.id, 'blocked', `${buildingName(world, b.type)} blocked. ${reason}`, { x: b.x, y: b.y, buildingId: b.id });
   }
 }

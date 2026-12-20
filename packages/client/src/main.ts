@@ -25,6 +25,7 @@ import { drawDaylight, drawWeather } from './village/sky';
 import { dangerFocus } from './village/dangers';
 import { fogCanvas, sees, shows, updateFog } from './village/fog';
 import { drawEdges, drawEdgeLines } from './village/edges';
+import { drawWoods, resetWoods, woodsFrame, woodsFromSnapshot } from './village/woods';
 import './pixelui/theme';
 
 if (!gameId) {
@@ -117,6 +118,7 @@ conn.onMessage((msg: ServerMessage) => {
       gameInfo = msg.game ?? null;
       preloadPeople();
       S.terrainImage = paintTerrain(msg.width, msg.height, msg.terrain);
+      resetWoods(msg.snapshot);
       setSnapshot(msg.snapshot);
       $('join').classList.add('hidden');
       speedControls();
@@ -227,6 +229,7 @@ function showMenu(): void {
 function setSnapshot(s: Snapshot) {
   S.snap = s;
   S.snapAt = performance.now();
+  woodsFromSnapshot(s);
   speed.onSnapshot(s.speed, S.snapAt);
   newLogLines();
   checkWinterPopup(myRealm());
@@ -293,10 +296,14 @@ function frame(now: number) {
     }
     setEra(S.snap.realms.find((r) => r.id === S.welcome!.realmId)?.age);
     updateFog();
+    woodsFrame(now);
     drawWorld(ctx, terrainFor(S.snap.tick), S.snap, cam, {
       sees,
       shows,
-      underThings: drawEdgeLines,
+      underThings: (g) => {
+        drawEdgeLines(g);
+        drawWoods(g);
+      },
       fog: fogCanvas,
       colorOf,
       sinceTicks,

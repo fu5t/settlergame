@@ -29,6 +29,7 @@ import { campsEndOfDay, updateCamps } from './camps';
 import { updatePlans } from './campOptions';
 import { updateStances } from './stances';
 import { cavesEndOfDay } from './caves';
+import { forestEndOfDay } from './forest';
 import { troopsEndOfDay } from './troops';
 import { updateClashes } from './villagewar';
 import { housingOf, spawnVillager, villagersOf, type World } from './world';
@@ -135,6 +136,7 @@ function endOfDay(world: World): void {
     realm.dayStartStock = { ...realm.stock };
   }
   monstersEndOfDay(world);
+  forestEndOfDay(world);
   campsEndOfDay(world);
   cavesEndOfDay(world);
   marketEndOfDay(world);

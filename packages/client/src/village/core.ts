@@ -23,6 +23,10 @@ const idle: Connection = { send() {}, onMessage() {}, onStatus() {} };
 export const conn: Connection = !gameId ? idle : standalone ? connectLocal() : connectWebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
 /** The terrain per season (autumn and winter painted from the summer one when first needed). */
 const seasonImages: Record<string, HTMLCanvasElement> = {};
+/** The ground was repainted (woods felled or grown back): tint the seasons again. */
+export function resetSeasonImages(): void {
+  for (const k of Object.keys(seasonImages)) delete seasonImages[k];
+}
 export function terrainFor(tick: number): HTMLCanvasElement {
   const idx = seasonOf({ tick, config: S.config! } as unknown as World).index;
   const key = idx === 2 ? 'autumn' : idx === 3 ? 'winter' : 'summer';

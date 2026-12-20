@@ -85,3 +85,5 @@ export { ensureSites, forgetOldSites, sitesDay, sitesIn, villageSite } from './g
 export { slotOffset, unitsOf, frontUnit, pickTarget, type Unit } from './engage';
 export type { HubTier } from './configTypes';
 export { buyQuote, postBuyRequest, cancelBuyRequest } from './tradebuy';
+export { campCut, cutWood, cuttable, forestView, hiddenFactor, markClear, markedBy, sightFactor, thickness, woodLeft } from './forest';
+export type { ForestConfig } from './configTypes';

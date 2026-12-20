@@ -18,7 +18,7 @@ export const DOING: Record<string, string> = {
   resting: 'resting at home',
 };
 
-export const STATUS_TEXT: Record<string, string> = { working: 'Working', idle: 'Idle: nobody works here', noInput: 'Blocked: missing an ingredient', outputFull: 'Blocked: storage is full', waiting: 'Waiting for builders', construction: 'Under construction', ok: 'Fine (needs no workers)' };
+export const STATUS_TEXT: Record<string, string> = { working: 'Working', idle: 'Idle: nobody works here', noInput: 'Blocked: missing an ingredient', outputFull: 'Blocked: storage is full', noForest: 'Stopped: no forest left in reach', waiting: 'Waiting for builders', construction: 'Under construction', ok: 'Fine (needs no workers)' };
 
 function jobName(c: GameConfig, v: VillagerView): string {
   if (v.role && c.jobs[v.role]?.soldier) return 'Soldier';

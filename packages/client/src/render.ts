@@ -347,7 +347,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
 
   // Status dots on your own buildings.
   // Only problems are marked (working buildings show their workers instead).
-  const STATUS_COLORS: Record<string, string> = { idle: '#e0b450', waiting: '#e0b450', noInput: '#e06a5a', outputFull: '#e06a5a' };
+  const STATUS_COLORS: Record<string, string> = { idle: '#e0b450', waiting: '#e0b450', noInput: '#e06a5a', outputFull: '#e06a5a', noForest: '#e06a5a' };
   for (const b of snap.buildings) {
     const c = b.realmId === myRealmId && b.type !== 'road' ? STATUS_COLORS[b.status] : undefined;
     if (!c) continue;

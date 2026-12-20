@@ -16,6 +16,7 @@ import { laterEvents } from './events';
 import { openTab } from './tabs';
 import { engageFoe, foeUnder, formationKey, moveSquads, orderedSquads, toggleGroup } from './tactics';
 import { shows } from './fog';
+import { clearDown, clearing, clearMove, clearUp, setClearing } from './woods';
 import { beastKey, beastLine, beastUnder, huntBeast } from './beasts';
 import { EDGE_DIRS, edgeAt } from './edges';
 import { closeNeighbour, isNeighbourOpen } from './neighbour';
@@ -143,6 +144,10 @@ canvas.addEventListener('mousedown', (e) => {
     return;
   }
   if (e.button !== 0) return;
+  if (clearing() && !S.placing) {
+    clearDown(tileAt(e.clientX, e.clientY));
+    return;
+  }
   if (S.placing === 'road') {
     S.roadDrag = { tiles: [] };
     addRoadTile(tileAt(e.clientX, e.clientY));
@@ -167,6 +172,7 @@ window.addEventListener('mousemove', (e) => {
   }
   if (e.target === canvas) S.hover = tileAt(e.clientX, e.clientY);
   if (S.roadDrag && S.hover) addRoadTile(S.hover);
+  if (S.hover && clearing()) clearMove(S.hover);
   showTip(e);
 });
 const tip = $('tip');
@@ -212,7 +218,7 @@ function showTip(e: MouseEvent) {
   tip.classList.remove('hidden');
 }
 window.addEventListener('mouseup', (e) => {
-  canvas.style.cursor = S.placing || S.orderMode ? 'crosshair' : 'grab';
+  canvas.style.cursor = S.placing || S.orderMode || clearing() ? 'crosshair' : 'grab';
   if (e.button === 2 && S.rdrag) {
     const d = S.rdrag;
     S.rdrag = null;
@@ -220,6 +226,11 @@ window.addEventListener('mouseup', (e) => {
     else rightClickOrder(d.start, d.cur, e.shiftKey);
     S.securityKey = '';
     return updateHud();
+  }
+  if (e.button === 0 && clearing() && !S.placing) {
+    const r = clearUp();
+    if (r && S.welcome) send({ type: 'MarkClear', realmId: S.welcome.realmId, ...r }, (ok, error) => { if (!ok && error) toast(error); });
+    return;
   }
   if (S.roadDrag) {
     const tiles = S.roadDrag.tiles;
@@ -416,6 +427,10 @@ window.addEventListener('keydown', (e) => {
     if (isNeighbourOpen()) return closeNeighbour();
     S.placing = null;
     S.orderMode = null;
+    if (clearing()) {
+      setClearing(false);
+      S.inspectKey = '';
+    }
     if (!$('modal').classList.contains('hidden')) $('modal').classList.add('hidden');
     S.buildKey = '';
     if (S.sel) {

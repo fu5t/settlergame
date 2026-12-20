@@ -1,7 +1,7 @@
 // What clients get of a village world each update: villagers trimmed to what drawing needs, recent log lines.
 // Used for the shared village map and for any province's tile village that someone is looking inside.
 import type { PlayerView, Snapshot, VillagerView } from '@game/shared';
-import { efficiency, FOLK_DEFAULTS, leanFaction, proficiency, ticksPerTileFor, type World } from '@game/sim';
+import { efficiency, FOLK_DEFAULTS, forestView, leanFaction, proficiency, ticksPerTileFor, type World } from '@game/sim';
 
 export function worldSnapshot(world: World, speed: number, players: PlayerView[]): Snapshot {
   const villagers: VillagerView[] = world.villagers.map((v) => {
@@ -51,5 +51,5 @@ export function worldSnapshot(world: World, speed: number, players: PlayerView[]
     log.push(e);
   }
   log.reverse();
-  return { tick: world.tick, speed: speed, realms: world.realms, buildings: world.buildings, villagers, players, log, market: world.market, harvestQuality: world.harvestHinted ? world.harvestQuality : null, dens: world.dens.map((d) => (d.camp ? { ...d, camp: { ...d.camp, occupants: d.camp.occupants.map((o) => (o.path && o.path.length > 4 ? { ...o, path: o.path.slice(0, 4) } : o)) } } : d)), incidents: world.incidents, visitors: (world.visitors ?? []).map((v) => ({ ...v, path: v.path.slice(0, 8) })), battles: (world.battles ?? []).map((b) => ({ ...b, foes: b.foes.map((f) => ({ ...f, path: f.path.slice(0, 4) })) })) };
+  return { tick: world.tick, speed: speed, realms: world.realms, buildings: world.buildings, villagers, players, log, market: world.market, harvestQuality: world.harvestHinted ? world.harvestQuality : null, dens: world.dens.map((d) => (d.camp ? { ...d, camp: { ...d.camp, occupants: d.camp.occupants.map((o) => (o.path && o.path.length > 4 ? { ...o, path: o.path.slice(0, 4) } : o)) } } : d)), incidents: world.incidents, visitors: (world.visitors ?? []).map((v) => ({ ...v, path: v.path.slice(0, 8) })), battles: (world.battles ?? []).map((b) => ({ ...b, foes: b.foes.map((f) => ({ ...f, path: f.path.slice(0, 4) })) })), ...(world.forest ? { forest: forestView(world) } : {}) };
 }
