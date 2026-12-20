@@ -414,7 +414,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     /** Living camps: who lives at each den and what they do through the day. */
     camps: { ticksPerTile: 12, growDays: 1, hearRange: 5,
       roam: { stagger: 30, linger: 120, legTicks: 600 },
-      field: { catchRange: 2, packRange: 4, threatPerKill: 0.5 },
+      field: { guardRange: 6, catchRange: 2, packRange: 4, threatPerKill: 0.5 },
       moveAfter: 3, moveFarther: 5, robThreat: 2,
       meet: { sight: 5, every: 900, hurtChance: 0.25, calmTicks: 600, beatenThreat: 0.5 },
       options: { staleDays: 6, bribePerHead: 6, bribeDays: 12, tradeCost: { coin: 20 }, tradeGoods: 10, tradeDays: 8, tradeThreat: 1.5, lureBait: 8, lureShare: 0.4, ambushHurt: 0.25, ambushMorale: 0.7, waitDays: 3, planDays: 3 } },
