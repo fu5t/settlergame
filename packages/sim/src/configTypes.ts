@@ -862,6 +862,7 @@ export interface GameConfig {
     battle: { foePower: number; maxFoes: number; reach: number; aggro: number; leash: number; foeTicksPerTile: number; evenFightTicks: number; woundShare: number; giveUpTicks: number };
     /** Each soldier fights as a unit from his formation slot. step: tiles he may step off his slot to reach a foe. */
     engage: { step: number };
+    brawl: BrawlConfig;
     tactics: TacticsConfig;
     roles: RolesConfig;
     stances: StancesConfig;
@@ -1195,4 +1196,38 @@ export interface ForestConfig {
    * noticed by monsters only that much closer.
    */
   sight: { midAt: number; denseAt: number; sparse: number; mid: number; dense: number; near: number };
+}
+
+/**
+ * Blow by blow (Totally Accurate / Bannerlord feel): every fighter swings on his own rhythm and blows shove.
+ * The average damage over a fight stays what evenFightTicks gives; only how it comes changes.
+ */
+export interface BrawlConfig {
+  /** Off: damage drips every tick as before (no swings, no shoves). */
+  on: boolean;
+  /** Ticks a blow is raised before it lands, and ticks to recover after (10 ticks = 1 second). */
+  windup: number;
+  recover: number;
+  /** Each fighter's rhythm is off by up to this many ticks, so a line does not swing as one. */
+  jitter: number;
+  /** Share of blows that miss (dodged) and that land heavy (critMult x); the rest vary by +-spread. Averages stay the same. */
+  miss: number;
+  crit: number;
+  critMult: number;
+  spread: number;
+  /** Tiles a blow shoves its victim per share of his life it takes (heavier attackers shove more), at most maxKnock off his spot. */
+  knock: number;
+  maxKnock: number;
+  /** Share of the shove a fighter walks back each tick. */
+  spring: number;
+  /** A blow taking this share of a fighter's life while his own blow is raised breaks his swing. */
+  stagger: number;
+  /** Shield bearers catch this share of blows from the front; a caught blow does blockMult. */
+  block: number;
+  blockMult: number;
+  /** A soldier below this share of life, with a fresher mate within coverReach tiles: the mate steps in and takes the blow. */
+  cover: number;
+  coverReach: number;
+  /** Ticks a blow stays listed for the screen. */
+  showTicks: number;
 }

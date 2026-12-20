@@ -17,7 +17,8 @@ import { chaseTo, isFit, orderSquad, postOf, soldierPower, squadMembers, squadPo
 import { gainXp, squadReach } from './troops';
 import { angleTo, formationOf, groundCharge, isRouting, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { shakeSquad } from './battle';
-import { engageCfg, frontUnit, unitDist, unitsOf, type Unit } from './engage';
+import { engageCfg, frontUnit, nearUnit, unitDist, unitsOf, type Unit } from './engage';
+import { bodyOf, brawlCfg, brawlOn, cycleTicks, rollBlow, settle, shove, swing } from './brawl';
 import { chargeLands, chargeSpent, dealtMult, isCharging, lineOfFire, stanceOf, takenMultFor, wallBreak } from './stances';
 import { buildingsOf, hutOf, type World } from './world';
 import { removePeople } from './workforce';
@@ -164,6 +165,10 @@ export function isEngaged(world: World, squad: Squad): boolean {
 export function updateClashes(world: World): void {
   const engaged = new Set<number>();
   engagedBy.set(world, engaged);
+  if (world.clashBlows) {
+    world.clashBlows = world.clashBlows.filter((x) => world.tick - x.tick <= brawlCfg(world).showTicks);
+    if (!world.clashBlows.length) delete world.clashBlows;
+  }
   const warring = world.realms.filter((r) => r.wars?.length);
   if (!warring.length) return;
   const cfg = world.config.squads.battle;
@@ -172,6 +177,11 @@ export function updateClashes(world: World): void {
   const wc = warCfg(world);
   const tac = tactics(world);
   const hits: { realm: Realm; squad: Squad; unit: Unit; loss: number; by: Realm; side: Side }[] = [];
+  const brawl = brawlOn(world);
+  const bc = brawlCfg(world);
+  // Blows of the last moments, for the screen.
+  const blows: NonNullable<World['clashBlows']> = [];
+  let swingNow = false;
   let fitNow = fitIndex(world);
   // Every fit soldier of every warring squad, standing in its formation slot.
   const unitsBy = new Map<number, Unit[]>();
@@ -196,6 +206,8 @@ export function updateClashes(world: World): void {
       let charged: (typeof foes)[number] | undefined;
       for (const u of units) {
         // Each soldier strikes the nearest enemy soldier he can reach from his spot.
+        const st = brawl ? bodyOf(world, u.v, u.v.id) : undefined;
+        if (st) settle(world, st);
         let best: { f: (typeof foes)[number]; t: Unit } | undefined;
         let bestD = Infinity;
         for (const f of close) {
@@ -207,22 +219,34 @@ export function updateClashes(world: World): void {
             }
           }
         }
+        if (st) swingNow = swing(world, st, !!best && !routing && !fallingBack, u.v.id) === 'strike';
         if (!best) continue;
         engaged.add(s.id);
         if (routing || fallingBack) continue;
+        if (st && !swingNow && !(charging && !u.ranged)) continue;
         if (!struck && form.turns) s.facing = turnToward(world, s.facing, angleTo(s, best.f.squad));
         struck = true;
         // Same rules as den fights: facing, flanks, formations and charges. The blow lands on the
         // freshest enemy soldier in reach of this one (their front rank rotates).
-        const victim = frontUnit(u, best.f.units, u.reach) ?? best.t;
+        const picked = brawl ? nearUnit(u, best.f.units, u.reach, bc.cover, bc.coverReach) : undefined;
+        const victim = picked?.unit ?? frontUnit(u, best.f.units, u.reach) ?? best.t;
         const side = sideOf(best.f.squad, best.f.squad.facing, u);
+        const roll = brawl ? rollBlow(world, u.v.id, victim.v.id, victim.shield, side === 'front') : { mult: 1, out: 'hit' as const };
         // Roles and stances: a shield stops arrows from the front, breakers smash shield walls, archers need a clear line.
         const roleMult = dealtMult(world, s, u) * takenMultFor(world, best.f.squad, victim, side, u.ranged) * wallBreak(world, u, best.f.squad) * lineOfFire(world, u, best.t, friends);
-        let loss = u.power * woundRate * form.attack * sideMult(world, side) * takenMult(world, best.f.squad, side, u.ranged) * roleMult;
-        if (!u.ranged && charging) {
+        // Blow by blow, one blow is worth a whole swing's time of the steady damage.
+        let loss = u.power * woundRate * form.attack * sideMult(world, side) * takenMult(world, best.f.squad, side, u.ranged) * roleMult * (brawl ? cycleTicks(world) * roll.mult : 1);
+        const charges = !u.ranged && charging;
+        if (charges) {
           // Set spears (or a braced squad) facing the charge blunt it.
           loss += u.power * woundRate * tac.chargeTicks * form.charge * groundCharge(world, u, best.f.squad) * sideMult(world, side) * takenMult(world, best.f.squad, side, false) * roleMult * chargeLands(world, best.f.squad, victim, side);
           charged ??= best.f;
+        }
+        if (brawl) {
+          const staggered = loss > 0 && !u.ranged && shove(world, bodyOf(world, victim.v, victim.v.id), u, victim, loss, charges ? 3 : 1);
+          const out = charges ? 'charge' : picked?.covered && roll.out === 'hit' ? 'cover' : staggered && roll.out === 'hit' ? 'stagger' : roll.out;
+          blows.push({ tick: world.tick, by: 'squad', u: u.v.id, to: victim.v.id, out, dmg: Math.round(loss * 1000) / 1000 });
+          if (loss <= 0) continue;
         }
         hits.push({ realm: best.f.realm, squad: best.f.squad, unit: victim, loss, by: realm, side });
         gainXp(world, [u.v], world.config.troops.xpPerFightTick);
@@ -260,6 +284,10 @@ export function updateClashes(world: World): void {
     shakeSquad(world, h.realm, h.squad, h.loss / standing, h.side, died);
     if (died) addDeaths(deaths, h, died);
     else if (wasUp && v.hp < fitHp) struckDown.push({ h });
+  }
+  if (blows.length) {
+    for (const x of blows) if (!world.villagers.some((v) => v.id === x.to)) x.out = 'kill';
+    world.clashBlows = [...(world.clashBlows ?? []), ...blows];
   }
   // Struck down: some die of their wounds, the rest are carried back to rest.
   for (const { h } of struckDown) {

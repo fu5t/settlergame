@@ -76,7 +76,7 @@ export function unitsOf(world: World, squad: Squad, members: Villager[]): Unit[]
   return fit.map((v, i) => {
     const o = slotOffset(squad.formation, squad.facing, i, fit.length);
     const k = kitOf(v);
-    return { v, squad, x: squad.x + o.x, y: squad.y + o.y, reach: weaponReach(world, v, base) + step, ranged: isRanged(world, v), power: soldierPower(world, v), role: roles[k.weapon] ?? 'fighter', shield: !!k.shield };
+    return { v, squad, x: squad.x + o.x + (v.fx?.ox ?? 0), y: squad.y + o.y + (v.fx?.oy ?? 0), reach: weaponReach(world, v, base) + step, ranged: isRanged(world, v), power: soldierPower(world, v), role: roles[k.weapon] ?? 'fighter', shield: !!k.shield };
   });
 }
 
@@ -118,4 +118,30 @@ export function pickTarget<T extends P & { id: number; hp: number }>(u: Unit, ta
     }
   }
   return best;
+}
+
+/**
+ * Who takes a blow when fighters swing one by one (config squads.brawl): the soldier nearest the striker;
+ * if he is badly hurt and a fresher mate stands right by him, the mate steps in and takes it (covered).
+ * So men do fall during a fight, but a squad shields its wounded. Ties: lower id.
+ */
+export function nearUnit(from: P, units: Unit[], reach: number, cover: number, coverReach: number): { unit: Unit; covered: boolean } | undefined {
+  let near: Unit | undefined;
+  let nearD = Infinity;
+  for (const u of units) {
+    const d = unitDist(u, from);
+    if (d < nearD || (d === nearD && near && u.v.id < near.v.id)) {
+      near = u;
+      nearD = d;
+    }
+  }
+  if (!near) return undefined;
+  if (nearD > reach) return { unit: frontUnit(from, units, reach) ?? near, covered: false };
+  if (near.v.hp >= cover) return { unit: near, covered: false };
+  let mate: Unit | undefined;
+  for (const u of units) {
+    if (u === near || unitDist(u, near) > coverReach || u.v.hp < near.v.hp + 0.3) continue;
+    if (!mate || u.v.hp > mate.v.hp || (u.v.hp === mate.v.hp && u.v.id < mate.v.id)) mate = u;
+  }
+  return mate ? { unit: mate, covered: true } : { unit: near, covered: false };
 }

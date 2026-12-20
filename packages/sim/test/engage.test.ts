@@ -8,6 +8,12 @@ import { squadMembers } from '../src/squads';
 import { updateClashes } from '../src/villagewar';
 import { calm, giveBuilding, newWorld } from './helpers';
 
+/** These check the rule maths tick by tick, so damage drips steadily here (blow by blow is tested in brawl.test.ts). */
+const steady = (c: Parameters<typeof calm>[0]) => {
+  calm(c);
+  c.squads.brawl.on = false;
+};
+
 function raise(world: World, realm: Realm, soldiers: number) {
   while (villagersOf(world, realm.id).length < 20) spawnVillager(world, realm);
   giveBuilding(world, realm, 'watchtower', 4, 0);
@@ -15,7 +21,7 @@ function raise(world: World, realm: Realm, soldiers: number) {
 }
 
 function atWarWith(a = 5, b = 5) {
-  const world = newWorld(21, 2, calm);
+  const world = newWorld(21, 2, steady);
   const [r1, r2] = world.realms as [Realm, Realm];
   raise(world, r1, a);
   raise(world, r2, b);

@@ -440,9 +440,15 @@ export function idleActAt(id: number, facing: number, now: number): Act {
 }
 
 /** A soldier's blow in a fight: wind up, strike, recover. */
-export function fightActAt(id: number, now: number): Act {
-  const step = Math.floor(now / 140 + id * 2) % 6;
+export function fightActAt(id: number, now: number, phase?: 'ready' | 'wind' | 'strike' | 'down'): Act {
   const poses = [P(0, 0, -1, 0, 1, 0), P(-1, -1, -1, 0, 1, 0), P(-1, -1, -1, 0, 1, 0), P(1, 2, -1, 0, 1, 0), P(1, 2, -1, 0, 1, 0), P(0, 1, -1, 0, 1, 0)];
+  // Blow by blow (the sim says where his swing is): raised and leaning back, coming down, or on guard
+  // (a light bounce on his feet), or knocked flat.
+  if (phase === 'wind') return { pose: poses[1]! };
+  if (phase === 'strike') return { pose: poses[3]! };
+  if (phase === 'down') return { pose: P(3, 1, -1, 0, 1, 0) };
+  if (phase === 'ready') return { pose: Math.floor(now / 260 + id) % 2 ? poses[0]! : poses[5]! };
+  const step = Math.floor(now / 140 + id * 2) % 6;
   return { pose: poses[step]! };
 }
 
