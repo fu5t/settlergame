@@ -1,7 +1,8 @@
-// Hand tools, things carried, the basket or pile at a worker's feet and small work effects (chips, sparks,
-// splashes), drawn pixel by pixel next to the figure in step with its routine (peopleRoutines.ts).
-// Angles are in degrees from straight out toward the way the person faces; positive swings downward.
-import { handOf, type Pose, sideOf } from './peopleAnim';
+// What goes with a person on the ground beside them, at the world's pixel size: the basket or log pile at a
+// worker's feet, small work effects (chips, sparks, splashes) and the fishing line out to the float. Tools
+// and things held are drawn into the person's own frame by the rig (peopleRig.ts, peopleToolArt.ts).
+import { CYCLE_TILES, hand, sideOf, walkPose, WALK_STEPS } from './peopleAnim';
+import type { Reach } from './peopleRig';
 import type { Act, Fx, PropKind, ToolKind, ToolPose } from './peopleRoutines';
 
 export { toolOf } from './peopleRoutines';
@@ -80,118 +81,48 @@ function propW(k: PropKind): number {
   return Math.max(...PROPS[k].map((r) => r.length));
 }
 
-/** True when the hand and tool are behind the body (facing away), so they are drawn before the figure. */
-export function toolBehind(facing: number): boolean {
-  return facing >= 3 && facing <= 5;
+/** The tool carried while walking, and where the working hand holds it (null: the arm swings with it). */
+export function carryTool(kind: ToolKind): { tool: ToolPose; hand: Reach | null } | null {
+  switch (kind) {
+    case 'none': return null;
+    case 'axe':
+    case 'pick':
+    case 'hoe':
+      // Over the shoulder, the head behind.
+      return { tool: { kind, angle: 150 }, hand: hand(3, 1) };
+    case 'rod': return { tool: { kind, angle: 115 }, hand: hand(3, 0) };
+    case 'staff': return { tool: { kind, angle: -84 }, hand: hand(7, -8) };
+    case 'book': return { tool: { kind, angle: 0 }, hand: hand(4, -9) };
+    default: return { tool: { kind, angle: -70 }, hand: null };
+  }
 }
 
 /**
- * Draw the tool for a pose. `tool` null means none; otherwise the angle says where it points from the hand.
- * Returns the tool's far end (for effects).
+ * A walker: the walk pose for the distance walked (tiles), with the tool they carry (over the shoulder, held
+ * still by the working hand, or swinging in the hand when `carry.hand` is null).
  */
-export function drawTool(ctx: Ctx, tool: ToolPose, facing: number, fx: number, fy: number, pose: Pose): { x: number; y: number } {
-  const h = handOf(facing, pose);
-  const hx = fx + h.x, hy = fy + h.y;
-  const s = h.s;
-  const a = (tool.angle * Math.PI) / 180;
-  const ca = Math.cos(a) * s, sa = Math.sin(a);
-  const kind: ToolKind = tool.kind;
-  if (kind === 'staff') {
-    // A tall staff held upright beside the body, tipped by the angle.
-    const top = { x: hx + s + Math.round(-sa * 8 * s), y: hy - 15 + Math.round(Math.abs(sa) * 2) };
-    line(ctx, hx + s, hy + 14, top.x, top.y, WOOD);
-    dot(ctx, top.x, top.y - 1, '#8a6a3a');
-    return top;
-  }
-  if (kind === 'book') {
-    // An open book held in front at chest height.
-    const bx = hx - s * 3, by = hy - 4;
-    ctx.fillStyle = OUT; ctx.fillRect(bx - 3, by - 1, 7, 4);
-    ctx.fillStyle = '#f0e6cc'; ctx.fillRect(bx - 2, by, 2, 2); ctx.fillRect(bx + 1, by, 2, 2);
-    ctx.fillStyle = '#7a3a2a'; ctx.fillRect(bx, by, 1, 3);
-    return { x: bx, y: by };
-  }
-  if (kind === 'bow') {
-    // Held out (angle 0 = drawn and aimed, 1 = loosed) or lowered (angle > 0).
-    const aimed = tool.angle <= 1;
-    const bx = hx + s * (aimed ? 4 : 1), by = hy - (aimed ? 5 : 0);
-    for (let i = -4; i <= 4; i++) dot(ctx, bx + s * (Math.abs(i) > 2 ? -1 : 0), by + i, WOOD);
-    const pull = tool.angle === 0 ? 3 : 0;
-    line(ctx, bx - s, by - 4, bx - s - s * pull, by, '#e8e0d0');
-    line(ctx, bx - s - s * pull, by, bx - s, by + 4, '#e8e0d0');
-    if (tool.angle === 0) line(ctx, bx - s * pull, by, bx + s * 3, by, '#d8c8a0');
-    return { x: bx + s * 3, y: by };
-  }
-  if (kind === 'saw') {
-    const ex = hx + s * 9, ey = hy + 3;
-    line(ctx, hx, hy, ex, ey, STEEL);
-    for (let i = 2; i <= 8; i += 2) dot(ctx, hx + s * i, hy + 1 + Math.round(i / 3), STEEL_D);
-    dot(ctx, hx, hy, WOOD); dot(ctx, hx - s, hy, WOOD);
-    return { x: ex, y: ey };
-  }
-  if (kind === 'rod') {
-    const len = 13;
-    const tx = hx + ca * len, ty = hy + sa * len;
-    line(ctx, hx, hy, tx, ty, WOOD);
-    const r = tool.rod;
-    if (r) {
-      if (r.out > 0) {
-        // The line sags to the float out on the water.
-        // A thin, faint line: out from the tip, then down to the float.
-        const flx = tx + s * r.out, fly = fy + 2 + r.dip;
-        const kx = tx + s * Math.round(r.out * 0.7), ky = ty + Math.round((fly - ty) * 0.35);
-        line(ctx, tx, ty, kx, ky, 'rgba(230,232,228,0.55)');
-        line(ctx, kx, ky, flx, fly - 1, 'rgba(230,232,228,0.55)');
-        if (r.fish) sprite(ctx, PROPS.fish, flx - (s > 0 ? 0 : 5), fly - 1 + (r.dip ? 1 : 0), s < 0);
-        else {
-          if (r.dip < 2) dot(ctx, flx, fly - 1, '#e06a5a');
-          dot(ctx, flx, fly, r.dip >= 2 ? '#bfe3f2' : '#f4f4f4');
-        }
-      } else if (r.fish) {
-        // Fish dangling from the rod tip.
-        line(ctx, tx, ty, tx, ty + 3, 'rgba(230,232,228,0.55)');
-        sprite(ctx, ['.k.', 'kwk', 'kSk', 'kSk', 'ksk', '.k.', 'k.k'], tx - 1, ty + 3, false);
-      }
+export function walkActOf(facing: number, dist: number, carry: { tool: ToolPose; hand: Reach | null } | null): Act {
+  const pose = walkPose(facing, Math.floor((dist / CYCLE_TILES) * WALK_STEPS) % WALK_STEPS);
+  if (!carry) return { pose };
+  return { pose: carry.hand ? { ...pose, hMain: carry.hand } : pose, tool: carry.tool };
+}
+
+/** The fishing line from the rod's tip (tx, ty) out to the float on the water, or a fish dangling. */
+function drawLine(ctx: Ctx, rod: NonNullable<ToolPose['rod']>, tx: number, ty: number, fy: number, s: number): void {
+  if (rod.out > 0) {
+    const flx = tx + s * rod.out * 1.6, fly = fy + 2 + rod.dip;
+    const kx = tx + s * Math.round(rod.out * 1.1), ky = ty + Math.round((fly - ty) * 0.35);
+    line(ctx, tx, ty, kx, ky, 'rgba(230,232,228,0.55)');
+    line(ctx, kx, ky, flx, fly - 1, 'rgba(230,232,228,0.55)');
+    if (rod.fish) sprite(ctx, PROPS.fish, flx - (s > 0 ? 0 : 5), fly - 1 + (rod.dip ? 1 : 0), s < 0);
+    else {
+      if (rod.dip < 2) dot(ctx, flx, fly - 1, '#e06a5a');
+      dot(ctx, flx, fly, rod.dip >= 2 ? '#bfe3f2' : '#f4f4f4');
     }
-    return { x: tx, y: ty };
+  } else if (rod.fish) {
+    line(ctx, tx, ty, tx, ty + 3, 'rgba(230,232,228,0.55)');
+    sprite(ctx, ['.k.', 'kwk', 'kSk', 'kSk', 'ksk', '.k.', 'k.k'], tx - 1, ty + 3, false);
   }
-  // Swung tools: handle from the hand, head across the end.
-  const len = kind === 'axe' || kind === 'pick' ? 9 : kind === 'hoe' ? 11 : kind === 'sickle' ? 4 : 6;
-  const ex = hx + ca * len, ey = hy + sa * len;
-  line(ctx, hx, hy, ex, ey, toolBehind(facing) ? WOOD_D : WOOD);
-  const nx = -Math.sin(a) * s, ny = Math.cos(a);
-  const put = (k: number, c: string, back = 0): void => dot(ctx, ex + nx * k - ca * back, ey + ny * k - sa * back, c);
-  if (kind === 'axe') {
-    put(0, STEEL); put(1, STEEL); put(2, STEEL_L); put(-1, STEEL_D); put(1, STEEL, 1); put(2, STEEL_L, 1);
-  } else if (kind === 'pick') {
-    for (let k = -3; k <= 3; k++) put(k, k === 0 ? OUT : Math.abs(k) === 3 ? STEEL_L : '#9aa0a8');
-  } else if (kind === 'hammer') {
-    put(-1, STEEL_D); put(0, '#9aa0a8'); put(1, '#9aa0a8'); put(-1, STEEL_D, 1); put(0, '#9aa0a8', 1); put(1, STEEL_D, 1);
-  } else if (kind === 'hoe') {
-    put(0, STEEL); put(1, STEEL); put(2, STEEL_D);
-  } else if (kind === 'sickle') {
-    put(0, STEEL); put(1, STEEL_L); put(2, STEEL_L, -1); put(2, STEEL, -2);
-  }
-  return { x: ex, y: ey };
-}
-
-/** The tool carried while walking: on the shoulder. */
-export function carryTool(kind: ToolKind): ToolPose | null {
-  if (kind === 'none') return null;
-  if (kind === 'book') return { kind, angle: 0 };
-  if (kind === 'staff' || kind === 'bow') return { kind, angle: kind === 'bow' ? 60 : 0 };
-  return { kind, angle: kind === 'rod' ? -75 : -70 };
-}
-
-/** Something held in both hands, in front of the body. */
-export function drawHeld(ctx: Ctx, held: PropKind, facing: number, fx: number, fy: number, pose: Pose): void {
-  const h = handOf(facing, pose);
-  const rows = PROPS[held];
-  const w = propW(held);
-  const side = sideOf(facing);
-  const x = side === 0 ? fx - Math.floor(w / 2) + (pose.sway ?? 0) : fx + h.x - (h.s > 0 ? 1 : w - 2);
-  const y = held === 'basket' || held === 'sack' || held === 'log' || held === 'plank' ? fy + h.y - rows.length - 2 : fy + h.y - 1;
-  sprite(ctx, rows, x, y, h.s < 0);
 }
 
 /** The basket (or a woodpile) at a worker's feet, on the side behind them, filled to `fill` (0-4). */
@@ -247,19 +178,19 @@ export function drawFx(ctx: Ctx, fx: Fx, at: { x: number; y: number }, s: number
 }
 
 /**
- * Draw everything that goes with a person for one moment of their routine, except the figure itself.
- * `layer` 'back' draws what is behind the figure (a tool held facing away, the basket), 'front' the rest.
+ * Draw everything that goes with a person for one moment of their routine, except the figure itself (and
+ * what is in their hands, which the rig draws). `layer` 'back' draws what is behind the figure (the basket),
+ * 'front' the rest. `tip` is where the tool's far end is (world pixels), from the drawn frame.
  */
-export function drawActExtras(ctx: Ctx, act: Act, facing: number, fx: number, fy: number, layer: 'back' | 'front', now: number): void {
-  const behind = toolBehind(facing);
-  if (layer === 'back' && act.basket && act.held !== 'basket') drawBasket(ctx, act.basket, facing, fx - (act.ox ?? 0), fy - (act.oy ?? 0));
-  let end: { x: number; y: number } | null = null;
-  if (act.tool && (layer === 'back') === behind) end = drawTool(ctx, act.tool, facing, fx, fy, act.pose);
-  if (layer !== 'front') return;
-  if (act.held) drawHeld(ctx, act.held, facing, fx, fy, act.pose);
+export function drawActExtras(ctx: Ctx, act: Act, facing: number, fx: number, fy: number, layer: 'back' | 'front', now: number, tip?: { x: number; y: number } | null): void {
+  if (layer === 'back') {
+    if (act.basket && act.held !== 'basket') drawBasket(ctx, act.basket, facing, fx - (act.ox ?? 0), fy - (act.oy ?? 0));
+    return;
+  }
+  const s = sideOf(facing) || 1;
+  if (act.tool?.kind === 'rod' && act.tool.rod && tip) drawLine(ctx, act.tool.rod, Math.round(tip.x), Math.round(tip.y), fy, s);
   if (act.fx) {
-    const s = sideOf(facing) || 1;
-    const at = end && act.fx !== 'dust' && act.fx !== 'steam' ? end : { x: fx + s * 6, y: fy };
+    const at = tip && act.fx !== 'dust' && act.fx !== 'steam' ? { x: Math.round(tip.x), y: Math.round(tip.y) } : { x: fx + s * 6, y: fy };
     drawFx(ctx, act.fx, at, s, now);
   }
 }

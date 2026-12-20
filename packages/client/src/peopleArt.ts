@@ -15,8 +15,9 @@ import leader1_m from './art/people/leader1_m.png';
 import leader2_f from './art/people/leader2_f.png';
 import leader3_f from './art/people/leader3_f.png';
 import leader3_m from './art/people/leader3_m.png';
-import { poseKey, poseSmall, type Pose } from './peopleAnim';
-import { dressFrame, FH, FW, type Outfit, outfitKey, outlineSmall, shrinkCore } from './peopleKit';
+import { poseKey, type Pose } from './peopleAnim';
+import { dressRaw, type Outfit, outfitKey, shapeFrame } from './peopleKit';
+import { AX, AY, BX, BY, buildRig, type Holding, poseRig, PW, PH, type Rig } from './peopleRig';
 
 export type PersonKind = 'base' | 'farmer' | 'leader';
 
@@ -55,13 +56,15 @@ export function facingOf(dx: number, dy: number): number {
 }
 
 /**
- * People are shrunk by 2, not by the buildings' 3: at a third of the owner's 32 x 64 art the face, hair and
- * clothes melted into a 12 px smudge. Half size keeps them readable (a little big next to the houses, on
- * purpose). A dressed frame is FW x FH art pixels (see peopleKit), shrunk and outlined: 20 x 36 px.
+ * People are drawn at the owner's own art size: one art pixel is half a world pixel (a person stands about
+ * 32 world pixels tall, the size they always had), so at the usual zoom every pixel of the owner's drawing
+ * shows, and nothing is shrunk or re-sampled. At odd zoom levels the figure is scaled by the nearest whole
+ * number of screen pixels per art pixel (crisp, never uneven pixels).
  */
-export const PEOPLE_SHRINK = 2;
-export const PERSON_W = Math.floor(FW / PEOPLE_SHRINK) + 2;
-export const PERSON_H = Math.floor(FH / PEOPLE_SHRINK);
+export const PERSON_W = 18;
+export const PERSON_H = 36;
+/** World pixels per art pixel. */
+const ART_SCALE = 0.5;
 
 /** Every sheet's pixels once loaded (null while loading). */
 const sheets = new Map<string, Uint8ClampedArray | null>();
@@ -81,48 +84,35 @@ function sheetPixels(url: string): Uint8ClampedArray | null {
   return null;
 }
 
-/** Dressed and shrunk frames, by sheet and outfit. */
-const dressedCache = new Map<string, HTMLCanvasElement[]>();
-/** The small frames before their outline (what poses are made from), and the posed frames. */
-type Core = { data: Uint8ClampedArray; w: number; h: number };
-const coreCache = new Map<string, Core[]>();
-const posedCache = new Map<string, HTMLCanvasElement>();
+/** Rigs by sheet and outfit (each the 8 dressed facings cut into parts). */
+const rigs = new Map<string, Rig>();
+/** Posed frames, by sheet, outfit, facing, pose and what is in the hands. */
+type Frame = { img: HTMLCanvasElement; tip: [number, number] | null };
+const frames = new Map<string, Frame>();
 
-/** Dress a facing, shrink it, no outline yet. */
-export function coreFrame(src: Uint8ClampedArray, facing: number, outfit: Outfit, dressed: boolean, scale = PEOPLE_SHRINK): Core {
-  const raw = dressFrame(src, 256, facing, outfit, dressed);
-  return scale > 1 ? shrinkCore(raw, FW, FH, scale) : { data: raw, w: FW, h: FH };
-}
-
-/** A small frame in a pose, outlined: the pixels every drawn person is made of (also used by the harness). */
-export function posedPixels(core: Core, facing: number, pose?: Pose): Uint8ClampedArray {
-  const d = pose ? poseSmall(core.data, core.w, core.h, facing, pose) : core.data;
-  return outlineSmall(d, core.w, core.h);
-}
-
-/** The 8 small frames for a sheet in an outfit (null while the sheet loads). `dressed`: Farmer/Leader art. */
-export function personFrames(url: string, outfit: Outfit, dressed: boolean, scale = PEOPLE_SHRINK): HTMLCanvasElement[] | null {
-  const key = `${url}|${scale}|${outfitKey(outfit)}`;
-  const hit = dressedCache.get(key);
+/** The rig for a sheet in an outfit (null while the sheet loads). `dressed`: Farmer/Leader art. */
+export function personRig(url: string, outfit: Outfit, dressed: boolean): Rig | null {
+  const key = `${url}|${outfitKey(outfit)}`;
+  const hit = rigs.get(key);
   if (hit) return hit;
   const src = sheetPixels(url);
   if (!src) return null;
-  const frames: HTMLCanvasElement[] = [];
-  const cores: Core[] = [];
-  for (let f = 0; f < 8; f++) {
-    const core = coreFrame(src, f, outfit, dressed, scale);
-    cores.push(core);
-    frames.push(toCanvas(posedPixels(core, f), core.w, core.h));
-  }
-  if (dressedCache.size > 600) {
-    dressedCache.clear();
-    coreCache.clear();
-    posedCache.clear();
-  }
-  if (posedCache.size > 6000) posedCache.clear();
-  dressedCache.set(key, frames);
-  coreCache.set(key, cores);
-  return frames;
+  if (rigs.size > 400) { rigs.clear(); frames.clear(); }
+  const rig = buildRig(Array.from({ length: 8 }, (_, f) => dressRaw(src, 256, f, outfit, dressed)));
+  rigs.set(key, rig);
+  return rig;
+}
+
+/** True once a person's art is ready to draw. */
+export function personFrames(url: string, outfit: Outfit, dressed: boolean): boolean {
+  return personRig(url, outfit, dressed) !== null;
+}
+
+/** A posed frame's pixels (PW x PH, feet at AX, AY), shaped for the outfit's height and build. */
+export function posedPixels(rig: Rig, outfit: Outfit, facing: number, pose: Pose, hold?: Holding): { data: Uint8ClampedArray; tip: [number, number] | null } {
+  const p = poseRig(rig, facing, pose, hold);
+  const shaped = outfit.height || outfit.widen ? shapeFrame(p.data, PW, PH, BX, BY, outfit, PW, PH) : p.data;
+  return { data: shaped, tip: p.tip };
 }
 
 function toCanvas(d: Uint8ClampedArray, w: number, h: number): HTMLCanvasElement {
@@ -133,19 +123,25 @@ function toCanvas(d: Uint8ClampedArray, w: number, h: number): HTMLCanvasElement
   return out;
 }
 
-/** A facing in a pose (walk step, work swing...), made from the small standing frame and cached. */
-function posedFrame(url: string, outfit: Outfit, facing: number, pose: Pose): HTMLCanvasElement | null {
-  if (!personFrames(url, outfit, !isBase(url))) return null;
-  const key = `${url}|${PEOPLE_SHRINK}|${outfitKey(outfit)}`;
-  const pk = `${key}|${facing}|${poseKey(pose)}`;
-  let c = posedCache.get(pk);
-  if (!c) {
-    const core = coreCache.get(key)?.[facing];
-    if (!core) return null;
-    c = toCanvas(posedPixels(core, facing, pose), core.w, core.h);
-    posedCache.set(pk, c);
+function holdKey(h?: Holding): string {
+  if (!h) return '';
+  const t = h.tool;
+  return `${t ? `${t.kind}:${t.angle}` : ''}|${h.held ?? ''}`;
+}
+
+/** A facing in a pose with what is in the hands, cached. */
+function frameOf(url: string, outfit: Outfit, facing: number, pose: Pose, hold?: Holding): Frame | null {
+  const rig = personRig(url, outfit, !isBase(url));
+  if (!rig) return null;
+  const key = `${url}|${outfitKey(outfit)}|${facing}|${poseKey(pose)}|${holdKey(hold)}`;
+  let f = frames.get(key);
+  if (!f) {
+    if (frames.size > 8000) frames.clear();
+    const p = posedPixels(rig, outfit, facing, pose, hold);
+    f = { img: toCanvas(p.data, PW, PH), tip: p.tip };
+    frames.set(key, f);
   }
-  return c;
+  return f;
 }
 
 /** Start loading every sheet now, so people show in their art from the first frames. */
@@ -154,14 +150,26 @@ export function preloadPeople(): void {
 }
 
 /**
- * Draw a person with their feet's middle at (fx, fy). Returns false while the art is still loading,
- * so the caller draws the stand-in instead.
+ * Draw a person with their feet's middle at (fx, fy) (world pixels). Returns null while the art is still
+ * loading (the caller draws the stand-in instead), otherwise where the tool's tip is (world pixels).
+ * Drawn in screen pixels at a whole number of screen pixels per art pixel, so every pixel stays square.
  */
-export function drawPerson(ctx: CanvasRenderingContext2D, url: string, outfit: Outfit, facing: number, fx: number, fy: number, pose?: Pose): boolean {
-  const img = pose ? posedFrame(url, outfit, facing, pose) : personFrames(url, outfit, !isBase(url))?.[facing];
-  if (!img) return false;
-  ctx.drawImage(img, Math.round(fx - PERSON_W / 2), Math.round(fy - PERSON_H + 1));
-  return true;
+export function drawPerson(ctx: CanvasRenderingContext2D, url: string, outfit: Outfit, facing: number, fx: number, fy: number, pose: Pose = {}, hold?: Holding): { tip: { x: number; y: number } | null } | null {
+  const f = frameOf(url, outfit, facing, pose, hold);
+  if (!f) return null;
+  const m = ctx.getTransform();
+  const zoom = Math.abs(m.a) || 1;
+  const want = zoom * ART_SCALE;
+  const k = want >= 1 ? Math.round(want) : want;
+  const sx = m.a * fx + m.c * fy + m.e;
+  const sy = m.b * fx + m.d * fy + m.f;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(f.img, Math.round(sx - AX * k), Math.round(sy - AY * k), PW * k, PH * k);
+  ctx.restore();
+  const tip = f.tip ? { x: fx + ((f.tip[0] - AX) * k) / zoom, y: fy + ((f.tip[1] - AY) * k) / zoom } : null;
+  return { tip };
 }
 
 /** The plain base body (dressed in code) for a woman or a man. */

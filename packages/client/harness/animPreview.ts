@@ -1,20 +1,24 @@
-// Animation preview: renders villagers walking, idling and at every job's work loop to PNG sheets and GIFs,
-// with the same pixel code the game uses (peopleKit, peopleAnim, peopleRoutines, peopleTools), so poses can
-// be checked by eye without starting the game.
-//   npx tsx packages/client/harness/animPreview.ts [outDir]
+// Animation preview: renders people walking, idling and at every job's work loop to PNG sheets and GIFs, with
+// the same code the game uses (peopleKit, peopleRig, peopleAnim, peopleRoutines, peopleTools), so poses can be
+// checked by eye without starting the game. Pixels are the owner's art pixels (1 art pixel = 1 image pixel
+// before the zoom factor); things on the ground (baskets, chips, the fishing line) are at the world's pixel
+// size (2 art pixels), as in the game at the usual zoom.
+//   npx tsx packages/client/harness/animPreview.ts [outDir] [zoom]
 // Needs python3 with Pillow (harness/png.py does the PNG/GIF work).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { walkPose, WALK_STEPS, poseSmall, type Pose } from '../src/peopleAnim';
-import { dressFrame, FH, FW, outlineSmall, shrinkCore } from '../src/peopleKit';
-import { workerOutfit } from '../src/peopleLooks';
+import { walkPose, WALK_STEPS } from '../src/peopleAnim';
+import { dressRaw, type Outfit } from '../src/peopleKit';
+import { dressedOutfit, workerOutfit } from '../src/peopleLooks';
+import { AX, AY, buildRig, poseRig, PW, PH, type Rig } from '../src/peopleRig';
 import { type Act, idleActAt, toolOf, workActAt } from '../src/peopleRoutines';
-import { carryTool, drawActExtras } from '../src/peopleTools';
+import { carryTool, drawActExtras, walkActOf } from '../src/peopleTools';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = process.argv[2] ?? '/tmp/anim';
+const ZOOM = Number(process.argv[3] ?? 3);
 mkdirSync(out, { recursive: true });
 const py = join(here, 'png.py');
 
@@ -24,14 +28,14 @@ function loadSheet(name: string): Uint8ClampedArray {
   return new Uint8ClampedArray(readFileSync(tmp));
 }
 
-/** A tiny stand-in for a canvas 2D context: fillStyle + fillRect onto RGBA pixels (alpha blended). */
+/** RGBA canvas in art pixels, with a fillRect in world pixels (2 art pixels) for the ground things. */
 class Pix {
   data: Uint8ClampedArray;
   private col: [number, number, number, number] = [0, 0, 0, 1];
   constructor(public w: number, public h: number, bg: string) {
     this.data = new Uint8ClampedArray(w * h * 4);
     this.fillStyle = bg;
-    this.fillRect(0, 0, w, h);
+    this.rect(0, 0, w, h);
   }
   set fillStyle(c: string) {
     if (c.startsWith('#')) {
@@ -44,7 +48,7 @@ class Pix {
       this.col = [p[0]!, p[1]!, p[2]!, p[3] ?? 1];
     }
   }
-  fillRect(x: number, y: number, w: number, h: number): void {
+  rect(x: number, y: number, w: number, h: number): void {
     for (let j = Math.round(y); j < Math.round(y + h); j++) for (let i = Math.round(x); i < Math.round(x + w); i++) {
       if (i < 0 || j < 0 || i >= this.w || j >= this.h) continue;
       const o = (j * this.w + i) * 4;
@@ -52,6 +56,14 @@ class Pix {
       for (let k = 0; k < 3; k++) this.data[o + k] = this.data[o + k]! * (1 - a) + this.col[k]! * a;
       this.data[o + 3] = 255;
     }
+  }
+  /** A world-pixel view: (x, y) in world pixels round an origin (ox, oy) in art pixels. */
+  world(ox: number, oy: number): CanvasRenderingContext2D {
+    const self = this;
+    return {
+      set fillStyle(c: string) { self.fillStyle = c; },
+      fillRect(x: number, y: number, w: number, h: number) { self.rect(ox + x * 2, oy + y * 2, w * 2, h * 2); },
+    } as unknown as CanvasRenderingContext2D;
   }
   blit(src: Uint8ClampedArray, sw: number, sh: number, x: number, y: number): void {
     for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
@@ -65,79 +77,86 @@ class Pix {
   }
 }
 
-const sheet = loadSheet('base_m');
-const sheetF = loadSheet('base_f');
-const farmer = loadSheet('farmer1_m');
 const body = { skin: '#e8b890', hair: '#4a2e18', beard: 0, dress: '#7a6a58' };
-
-type Core = { data: Uint8ClampedArray; w: number; h: number };
-const cores = new Map<string, Core>();
-function core(src: Uint8ClampedArray, job: string | null, facing: number, dressed: boolean, female = false): Core {
-  const k = `${src === sheet ? 'm' : src === sheetF ? 'f' : 'farm'}|${job}|${facing}`;
-  let c = cores.get(k);
-  if (!c) {
-    const outfit = dressed ? { skin: body.skin, hair: body.hair } : workerOutfit(body, job, female);
-    c = shrinkCore(dressFrame(src, 256, facing, outfit, dressed), FW, FH, 2);
-    cores.set(k, c);
+const rigs = new Map<string, { rig: Rig; o: Outfit }>();
+function rigOf(sheet: string, job: string | null): { rig: Rig; o: Outfit } {
+  const k = `${sheet}|${job}`;
+  let r = rigs.get(k);
+  if (!r) {
+    const src = loadSheet(sheet);
+    const dressed = !sheet.startsWith('base');
+    const o: Outfit = dressed ? dressedOutfit(body as never) : workerOutfit(body as never, job, sheet.endsWith('_f'));
+    r = { rig: buildRig(Array.from({ length: 8 }, (_, f) => dressRaw(src, 256, f, o, dressed))), o };
+    rigs.set(k, r);
   }
-  return c;
+  return r;
 }
 
-/** Draw one person into a cell, feet at (fx, fy). */
-function person(g: Pix, src: Uint8ClampedArray, job: string | null, facing: number, act: Act, fx: number, fy: number, dressed: boolean, female = false): void {
-  const c = core(src, job, facing, dressed, female);
-  const posed = outlineSmall(poseSmall(c.data, c.w, c.h, facing, act.pose), c.w, c.h);
-  const x = fx + (act.ox ?? 0), y = fy + (act.oy ?? 0);
-  const ctx = g as unknown as CanvasRenderingContext2D;
+/** Draw one person into a cell, feet at (fx, fy) (art pixels). */
+function person(g: Pix, sheet: string, job: string | null, facing: number, act: Act, fx: number, fy: number, now: number): void {
+  const { rig } = rigOf(sheet, job);
+  const x = fx + (act.ox ?? 0) * 2, y = fy + (act.oy ?? 0) * 2;
+  const w = g.world(x, y);
   g.fillStyle = 'rgba(0,0,0,0.3)';
-  g.fillRect(x - 4, y + 1, 9, 1);
-  drawActExtras(ctx, act, facing, x, y, 'back', 0);
-  g.blit(posed, c.w, c.h, Math.round(x - c.w / 2), Math.round(y - c.h + 1));
-  drawActExtras(ctx, act, facing, x, y, 'front', 0);
+  g.rect(x - 8, y + 1, 18, 2);
+  drawActExtras(w, act, facing, 0, 0, 'back', now);
+  const p = poseRig(rig, facing, act.pose, { tool: act.tool, held: act.held });
+  g.blit(p.data, PW, PH, x - AX, y - AY);
+  const tip = p.tip ? { x: (p.tip[0] - AX) / 2, y: (p.tip[1] - AY) / 2 } : null;
+  drawActExtras(w, act, facing, 0, 0, 'front', now, tip);
 }
 
-const CW = 48, CH = 48;
+const CW = 84, CH = 100;
 const BG = '#5e7a3a';
 
-/** A strip of frames: rows of cells, each drawn by `draw(cellIndex)`. Saves a PNG sheet and a GIF. */
-function save(name: string, frames: ((g: Pix, fx: number, fy: number) => void)[][], gifMs = 0): void {
-  const rows = frames.length, cols = Math.max(...frames.map((r) => r.length));
+/** Rows of cells (each drawn by a callback), saved as a PNG sheet (first `maxCols` columns) and a GIF. */
+function save(name: string, cells: ((g: Pix, fx: number, fy: number) => void)[][], gifMs = 0, maxCols = 16): void {
+  const rows = cells.length, cols = Math.max(...cells.map((r) => r.length));
   const g = new Pix(cols * CW, rows * CH, BG);
-  frames.forEach((row, r) => row.forEach((draw, c) => draw(g, c * CW + CW / 2, r * CH + CH - 8)));
+  cells.forEach((row, r) => row.forEach((draw, c) => draw(g, c * CW + CW / 2, r * CH + CH - 8)));
   const raw = join(out, `${name}.rgba`);
   writeFileSync(raw, g.data);
-  // The PNG sheet keeps at most 24 frames per row (the GIF has them all).
-  const pw = Math.min(g.w, 24 * CW);
+  const pw = Math.min(g.w, maxCols * CW);
   const sheetRaw = new Uint8ClampedArray(pw * g.h * 4);
   for (let y = 0; y < g.h; y++) sheetRaw.set(g.data.subarray(y * g.w * 4, (y * g.w + pw) * 4), y * pw * 4);
   writeFileSync(raw + '.sheet', sheetRaw);
-  execFileSync('python3', [py, 'encode', raw + '.sheet', String(pw), String(g.h), '3', join(out, `${name}.png`)]);
-  if (gifMs) {
-    // One GIF: each row is one person, columns are time.
-    execFileSync('python3', [py, 'gif', raw, String(g.w), String(g.h), String(CW), String(CH), '3', String(gifMs), join(out, `${name}.gif`)]);
+  execFileSync('python3', [py, 'encode', raw + '.sheet', String(pw), String(g.h), String(ZOOM), join(out, `${name}.png`)]);
+  if (gifMs) execFileSync('python3', [py, 'gif', raw, String(g.w), String(g.h), String(CW), String(CH), String(ZOOM), String(gifMs), join(out, `${name}.gif`)]);
+}
+
+const which = process.argv[4] ?? 'all';
+// Walk cycles for all 8 facings (a woodcutter carrying the axe, and a plain walker).
+if (which === 'all' || which === 'walk') {
+  save('walk', [0, 1, 2, 3, 4, 5, 6, 7].map((f) =>
+    Array.from({ length: WALK_STEPS * 2 }, (_, s) => (g: Pix, x: number, y: number) =>
+      person(g, 'base_m', f % 2 ? 'wood' : null, f, f % 2 ? walkActOf(f, (s / WALK_STEPS) * 0.7 + 0.001, carryTool(toolOf('wood'))) : { pose: walkPose(f, s) }, x, y, 0))), 100, 8);
+  // Women, farmers and leaders walking in profile and three-quarter.
+  const who: [string, string | null][] = [['base_f', 'fishing'], ['farmer1_f', null], ['farmer2_m', null], ['leader1_m', null], ['leader2_f', null]];
+  save('walk-people', who.flatMap(([sh, job]) => [1, 2].map((f) =>
+    Array.from({ length: WALK_STEPS }, (_, s) => (g: Pix, x: number, y: number) => person(g, sh, job, f, { pose: walkPose(f, s) }, x, y, 0)))), 100, 8);
+}
+
+// Work loops: sample each job every 60 ms, two facings each.
+const jobs = ['fishing', 'wood', 'mining', 'food', 'herbs', 'build', 'smithing', 'sawing', 'baking', 'herding', 'hunting', 'scholar', 'mystic', 'healing'];
+if (which === 'all' || which === 'work') {
+  for (const job of jobs) {
+    const farm = job === 'food' || job === 'herding';
+    const sheet = farm ? 'farmer1_m' : 'base_m';
+    const n = job === 'fishing' ? 420 : 260;
+    save(`work-${job}`, [2, 1].map((f) => Array.from({ length: n }, (_, i) => (g: Pix, x: number, y: number) => {
+      const a = workActAt(job, 3, f, i * 60);
+      const face = a.face ?? (a.turn ? (((f + a.turn) % 8) + 8) % 8 : f);
+      person(g, sheet, farm ? null : job, face, a, x, y, i * 60);
+    })), 60, 24);
   }
 }
 
-// Walk cycles for all 8 facings.
-save('walk', [0, 1, 2, 3, 4, 5, 6, 7].map((f) =>
-  Array.from({ length: WALK_STEPS }, (_, s) => (g: Pix, x: number, y: number) =>
-    person(g, sheet, 'wood', f, { pose: walkPose(f, s) as Pose, tool: carryTool(toolOf('wood')) }, x, y, false))), 110);
-
-// Work loops: sample each job every 120 ms.
-const jobs = ['fishing', 'mining', 'stone', 'food', 'wood', 'herbs', 'build', 'smithing', 'sawing', 'baking', 'herding', 'hunting', 'scholar', 'mystic', 'healing'];
-const frames = 120, step = 120;
-const work = jobs.map((job) => {
-  const farm = job === 'food' || job === 'herding';
-  return Array.from({ length: frames }, (_, i) => (g: Pix, x: number, y: number) =>
-    person(g, farm ? farmer : sheet, farm ? null : job, 1, workActAt(job, 3, 1, i * step), x, y, farm));
-});
-save('work', work, step);
-// Idle people, several of them.
-save('idle', [0, 1, 2, 3, 4, 5].map((id) =>
-  Array.from({ length: 90 }, (_, i) => (g: Pix, x: number, y: number) => {
-    const f = [0, 1, 7, 2, 6, 0][id]!;
-    const a = idleActAt(id * 17, f, i * 120);
+// Idle people.
+if (which === 'all' || which === 'idle') {
+  save('idle', [0, 1, 7, 2, 6, 3].map((f, id) => Array.from({ length: 300 }, (_, i) => (g: Pix, x: number, y: number) => {
+    const a = idleActAt(id * 17 + 3, f, i * 60);
     const face = a.face ?? (a.turn ? (f + a.turn + 8) % 8 : f);
-    person(g, id % 2 ? sheetF : sheet, null, face, a, x, y, false, id % 2 === 1);
-  })), 120);
-console.log(`wrote ${out}/walk.png, work.png, idle.png (+ .gif)`);
+    person(g, id % 2 ? 'base_f' : 'base_m', null, face, a, x, y, i * 60);
+  })), 60, 24);
+}
+console.log(`wrote ${out}`);

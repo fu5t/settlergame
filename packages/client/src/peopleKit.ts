@@ -110,9 +110,20 @@ function span(px: Uint8ClampedArray, w: number, y: number): [number, number] | n
  * Returns FW x FH pixels, feet on the same rows as the base, the figure centred.
  */
 export function dressFrame(src: Uint8ClampedArray, sheetW: number, facing: number, o: Outfit, dressed: boolean): Uint8ClampedArray {
+  return shapeFrame(dressRaw(src, sheetW, facing, o, dressed), RAW_W, RAW_H, 0, 0, o, FW, FH);
+}
+
+/** Width and height of a dressed facing before its shape (height/width) is applied: the art plus TOP rows. */
+export const RAW_W = ART_W;
+export const RAW_H = ART_H + TOP;
+/** Rows added above the head (exported for the rig). */
+export const RAW_TOP = TOP;
+
+/** Dress one facing without changing its shape: RAW_W x RAW_H pixels, the art's own rows plus TOP on top. */
+export function dressRaw(src: Uint8ClampedArray, sheetW: number, facing: number, o: Outfit, dressed: boolean): Uint8ClampedArray {
   const W = ART_W;
   const H = ART_H + TOP;
-  let px = new Uint8ClampedArray(W * H * 4);
+  const px = new Uint8ClampedArray(W * H * 4);
   const cls = new Uint8Array(W * H);
   const set = (x: number, y: number, c: RGB, k?: number): void => {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -247,37 +258,51 @@ export function dressFrame(src: Uint8ClampedArray, sheetW: number, facing: numbe
   }
   for (let i = 0; i < edge.length; i += 2) set(edge[i]!, edge[i + 1]!, [14, 10, 12], OUTLINE);
 
-  // 7. Shape: taller or shorter (rows of the legs, then the body), broader (columns in the middle).
+  return px;
+}
+
+/**
+ * Shape a picture that holds a dressed body (its raw frame's top-left at (bx, by)): taller or shorter (rows of
+ * the legs, then the body), broader (columns in the middle). Returns ow x oh pixels, bottom rows aligned (the
+ * feet stay where they were), the figure centred sideways the same way.
+ */
+export function shapeFrame(px: Uint8ClampedArray, w: number, h: number, bx: number, by: number, o: Outfit, ow: number, oh: number): Uint8ClampedArray {
+  const H = h;
+  const W = w;
+  const span = (yy: number): [number, number] | null => {
+    let l = -1, r = -1;
+    for (let x = 0; x < W; x++) if ((px[(yy * W + x) * 4 + 3] ?? 0) >= 128) { if (l < 0) l = x; r = x; }
+    return l < 0 ? null : [l, r];
+  };
   let rows = Array.from({ length: H }, (_, i) => i);
   const dh = Math.round(o.height ?? 0);
   if (dh < 0) {
-    const drop = [41, 49, 43, 51, 45, 21, 23, 19, 25, 47, 39, 17].slice(0, -dh).map((r) => r + TOP);
+    const drop = [41, 49, 43, 51, 45, 21, 23, 19, 25, 47, 39, 17].slice(0, -dh).map((r) => r + TOP + by);
     rows = rows.filter((r) => !drop.includes(r));
   } else if (dh > 0) {
-    const dup = [48, 42, 50, 44, 22, 20].slice(0, dh).map((r) => r + TOP);
+    const dup = [48, 42, 50, 44, 22, 20].slice(0, dh).map((r) => r + TOP + by);
     rows = rows.flatMap((r) => (dup.includes(r) ? [r, r] : [r]));
   }
   let cols = Array.from({ length: W }, (_, i) => i);
   const dw = Math.max(0, Math.round(o.widen ?? 0));
   if (dw > 0) {
-    const sp = span(px, W, 20 + TOP);
-    const mid = sp ? Math.round((sp[0] + sp[1]) / 2) : 16;
+    const sp = span(20 + TOP + by);
+    const mid = sp ? Math.round((sp[0] + sp[1]) / 2) : 16 + bx;
     cols = cols.flatMap((c) => (c === mid ? Array(dw + 1).fill(c) : [c]));
   }
-  const out = new Uint8ClampedArray(FW * FH * 4);
-  const ox = Math.floor((FW - cols.length) / 2);
-  const oy = FH - rows.length;
+  const out = new Uint8ClampedArray(ow * oh * 4);
+  const ox = Math.floor((ow - cols.length) / 2);
+  const oy = oh - rows.length;
   rows.forEach((sy, y) => {
-    if (y + oy < 0) return;
+    if (y + oy < 0 || y + oy >= oh) return;
     cols.forEach((sx, x) => {
       const i = (sy * W + sx) * 4;
-      if ((px[i + 3] ?? 0) < 128) return;
-      const o2 = ((y + oy) * FW + x + ox) * 4;
+      if ((px[i + 3] ?? 0) < 128 || x + ox < 0 || x + ox >= ow) return;
+      const o2 = ((y + oy) * ow + x + ox) * 4;
       out[o2] = px[i]!; out[o2 + 1] = px[i + 1]!; out[o2 + 2] = px[i + 2]!; out[o2 + 3] = 255;
     });
   });
-  px = out;
-  return px;
+  return out;
 }
 
 /** A short key for caching a dressed sheet. */

@@ -14,7 +14,7 @@ import { wallTiles } from '@game/sim';
 import { terrainOrigin } from './terrain';
 import { lookAhead, motionOf, walkPoseAt, wanderOf } from './peopleMotion';
 import { type Act, fightActAt, idleActAt, restActAt, workActAt } from './peopleRoutines';
-import { carryTool, drawActExtras, toolOf } from './peopleTools';
+import { carryTool, drawActExtras, toolOf, walkActOf } from './peopleTools';
 import { baseSheet, drawPerson, facingOf, PERSON_H, personFrames, personKindOf, sheetOf, villageLeaders } from './peopleArt';
 import { banditOutfit, bodyOf, dressedOutfit, type LookDef, merchantOutfit, soldierOutfit, workerOutfit } from './peopleLooks';
 export type { LookDef } from './peopleLooks';
@@ -684,7 +684,7 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   const act: Act = resting
     ? restActAt(v.id, now)
     : walking || mo.walking
-      ? { pose: walkPoseAt(facing, mo.dist), tool: v.carrying ? null : carryTool(toolOf(job)) }
+      ? walkActOf(facing, mo.dist, v.carrying ? null : carryTool(toolOf(job)))
       : working
         ? workActAt(job, v.id, facing, now)
         : idleActAt(v.id, facing, now);
@@ -700,9 +700,9 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
     ctx.fillRect(ax - 4, ay + 1, 9, 1);
     px(ctx, ax - 1, ay + 1, 3, 1, body);
     drawActExtras(ctx, act, face, ax, ay, 'back', now);
-    drawPerson(ctx, sheet, outfit, face, ax, ay, act.pose);
+    const drawn = drawPerson(ctx, sheet, outfit, face, ax, ay, act.pose, { tool: act.tool, held: act.held });
     villagerExtras(ctx, v, ax - 3, ay - 20, 3, sinceTicks, walking, false);
-    if (!resting) drawActExtras(ctx, act, face, ax, ay, 'front', now);
+    if (!resting) drawActExtras(ctx, act, face, ax, ay, 'front', now, drawn?.tip);
     const top = ay - PERSON_H - 1;
     if (mine && v.state !== 'resting') px(ctx, ax - 1, top, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
     if (v.striking) px(ctx, ax + 6, top + 4, 2, 5, '#e06a5a'); // a raised fist
