@@ -1228,6 +1228,8 @@ export interface BrawlConfig {
   /** A soldier below this share of life, with a fresher mate within coverReach tiles: the mate steps in and takes the blow. */
   cover: number;
   coverReach: number;
+  /** Tiles each body keeps to itself: fighters closer than this are pushed apart (0 = they may stack). */
+  room: number;
   /** Ticks a blow stays listed for the screen. */
   showTicks: number;
 }

@@ -42,27 +42,33 @@ export function slotOffset(formation: Formation | undefined, facing: number | un
   // "Right" of the facing direction: soldiers spread along it.
   const rx = -fy;
   const ry = fx;
+  // Each body keeps about two thirds of a tile to itself (people are drawn big): wide lines fold into ranks behind the first.
   let along = 0;
   let fwd = 0;
-  const mid = (n - 1) / 2;
+  const ranked = (gap: number, per: number, stagger: number) => {
+    const rank = Math.floor(i / per);
+    const inRank = Math.min(per, n - rank * per);
+    along = (i % per - (inRank - 1) / 2) * gap + (rank % 2 ? stagger : 0);
+    fwd = -rank * gap;
+  };
   switch (formation ?? 'line') {
     case 'shieldwall':
-      along = (i - mid) * 0.25;
-      fwd = 0.06;
+      ranked(0.6, 6, 0);
+      fwd += 0.06;
       break;
     case 'loose':
-      along = (i - mid) * 0.375;
-      fwd = i % 2 ? -0.31 : 0.125;
+      ranked(0.95, 4, 0.45);
+      fwd += i % 2 ? -0.2 : 0.1;
       break;
     case 'wedge': {
       if (i === 0) break;
       const rank = Math.ceil(i / 2);
-      along = (i % 2 ? -1 : 1) * rank * 0.25;
-      fwd = -rank * 0.25;
+      along = (i % 2 ? -1 : 1) * rank * 0.6;
+      fwd = -rank * 0.6;
       break;
     }
     default:
-      along = (i - mid) * 0.31;
+      ranked(0.7, 5, 0.35);
   }
   return { x: rx * along + fx * fwd, y: ry * along + fy * fwd };
 }

@@ -175,3 +175,53 @@ export function aimOf(key: string, at: P, posOf: (key: string) => P | undefined)
   const to = other ? posOf(other) : undefined;
   return to ? Math.atan2(to.y - at.y, to.x - at.x) : undefined;
 }
+
+/**
+ * Push drawn bodies apart so none stands on top of another (room in tiles; m = how hard to push). Only
+ * bodies within a couple of tiles of each other are compared, through a coarse grid, so a big village stays cheap.
+ */
+export function relaxBodies(bodies: { x: number; y: number; m: number }[], room: number): void {
+  if (bodies.length < 2) return;
+  for (let pass = 0; pass < 3; pass++) {
+    const grid = new Map<string, number[]>();
+    bodies.forEach((b, i) => {
+      const k = `${Math.floor(b.x)},${Math.floor(b.y)}`;
+      (grid.get(k) ?? grid.set(k, []).get(k)!).push(i);
+    });
+    let moved = false;
+    for (let i = 0; i < bodies.length; i++) {
+      const p = bodies[i]!;
+      const gx = Math.floor(p.x);
+      const gy = Math.floor(p.y);
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          for (const j of grid.get(`${gx + ox},${gy + oy}`) ?? []) {
+            if (j <= i) continue;
+            const q = bodies[j]!;
+            let dx = q.x - p.x;
+            let dy = q.y - p.y;
+            let d = Math.hypot(dx, dy);
+            if (d >= room) continue;
+            if (d < 1e-6) {
+              const a = (i * 2.39996 + j) % (Math.PI * 2);
+              dx = Math.cos(a);
+              dy = Math.sin(a);
+              d = 0;
+            } else {
+              dx /= d;
+              dy /= d;
+            }
+            const gap = room - d;
+            const share = q.m / (p.m + q.m);
+            p.x -= dx * gap * share;
+            p.y -= dy * gap * share;
+            q.x += dx * gap * (1 - share);
+            q.y += dy * gap * (1 - share);
+            moved = true;
+          }
+        }
+      }
+    }
+    if (!moved) break;
+  }
+}

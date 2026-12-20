@@ -316,6 +316,7 @@ export const VILLAGE_DOCS: Record<string, string> = {
  "squads.brawl.knock": "Tiles a blow shoves its victim per share of his life it takes (heavier attackers shove more), at most maxKnock off his spot.",
  "squads.brawl.miss": "Share of blows that miss (dodged) and that land heavy (critMult x); the rest vary by +-spread. Averages stay the same.",
  "squads.brawl.on": "Off: damage drips every tick as before (no swings, no shoves).",
+ "squads.brawl.room": "Tiles each body keeps to itself: fighters closer than this are pushed apart (0 = they may stack).",
  "squads.brawl.showTicks": "Ticks a blow stays listed for the screen.",
  "squads.brawl.spring": "Share of the shove a fighter walks back each tick.",
  "squads.brawl.stagger": "A blow taking this share of a fighter's life while his own blow is raised breaks his swing.",
@@ -2404,6 +2405,9 @@ export const USED_IN: Record<string, string[]> = {
   "engage",
   "stances"
  ],
+ "room": [
+  "brawl"
+ ],
  "routAt": [
   "battle",
   "stances"
@@ -3071,6 +3075,7 @@ export const USED_IN: Record<string, string[]> = {
   "peoples",
   "steward and computer players",
   "unrest and policies",
+  "villagewar",
   "work output",
   "world map: ai",
   "world map: diplomacy",

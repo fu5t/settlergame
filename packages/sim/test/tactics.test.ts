@@ -56,7 +56,8 @@ describe('facing and flanks', () => {
 
   it('a blow in the back does twice the damage of one in the face', () => {
     const hit = (facing: number) => {
-      const { w, r } = withSoldiers(5);
+      // A short line, so every man stands squarely behind (or in front of) the wolf.
+      const { w, r } = withSoldiers(3);
       const sq = r.squads[0]!;
       sq.run = 0;
       const b = duel(w, facing, { dx: 1, dy: 0 });
