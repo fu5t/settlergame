@@ -18,7 +18,7 @@ import { gainXp, squadReach } from './troops';
 import { angleTo, formationOf, groundCharge, isRouting, sideMult, sideOf, tactics, takenMult, turnToward, type Side } from './tactics';
 import { shakeSquad } from './battle';
 import { engageCfg, frontUnit, nearUnit, unitDist, unitsOf, type Unit } from './engage';
-import { bodyOf, brawlCfg, brawlOn, cycleTicks, rollBlow, settle, shove, swing } from './brawl';
+import { bodyOf, brawlCfg, brawlOn, cycleTicks, rollBlow, separate, settle, shove, swing, type Body } from './brawl';
 import { chargeLands, chargeSpent, dealtMult, isCharging, lineOfFire, stanceOf, takenMultFor, wallBreak } from './stances';
 import { buildingsOf, hutOf, type World } from './world';
 import { removePeople } from './workforce';
@@ -187,6 +187,16 @@ export function updateClashes(world: World): void {
   const unitsBy = new Map<number, Unit[]>();
   for (const realm of warring) for (const s of realm.squads) unitsBy.set(s.id, unitsOf(world, s, fitNow(s)));
   const step = engageCfg(world).step;
+  if (brawl) {
+    // Bodies in the press take up room: soldiers in a fight are pushed apart, never on top of each other.
+    const fighting = [...unitsBy.values()].flat().filter((u) => u.v.fx);
+    const bodies: Body[] = fighting.map((u) => ({ x: u.x, y: u.y, st: u.v.fx!, mass: 1 }));
+    separate(world, bodies);
+    fighting.forEach((u, i) => {
+      u.x = bodies[i]!.x;
+      u.y = bodies[i]!.y;
+    });
+  }
   for (const realm of warring) {
     const foes = enemiesOf(world, realm).flatMap((e) => e.squads.map((s) => ({ realm: e, squad: s, units: unitsBy.get(s.id) ?? unitsOf(world, s, fitNow(s)) }))).filter((x) => x.units.length > 0);
     if (!foes.length) continue;
@@ -206,8 +216,7 @@ export function updateClashes(world: World): void {
       let charged: (typeof foes)[number] | undefined;
       for (const u of units) {
         // Each soldier strikes the nearest enemy soldier he can reach from his spot.
-        const st = brawl ? bodyOf(world, u.v, u.v.id) : undefined;
-        if (st) settle(world, st);
+        if (brawl && u.v.fx) settle(world, u.v.fx);
         let best: { f: (typeof foes)[number]; t: Unit } | undefined;
         let bestD = Infinity;
         for (const f of close) {
@@ -219,6 +228,8 @@ export function updateClashes(world: World): void {
             }
           }
         }
+        // Only soldiers in reach of an enemy (or still shaken from a fight) carry a fight state.
+        const st = brawl && (best || u.v.fx) ? bodyOf(world, u.v, u.v.id) : undefined;
         if (st) swingNow = swing(world, st, !!best && !routing && !fallingBack, u.v.id) === 'strike';
         if (!best) continue;
         engaged.add(s.id);

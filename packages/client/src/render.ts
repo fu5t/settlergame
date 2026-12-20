@@ -6,7 +6,7 @@ import { drawBuildingPicture, hasBuildingArt } from './buildingArt';
 import { drawFoeIntent } from './foeIntent';
 import { drawOrderFx } from './orderFx';
 import { drawBattleFx, drawFacingDrag, formationSlot, lungeOf } from './battlefx';
-import { aimOf, drawBlowFx, drawCorpses, endBodies, fallAngle, flashOf, lungeOf as brawlLunge, noteBody, phaseOf, readBlows, shoveOf } from './brawlfx';
+import { aimOf, relaxBodies, drawBlowFx, drawCorpses, endBodies, fallAngle, flashOf, lungeOf as brawlLunge, noteBody, phaseOf, readBlows, shoveOf } from './brawlfx';
 import { diamond, diamondEdge, diamondOutline, footIso, groundRing, iso, isoVec, lifted, pixelLine, type Pt } from './iso';
 import { drawIsoFog } from './isoFog';
 import { drawWallPiece } from './wallArt';
@@ -283,6 +283,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   {
     const bySquad = new Map<number, VillagerView[]>();
     for (const v of snap.villagers) if (v.squadId !== null && v.hp >= 0.3) (bySquad.get(v.squadId) ?? bySquad.set(v.squadId, []).get(v.squadId)!).push(v);
+    const placed: { id: number; p: { x: number; y: number }; x: number; y: number; x0: number; y0: number; lu: { x: number; y: number }; m: number }[] = [];
     for (const realm of snap.realms) {
       for (const sq of realm.squads ?? []) {
         const members = (bySquad.get(sq.id) ?? []).sort((a, b) => a.id - b.id);
@@ -293,20 +294,23 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
         SQUAD_FACING.set(sq.id, sq.facing === undefined ? 0 : facingOf(Math.cos(sq.facing), Math.sin(sq.facing)));
         members.forEach((v, i) => {
           const p = formationSlot(sq.formation, sq.facing, i, members.length);
-          if (!v.fx) {
-            slotOf.set(v.id, { x: p.x + lunge.x, y: p.y + lunge.y });
-            return;
-          }
-          // Blow by blow: each soldier on his own, shoved by blows, lunging in as his blow lands.
           const key = `v${v.id}`;
-          const sh = shoveOf(key, v.fx);
+          // Blow by blow: each soldier on his own, shoved by blows, lunging in as his blow lands.
+          const sh = v.fx ? shoveOf(key, v.fx) : { x: 0, y: 0 };
           const at = { x: sqAt.x + (p.x - 5) / TILE + sh.x, y: sqAt.y + (p.y - 2) / TILE + sh.y };
-          const lu = brawlLunge(key, v.fx, nowTick, at, posOf);
-          SOLDIER_AT.set(v.id, { x: at.x + lu.x, y: at.y + lu.y });
-          slotOf.set(v.id, { x: p.x + (sh.x + lu.x) * TILE, y: p.y + (sh.y + lu.y) * TILE });
+          const lu = v.fx ? brawlLunge(key, v.fx, nowTick, at, posOf) : { x: lunge.x / TILE, y: lunge.y / TILE };
+          placed.push({ id: v.id, p, x: at.x, y: at.y, x0: at.x - sh.x, y0: at.y - sh.y, lu, m: 1 });
         });
       }
     }
+    // Bodies take up room: nobody is drawn on top of anyone else (squads sharing a spot, monsters on one tile).
+    const foeBodies = [...foeAt.entries()].map(([id, at]) => ({ id, x: at.x, y: at.y, m: 2 }));
+    relaxBodies([...placed, ...foeBodies], 0.62);
+    for (const e of placed) {
+      SOLDIER_AT.set(e.id, { x: e.x + e.lu.x, y: e.y + e.lu.y });
+      slotOf.set(e.id, { x: e.p.x + (e.x - e.x0 + e.lu.x) * TILE, y: e.p.y + (e.y - e.y0 + e.lu.y) * TILE });
+    }
+    for (const f of foeBodies) foeAt.set(f.id, { x: f.x, y: f.y });
   }
 
   // Villagers, smoothly walking along their next few tiles. Soldiers stand with their squad.

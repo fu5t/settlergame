@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { DenBattle, GameConfig } from '@game/shared';
 import { applyCommand, runTicks, serializeWorld, type World } from '../src/index';
 import { startHunt, updateBattles } from '../src/battle';
-import { nearUnit, unitsOf } from '../src/engage';
+import { nearUnit, slotOffset, unitsOf } from '../src/engage';
+import { separate } from '../src/brawl';
 import { squadMembers } from '../src/squads';
 import { calm, giveBuilding, newWorld } from './helpers';
 
@@ -116,5 +117,16 @@ describe('blow by blow', () => {
       return serializeWorld(w);
     };
     expect(run()).toBe(run());
+  });
+
+  it('nobody stands on top of anyone: formation slots keep their room and the press pushes bodies apart', () => {
+    for (const form of ['line', 'shieldwall', 'loose', 'wedge'] as const) {
+      const pts = Array.from({ length: 10 }, (_, i) => slotOffset(form, 0.7, i, 10));
+      for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) expect(Math.hypot(pts[a]!.x - pts[b]!.x, pts[a]!.y - pts[b]!.y)).toBeGreaterThan(0.55);
+    }
+    const { w } = withSquad();
+    const bodies = Array.from({ length: 6 }, () => ({ x: 10, y: 10, st: { ox: 0, oy: 0, next: 0 }, mass: 1 }));
+    for (let i = 0; i < 20; i++) separate(w, bodies);
+    for (let a = 0; a < bodies.length; a++) for (let b = a + 1; b < bodies.length; b++) expect(Math.hypot(bodies[a]!.x - bodies[b]!.x, bodies[a]!.y - bodies[b]!.y)).toBeGreaterThan(0.45);
   });
 });

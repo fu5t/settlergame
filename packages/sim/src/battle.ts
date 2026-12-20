@@ -17,7 +17,7 @@ import { routeFor } from './roads';
 import { random, randomInt } from './rng';
 import { chaseTo, fallInBattle, freeSquad, isFit, orderSquad, postOf, squadMembers, squadPower, woundSoldiers } from './squads';
 import { engageCfg, frontUnit, nearUnit, pickTarget, unitsOf, type Unit } from './engage';
-import { bodyOf, brawlCfg, brawlOn, cycleTicks, keepBlow, pruneBlows, rollBlow, settle, shove, swing } from './brawl';
+import { bodyOf, brawlCfg, brawlOn, cycleTicks, keepBlow, pruneBlows, rollBlow, separate, settle, shove, swing, type Body } from './brawl';
 import { chargeSpent, dealtMult, isCharging, lineOfFire, stanceOf, takenMultFor } from './stances';
 import { inRaid, raidEnds, raidFleeGoal, raidGoal, raidPool, raidTick } from './raids';
 import { squadStat } from './training';
@@ -395,6 +395,20 @@ export function updateBattles(world: World): void {
     // else the nearest in his reach. Archers reach further (but not through their own side); a squad that ran in charges.
     const unitsBy = new Map<number, Unit[]>(near.map((s) => [s.id, unitsOf(world, s, squadMembers(world, s))]));
     const friends = [...unitsBy.values()].flat();
+    if (brawl) {
+      // Bodies take up room: soldiers (of every squad here) and monsters are pushed apart, never on top of each other.
+      const bodies: Body[] = friends.map((u) => ({ x: u.x, y: u.y, st: bodyOf(world, u.v, u.v.id), mass: 1 }));
+      for (const f of b.foes) {
+        if (f.hp <= 0) continue;
+        const st = bodyOf(world, f, f.id);
+        bodies.push({ x: f.x + st.ox, y: f.y + st.oy, st, mass: Math.max(0.5, f.maxHp / guard) });
+      }
+      separate(world, bodies);
+      friends.forEach((u, i) => {
+        u.x = bodies[i]!.x;
+        u.y = bodies[i]!.y;
+      });
+    }
     for (const s of near) {
       if (isRouting(world, s) || stanceOf(s) === 'fallback') continue;
       const units = unitsBy.get(s.id) ?? [];

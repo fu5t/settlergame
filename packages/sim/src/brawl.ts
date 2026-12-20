@@ -114,3 +114,52 @@ export function restIdle(world: World, bodies: { fx?: FightState }[]): void {
     else if (st.wind === undefined && world.tick - st.next > 20) settle(world, st);
   }
 }
+
+/** A body in the press: where it stands now (tiles), its fight state, and how hard it is to push (bigger = harder). */
+export interface Body {
+  x: number;
+  y: number;
+  st: FightState;
+  mass: number;
+}
+
+/**
+ * Bodies take up room: anyone closer than `room` tiles to another is pushed apart (the lighter one moves
+ * more), so fighters never stand on top of each other. Works on the shove offsets, so they spring back to
+ * their places once the press loosens. Pairs in a fixed order: same result every time.
+ */
+export function separate(world: World, bodies: Body[]): void {
+  const room = brawlCfg(world).room;
+  if (!(room > 0) || bodies.length < 2) return;
+  for (let a = 0; a < bodies.length; a++) {
+    const p = bodies[a]!;
+    for (let b = a + 1; b < bodies.length; b++) {
+      const q = bodies[b]!;
+      let dx = q.x - p.x;
+      let dy = q.y - p.y;
+      if (Math.abs(dx) >= room || Math.abs(dy) >= room) continue;
+      let d = Math.hypot(dx, dy);
+      if (d >= room) continue;
+      if (d < 1e-6) {
+        // Exactly on top of each other: step apart along a fixed direction from their order.
+        const ang = (a * 2.39996 + b) % (Math.PI * 2);
+        dx = Math.cos(ang);
+        dy = Math.sin(ang);
+        d = 0;
+      } else {
+        dx /= d;
+        dy /= d;
+      }
+      const gap = room - d;
+      const share = q.mass / (p.mass + q.mass);
+      p.st.ox -= dx * gap * share;
+      p.st.oy -= dy * gap * share;
+      p.x -= dx * gap * share;
+      p.y -= dy * gap * share;
+      q.st.ox += dx * gap * (1 - share);
+      q.st.oy += dy * gap * (1 - share);
+      q.x += dx * gap * (1 - share);
+      q.y += dy * gap * (1 - share);
+    }
+  }
+}
