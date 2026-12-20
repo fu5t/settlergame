@@ -71,8 +71,11 @@ export function walkPose(facing: number, step: number, carry = false): Pose {
   };
   if (!carry) {
     const a = HAND_F[i]! * swing, b = HAND_F[j]! * swing;
-    p.hR = [a, hu(a), 0];
-    p.hL = [b, hu(b), 0];
+    // Seen at an angle, a swinging arm would slide behind the chest or the hips and vanish: it swings a little
+    // outward too, so both arms stay in sight (as an animator would draw it).
+    const out = (f: number): number => (isProfile(facing) ? 0 : 1 + Math.abs(f) * 0.6);
+    p.hR = [a, hu(a), out(a)];
+    p.hL = [b, hu(b), out(b)];
   }
   return p;
 }
