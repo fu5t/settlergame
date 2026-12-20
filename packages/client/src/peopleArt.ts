@@ -15,8 +15,8 @@ import leader1_m from './art/people/leader1_m.png';
 import leader2_f from './art/people/leader2_f.png';
 import leader3_f from './art/people/leader3_f.png';
 import leader3_m from './art/people/leader3_m.png';
-import { poseFrame, poseKey, type Pose } from './peopleAnim';
-import { dressFrame, FH, FW, type Outfit, outfitKey, shrinkPerson } from './peopleKit';
+import { poseKey, poseSmall, type Pose } from './peopleAnim';
+import { dressFrame, FH, FW, type Outfit, outfitKey, outlineSmall, shrinkCore } from './peopleKit';
 
 export type PersonKind = 'base' | 'farmer' | 'leader';
 
@@ -83,9 +83,23 @@ function sheetPixels(url: string): Uint8ClampedArray | null {
 
 /** Dressed and shrunk frames, by sheet and outfit. */
 const dressedCache = new Map<string, HTMLCanvasElement[]>();
-/** The dressed frames at full art size (what poses are made from), and the posed small frames. */
-const rawCache = new Map<string, Uint8ClampedArray[]>();
+/** The small frames before their outline (what poses are made from), and the posed frames. */
+type Core = { data: Uint8ClampedArray; w: number; h: number };
+const coreCache = new Map<string, Core[]>();
 const posedCache = new Map<string, HTMLCanvasElement>();
+
+/** Dress a facing, shrink it, no outline yet. */
+export function coreFrame(src: Uint8ClampedArray, facing: number, outfit: Outfit, dressed: boolean, scale = PEOPLE_SHRINK): Core {
+  const raw = dressFrame(src, 256, facing, outfit, dressed);
+  return scale > 1 ? shrinkCore(raw, FW, FH, scale) : { data: raw, w: FW, h: FH };
+}
+
+/** A small frame in a pose, outlined: the pixels every drawn person is made of (also used by the harness). */
+export function posedPixels(core: Core, facing: number, pose?: Pose): Uint8ClampedArray {
+  const d = pose ? poseSmall(core.data, core.w, core.h, facing, pose) : core.data;
+  return outlineSmall(d, core.w, core.h);
+}
+
 /** The 8 small frames for a sheet in an outfit (null while the sheet loads). `dressed`: Farmer/Leader art. */
 export function personFrames(url: string, outfit: Outfit, dressed: boolean, scale = PEOPLE_SHRINK): HTMLCanvasElement[] | null {
   const key = `${url}|${scale}|${outfitKey(outfit)}`;
@@ -94,42 +108,41 @@ export function personFrames(url: string, outfit: Outfit, dressed: boolean, scal
   const src = sheetPixels(url);
   if (!src) return null;
   const frames: HTMLCanvasElement[] = [];
-  const raws: Uint8ClampedArray[] = [];
+  const cores: Core[] = [];
   for (let f = 0; f < 8; f++) {
-    const raw = dressFrame(src, 256, f, outfit, dressed);
-    raws.push(raw);
-    frames.push(smallCanvas(raw, scale));
+    const core = coreFrame(src, f, outfit, dressed, scale);
+    cores.push(core);
+    frames.push(toCanvas(posedPixels(core, f), core.w, core.h));
   }
   if (dressedCache.size > 600) {
     dressedCache.clear();
-    rawCache.clear();
+    coreCache.clear();
     posedCache.clear();
   }
+  if (posedCache.size > 6000) posedCache.clear();
   dressedCache.set(key, frames);
-  rawCache.set(key, raws);
+  coreCache.set(key, cores);
   return frames;
 }
 
-/** A dressed frame shrunk to its on-screen size. */
-function smallCanvas(raw: Uint8ClampedArray, scale: number): HTMLCanvasElement {
-  const s = scale > 1 ? shrinkPerson(raw, FW, FH, scale) : { data: raw, w: FW, h: FH };
+function toCanvas(d: Uint8ClampedArray, w: number, h: number): HTMLCanvasElement {
   const out = document.createElement('canvas');
-  out.width = s.w;
-  out.height = s.h;
-  out.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(s.data), s.w, s.h), 0, 0);
+  out.width = w;
+  out.height = h;
+  out.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(d), w, h), 0, 0);
   return out;
 }
 
-/** A facing in a pose (walk step, work swing...), made from the standing frame and cached. */
+/** A facing in a pose (walk step, work swing...), made from the small standing frame and cached. */
 function posedFrame(url: string, outfit: Outfit, facing: number, pose: Pose): HTMLCanvasElement | null {
   if (!personFrames(url, outfit, !isBase(url))) return null;
   const key = `${url}|${PEOPLE_SHRINK}|${outfitKey(outfit)}`;
   const pk = `${key}|${facing}|${poseKey(pose)}`;
   let c = posedCache.get(pk);
   if (!c) {
-    const raw = rawCache.get(key)?.[facing];
-    if (!raw) return null;
-    c = smallCanvas(poseFrame(raw, facing, pose), PEOPLE_SHRINK);
+    const core = coreCache.get(key)?.[facing];
+    if (!core) return null;
+    c = toCanvas(posedPixels(core, facing, pose), core.w, core.h);
     posedCache.set(pk, c);
   }
   return c;

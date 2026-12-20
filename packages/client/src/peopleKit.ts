@@ -286,20 +286,20 @@ export function outfitKey(o: Outfit): string {
 }
 
 /** Outline colour of the small figures: a warm near-black like the owner's own outline, not pure black. */
-const LINE: RGB = [38, 24, 20];
+/** The outline colour of the small figures. */
+export const LINE: RGB = [38, 24, 20];
 
 /**
  * Shrink a dressed frame by k for the village view. Each k x k block keeps one of its own pixels (the coloured
  * pixel closest to the block's average), so the owner's colours and shading stay crisp instead of being
  * blended to mud; a block that is mostly the owner's dark lines stays a dark line (keeps arms apart from the
- * body). Then a fresh one-pixel warm outline goes round the small figure. The result is one pixel wider on
- * each side than w / k.
+ * body). No outline yet (see outlineSmall): poses move parts of this small picture by whole pixels, and the
+ * outline is drawn once, round the final shape. The result is one pixel wider on each side than w / k.
  */
-export function shrinkPerson(src: Uint8ClampedArray, w: number, h: number, k: number): { data: Uint8ClampedArray; w: number; h: number } {
+export function shrinkCore(src: Uint8ClampedArray, w: number, h: number, k: number): { data: Uint8ClampedArray; w: number; h: number } {
   const iw = Math.floor(w / k), ih = Math.floor(h / k);
   const ow = iw + 2, oh = ih;
   const out = new Uint8ClampedArray(ow * oh * 4);
-  const solid = new Uint8Array(ow * oh);
   for (let y = 0; y < ih; y++) {
     for (let x = 0; x < iw; x++) {
       let n = 0, m = 0, r = 0, g = 0, b = 0;
@@ -325,15 +325,62 @@ export function shrinkPerson(src: Uint8ClampedArray, w: number, h: number, k: nu
         out[o] = src[best]!; out[o + 1] = src[best + 1]!; out[o + 2] = src[best + 2]!;
       }
       out[o + 3] = 255;
-      solid[y * ow + x + 1] = 1;
     }
   }
-  for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
-    if (solid[y * ow + x]) continue;
-    const near = (x > 0 && solid[y * ow + x - 1]) || (x < ow - 1 && solid[y * ow + x + 1]) || (y > 0 && solid[(y - 1) * ow + x]) || (y < oh - 1 && solid[(y + 1) * ow + x]);
-    if (!near) continue;
-    const o = (y * ow + x) * 4;
-    out[o] = LINE[0]; out[o + 1] = LINE[1]; out[o + 2] = LINE[2]; out[o + 3] = 255;
-  }
   return { data: out, w: ow, h: oh };
+}
+
+/** True for the outline colour (the owner's dark lines after shrinking, and the fresh outline). */
+function isLine(d: Uint8ClampedArray, i: number): boolean {
+  return d[i + 3]! > 0 && d[i] === LINE[0] && d[i + 1] === LINE[1] && d[i + 2] === LINE[2];
+}
+
+/**
+ * Give a small figure a clean outline exactly one pixel wide. The owner's own dark edge lines that sit on the
+ * outside of the shape are taken off first (they would double up with the fresh outline into a 2-3 pixel
+ * smudge; two layers at most), single stray pixels are dropped, then one warm line goes round the shape (4-neighbours only, so
+ * corners stay crisp). Lines inside the figure (between arm and body, between the legs) are kept.
+ */
+export function outlineSmall(d: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(d);
+  const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < w && y < h && out[(y * w + x) * 4 + 3]! > 0;
+  // Outside = transparent pixels reachable from the frame's edge.
+  for (let pass = 0; pass < 2; pass++) {
+    const outside = new Uint8Array(w * h);
+    const stack: number[] = [];
+    for (let x = 0; x < w; x++) { stack.push(x, 0, x, h - 1); }
+    for (let y = 0; y < h; y++) { stack.push(0, y, w - 1, y); }
+    while (stack.length) {
+      const y = stack.pop()!, x = stack.pop()!;
+      if (x < 0 || y < 0 || x >= w || y >= h || outside[y * w + x] || solid(x, y)) continue;
+      outside[y * w + x] = 1;
+      stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+    }
+    const touchesOutside = (x: number, y: number): boolean =>
+      (x > 0 && outside[y * w + x - 1] === 1) || (x < w - 1 && outside[y * w + x + 1] === 1) || (y > 0 && outside[(y - 1) * w + x] === 1) || (y < h - 1 && outside[(y + 1) * w + x] === 1) ||
+      x === 0 || y === 0 || x === w - 1 || y === h - 1;
+    // Peel the owner's dark lines off the outside edge (one layer), and loose single pixels.
+    const peel: number[] = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (!solid(x, y)) continue;
+      const nb = (solid(x - 1, y) ? 1 : 0) + (solid(x + 1, y) ? 1 : 0) + (solid(x, y - 1) ? 1 : 0) + (solid(x, y + 1) ? 1 : 0);
+      if (nb === 0 || (isLine(out, i) && touchesOutside(x, y) && nb < 4)) peel.push(i);
+    }
+    for (const i of peel) out[i + 3] = 0;
+  }
+  // A fresh line round whatever is left.
+  const edge: number[] = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (solid(x, y)) continue;
+    if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) edge.push((y * w + x) * 4);
+  }
+  for (const i of edge) { out[i] = LINE[0]; out[i + 1] = LINE[1]; out[i + 2] = LINE[2]; out[i + 3] = 255; }
+  return out;
+}
+
+/** Shrink and outline a standing frame (see shrinkCore and outlineSmall). */
+export function shrinkPerson(src: Uint8ClampedArray, w: number, h: number, k: number): { data: Uint8ClampedArray; w: number; h: number } {
+  const s = shrinkCore(src, w, h, k);
+  return { data: outlineSmall(s.data, s.w, s.h), w: s.w, h: s.h };
 }

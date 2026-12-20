@@ -12,10 +12,10 @@ import { drawWallPiece } from './wallArt';
 import { laneRoute } from './laneRoute';
 import { wallTiles } from '@game/sim';
 import { terrainOrigin } from './terrain';
-import { idlePoseAt, lookAhead, motionOf, restPoseAt, walkPoseAt, workPoseAt, workStepAt } from './peopleMotion';
-import { workStyleOf } from './peopleAnim';
-import { drawTool } from './peopleTools';
-import { baseSheet, drawPerson, facingOf, PERSON_H, personKindOf, sheetOf, villageLeaders } from './peopleArt';
+import { lookAhead, motionOf, walkPoseAt, wanderOf } from './peopleMotion';
+import { type Act, fightActAt, idleActAt, restActAt, workActAt } from './peopleRoutines';
+import { carryTool, drawActExtras, toolOf } from './peopleTools';
+import { baseSheet, drawPerson, facingOf, PERSON_H, personFrames, personKindOf, sheetOf, villageLeaders } from './peopleArt';
 import { banditOutfit, bodyOf, dressedOutfit, type LookDef, merchantOutfit, soldierOutfit, workerOutfit } from './peopleLooks';
 export type { LookDef } from './peopleLooks';
 
@@ -675,21 +675,37 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   const kind = personKindOf(v.job ?? v.role, leader);
   const outfit = kind === 'base' ? workerOutfit(bd, v.job ?? v.role, female) : dressedOutfit(bd);
   // Animation runs on the real clock and the distance walked, not on server snapshots: smooth at any speed.
+  // At work each job plays its own loop of stages; idle people breathe, look about and stroll (peopleRoutines).
   const now = performance.now();
   const mo = motionOf(v.id, fx, fy, lookAhead(fx, fy, v.path), facing, now);
   facing = mo.facing;
-  const style = workStyleOf(v.job ?? v.role);
+  const job = v.job ?? v.role;
   const working = v.state === 'working' && !walking;
-  const pose = resting ? restPoseAt(v.id, now) : walking || mo.walking ? walkPoseAt(facing, mo.dist) : working ? workPoseAt(style, v.id, now) : idlePoseAt(v.id, now);
-  if (drawPerson(ctx, kind === 'base' ? baseSheet(female) : sheetOf(kind, female, v.id), outfit, facing, footX, footY, pose)) {
+  const act: Act = resting
+    ? restActAt(v.id, now)
+    : walking || mo.walking
+      ? { pose: walkPoseAt(facing, mo.dist), tool: v.carrying ? null : carryTool(toolOf(job)) }
+      : working
+        ? workActAt(job, v.id, facing, now)
+        : idleActAt(v.id, facing, now);
+  const face = act.face ?? (act.turn ? (((facing + act.turn) % 8) + 8) % 8 : facing);
+  // Walkers weave a little off the straight line of their path.
+  const drift = wanderOf(v.id, fx, fy, v.path, now);
+  const dv = isoVec(drift.x * TILE, drift.y * TILE);
+  const ax = footX + Math.round(dv.x) + (act.ox ?? 0);
+  const ay = footY + Math.round(dv.y) + (act.oy ?? 0);
+  const sheet = kind === 'base' ? baseSheet(female) : sheetOf(kind, female, v.id);
+  if (personFrames(sheet, outfit, kind !== 'base')) {
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(footX - 4, footY + 1, 9, 1);
-    px(ctx, footX - 1, footY + 1, 3, 1, body);
-    villagerExtras(ctx, v, footX - 3, footY - 20, 3, sinceTicks, walking, false);
-    if (!resting) drawTool(ctx, v.job ?? v.role, facing, footX, footY, working ? 'work' : 'carry', working ? workStepAt(v.id, now) : 0, pose.up, pose.lean, now / 1000);
-    const top = footY - PERSON_H - 1;
-    if (mine && v.state !== 'resting') px(ctx, footX - 1, top, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
-    if (v.striking) px(ctx, footX + 6, top + 4, 2, 5, '#e06a5a'); // a raised fist
+    ctx.fillRect(ax - 4, ay + 1, 9, 1);
+    px(ctx, ax - 1, ay + 1, 3, 1, body);
+    drawActExtras(ctx, act, face, ax, ay, 'back', now);
+    drawPerson(ctx, sheet, outfit, face, ax, ay, act.pose);
+    villagerExtras(ctx, v, ax - 3, ay - 20, 3, sinceTicks, walking, false);
+    if (!resting) drawActExtras(ctx, act, face, ax, ay, 'front', now);
+    const top = ay - PERSON_H - 1;
+    if (mine && v.state !== 'resting') px(ctx, ax - 1, top, 2, 1, v.striking ? '#e06a5a' : '#ffffffaa');
+    if (v.striking) px(ctx, ax + 6, top + 4, 2, 5, '#e06a5a'); // a raised fist
     ctx.globalAlpha = 1;
     return;
   }
@@ -1025,7 +1041,7 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   const now = performance.now();
   const mo = motionOf(v.id, base.x, base.y, -1, facing, now);
   const fighting = v.squadId !== null && FIGHTING.has(v.squadId);
-  const pose = fighting ? workPoseAt('strike', v.id, now) : mo.walking ? walkPoseAt(facing, mo.dist) : idlePoseAt(v.id, now);
+  const pose = fighting ? fightActAt(v.id, now).pose : mo.walking ? walkPoseAt(facing, mo.dist) : idleActAt(v.id, facing, now).pose;
   if (drawPerson(ctx, baseSheet(!!v.female), soldierOutfit(bodyOf(look.def, v.sub, v.looks, !!v.female), era, kit.armour, color), facing, footX, footY, pose)) {
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(footX - 4, footY + 1, 9, 1);
@@ -1222,7 +1238,7 @@ function drawOccupant(ctx: CanvasRenderingContext2D, kind: string, c: { id: numb
 /** A bandit on the owner's base body, feet at (fx, fy). False while the art loads. */
 function drawBandit(ctx: CanvasRenderingContext2D, id: number, fx: number, fy: number, _step: number): boolean {
   const facing = [0, 1, 7, 2, 6][id % 5]!;
-  if (!drawPerson(ctx, baseSheet(id % 4 === 0), banditOutfit(bodyOf(LOOKS['humans'] ?? Object.values(LOOKS)[0], undefined, id * 13, id % 4 === 0)), facing, fx, fy, idlePoseAt(id, performance.now()))) return false;
+  if (!drawPerson(ctx, baseSheet(id % 4 === 0), banditOutfit(bodyOf(LOOKS['humans'] ?? Object.values(LOOKS)[0], undefined, id * 13, id % 4 === 0)), facing, fx, fy, idleActAt(id, facing, performance.now()).pose)) return false;
   const side = facing >= 5 ? -1 : 1;
   px(ctx, fx + side * 7, fy - 18, 1, 5, '#c8ccd4'); // the knife
   px(ctx, fx + side * 7, fy - 13, 1, 2, '#5a3a1e');
