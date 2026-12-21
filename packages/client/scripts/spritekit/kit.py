@@ -200,7 +200,7 @@ class Model:
         return M
 
 
-def render(model: Model, pose: dict, facing: str, style: dict, canvas=(64, 96), foot=None, ground_lock=True, glow=0, scale=1.0):
+def render(model: Model, pose: dict, facing: str, style: dict, canvas=(64, 96), foot=None, ground_lock=True, glow=0, scale=1.0, look=None):
     """Draw one frame. Returns rgba (H,W,4) uint8, part index map (H,W) int (-1 empty), depth (H,W)."""
     W, H = canvas
     foot = foot or (W // 2, H - 6)
@@ -219,7 +219,9 @@ def render(model: Model, pose: dict, facing: str, style: dict, canvas=(64, 96), 
     if ground_lock:
         P[:, 2] -= P[:, 2].min()
     P = (Rz @ P.T).T; Nn = (Rz @ Nn.T).T
-    cp, sp = math.cos(PITCH), math.sin(PITCH)
+    look = look or {}
+    pitch = math.radians(look.get('pitch', 30))
+    cp, sp = math.cos(pitch), math.sin(pitch)
     sx = P[:, 0] * scale
     sy = (-P[:, 2] * cp + P[:, 1] * sp) * scale
     depth = P[:, 1] * cp + P[:, 2] * sp  # bigger = nearer the camera
@@ -247,7 +249,7 @@ def render(model: Model, pose: dict, facing: str, style: dict, canvas=(64, 96), 
     sel = near[first]
     kk, yy, xx = k[sel], ys[sel], xs[sel]
     zb[yy, xx] = depth[kk]; pid[yy, xx] = I[kk]; mat_at[yy, xx] = K[kk]
-    shade_at[yy, xx] = 0.18 + 1.0 * lam[kk] - 0.6 * np.maximum(0.0, A[kk] - 0.55) + 0.14 * J[kk]
+    shade_at[yy, xx] = look.get('ambient', 0.18) + look.get('diffuse', 1.0) * lam[kk] - look.get('ao', 0.6) * np.maximum(0.0, A[kk] - 0.55) + look.get('texture', 0.14) * J[kk]
     # colour: quantise to the material's ramp
     pal = palette(model, style)
     for y in range(H):
@@ -263,8 +265,8 @@ def render(model: Model, pose: dict, facing: str, style: dict, canvas=(64, 96), 
                 idx = min(len(ramp) - 1, max(0, idx + opt.get('bias', 0)))
             rgba[y, x, :3] = ramp[idx]; rgba[y, x, 3] = 255
             shade_at[y, x] = idx
-    _inner_lines(rgba, pid, zb, mat_at, pal, model)
-    oc = hex2rgb(style['outline'])
+    oc = hex2rgb(look.get('outline', style['outline']))
+    _inner_lines(rgba, pid, zb, mat_at, pal, model, oc if look.get('inner') == 'outline' else None)
     _outline(rgba, oc)
     _fill_slits(rgba, oc)
     for _ in range(4):
@@ -282,7 +284,7 @@ def palette(model, style):
     return out
 
 
-def _inner_lines(rgba, pid, zb, mat_at, pal, model):
+def _inner_lines(rgba, pid, zb, mat_at, pal, model, line=None):
     """Where a nearer part overlaps a farther one, the farther pixel next to the edge takes its darkest step."""
     H, W = pid.shape
     mark = []
@@ -297,7 +299,7 @@ def _inner_lines(rgba, pid, zb, mat_at, pal, model):
     for y, x in mark:
         ramp, opt = pal[mat_at[y, x]]
         if not opt.get('glow'):
-            rgba[y, x, :3] = ramp[0]
+            rgba[y, x, :3] = line if line is not None else ramp[0]
 
 
 def _fill_slits(rgba, col):
@@ -322,8 +324,6 @@ def _strays(rgba, mat_at, oc):
                 continue
             nb = [tuple(a[y + j, x + i, :3]) for j in (-1, 0, 1) for i in (-1, 0, 1) if (i or j) and a[y + j, x + i, 3]]
             me = tuple(a[y, x, :3])
-            if me == tuple(oc):
-                continue
             if len(nb) == 8 and me not in nb:
                 rgba[y, x, :3] = max(set(nb), key=nb.count)
                 n += 1

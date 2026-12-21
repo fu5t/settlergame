@@ -42,7 +42,8 @@ def main(spec_path, out_dir, prev_dir=None):
     model = S.build()
     W, H = S.CANVAS
     scale = getattr(S, 'SCALE', 1.0)
-    allowed = {hex2rgb(style['outline'])}
+    outline = getattr(S, 'LOOK', {}).get('outline', style['outline'])
+    allowed = {hex2rgb(outline)}
     for m, spec in S.MATERIALS.items():
         name = spec if isinstance(spec, str) else spec[0]
         allowed |= {hex2rgb(h) for h in (S.ACCENTS.get(name) or style['ramps'][name])}
@@ -57,8 +58,8 @@ def main(spec_path, out_dir, prev_dir=None):
         for f in FACINGS:
             frames[f] = []
             for i, pose in enumerate(poses):
-                a, pid, _ = render(model, pose, f, style, (W, H), S.FOOT, glow=glow[i], scale=scale)
-                for code, msg in frame_checks(a, pid, parents, allowed, hex2rgb(style['outline']), names):
+                a, pid, _ = render(model, pose, f, style, (W, H), S.FOOT, glow=glow[i], scale=scale, look=getattr(S, 'LOOK', None))
+                for code, msg in frame_checks(a, pid, parents, allowed, hex2rgb(outline), names):
                     report.append(f'FAIL {anim} {f} frame {i}: {code} {msg}'); fails += 1
                 frames[f].append(a)
         for code, msg in set_checks(frames, used_ramps, getattr(S, 'GROUND_TOL', {}).get(anim, 1)):
