@@ -8,7 +8,16 @@ RUNE = [(15, 17), (16, 18), (16, 19), (15, 20), (15, 21), (16, 22), (16, 23), (1
 DETAILS = {
     0: [((13, 7), EYE), ((14, 7), GLOW), ((16, 7), GLOW), ((17, 7), EYE)] + [(p, GLOW) for p in RUNE],
     1: [((16, 7), GLOW), ((19, 7), EYE), ((20, 7), GLOW)] + [((x + 2, y), GLOW) for x, y in RUNE],
-    2: [((20, 7), EYE)],
+    2: [((19, 7), EYE)],
     6: [((11, 7), EYE)],
     7: [((12, 7), GLOW), ((13, 7), EYE), ((16, 7), GLOW)] + [((x - 2, y), GLOW) for x, y in RUNE],
 }
+
+
+# Bulk by stamping boulders on the shoulders was tried (Dec 21) and looked glued-on: left out. A bigger,
+# blockier golem needs a golem body drawn by the owner (same 8-facing sheet format), then this same pipeline.
+PATCHES = {}
+
+
+def STAMPS(edge):
+    return []

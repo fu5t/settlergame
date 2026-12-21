@@ -24,3 +24,17 @@
 `python3 style.py` re-reads the owner's art into `style.json` (run it when they add new art).
 Limits: best for solid creatures and props (golems, beasts, statues, carts, monsters). Faces and
 cloth with fine hand detail still look best drawn by the owner.
+
+## Dec 21 update: build on the owner's body (owner's choice)
+The 3D golem was rejected ("does not look like my characters"): it copied the buildings' brown outline,
+a too-high camera and noisy blobs instead of the characters' black outline, near-front view and crisp
+anatomy. Creatures now start from the owner's own 8-facing body (`onbody.py`): their pixels recoloured
+to a new material by lightness rank (keeps their shading), plus hand-placed details per facing (eyes,
+runes). Walk and idle use the villagers' pixel-shift method (`onbody_anim.ts` -> `src/peopleShift.ts`,
+from PR #93; needs it merged). Checks are relative to the owner's rest art: a frame may not add strays,
+slits or light outline pixels the drawing doesn't already have.
+
+  python3 onbody.py specs/stone_golem_body.py ../../src/art/monsters/stonegolem /tmp/golem-preview
+
+Lesson: stamping boulders on the shoulders to bulk it up looked glued on. A bigger, blockier golem
+needs a golem body sheet drawn by the owner (same 32x64, 8 facings); this pipeline then does the rest.
