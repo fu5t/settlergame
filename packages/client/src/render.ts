@@ -16,6 +16,7 @@ import { terrainOrigin } from './terrain';
 import { lookAhead, motionOf, walkPoseAt, wanderOf } from './peopleMotion';
 import { type Act, fightActAt, idleActAt, restActAt, workActAt } from './peopleRoutines';
 import { carryTool, drawActExtras, toolOf, walkActOf } from './peopleTools';
+import { drawWindowGlow, isLit, nightDark } from './village/sky';
 import { baseSheet, drawPerson, facingOf, PERSON_H, personFrames, personKindOf, sheetOf, villageLeaders } from './peopleArt';
 import { banditOutfit, bodyOf, dressedOutfit, type LookDef, merchantOutfit, soldierOutfit, workerOutfit } from './peopleLooks';
 export type { LookDef } from './peopleLooks';
@@ -206,6 +207,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
   }
 
   const halls = new Map(snap.realms.map((r) => [r.id, r.hall ?? 1]));
+  const night = nightDark();
   // Roads first, flat on the ground, joined to their neighbours.
   const roadAt = new Set<number>();
   const roads = snap.buildings.filter((b) => b.type === 'road' && shows(b) !== 'hidden');
@@ -217,6 +219,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, terrainImage: HTMLCanva
     if (b.type === 'road' || shows(b) === 'hidden') continue;
     const f = footprint(b);
     layer.push({ k: f.x0 + f.y0 + 2 * (f.s - 1), draw: () => drawBuilding(ctx, b, colorOf(b.realmId), halls.get(b.realmId), shows(b) === 'known' && b.realmId !== myRealmId) });
+    if (b.built && night >= 0.3 && isLit(b.type)) layer.push({ k: f.x0 + f.y0 + 2 * (f.s - 1) + 0.01, draw: () => drawWindowGlow(b, night) });
   }
 
   // Monster dens your realm has found: a cave with a red danger sign (grey once cleared).
@@ -740,7 +743,7 @@ function drawVillager(ctx: CanvasRenderingContext2D, v: VillagerView, color: str
   const act: Act = resting
     ? restActAt(v.id, now)
     : walking || mo.walking
-      ? walkActOf(facing, mo.dist, v.carrying ? null : carryTool(toolOf(job)))
+      ? walkActOf(facing, mo.dist, v.carrying ? null : carryTool(toolOf(job)), now)
       : working
         ? workActAt(job, v.id, facing, now)
         : idleActAt(v.id, facing, now);
@@ -1101,7 +1104,7 @@ function drawSoldier(ctx: CanvasRenderingContext2D, v: VillagerView, color: stri
   const mo = motionOf(v.id, base.x, base.y, -1, facing, now);
   const fighting = v.squadId !== null && FIGHTING.has(v.squadId);
   const key = `v${v.id}`;
-  const pose = fighting ? fightActAt(v.id, now, v.fx ? phaseOf(key, v.fx, NOW_TICK) : undefined).pose : mo.walking ? walkPoseAt(facing, mo.dist) : idleActAt(v.id, facing, now).pose;
+  const pose = fighting ? fightActAt(v.id, now, v.fx ? phaseOf(key, v.fx, NOW_TICK) : undefined).pose : mo.walking ? walkPoseAt(facing, mo.dist, now) : idleActAt(v.id, facing, now).pose;
   const flash = !!v.fx && flashOf(key, NOW_TICK);
   if (flash) ctx.filter = 'brightness(2.6)';
   const drawn = drawPerson(ctx, baseSheet(!!v.female), soldierOutfit(bodyOf(look.def, v.sub, v.looks, !!v.female), era, kit.armour, color), facing, footX, footY, pose);

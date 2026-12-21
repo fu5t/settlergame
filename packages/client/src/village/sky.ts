@@ -26,27 +26,37 @@ export function drawDaylight(sinceTicks: number): void {
   }
   ctx.fillStyle = `rgba(12,18,52,${0.42 * dark})`;
   ctx.fillRect(0, 0, w, h);
+}
+/** How dark the night is now (0 day .. 1 night), for the window glow; 0 at the fastest speeds. */
+export function nightDark(): number {
+  if (!S.snap || !S.config || S.snap.speed >= 8) return 0;
+  const f = (S.snap.tick % S.config.time.ticksPerDay) / S.config.time.ticksPerDay;
+  return f < 0.05 ? 1 - f / 0.05 : f < 0.7 ? 0 : f < 0.8 ? (f - 0.7) / 0.1 : 1;
+}
+export function isLit(type: string): boolean {
+  return LIT.has(type);
+}
+/**
+ * A lit building's window glow, drawn straight after the building in the depth order (so people standing
+ * in front of it are not washed out by the light). Screen space; three stepped bands of whole art pixels.
+ */
+export function drawWindowGlow(b: { id: number; x: number; y: number }, dark: number): void {
   if (dark < 0.3) return;
   ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
-  // Window glow: three stepped bands of whole art pixels (no smooth gradient), lit additively so the middle is brightest.
   const p = pixelSize();
-  const r = 8 * p;
-  for (const b of S.snap.buildings) {
-    if (!b.built || !LIT.has(b.type)) continue;
-    const at = tileToScreen(cam, b.x, b.y);
-    const x = snapX(at.x);
-    const y = snapY(at.y - 6 * cam.zoom);
-    if (x < -r || y < -r || x > w + r || y > h + r) continue;
-    // A slow flicker per house so the village feels lived in.
-    const flick = 0.85 + 0.15 * Math.sin(performance.now() / 300 + b.id * 1.7);
-    ctx.fillStyle = `rgba(255,185,95,${0.2 * dark * flick})`;
-    for (const R of [8, 5, 3]) {
-      const c = Math.max(1, Math.round(R / 3)); // cut corners
-      ctx.fillRect(x - R * p, y - (R - c) * p, 2 * R * p, 2 * (R - c) * p);
-      ctx.fillRect(x - (R - c) * p, y - R * p, 2 * (R - c) * p, c * p);
-      ctx.fillRect(x - (R - c) * p, y + (R - c) * p, 2 * (R - c) * p, c * p);
-    }
+  const at = tileToScreen(cam, b.x, b.y);
+  const x = snapX(at.x);
+  const y = snapY(at.y - 6 * cam.zoom);
+  // A slow flicker per house so the village feels lived in.
+  const flick = 0.85 + 0.15 * Math.sin(performance.now() / 300 + b.id * 1.7);
+  ctx.fillStyle = `rgba(255,185,95,${0.2 * dark * flick})`;
+  for (const R of [8, 5, 3]) {
+    const c = Math.max(1, Math.round(R / 3)); // cut corners
+    ctx.fillRect(x - R * p, y - (R - c) * p, 2 * R * p, 2 * (R - c) * p);
+    ctx.fillRect(x - (R - c) * p, y - R * p, 2 * (R - c) * p, c * p);
+    ctx.fillRect(x - (R - c) * p, y + (R - c) * p, 2 * (R - c) * p, c * p);
   }
   ctx.restore();
 }

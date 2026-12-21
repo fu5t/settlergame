@@ -28,6 +28,17 @@ export const STAND: Pose = {};
  * (peopleShift.ts walkShift): the legs lift alternately 4, 2, 0, 0, 0, 2 px, the body bobs a pixel.
  */
 export const WALK_STEPS = 6;
+/** Time per walk frame (ms), as in the reference walks. */
+export const WALK_MS = 110;
+/**
+ * The walk frame to show: by distance walked, but never faster than one frame per WALK_MS (villagers cover
+ * several tiles a second, and legs flicking through 40 frames a second read as noise).
+ */
+export function walkStep(dist: number, now?: number): number {
+  const byDist = Math.floor((dist / CYCLE_TILES) * WALK_STEPS);
+  if (now === undefined) return byDist % WALK_STEPS;
+  return Math.floor(now / WALK_MS) % WALK_STEPS;
+}
 /**
  * Tiles walked per full walk cycle (two steps): the standing foot slides back about 17 art pixels a step,
  * so two steps are about one tile's width on screen.

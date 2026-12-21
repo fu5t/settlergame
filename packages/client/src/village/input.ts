@@ -27,10 +27,21 @@ import { closeResearch, isResearchOpen, openResearch } from './researchWeb';
 import { closeTrade, isTradeOpen, openTrade } from './tradePopup';
 
 // ---- Camera and input ----
+// The canvas has one pixel per device pixel (Windows display scaling 125%/150% included): otherwise the browser
+// stretches it and pixel art gets uneven, one- or two-pixel-wide pixels.
+const dpr = (): number => window.devicePixelRatio || 1;
 function resize() {
   const view = $('view');
-  canvas.width = view.clientWidth;
-  canvas.height = view.clientHeight;
+  const d = dpr();
+  canvas.style.width = `${view.clientWidth}px`;
+  canvas.style.height = `${view.clientHeight}px`;
+  canvas.width = Math.round(view.clientWidth * d);
+  canvas.height = Math.round(view.clientHeight * d);
+}
+/** A mouse position in canvas pixels. */
+function local(clientX: number, clientY: number): [number, number] {
+  const rect = canvas.getBoundingClientRect();
+  return [(clientX - rect.left) * (canvas.width / (rect.width || 1)), (clientY - rect.top) * (canvas.height / (rect.height || 1))];
 }
 window.addEventListener('resize', resize);
 new ResizeObserver(resize).observe($('view'));
@@ -39,16 +50,15 @@ export function centerOnHut() {
   const realm = myRealm();
   const hut = S.snap?.buildings.find((b) => b.id === realm?.hutId);
   if (!hut) return;
-  cam.zoom = 3;
+  cam.zoom = 4;
   centerCam(cam, canvas.width, canvas.height, hut.x, hut.y);
 }
 export function centerOn(x: number, y: number) {
-  cam.zoom = Math.max(cam.zoom, 3);
+  cam.zoom = Math.max(cam.zoom, 4);
   centerCam(cam, canvas.width, canvas.height, x, y);
 }
 function tileAt(clientX: number, clientY: number) {
-  const rect = canvas.getBoundingClientRect();
-  const t = screenToTile(cam, clientX - rect.left, clientY - rect.top);
+  const t = screenToTile(cam, ...local(clientX, clientY));
   return { x: Math.round(t.x), y: Math.round(t.y) };
 }
 /** Where a squad is drawn right now (it may be between tiles). */
@@ -101,9 +111,8 @@ function thingAt(t: { x: number; y: number }, exact?: { x: number; y: number }):
 }
 /** The exact (fractional) tile position under the mouse. */
 function exactAt(clientX: number, clientY: number): { x: number; y: number } {
-  const rect = canvas.getBoundingClientRect();
   // Tile t spans t .. t+1 here (as on the old square map), so floor() of it is the tile.
-  const t = screenToTile(cam, clientX - rect.left, clientY - rect.top);
+  const t = screenToTile(cam, ...local(clientX, clientY));
   return { x: t.x + 0.5, y: t.y + 0.5 };
 }
 function hamletAt(t: { x: number; y: number }): Hamlet | undefined {
@@ -158,9 +167,9 @@ canvas.addEventListener('mousedown', (e) => {
 });
 window.addEventListener('mousemove', (e) => {
   if (drag) {
-    const dx = e.clientX - drag.x;
-    const dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    const dx = (e.clientX - drag.x) * dpr();
+    const dy = (e.clientY - drag.y) * dpr();
+    if (Math.abs(dx) + Math.abs(dy) > 4 * dpr()) drag.moved = true;
     if (drag.moved) {
       cam.x = drag.camX - dx / cam.zoom;
       cam.y = drag.camY - dy / cam.zoom;
@@ -371,21 +380,21 @@ function rightClickOrder(t: { x: number; y: number }, exact: { x: number; y: num
 }
 function zoomAt(mx: number, my: number, dir: number) {
     const before = { x: mx / cam.zoom + cam.x, y: my / cam.zoom + cam.y };
-    cam.zoom = Math.min(6, Math.max(1, cam.zoom + dir));
+    // Even zoom steps only: people are drawn at half the map's pixel size, so 2, 4 and 6 keep every one of
+    // their pixels whole and the same size as the buildings'.
+    cam.zoom = Math.min(6, Math.max(2, cam.zoom + dir * 2));
     cam.x = before.x - mx / cam.zoom;
     cam.y = before.y - my / cam.zoom;
 }
 document.getElementById('vzoom')?.addEventListener('click', (e) => {
   const d = Number((e.target as HTMLElement).closest<HTMLElement>('[data-z]')?.dataset.z);
-  if (d) zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, d);
+  if (d) zoomAt(canvas.width / 2, canvas.height / 2, d);
 });
 canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
+    const [mx, my] = local(e.clientX, e.clientY);
     zoomAt(mx, my, e.deltaY < 0 ? 1 : -1);
   },
   { passive: false },

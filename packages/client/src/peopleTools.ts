@@ -1,7 +1,7 @@
 // What goes with a person on the ground beside them, at the world's pixel size: the basket or log pile at a
 // worker's feet, small work effects (chips, sparks, splashes) and the fishing line out to the float. Tools
 // and things held are drawn into the person's own frame by the rig (peopleRig.ts, peopleToolArt.ts).
-import { CYCLE_TILES, hand, sideOf, walkPose, WALK_STEPS } from './peopleAnim';
+import { hand, sideOf, walkPose, walkStep } from './peopleAnim';
 import type { Reach } from './peopleRig';
 import type { Act, Fx, PropKind, ToolKind, ToolPose } from './peopleRoutines';
 
@@ -93,8 +93,8 @@ export function carryTool(kind: ToolKind): { tool: ToolPose; hand: Reach | null 
  * A walker: the walk pose for the distance walked (tiles), with the tool they carry (over the shoulder, held
  * still by the working hand, or swinging in the hand when `carry.hand` is null).
  */
-export function walkActOf(facing: number, dist: number, carry: { tool: ToolPose; hand: Reach | null } | null): Act {
-  const pose = walkPose(facing, Math.floor((dist / CYCLE_TILES) * WALK_STEPS) % WALK_STEPS);
+export function walkActOf(facing: number, dist: number, carry: { tool: ToolPose; hand: Reach | null } | null, now?: number): Act {
+  const pose = walkPose(facing, walkStep(dist, now));
   if (!carry) return { pose };
   return { pose: carry.hand ? { ...pose, hMain: carry.hand } : pose, tool: carry.tool };
 }

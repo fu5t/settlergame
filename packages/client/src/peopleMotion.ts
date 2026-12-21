@@ -4,7 +4,7 @@
 // not on the server's tick snapshots (which used to make people jump). People also
 // wander a little off the straight line of their path (cosmetic only: where they really are is the sim's).
 import { facingOf } from './peopleArt';
-import { CYCLE_TILES, type Pose, WALK_STEPS, walkPose } from './peopleAnim';
+import { type Pose, walkPose, walkStep } from './peopleAnim';
 import { hash } from './peopleRoutines';
 
 interface Motion {
@@ -59,9 +59,8 @@ export function motionOf(id: number, x: number, y: number, want: number, fallbac
 }
 
 /** The walk pose for a distance walked. */
-export function walkPoseAt(facing: number, dist: number): Pose {
-  const step = Math.floor((dist / CYCLE_TILES) * WALK_STEPS) % WALK_STEPS;
-  return walkPose(facing, step);
+export function walkPoseAt(facing: number, dist: number, now?: number): Pose {
+  return walkPose(facing, walkStep(dist, now));
 }
 
 /** Smooth facing toward where the path leads: looks up to 3 tiles ahead from the exact position. */

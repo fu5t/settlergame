@@ -372,7 +372,7 @@ canvas.addEventListener(
     const wx = e.clientX / V.cam.zoom + V.cam.x;
     const wy = e.clientY / V.cam.zoom + V.cam.y;
     // Whole steps only, so every art pixel stays the same size on screen.
-    V.cam.zoom = Math.max(1, Math.min(6, V.cam.zoom + (e.deltaY < 0 ? 1 : -1)));
+    V.cam.zoom = Math.max(2, Math.min(6, V.cam.zoom + (e.deltaY < 0 ? 2 : -2)));
     V.cam.x = wx - e.clientX / V.cam.zoom;
     V.cam.y = wy - e.clientY / V.cam.zoom;
   },

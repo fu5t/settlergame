@@ -160,7 +160,8 @@ export function drawPerson(ctx: CanvasRenderingContext2D, url: string, outfit: O
   const m = ctx.getTransform();
   const zoom = Math.abs(m.a) || 1;
   const want = zoom * ART_SCALE;
-  const k = want >= 1 ? Math.round(want) : want;
+  // Whole screen pixels per art pixel, never more than the map's own scale (people stay in proportion).
+  const k = want >= 1 ? Math.floor(want) : want;
   const sx = m.a * fx + m.c * fy + m.e;
   const sy = m.b * fx + m.d * fy + m.f;
   ctx.save();
