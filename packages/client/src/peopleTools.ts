@@ -99,29 +99,46 @@ export function walkActOf(facing: number, dist: number, carry: { tool: ToolPose;
   return { pose: carry.hand ? { ...pose, hMain: carry.hand } : pose, tool: carry.tool };
 }
 
+/** Where the float sits on the water for a rod (world pixels), from the rod's tip and the feet's row. */
+function floatAt(rod: NonNullable<ToolPose['rod']>, tx: number, fy: number, s: number): { x: number; y: number } {
+  return { x: Math.round(tx + s * rod.out * 1.6), y: fy + 2 + rod.dip };
+}
+
 /** The fishing line from the rod's tip (tx, ty) out to the float on the water, or a fish dangling. */
 function drawLine(ctx: Ctx, rod: NonNullable<ToolPose['rod']>, tx: number, ty: number, fy: number, s: number): void {
   if (rod.out > 0) {
-    const flx = tx + s * rod.out * 1.6, fly = fy + 2 + rod.dip;
+    const { x: flx, y: fly } = floatAt(rod, tx, fy, s);
     const kx = tx + s * Math.round(rod.out * 1.1), ky = ty + Math.round((fly - ty) * 0.35);
     line(ctx, tx, ty, kx, ky, 'rgba(230,232,228,0.55)');
     line(ctx, kx, ky, flx, fly - 1, 'rgba(230,232,228,0.55)');
     if (rod.fish) sprite(ctx, PROPS.fish, flx - (s > 0 ? 0 : 5), fly - 1 + (rod.dip ? 1 : 0), s < 0);
     else {
+      // The float: red cap over a white body; pulled under on a bite, rings spreading on the water.
       if (rod.dip < 2) dot(ctx, flx, fly - 1, '#e06a5a');
       dot(ctx, flx, fly, rod.dip >= 2 ? '#bfe3f2' : '#f4f4f4');
+      if (rod.dip >= 1) {
+        const r = rod.dip >= 2 ? 3 : 2;
+        dot(ctx, flx - r, fly + 1, 'rgba(220,240,250,0.7)');
+        dot(ctx, flx + r, fly + 1, 'rgba(220,240,250,0.7)');
+      }
     }
   } else if (rod.fish) {
     line(ctx, tx, ty, tx, ty + 3, 'rgba(230,232,228,0.55)');
-    sprite(ctx, ['.k.', 'kwk', 'kSk', 'kSk', 'ksk', '.k.', 'k.k'], tx - 1, ty + 3, false);
+    sprite(ctx, ['.k.', 'kwS', 'ksS', 'ksS', '.S.', 'S.S'], tx - 1, ty + 3, false);
   }
 }
 
-/** The basket (or a woodpile) at a worker's feet, on the side behind them, filled to `fill` (0-4). */
+/** Where the basket stands (world pixels, its middle at the bottom) for a worker at (fx, fy). */
+function basketSpot(b: NonNullable<Act['basket']>, facing: number, fx: number, fy: number): { x: number; y: number } {
+  const side = b.side ?? -(sideOf(facing) || 1);
+  return { x: fx + side * 9, y: fy };
+}
+
+/** The basket (or a woodpile) beside a worker's work spot, filled to `fill` (0-4). */
 export function drawBasket(ctx: Ctx, b: NonNullable<Act['basket']>, facing: number, fx: number, fy: number): void {
-  const s = sideOf(facing) || 1;
-  const x = fx - s * 9 - 3;
-  const y = fy - 3;
+  const at = basketSpot(b, facing, fx, fy);
+  const x = at.x - 3;
+  const y = at.y - 3;
   if (b.kind === 'pile') {
     // Logs stacked: two along the bottom, then one on top.
     const spots = [[0, 0], [0, -2], [2, -4], [-1, -4]];
@@ -138,51 +155,94 @@ export function drawBasket(ctx: Ctx, b: NonNullable<Act['basket']>, facing: numb
   sprite(ctx, PROPS.basket, x, y, false);
 }
 
-/** A small effect at the tool's end (or at the feet): chips, sparks, dust, a splash, a glow. */
-export function drawFx(ctx: Ctx, fx: Fx, at: { x: number; y: number }, s: number, now: number): void {
+/** A tool laid on the ground at the work spot while the hands carry something else. */
+function drawLaid(ctx: Ctx, kind: ToolKind, x: number, y: number, s: number): void {
+  if (kind === 'none' || kind === 'book') return;
+  const long = kind === 'rod' || kind === 'staff' || kind === 'hoe' ? 9 : 6;
+  line(ctx, x, y, x + s * long, y, kind === 'rod' ? '#c49a62' : '#8a5d33');
+  const hx = x + s * long;
+  const head = kind === 'axe' || kind === 'pick' || kind === 'hoe' || kind === 'hammer' || kind === 'sickle' || kind === 'saw';
+  if (head) { dot(ctx, hx, y - 1, '#b8bfc9'); dot(ctx, hx, y + 1, '#7c838f'); dot(ctx, hx + s, y, '#4c525c'); }
+}
+
+/** One flying bit of an effect: velocity (world px/s, x toward the facing), colour. */
+type Bit = [number, number, string];
+const BITS: Partial<Record<Fx, { bits: Bit[]; g: number; life: number }>> = {
+  chips: { bits: [[28, -42, '#c8ccd4'], [46, -18, '#9aa0a8'], [10, -58, '#e0e4ea'], [-16, -30, '#9aa0a8']], g: 240, life: 420 },
+  woodchips: { bits: [[30, -45, '#e8c890'], [48, -20, '#c89a60'], [12, -60, '#f0dcb0'], [-14, -34, '#c89a60']], g: 240, life: 420 },
+  sparks: { bits: [[40, -60, '#fff4c0'], [60, -30, '#ffe080'], [18, -80, '#ffb050'], [-26, -50, '#ff9040'], [52, -70, '#fff4c0']], g: 160, life: 300 },
+  splash: { bits: [[-16, -46, '#ffffff'], [14, -52, '#bfe3f2'], [0, -64, '#ffffff'], [24, -30, '#bfe3f2']], g: 300, life: 380 },
+  leaves: { bits: [[22, -34, '#7ab85a'], [6, -44, '#5a9a4a'], [34, -18, '#9ad070']], g: 110, life: 460 },
+  sawdust: { bits: [[4, 6, '#f0dcb0'], [-3, 10, '#e8c890'], [8, 3, '#f0dcb0']], g: 70, life: 420 },
+  dust: { bits: [[14, -8, 'rgba(170,140,100,0.8)'], [-12, -6, 'rgba(170,140,100,0.6)'], [24, -4, 'rgba(170,140,100,0.55)']], g: 8, life: 480 },
+  flour: { bits: [[10, -14, 'rgba(245,240,228,0.85)'], [-8, -12, 'rgba(245,240,228,0.7)'], [16, -6, 'rgba(245,240,228,0.6)']], g: 0, life: 420 },
+};
+
+/**
+ * A small effect at the tool's end (or at the feet): chips, sparks, dust, a splash, a glow. `age` (ms since
+ * the blow landed) makes the bits fly out and fall; without it they flicker on the clock.
+ */
+export function drawFx(ctx: Ctx, fx: Fx, at: { x: number; y: number }, s: number, now: number, age?: number): void {
+  const ms = age ?? now % 300;
+  const spec = BITS[fx];
+  if (spec) {
+    const ts = ms / 1000;
+    spec.bits.forEach(([vx, vy, c], i) => {
+      // Later bits leave a moment later and live a little shorter, so they don't move as one block.
+      const tt = ts - i * 0.02;
+      if (tt < 0 || ms > spec.life - i * 25) return;
+      dot(ctx, at.x + s * vx * tt, at.y + vy * tt + 0.5 * spec.g * tt * tt, c);
+    });
+    return;
+  }
   const k = Math.floor(now / 90) % 2;
+  const rise = Math.floor(ms / 120);
   switch (fx) {
-    case 'chips':
-      dot(ctx, at.x + s * 2, at.y - 1 - k, '#c8ccd4'); dot(ctx, at.x - s, at.y - 2, '#9aa0a8'); dot(ctx, at.x + s * 3, at.y + k, '#c8ccd4');
-      break;
-    case 'woodchips':
-      dot(ctx, at.x + s * 2, at.y - 2 - k, '#e8c890'); dot(ctx, at.x + s, at.y - 3, '#c89a60'); dot(ctx, at.x + s * 3, at.y + k, '#e8c890');
-      break;
-    case 'sparks':
-      dot(ctx, at.x + s * 2, at.y - 2 - k, '#ffe080'); dot(ctx, at.x - s, at.y - 3 + k, '#ffb050'); dot(ctx, at.x + s * 3, at.y - k, '#fff4c0'); dot(ctx, at.x, at.y - 4 - k, '#ff9040');
-      break;
-    case 'dust':
-      dot(ctx, at.x + s, at.y - k, 'rgba(160,130,90,0.8)'); dot(ctx, at.x - s * 2, at.y - 1, 'rgba(160,130,90,0.6)'); dot(ctx, at.x + s * 3, at.y - 1 - k, 'rgba(160,130,90,0.5)');
-      break;
-    case 'splash':
-      dot(ctx, at.x - 1, at.y - k, '#bfe3f2'); dot(ctx, at.x + 1, at.y - 1 + k, '#ffffff'); dot(ctx, at.x, at.y - 2, '#bfe3f2');
-      break;
     case 'glow':
       dot(ctx, at.x, at.y - 1, '#d8f0ff'); dot(ctx, at.x - 1, at.y - 2 - k, '#a8c8ff'); dot(ctx, at.x + 1, at.y - 3 + k, '#c8a8ff'); dot(ctx, at.x, at.y - 4, '#ffffff');
       break;
     case 'steam':
-      dot(ctx, at.x, at.y - 3 - k, 'rgba(230,230,230,0.8)'); dot(ctx, at.x + 1, at.y - 5 + k, 'rgba(230,230,230,0.6)'); dot(ctx, at.x - 1, at.y - 6, 'rgba(230,230,230,0.4)');
+      dot(ctx, at.x, at.y - 3 - rise, 'rgba(230,230,230,0.8)'); dot(ctx, at.x + 1, at.y - 5 - rise + k, 'rgba(230,230,230,0.6)'); dot(ctx, at.x - 1, at.y - 6 - rise, 'rgba(230,230,230,0.4)');
       break;
     case 'page':
       dot(ctx, at.x, at.y - 2, '#ffffff'); dot(ctx, at.x + s, at.y - 3, '#f0e6cc');
+      break;
+    default:
       break;
   }
 }
 
 /**
  * Draw everything that goes with a person for one moment of their routine, except the figure itself (and
- * what is in their hands, which the rig draws). `layer` 'back' draws what is behind the figure (the basket),
- * 'front' the rest. `tip` is where the tool's far end is (world pixels), from the drawn frame.
+ * what is in their hands, which the rig draws). `layer` 'back' draws what is behind the figure (the basket,
+ * a tool laid down), 'front' the rest. `tip` is where the tool's far end is (world pixels), from the drawn
+ * frame. (fx, fy) are the feet, `act.ox/oy` already included.
  */
 export function drawActExtras(ctx: Ctx, act: Act, facing: number, fx: number, fy: number, layer: 'back' | 'front', now: number, tip?: { x: number; y: number } | null): void {
+  // The work spot: where the sim stands the person (baskets and laid tools stay there while they move).
+  const wx = fx - (act.ox ?? 0), wy = fy - (act.oy ?? 0);
   if (layer === 'back') {
-    if (act.basket && act.held !== 'basket') drawBasket(ctx, act.basket, facing, fx - (act.ox ?? 0), fy - (act.oy ?? 0));
+    if (act.basket && act.held !== 'basket') drawBasket(ctx, act.basket, facing, wx, wy);
+    if (act.laid) {
+      const side = act.basket?.side ?? -(sideOf(facing) || 1);
+      drawLaid(ctx, act.laid, wx + side * 2, wy + 2, -side);
+    }
     return;
   }
   const s = sideOf(facing) || 1;
-  if (act.tool?.kind === 'rod' && act.tool.rod && tip) drawLine(ctx, act.tool.rod, Math.round(tip.x), Math.round(tip.y), fy, s);
+  const rod = act.tool?.kind === 'rod' ? act.tool.rod : undefined;
+  if (rod && tip) drawLine(ctx, rod, Math.round(tip.x), Math.round(tip.y), fy, s);
   if (act.fx) {
-    const at = tip && act.fx !== 'dust' && act.fx !== 'steam' ? { x: Math.round(tip.x), y: Math.round(tip.y) } : { x: fx + s * 6, y: fy };
-    drawFx(ctx, act.fx, at, s, now);
+    let at: { x: number; y: number };
+    if (act.fx === 'splash' && rod && rod.out > 0 && tip) at = floatAt(rod, Math.round(tip.x), fy, s);
+    else if ((act.fx === 'dust' || act.fx === 'flour') && act.basket && act.face !== undefined) {
+      // Something dropped into the basket: the puff rises from the basket.
+      const b = basketSpot(act.basket, facing, wx, wy);
+      at = { x: b.x, y: b.y - 3 };
+    } else if (act.fx === 'flour') at = { x: fx + s * 3, y: fy - 12 };
+    else if (act.fx === 'steam') at = { x: fx + s * 6, y: fy };
+    else if (act.fx === 'dust') at = tip && tip.y >= fy - 5 ? { x: Math.round(tip.x), y: Math.round(tip.y) } : { x: fx + s * 6, y: fy };
+    else at = tip ? { x: Math.round(tip.x), y: Math.round(tip.y) } : { x: fx + s * 6, y: fy - 10 };
+    drawFx(ctx, act.fx, at, s, now, act.age);
   }
 }

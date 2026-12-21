@@ -16,6 +16,7 @@
 //  4. One last pass makes the outside outline exactly one pixel all round, and removes stray single pixels.
 import { RAW_H, RAW_TOP, RAW_W } from './peopleKit';
 import type { PropKind, ToolPose } from './peopleRoutines';
+import { cutShift, drawShift, findLegs, leanDx, type ShiftCut, type ShiftPose } from './peopleShift';
 import { paintProp, paintTool, toolOutlined } from './peopleToolArt';
 
 /** A posed frame: wide and tall enough for a raised axe or a cast rod. */
@@ -51,7 +52,11 @@ export interface Pose {
   nod?: number;
   /** Glance: show the head of the next facing round (+1 clockwise on screen, -1 the other way). */
   look?: number;
-  /** Breath in (1): chest, shoulders and head one pixel up. */
+  /**
+   * Breath (1): chest, shoulders and head one pixel up in the jointed rig. Exact mode: 1 = the head (with its
+   * neck) one pixel down onto the shoulders, 2 = head and chest down onto the leg tops (peopleShift.breathAt
+   * gives the 4-frame cycle 0, 1, 2, 1).
+   */
   breathe?: number;
   /** Hands: offset from hanging at the side (forward, up, out). */
   hR?: Reach;
@@ -77,6 +82,13 @@ export interface Pose {
   fOff?: Reach;
   tMain?: number;
   tOff?: number;
+  // ---- Exact (pixel-shift) mode only, see peopleShift.ts. Screen order: [screen-left leg, screen-right leg]. ----
+  /** Whole figure up this many pixels, feet included (the walk's bob). */
+  hop?: number;
+  /** Leg blobs lifted (px up, sliding under the hips). When set, `bob` is the jointed rig's and is ignored. */
+  lift?: [number, number];
+  /** Feet moved sideways (screen px, + right), sheared over the leg. */
+  kick?: [number, number];
 }
 
 /** The working hand for a facing: the one nearer the viewer. */
@@ -116,6 +128,8 @@ interface FacingRig {
   foot: Record<Side, Sprite | null>;
   /** Last row of a skirt or coat (raw), or -1. */
   hem: number;
+  /** Pixel-shift groups (legs under the crotch gap, head, torso) for exact mode. */
+  shift: ShiftCut;
 }
 
 export interface Rig {
@@ -219,7 +233,7 @@ function midAt(d: Uint8ClampedArray, x0: number, x1: number, y: number): number 
 }
 
 /** Cut one facing of a dressed sheet (RAW_W x RAW_H) into its parts. */
-function cutFacing(d: Uint8ClampedArray, facing: number, hem: number): FacingRig {
+function cutFacing(d: Uint8ClampedArray, facing: number, hem: number, legTop: number): FacingRig {
   const body = new Uint8ClampedArray(d);
   const clear = (x: number, y: number): void => { body[(y * W + x) * 4 + 3] = 0; };
   const shoulder = {} as Record<Side, [number, number]>;
@@ -331,14 +345,18 @@ function cutFacing(d: Uint8ClampedArray, facing: number, hem: number): FacingRig
     foot[s] = pxs.length ? { px: pxs, xs, ys, ax, ay: top } : null;
   }
   for (let y = keep + 1; y < H; y++) for (let x = 0; x < W; x++) clear(x, y);
-  return { body, full: d, shoulder, hand, hip, ankle, foot, hem };
+  return { body, full: d, shoulder, hand, hip, ankle, foot, hem, shift: cutShift(d, W, H, profile, legTop) };
 }
 
 /** Build the rig of a dressed sheet: `frames` are the 8 facings, each RAW_W x RAW_H. */
 export function buildRig(frames: Uint8ClampedArray[]): Rig {
   const front = frames[0]!;
   const hem = hemOf(front);
-  const facings = frames.map((d, f) => cutFacing(d, f, hem >= 0 ? Math.max(hem, hemOf(d)) : -1));
+  // Side views draw both legs as one blob: they start two rows under the front view's crotch (under the shorts),
+  // or under a skirt's hem.
+  const fc = findLegs(front, W, H);
+  const sideLegTop = Math.max(fc ? fc.crotch + 2 : LEG_ROW + T + 1, hem >= 0 ? hem + 1 : 0);
+  const facings = frames.map((d, f) => cutFacing(d, f, hem >= 0 ? Math.max(hem, hemOf(d)) : -1, sideLegTop));
   const legTop = (hem >= 0 ? hem + 1 : LEG_ROW + T);
   const legEnd = 55 + T;
   const kneeRow = 46 + T;
@@ -492,6 +510,36 @@ export interface Holding {
 }
 
 /**
+ * A pose in exact mode: only what whole-pixel shifts of the owner's own pixels can show (METHOD.md). The
+ * jointed rig's hands, glances and sways are left out; a bob (or breathe 2) dips the torso and head a pixel onto
+ * the leg tops, a nod (or breathe 1) drops the head with its neck onto the shoulders, a lean shears the shoulders a pixel
+ * toward the facing (front and back views dip the head instead). Never anything up off the part below.
+ */
+export function exactShift(p: Pose, facing: number): ShiftPose {
+  const walking = !!p.lift || !!p.kick;
+  // A walk frame's bob and lean are the jointed rig's: in exact mode the walk is the legs and the hop only.
+  const lean = walking ? 0 : p.lean ?? 0;
+  const dx = leanDx(facing, lean);
+  const br = p.breathe ?? 0;
+  const sp: ShiftPose = {
+    hop: Math.max(0, Math.min(1, Math.round(p.hop ?? 0))),
+    torso: br >= 2 || (!walking && (p.bob ?? 0) >= 1) ? 1 : 0,
+    head: br >= 1 || (p.nod ?? 0) >= 1 || (!dx && lean >= 1 && facing % 4 === 0) ? 1 : 0,
+    lean: dx,
+  };
+  if (p.kick) sp.kick = p.kick;
+  if (p.lift) sp.lift = p.lift;
+  else if (!PROFILE[facing]) {
+    // A foot raised by the jointed-rig keys (a tap, a weight shift): that leg lifts a pixel or two.
+    const up = (r?: Reach): number => Math.max(0, Math.min(2, Math.round(r?.[1] ?? 0)));
+    const rLeft = FWD[facing]![1] > 0.1; // the person's right leg is on the screen's left when facing the viewer
+    const a = up(p.fR), b = up(p.fL);
+    if (a || b) sp.lift = rLeft ? [a, b] : [b, a];
+  }
+  return sp;
+}
+
+/**
  * Pose one facing of a rig. `tool` (optional) is painted from the grip hand; `toolZ` decides whether it is in
  * front of the body. Returns PW x PH pixels, the feet's middle at (AX, AY).
  */
@@ -513,18 +561,20 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
   const hands = {} as Record<Side, [number, number, number]>;
   const EXACT = rigMode.exact;
   if (EXACT) {
-    // The owner's drawing exactly as drawn: the whole figure moves as one (a step dips it a pixel), nothing
-    // is cut, bent or redrawn. Hands hold tools where the drawing's hands are.
-    const dip = Math.max(0, Math.min(1, Math.round(p.bob ?? 0)));
+    // The owner's drawing, moved only by whole groups of its own pixels (peopleShift.ts): legs lift and shear,
+    // the head drops onto the neck, the torso onto the leg tops, the whole figure hops. Nothing is redrawn.
+    // Hands hold tools where the drawing's hands are.
+    const sh = exactShift(p, facing);
     const bodyPx = new Map<number, RGBA>();
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const c = px(fr.full, x, y);
-      if (c) bodyPx.set(key(BX + x, BY + y + dip), c);
-    }
+    drawShift(fr.shift, sh, (x, y, c) => {
+      const X = BX + x, Y = BY + y;
+      if (X >= 0 && Y >= 0 && X < PW && Y < PH) bodyPx.set(key(X, Y), c);
+    });
     layers.push({ z: 0, px: bodyPx, outline: false });
+    const dy = (sh.torso ?? 0) - (sh.hop ?? 0);
     for (const s of ['R', 'L'] as Side[]) {
       const h = fr.hand[s];
-      if (h) hands[s] = [BX + h[0], BY + h[1] + dip - 2, project([0, 0, (s === 'L' ? 1 : -1) * 6], facing)[2]];
+      if (h) hands[s] = [BX + h[0], BY + h[1] + dy - 2, project([0, 0, (s === 'L' ? 1 : -1) * 6], facing)[2]];
     }
   } else {
     // ---- Body (head, chest, hips, skirt) ----
@@ -637,7 +687,12 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
   const sideX = Math.sign(project([1, 0, 0], facing)[0]);
   const tool = hold?.tool;
   if (tool && tool.kind !== 'none') {
-    const g = hands[main];
+    // ---- grip 'lead' (added by the work-routines helper; peopleRoutines.ts ToolPose.grip) ----
+    // Exact mode, front three-quarter views: the near hand would push a tool across the belly, so a tool marked
+    // grip 'lead' is held in the hand on the side the person faces, reaching out clear of the body.
+    const lead: Side | null = hands.R && hands.L && sideX ? ((hands.R[0] - hands.L[0]) * sideX > 0 ? 'R' : 'L') : null;
+    const g = (EXACT && tool.grip === 'lead' && lead ? hands[lead] : null) ?? hands[main];
+    // ---- end grip 'lead' ----
     if (g) {
       const tl = new Map<number, RGBA>();
       // With the arm drawn as it is (exact mode) a tool only rocks in front of the hand: never over the head.
@@ -652,7 +707,8 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
         if (X >= 0 && Y >= 0 && X < PW && Y < PH) tl.set(key(X, Y), c);
       }, g[0], g[1], (dx / dl) * k, (dy / dl) * k, sideX || (main === 'R' ? 1 : -1));
       // In front of the body unless the working hand is behind it.
-      const front = profile || g[2] > -1.5;
+      // (work-routines helper) Exact mode, seen from behind (facing 4): a tool held out in front is behind the body.
+      const front = !(EXACT && facing === 4) && (profile || g[2] > -1.5);
       const lined = toolOutlined(tool.kind);
       layers.push({ z: front ? zTop + 0.5 : -6, px: tl, outline: lined, late: !lined });
     }

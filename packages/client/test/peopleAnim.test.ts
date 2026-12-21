@@ -106,21 +106,84 @@ describe('exact drawing mode', () => {
 });
 
 describe('people routines', () => {
+  /** A job's loop sampled every `step` ms for `ms` (the effect's age left out: it changes every frame). */
+  const run = (job: string, facing: number, ms = 60000, step = 40): ReturnType<typeof workActAt>[] =>
+    Array.from({ length: Math.ceil(ms / step) }, (_, i) => ({ ...workActAt(job, 3, facing, i * step), age: undefined }));
+  const SWUNG = ['axe', 'pick', 'hoe', 'hammer', 'sickle', 'saw'];
+
   it('each job has its own tool and a loop with several distinct stages', () => {
     expect(toolOf('wood')).toBe('axe');
     expect(toolOf('mining')).toBe('pick');
     expect(toolOf('fishing')).toBe('rod');
-    for (const job of ['wood', 'mining', 'fishing', 'food', 'build', 'smithing']) {
-      const seen = new Set<string>();
-      for (let t = 0; t < 30000; t += 90) seen.add(JSON.stringify(workActAt(job, 3, 2, t)));
+    for (const job of ['wood', 'mining', 'fishing', 'food', 'herbs', 'build', 'smithing', 'sawing']) {
+      const seen = new Set(run(job, 1, 30000, 90).map((a) => JSON.stringify(a)));
       expect(seen.size, job).toBeGreaterThanOrEqual(6);
     }
   });
 
   it('jobs look different from each other', () => {
-    const sig = (job: string): string => Array.from({ length: 40 }, (_, i) => JSON.stringify(workActAt(job, 1, 2, i * 250))).join();
-    expect(sig('wood')).not.toBe(sig('mining'));
-    expect(sig('fishing')).not.toBe(sig('food'));
+    const sig = (job: string): string => run(job, 1, 10000, 250).map((a) => JSON.stringify(a)).join();
+    const jobs = ['wood', 'mining', 'fishing', 'food', 'herbs', 'build', 'smithing', 'sawing'];
+    for (const a of jobs) for (const b of jobs) if (a < b) expect(sig(a), `${a} vs ${b}`).not.toBe(sig(b));
+  });
+
+  it('blows swing the tool through a wide arc with the body leaning in, and land with an effect', () => {
+    for (const [job, fx] of [['wood', 'woodchips'], ['mining', 'chips'], ['food', 'dust'], ['build', 'dust'], ['smithing', 'sparks']] as const) {
+      for (const f of [1, 3, 5, 7]) {
+        const acts = run(job, f).filter((a) => a.tool && SWUNG.includes(a.tool.kind));
+        const angles = acts.map((a) => a.tool!.angle);
+        expect(Math.max(...angles) - Math.min(...angles), `${job} ${f}`).toBeGreaterThanOrEqual(50);
+        expect(acts.some((a) => a.fx === fx), `${job} ${f}`).toBe(true);
+        expect(acts.some((a) => (a.pose.lean ?? 0) > 0 && (a.pose.bob ?? 0) > 0), `${job} ${f}`).toBe(true);
+        // Wind-ups lean back (the hoe is only lifted, as in METHOD.md).
+        if (job !== 'food') expect(acts.some((a) => (a.pose.lean ?? 0) < 0), `${job} ${f}`).toBe(true);
+      }
+    }
+  });
+
+  it('swung tools stay where drawn arms can hold them (never over the head), and the body moves only whole pixels', () => {
+    for (const job of ['wood', 'mining', 'stone', 'food', 'herbs', 'build', 'smithing', 'sawing', 'fishing', 'herding', 'hunting', 'mystic', 'scholar', 'baking', 'healing']) {
+      for (const f of [0, 1, 2, 3, 4, 5, 6, 7]) {
+        for (const a of run(job, f, 40000, 120)) {
+          if (a.tool && SWUNG.includes(a.tool.kind)) {
+            expect(a.tool.angle, `${job} ${f}`).toBeGreaterThanOrEqual(-90);
+            expect(a.tool.angle, `${job} ${f}`).toBeLessThanOrEqual(40);
+          }
+          for (const k of ['lean', 'bob', 'nod'] as const) expect([-1, 0, 1], `${job} ${f} ${k}`).toContain(a.pose[k] ?? 0);
+        }
+      }
+    }
+  });
+
+  it('a fisher casts, waits with the float bobbing, reels a fish in and fills the basket', () => {
+    const acts = run('fishing', 3, 120000);
+    const rods = acts.map((a) => a.tool?.rod).filter((r) => !!r);
+    expect(acts.some((a) => a.tool?.kind === 'rod' && a.tool.angle > 90)).toBe(true); // wound back to cast
+    expect(new Set(rods.filter((r) => !r.fish && r.out > 0).map((r) => r.dip)).size).toBeGreaterThanOrEqual(3); // bob, bite
+    const reel = rods.filter((r) => r.fish && r.out > 0).map((r) => r.out);
+    expect(Math.max(...reel) - Math.min(...reel)).toBeGreaterThanOrEqual(5); // the line comes in
+    expect(acts.some((a) => a.held === 'fish')).toBe(true);
+    const fills = new Set(acts.map((a) => a.basket?.fill).filter((n) => n !== undefined));
+    expect(fills.size).toBeGreaterThanOrEqual(3);
+    expect(acts.some((a) => a.held === 'basket' && (a.ox ?? 0) !== 0)).toBe(true); // carried off when full
+  });
+
+  it('a miner swings, picks up the ore and drops it in the basket, which stays put when they turn to it', () => {
+    const acts = run('mining', 1, 60000);
+    expect(acts.some((a) => a.held === 'ore')).toBe(true);
+    const turned = acts.filter((a) => a.face !== undefined && a.basket);
+    expect(turned.length).toBeGreaterThan(0);
+    for (const a of turned) expect(a.basket!.side).toBe(-1);
+    expect(Math.max(...acts.map((a) => a.basket?.fill ?? 0))).toBeGreaterThanOrEqual(3);
+  });
+
+  it('in the front three-quarter views tools are held out in the leading hand, clear of the body', () => {
+    for (const f of [1, 7]) {
+      const acts = run('wood', f, 20000).filter((a) => a.tool && (a.face ?? f) === f);
+      expect(acts.length).toBeGreaterThan(0);
+      for (const a of acts) expect(a.tool!.grip).toBe('lead');
+    }
+    for (const a of run('wood', 3, 20000)) if (a.tool && (a.face ?? 3) === 3) expect(a.tool.grip).toBeUndefined();
   });
 
   it('idle people move (breathing and fidgets), not a frozen sprite', () => {

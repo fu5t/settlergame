@@ -1,6 +1,8 @@
 // Dress the owner's character base: recolour skin and hair for each people, and layer clothes, hats and
 // armour onto its 8 facings in the same pixel style. Pure functions on RGBA pixels (no canvas), so they
-// can be tested. Clothes keep the owner's shading: every pixel's lightness is carried over to the new colour.
+// can be tested. Skin and hair keep the owner's shading pixel by pixel (hair is found by where it is on the
+// head, see sheetInfo); clothes keep the body's light and shade smoothed into a few cloth bands, so muscles
+// don't show through like body paint. The owner's outline and silhouette are never changed.
 
 /** One facing of a sheet: 32 x 64 art pixels. */
 export const ART_W = 32;
@@ -16,6 +18,8 @@ export const ROW = { headTop: 2, chin: 11, neck: 12, shoulder: 13, waist: 29, cr
 
 /** Facings that show the face (front, front-right, right, left, front-left). */
 const FACE_SEEN = new Set([0, 1, 2, 6, 7]);
+/** Facings that show the chest: a shirt's neck opening and a belt buckle are drawn there. */
+const OPEN_FRONT = new Set([0, 1, 7]);
 
 export type Hat = { kind: 'cap' | 'hood' | 'helmet' | 'broad' | 'shako' | 'kerchief'; color: string; plume?: string };
 
@@ -110,8 +114,158 @@ function keepHue(t: RGB, p: RGB, L: number): RGB {
   const c = (i: number): number => Math.max(0, Math.min(255, flat[i]! + (p[i]! - base[i]!) * 0.7));
   return [c(0), c(1), c(2)];
 }
-/** Cloth is drawn low in contrast on the base: its light and shade are spread a little when recoloured. */
-const clothL = (L: number): number => Math.max(20, Math.min(230, 84 + (L - 80) * 1.5));
+
+/** Lightest and darkest a recoloured pixel may get (darker reads as the outline, lighter as a glint). */
+const LMIN = 38, LMAX = 242;
+
+/** A colour of the same hue as `t` at luminance L: darker by scaling it, lighter by scaling then whitening. */
+function shadeTo(t: RGB, L: number): RGB {
+  const s: RGB = [Math.max(3, t[0]), Math.max(3, t[1]), Math.max(3, t[2])];
+  const k = L / lum(s[0], s[1], s[2]);
+  let c: RGB = [s[0] * k, s[1] * k, s[2] * k];
+  const mx = Math.max(c[0], c[1], c[2]);
+  if (mx > 255) {
+    c = [(c[0] * 255) / mx, (c[1] * 255) / mx, (c[2] * 255) / mx];
+    const cl = lum(c[0], c[1], c[2]);
+    const u = Math.max(0, Math.min(1, (L - cl) / (255 - cl)));
+    c = [c[0] + (255 - c[0]) * u, c[1] + (255 - c[1]) * u, c[2] + (255 - c[2]) * u];
+  }
+  return c;
+}
+
+/** A region's colour on the owner's sheet: average colour and luminance, and its darkest and lightest luminance. */
+interface Tone { rgb: RGB; L: number; lo: number; hi: number }
+
+/**
+ * Recolour a pixel of a region (hair, a recoloured cloth) to `t`, keeping the owner's light and shade pixel by
+ * pixel: the region's spread of luminance is kept (squeezed for a very dark or light colour, to 76% at
+ * least), and a share of each pixel's own hue shift (redder shadows, warmer lights) is added back.
+ */
+function keepShade(p: RGB, t: RGB, st: Tone, hueKeep = 0.5): RGB {
+  const L = lum(p[0], p[1], p[2]), T = lum(t[0], t[1], t[2]);
+  const below = Math.max(1, st.L - st.lo), above = Math.max(1, st.hi - st.L);
+  const g = Math.max(0.76, Math.min(1, (LMAX - LMIN) / (below + above), (T - LMIN) / below, (LMAX - T) / above));
+  const c = Math.max(LMIN + below * g, Math.min(LMAX - above * g, T));
+  const Lo = Math.max(35, Math.min(252, c + (L - st.L) * g));
+  const flat = shadeTo(t, Lo), base = shadeTo(st.rgb, L);
+  const ch = (i: number): number => Math.max(0, Math.min(255, Math.round(flat[i]! + (p[i]! - base[i]!) * hueKeep)));
+  return [ch(0), ch(1), ch(2)];
+}
+
+/** Body classes without the hair test (hair is found by `hairMask`, by where it is on the head). */
+function bodyClass(r: number, g: number, b: number, a: number, y: number, dressed: boolean): number {
+  const k = classify(r, g, b, a, ROW.sole + 99, dressed);
+  // The base's shorts have a pale cream waistband: cloth, though warm.
+  if (k === SKIN && !dressed && y >= ROW.waist && y < ROW.crotch && hsl(r, g, b)[1] < 0.5) return CLOTH;
+  return k;
+}
+
+/** Rows of the head that are hair in every facing (the crown), used to learn a sheet's hair colours. */
+const CROWN = [2, 3, 4] as const;
+/** Last row a patch of dark hair may start on (above the eyes). */
+const SEED_LAST = 8;
+
+/** A colour that can be the owner's hair: a strong warm red-brown, not grey cloth, not a cream kerchief. */
+function hairish(r: number, g: number, b: number): boolean {
+  const [h, s, l] = hsl(r, g, b);
+  return (h >= 330 || h <= 32) && s >= 0.45 && l <= 0.8;
+}
+/** Darker hair (deep red-brown and red-purple shadows), taken when it joins the hair on the head. */
+function darkStrand(r: number, g: number, b: number): boolean {
+  const [h, s, l] = hsl(r, g, b);
+  return (l < 0.3 && (h >= 300 || h <= 40)) || (l < 0.42 && s >= 0.3 && (h >= 330 || h <= 32));
+}
+
+interface SheetInfo { hair: Uint8Array[]; tone: Record<number, Tone> }
+const sheetInfos = new WeakMap<Uint8ClampedArray, Map<string, SheetInfo>>();
+
+/**
+ * Facts about a sheet worked out once: which pixels of each facing are hair, and each region's colours.
+ * Hair is found by place, not colour alone (the owner's hair and skin share hues and even the same light
+ * tones): the sheet's hair colours are learned from the crown rows of all facings, then each facing's hair is
+ * the connected patch of those colours (and darker strands) grown from the crown, inside the outline, down to
+ * the neck; small holes in it are filled.
+ */
+function sheetInfo(src: Uint8ClampedArray, sheetW: number, dressed: boolean): SheetInfo {
+  let per = sheetInfos.get(src);
+  if (!per) { per = new Map(); sheetInfos.set(src, per); }
+  const key = `${sheetW}|${dressed ? 1 : 0}`;
+  const hit = per.get(key);
+  if (hit) return hit;
+  const facings = Math.max(1, Math.floor(sheetW / ART_W));
+  const rgbAt = (f: number, x: number, y: number): [number, number, number, number] => {
+    const i = (y * sheetW + f * ART_W + x) * 4;
+    return [src[i] ?? 0, src[i + 1] ?? 0, src[i + 2] ?? 0, src[i + 3] ?? 0];
+  };
+  const pack = (r: number, g: number, b: number): number => (r << 16) | (g << 8) | b;
+  const pal = new Set<number>();
+  for (let f = 0; f < facings; f++) for (const y of CROWN) for (let x = 0; x < ART_W; x++) {
+    const [r, g, b, a] = rgbAt(f, x, y);
+    if (a >= 128 && lum(r, g, b) >= 34 && hairish(r, g, b)) pal.add(pack(r, g, b));
+  }
+  const hair: Uint8Array[] = [];
+  const lastRow = ROW.neck + 1;
+  for (let f = 0; f < facings; f++) {
+    const m = new Uint8Array(ART_W * ART_H);
+    const pass = (x: number, y: number): boolean => {
+      if (x < 0 || x >= ART_W || y < 0 || y > lastRow) return false;
+      const [r, g, b, a] = rgbAt(f, x, y);
+      if (a < 128 || lum(r, g, b) < 34) return false;
+      return pal.has(pack(r, g, b)) || (y < ROW.chin && darkStrand(r, g, b));
+    };
+    const stack: number[] = [];
+    // Seeds: hair colours on the crown, and dark strands above the eyes (hair showing under a kerchief).
+    for (let y = 0; y <= SEED_LAST; y++) for (let x = 0; x < ART_W; x++) {
+      const [r, g, b] = rgbAt(f, x, y);
+      if (pass(x, y) && (y <= CROWN[CROWN.length - 1]! + 1 ? pal.has(pack(r, g, b)) : darkStrand(r, g, b))) stack.push(x, y);
+    }
+    while (stack.length) {
+      const y = stack.pop()!, x = stack.pop()!;
+      if (m[y * ART_W + x] || !pass(x, y)) continue;
+      m[y * ART_W + x] = 1;
+      stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+    }
+    // Fill single-pixel holes (a stray light or dark pixel inside the hair).
+    for (let it = 0; it < 2; it++) {
+      const add: number[] = [];
+      for (let y = 1; y <= ROW.chin; y++) for (let x = 1; x < ART_W - 1; x++) {
+        const i = y * ART_W + x;
+        if (m[i]) continue;
+        const [r, g, b, a] = rgbAt(f, x, y);
+        if (a < 128 || lum(r, g, b) < 34) continue;
+        if ((m[i - 1] ?? 0) + (m[i + 1] ?? 0) + (m[i - ART_W] ?? 0) + (m[i + ART_W] ?? 0) >= 3) add.push(i);
+      }
+      for (const i of add) m[i] = 1;
+    }
+    hair.push(m);
+  }
+  // Each region's colours over the whole sheet.
+  const acc: Record<number, { r: number; g: number; b: number; Ls: number[] }> = {};
+  for (let f = 0; f < facings; f++) for (let y = 0; y < ART_H; y++) for (let x = 0; x < ART_W; x++) {
+    const [r, g, b, a] = rgbAt(f, x, y);
+    const k = hair[f]![y * ART_W + x] ? HAIR : bodyClass(r, g, b, a, y, dressed);
+    if (k === NONE || k === OUTLINE) continue;
+    const e = (acc[k] ??= { r: 0, g: 0, b: 0, Ls: [] });
+    e.r += r; e.g += g; e.b += b; e.Ls.push(lum(r, g, b));
+  }
+  const tone: Record<number, Tone> = {};
+  for (const [k, e] of Object.entries(acc)) {
+    const n = e.Ls.length;
+    const Ls = e.Ls.sort((p, q) => p - q);
+    tone[Number(k)] = { rgb: [e.r / n, e.g / n, e.b / n], L: Ls.reduce((s, v) => s + v, 0) / n, lo: Ls[0]!, hi: Ls[n - 1]! };
+  }
+  const info = { hair, tone };
+  per.set(key, info);
+  return info;
+}
+
+/** Which pixels of one facing (32 x 64, 1 = hair) are hair (see sheetInfo). */
+export function hairMask(src: Uint8ClampedArray, sheetW: number, facing: number, dressed: boolean): Uint8Array {
+  return sheetInfo(src, sheetW, dressed).hair[facing] ?? new Uint8Array(ART_W * ART_H);
+}
+
+/** Stand-in tone for a region a sheet doesn't have. */
+const NO_TONE: Tone = { rgb: [150, 80, 50], L: 100, lo: 60, hi: 160 };
 
 /** Leftmost and rightmost solid column of a row (or null). */
 function span(px: Uint8ClampedArray, w: number, y: number): [number, number] | null {
@@ -134,12 +288,63 @@ export const RAW_H = ART_H + TOP;
 /** Rows added above the head (exported for the rig). */
 export const RAW_TOP = TOP;
 
+/** What a clothed pixel is made of: each piece gets its own light and shade. */
+const F_TOP = 1, F_LEGS = 2, F_BOOTS = 3, F_BELT = 4, F_HAT = 5, F_TABARD = 6, F_SASH = 7;
+/** Share of a piece's pixels at or below shadow, mid and light (the rest is highlight). */
+const BAND_SPLIT = [0.22, 0.68, 0.92] as const;
+/** Smallest luminance steps between cloth bands (fold-shadow, shadow-mid, mid-light, light-highlight). */
+const BAND_STEP = [24, 14, 12, 10] as const;
+/** Cloth bands used when a piece has no shading to read (deep fold, shadow, mid, light, highlight). */
+export const BAND_OFF = [-56, -30, 0, 20, 34] as const;
+
+/**
+ * The 5 shades of a cloth colour (deep fold, shadow, mid, light, highlight), `off` the luminance of each band
+ * from the middle one, which is the colour itself (moved a little, or the steps squeezed to 80% at most, when
+ * it is too dark or light to have shades round it). Shadows lean cool, lights warm, as in the owner's art.
+ */
+export function clothRamp(t: RGB, off: readonly number[] = BAND_OFF): RGB[] {
+  const T = lum(t[0], t[1], t[2]);
+  const lo = Math.max(1, -off[0]!), hi = Math.max(1, off[4]!);
+  const g = Math.max(0.8, Math.min(1, (LMAX - LMIN) / (lo + hi), (T - LMIN) / lo, (LMAX - T) / hi));
+  const c = Math.max(LMIN + lo * g, Math.min(LMAX - hi * g, T));
+  return off.map((d, i) => {
+    const s = shadeTo(t, Math.max(35, Math.min(252, c + d * g)));
+    const w = i < 2 ? [0.97, 0.98, 1.06] : i > 2 ? [1.03, 1.01, 0.96] : [1, 1, 1];
+    return [0, 1, 2].map((j) => Math.max(0, Math.min(255, Math.round(s[j]! * w[j]!)))) as RGB;
+  });
+}
+
+/**
+ * Band levels for one piece of cloth from the owner's smoothed shading: each band sits at the average light
+ * of its own pixels (so the large-scale light and shade of the body is kept at full strength), with steps
+ * no smaller than BAND_STEP so every band shows.
+ */
+function bandLevels(vals: number[], cut: readonly number[]): number[] {
+  const sum = [0, 0, 0, 0, 0], n = [0, 0, 0, 0, 0];
+  for (const v of vals) {
+    const b = 1 + (v > cut[0]! ? 1 : 0) + (v > cut[1]! ? 1 : 0) + (v > cut[2]! ? 1 : 0);
+    sum[b] = sum[b]! + v; n[b] = n[b]! + 1;
+  }
+  const mid = n[2] ? sum[2]! / n[2]! : 0;
+  const lv = [0, 0, 0, 0, 0].map((_, b) => (n[b] ? sum[b]! / n[b]! - mid : BAND_OFF[b]!));
+  lv[2] = 0;
+  lv[1] = Math.min(lv[1]!, -BAND_STEP[1]);
+  lv[3] = Math.max(lv[3]!, BAND_STEP[2]);
+  lv[4] = Math.max(lv[4]!, lv[3]! + BAND_STEP[3]);
+  lv[0] = lv[1]! - BAND_STEP[0];
+  return lv;
+}
+
 /** Dress one facing without changing its shape: RAW_W x RAW_H pixels, the art's own rows plus TOP on top. */
 export function dressRaw(src: Uint8ClampedArray, sheetW: number, facing: number, o: Outfit, dressed: boolean): Uint8ClampedArray {
   const W = ART_W;
   const H = ART_H + TOP;
   const px = new Uint8ClampedArray(W * H * 4);
   const cls = new Uint8Array(W * H);
+  /** Cloth piece of each pixel (F_*), the owner's light and shade there, and a band forced by a fold or hem. */
+  const fab = new Uint8Array(W * H);
+  const shade = new Float32Array(W * H);
+  const force = new Int8Array(W * H).fill(-1);
   const set = (x: number, y: number, c: RGB, k?: number): void => {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     const i = (y * W + x) * 4;
@@ -153,54 +358,113 @@ export function dressRaw(src: Uint8ClampedArray, sheetW: number, facing: number,
   const hem = o.hem ?? 33;
   const face = FACE_SEEN.has(facing);
   const hatRows = !o.hat ? -1 : o.hat.kind === 'hood' ? ROW.chin + 1 : o.hat.kind === 'helmet' ? 6 : o.hat.kind === 'kerchief' ? 4 : 5;
+  const info = sheetInfo(src, sheetW, dressed);
+  const hm = info.hair[facing] ?? new Uint8Array(ART_W * ART_H);
+  const toneOf = (k: number): Tone => info.tone[k] ?? NO_TONE;
+  // The middle of the throat (under the chin), for the neck opening of a shirt seen from the front.
+  let neckMid = -99;
+  if (OPEN_FRONT.has(facing)) {
+    let lo = W, hi = -1;
+    for (let x = 0; x < W; x++) {
+      const si = (ROW.chin * sheetW + facing * ART_W + x) * 4;
+      if ((src[si + 3] ?? 0) >= 128 && lum(src[si] ?? 0, src[si + 1] ?? 0, src[si + 2] ?? 0) >= 34) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    }
+    if (hi >= lo) neckMid = (lo + hi) / 2;
+  }
 
-  // 1. Copy the facing, recolouring each pixel by what it is and where it is.
+  // 1. Copy the facing: skin and hair recoloured keeping the owner's shading; clothed parts marked for step 4.
   for (let y = 0; y < ART_H; y++) {
     for (let x = 0; x < W; x++) {
       const si = (y * sheetW + facing * ART_W + x) * 4;
       const r = src[si] ?? 0, g = src[si + 1] ?? 0, b = src[si + 2] ?? 0, a = src[si + 3] ?? 0;
-      const k = classify(r, g, b, a, y, dressed);
+      let k = bodyClass(r, g, b, a, y, dressed);
       if (k === NONE) continue;
+      if (k !== OUTLINE && hm[y * ART_W + x]) k = HAIR;
+      const p: RGB = [r, g, b];
       const L = lum(r, g, b);
-      const Y = y + TOP;
-      let out: RGB = [r, g, b];
+      const Y = y + TOP, i = Y * W + x;
+      let out: RGB = p;
+      let f = 0;
       if (k === HAIR) {
-        out = hatC && (y <= hatRows || o.hat!.kind === 'hood' || (o.hat!.kind === 'helmet' && y <= 8)) ? tone(hatC, L, REF[HAIR]!) : tone(hair, L, REF[HAIR]!);
+        if (hatC && (y <= hatRows || o.hat!.kind === 'hood' || (o.hat!.kind === 'helmet' && y <= 8))) f = F_HAT;
+        else out = keepShade(p, hair, toneOf(HAIR));
       } else if (k === SKIN) {
-        out = keepHue(skin, [r, g, b], L);
-        if (hatC && y <= hatRows && (o.hat!.kind !== 'hood' || y <= 4 || !face)) out = tone(hatC, L, REF[SKIN]!);
+        out = keepHue(skin, p, L);
+        if (hatC && y <= hatRows && (o.hat!.kind !== 'hood' || y <= 4 || !face)) f = F_HAT;
         else if (!dressed) {
-          if (top && y >= ROW.neck && (y <= ROW.waist || (y >= ROW.crotch && y <= hem))) out = tone(top, L, REF[SKIN]!);
-          else if (legs && y >= ROW.crotch && y < ROW.ankle) out = tone(legs, L, REF[SKIN]!);
-          else if (boots && y >= ROW.ankle) out = tone(boots, L, REF[SKIN]!);
+          if (top && y >= ROW.shoulder && (y <= ROW.waist || (y >= ROW.crotch && y <= hem)) && !(y - ROW.shoulder < 2 && Math.abs(x - neckMid) <= 1.5 - (y - ROW.shoulder))) f = F_TOP;
+          else if (legs && y >= ROW.crotch && y < ROW.ankle) f = F_LEGS;
+          else if (boots && y >= ROW.ankle) f = F_BOOTS;
         }
-        if (o.beard && face && y >= ROW.chin - 2 && y <= ROW.neck) out = tone(hair, L, REF[SKIN]!);
+        if (o.beard && face && y >= ROW.chin - 2 && y <= ROW.neck) { f = 0; out = keepShade(p, hair, toneOf(SKIN)); }
       } else if (k === CLOTH && !dressed) {
-        const cl = clothL(L);
-        out = tone([118, 124, 128], cl, REF[CLOTH]!);
-        if (top && y <= hem) out = tone(top, cl, REF[CLOTH]!);
-        else if (legs) out = tone(legs, cl, REF[CLOTH]!);
-        if (belt && (y === ROW.waist || y === ROW.waist + 1)) out = tone(belt, cl, REF[CLOTH]!);
+        // With nothing to wear over them, the owner's own shorts and top stay as drawn.
+        if (belt && (y === ROW.waist || y === ROW.waist + 1)) f = F_BELT;
+        else if (top && y <= hem) f = F_TOP;
+        else if (legs) f = F_LEGS;
       }
       set(x, Y, out, k);
+      if (f) { fab[i] = f; shade[i] = L - toneOf(k).L; }
     }
   }
 
-  // 2. A robe or skirt fills the gap between the legs down to the hem; the hem gets a dark edge.
+  // Bare thigh between the shorts and the crotch (the women's shorts are short) goes under the legs' or the
+  // robe's cloth too: skin inside the shorts' width there. The hands hanging beside the hips stay bare.
+  let hipL = W, hipR = -1;
+  for (let y = ROW.waist + 2; y < ROW.crotch; y++) for (let x = 0; x < W; x++) if (cls[(y + TOP) * W + x] === CLOTH) { hipL = Math.min(hipL, x); hipR = Math.max(hipR, x); }
+  if (!dressed && (top || legs)) {
+    for (let y = ROW.waist + 1; y < ROW.crotch; y++) for (let x = hipL + 1; x < hipR; x++) {
+      const i = (y + TOP) * W + x;
+      if (cls[i] !== SKIN || fab[i]) continue;
+      const f = top && y <= hem ? F_TOP : legs ? F_LEGS : 0;
+      if (!f) continue;
+      fab[i] = f;
+      const si = (y * sheetW + facing * ART_W + x) * 4;
+      shade[i] = lum(src[si] ?? 0, src[si + 1] ?? 0, src[si + 2] ?? 0) - toneOf(SKIN).L;
+    }
+  }
+
+  // 2. A robe or skirt: one piece of cloth from the belt to the hem. It fills the gap between the legs, the old
+  // leg lines become folds, and it is shaded across like the body above it (the torso's light from side to
+  // side, carried down), not leg by leg. The hem is the darkest band, with a dark edge where the gap was open.
   if (top && o.robe && !dressed) {
-    for (let y = ROW.crotch - 2; y <= hem; y++) {
+    const prof = new Map<number, number>();
+    let pl = W, pr = -1;
+    {
+      const sum = new Float32Array(W), n = new Float32Array(W);
+      for (let y = ROW.waist - 8; y < ROW.waist; y++) for (let x = 0; x < W; x++) {
+        const i = (y + TOP) * W + x;
+        if (fab[i] !== F_TOP) continue;
+        sum[x] = sum[x]! + shade[i]!; n[x] = n[x]! + 1;
+      }
+      for (let x = 0; x < W; x++) if (n[x]) { prof.set(x, sum[x]! / n[x]!); pl = Math.min(pl, x); pr = Math.max(pr, x); }
+    }
+    const across = (x: number, sp: [number, number]): number => {
+      if (pr < pl) return 0;
+      const t = sp[1] > sp[0] ? (x - sp[0]) / (sp[1] - sp[0]) : 0.5;
+      const sx = Math.round(pl + t * (pr - pl));
+      for (let d = 0; d < W; d++) { const v = prof.get(sx - d) ?? prof.get(sx + d); if (v !== undefined) return v; }
+      return 0;
+    };
+    for (let y = ROW.waist + 2; y <= hem; y++) {
       const sp = span(px, W, y + TOP);
       if (!sp) continue;
       for (let x = sp[0] + 1; x < sp[1]; x++) {
-        const k = cls[(y + TOP) * W + x];
-        if (y === hem) set(x, y + TOP, [14, 10, 12], OUTLINE);
-        else if (k === NONE) set(x, y + TOP, tone(top, 84 + ((x + y) % 3) * 6, 105), CLOTH);
-        else if (k === OUTLINE) set(x, y + TOP, tone(top, 62, 105), CLOTH);
+        const i = (y + TOP) * W + x;
+        const k = cls[i];
+        if (y === hem) {
+          if (k === NONE) set(x, y + TOP, [14, 10, 12], OUTLINE);
+          else if (k !== OUTLINE) { fab[i] = F_TOP; force[i] = 0; }
+          continue;
+        }
+        if (k === NONE && y >= ROW.crotch - 2) { set(x, y + TOP, top, CLOTH); fab[i] = F_TOP; }
+        else if (k === OUTLINE && (y > ROW.crotch || (y >= ROW.crotch - 2 && x > hipL && x < hipR))) { set(x, y + TOP, top, CLOTH); fab[i] = F_TOP; force[i] = 1; continue; }
+        if (fab[i] === F_TOP) shade[i] = across(x, sp) - (k === NONE ? 4 : 0);
       }
     }
   }
 
-  // 3. A tabard down the chest, a sash, a cross-belt.
+  // 3. A tabard down the chest, a sash: cloth pieces over the top, shaded the same way.
   const middle = (y: number, fn: (x: number) => void, frac = 1 / 3): void => {
     const sp = span(px, W, y + TOP);
     if (!sp) return;
@@ -209,13 +473,67 @@ export function dressRaw(src: Uint8ClampedArray, sheetW: number, facing: number,
     for (let x = a; x <= b; x++) if (cls[(y + TOP) * W + x] !== OUTLINE && (px[((y + TOP) * W + x) * 4 + 3] ?? 0) >= 128) fn(x);
   };
   if (o.tabard) {
-    const t = hexRgb(o.tabard);
-    for (let y = ROW.shoulder + 2; y <= Math.max(hem, ROW.crotch); y++) middle(y, (x) => set(x, y + TOP, tone(t, y === Math.max(hem, ROW.crotch) ? 60 : 100 - (x % 2) * 6, 105)), facing === 2 || facing === 6 ? 0.3 : 0.36);
+    const last = Math.max(hem, ROW.crotch);
+    for (let y = ROW.shoulder + 2; y <= last; y++) middle(y, (x) => { const i = (y + TOP) * W + x; fab[i] = F_TABARD; if (y === last) force[i] = 0; }, facing === 2 || facing === 6 ? 0.3 : 0.36);
   }
   if (o.sash) {
-    const t = hexRgb(o.sash);
-    for (let y = ROW.waist - 3; y <= ROW.waist - 1; y++) middle(y, (x) => set(x, y + TOP, tone(t, y === ROW.waist - 1 ? 80 : 105, 105)), 0.2);
+    for (let y = ROW.waist - 3; y <= ROW.waist - 1; y++) middle(y, (x) => { const i = (y + TOP) * W + x; fab[i] = F_SASH; if (y === ROW.waist - 1) force[i] = 1; }, 0.2);
   }
+
+  // 4. Cloth: the owner's light and shade, smoothed over a few pixels (muscles and seams of the bare body go)
+  // and cut into a few bands (lit side lighter, shadow side darker); darker under the belt and at a hem.
+  const colourOf: Record<number, RGB | null> = { [F_TOP]: top, [F_LEGS]: legs, [F_BOOTS]: boots, [F_BELT]: belt, [F_HAT]: hatC, [F_TABARD]: C(o.tabard), [F_SASH]: C(o.sash) };
+  for (const f of [F_TOP, F_LEGS, F_BOOTS, F_BELT, F_HAT, F_TABARD, F_SASH]) {
+    const col = colourOf[f];
+    if (!col) continue;
+    const idx: number[] = [];
+    for (let i = 0; i < W * H; i++) if (fab[i] === f) idx.push(i);
+    if (!idx.length) continue;
+    const blur = new Map<number, number>();
+    for (const i of idx) {
+      if (force[i]! >= 0) continue;
+      const x = i % W, y = (i - x) / W;
+      let s = 0, n = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const j = (y + dy) * W + x + dx;
+        if (x + dx < 0 || x + dx >= W || y + dy < 0 || y + dy >= H || fab[j] !== f || force[j]! >= 0) continue;
+        const wgt = Math.abs(dx) + Math.abs(dy) <= 1 ? 2 : Math.abs(dx) === 2 && Math.abs(dy) === 2 ? 0.5 : 1;
+        s += shade[j]! * wgt; n += wgt;
+      }
+      blur.set(i, s / n);
+    }
+    const vals = [...blur.values()].sort((p, q) => p - q);
+    const cut = BAND_SPLIT.map((q) => vals[Math.min(vals.length - 1, Math.floor(vals.length * q))] ?? 0);
+    const ramp = clothRamp(col, bandLevels(vals, cut));
+    for (const i of idx) {
+      const x = i % W, y = (i - x) / W - TOP;
+      let band = force[i]!;
+      if (band < 0) {
+        const v = blur.get(i) ?? 0;
+        band = 1 + (v > cut[0]! ? 1 : 0) + (v > cut[1]! ? 1 : 0) + (v > cut[2]! ? 1 : 0);
+        if (f === F_TOP && belt && y === ROW.waist + 2) band = Math.min(band, 1);
+        if (f === F_TOP && !o.robe && y === hem && hem < ROW.crotch) band = Math.min(band, 1);
+        if (f === F_LEGS && boots && y === ROW.ankle - 1) band = Math.min(band, 1);
+        if (f === F_BELT) band = y === ROW.waist ? 2 : 1;
+        if (f === F_LEGS || f === F_BOOTS) band = Math.min(band, 3); // no shine on trousers and boots
+      }
+      set(x, y + TOP, ramp[band]!);
+    }
+  }
+  // A buckle on the front of the belt.
+  if (belt && OPEN_FRONT.has(facing)) {
+    const row: number[] = [];
+    for (let x = 0; x < W; x++) if (fab[(ROW.waist + TOP) * W + x] === F_BELT) row.push(x);
+    if (row.length >= 4) {
+      const m = Math.round((row[0]! + row[row.length - 1]!) / 2) + (facing === 1 ? 2 : facing === 7 ? -2 : 0);
+      for (const d of [0, 1]) {
+        if (fab[(ROW.waist + TOP) * W + m + d] === F_BELT) set(m + d, ROW.waist + TOP, [200, 164, 88]);
+        if (fab[(ROW.waist + 1 + TOP) * W + m + d] === F_BELT) set(m + d, ROW.waist + 1 + TOP, [150, 112, 58]);
+      }
+    }
+  }
+
+  // 5. A cross-belt over one shoulder.
   if (o.crossbelt && facing !== 2 && facing !== 6) {
     const t = hexRgb(o.crossbelt);
     for (let y = ROW.shoulder + 1; y <= ROW.waist - 1; y++) {
@@ -226,7 +544,7 @@ export function dressRaw(src: Uint8ClampedArray, sheetW: number, facing: number,
     }
   }
 
-  // 4. Hats that stick out of the head: a brim, a tall shako and its plume.
+  // 6. Hats that stick out of the head: a brim, a tall shako and its plume.
   const head = span(px, W, 6 + TOP);
   if (o.hat && hatC && head) {
     const [l, r] = head;
@@ -246,7 +564,7 @@ export function dressRaw(src: Uint8ClampedArray, sheetW: number, facing: number,
     }
   }
 
-  // 5. Pointed ears and tusks, 3 art pixels big so they survive the shrink.
+  // 7. Pointed ears and tusks, 3 art pixels big so they survive the shrink.
   if (head && o.ears === 'pointed' && facing !== 2 && facing !== 6) {
     const [l, r] = head;
     const c = tone(skin, 120, 150);
@@ -263,13 +581,15 @@ export function dressRaw(src: Uint8ClampedArray, sheetW: number, facing: number,
     for (let y = ROW.neck; y <= ROW.neck + 6; y++) middle(y, (x) => set(x, y + TOP, tone(h, 100 - (y - ROW.neck) * 6 - (x % 2) * 8, 112)), 0.36 + (y - ROW.neck) * 0.015);
   }
 
-  // 6. A dark outline round anything that now sticks out of the old silhouette.
+  // 8. A dark outline round anything that now sticks out of the old silhouette (only there: the owner's own
+  // edge, drawn with diagonal steps, is left exactly as drawn).
   const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < H && (px[(y * W + x) * 4 + 3] ?? 0) >= 128;
+  const owners = (x: number, y: number): boolean => y >= TOP && y < ART_H + TOP && (src[((y - TOP) * sheetW + facing * ART_W + x) * 4 + 3] ?? 0) >= 128;
   const edge: number[] = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (solid(x, y)) continue;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      if (solid(x + dx, y + dy) && cls[(y + dy) * W + x + dx] !== OUTLINE) { edge.push(x, y); break; }
+      if (solid(x + dx, y + dy) && cls[(y + dy) * W + x + dx] !== OUTLINE && !owners(x + dx, y + dy)) { edge.push(x, y); break; }
     }
   }
   for (let i = 0; i < edge.length; i += 2) set(edge[i]!, edge[i + 1]!, [14, 10, 12], OUTLINE);

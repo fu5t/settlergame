@@ -2,12 +2,13 @@
 // and how the body moves, in art pixels. One set of keys serves all 8 facings (the rig projects them).
 //
 // Templates followed (from pixel-art animation practice, e.g. Slynyrd's Pixelblog walk and top-down guides):
-//  - Walk: 8 frames per two steps. Contact (heel down, legs apart, arms at their furthest), Down (weight lands,
-//    knee bends, body lowest), Pass (the free leg passes the standing one, body highest), Up (push off the
-//    toe). The body bob is a triangle (down 1, down 1, up 2), never a smooth sine; arms swing opposite the legs
-//    and lag them by a frame; the walk advances with the distance walked so feet never slide.
-//  - Idle: mostly still; a breath every second or two (chest, shoulders and head up one pixel, held longer
-//    than the in-between); every few seconds one fidget (look round, shift weight, scratch, stretch, hands on
+//  - Walk: 6 frames per two steps (the owner's top-down reference packs): contact, lift, pass, contact, lift,
+//    pass. In exact mode (the default) only the owner's own pixels move (peopleShift.ts): each leg lifts
+//    4, 2, 0, 0, 0, 2 px under the hips, the other leg three frames later, the figure bobs a pixel, and in the
+//    diagonal views the lifted foot swings back half its lift. The walk advances with the distance walked so
+//    feet never slide. (The jointed rig, rigMode.exact = false, still reads the 8-key foot and hand arrays.)
+//  - Idle: mostly still; a breath every second or two (exact mode: head down a pixel with its neck, then the
+//    chest follows, held longer than the in-between: peopleShift.breathAt); every few seconds one fidget (look round, shift weight, scratch, stretch, hands on
 //    hips, arms folded, wipe the brow, tap a foot). Never a constant wobble.
 //  - Work: anticipation (wind-up, slower, held at its peak), action (one or two fast frames), impact (held,
 //    with chips or dust, body sinks a pixel), recovery; a few repeats, then a different beat (gather, carry,
@@ -15,13 +16,18 @@
 //  - Pixel rules: whole pixels only, the owner's pixels never re-sampled, limbs keep their length and
 //    thickness, every outline exactly one pixel, no stray single pixels.
 import type { Pose, Reach } from './peopleRig';
+import { walkShift } from './peopleShift';
 
 export type { Pose } from './peopleRig';
 
 export const STAND: Pose = {};
 
-/** Poses in one walk cycle (two steps). */
-export const WALK_STEPS = 8;
+/**
+ * Poses in one walk cycle (two steps): 6, as in the owner's top-down reference packs (contact, lift, pass,
+ * contact, lift, pass). In exact mode (the default) each frame only moves the owner's own pixels
+ * (peopleShift.ts walkShift): the legs lift alternately 4, 2, 0, 0, 0, 2 px, the body bobs a pixel.
+ */
+export const WALK_STEPS = 6;
 /**
  * Tiles walked per full walk cycle (two steps): the standing foot slides back about 17 art pixels a step,
  * so two steps are about one tile's width on screen.
@@ -62,17 +68,20 @@ export function isProfile(facing: number): boolean {
  */
 export function walkPose(facing: number, step: number, carry = false): Pose {
   const i = ((step % WALK_STEPS) + WALK_STEPS) % WALK_STEPS;
-  const j = (i + 4) % WALK_STEPS;
+  // The jointed rig's keys are 8 per cycle: pick the nearest of them for each of the 6 frames.
+  const r = Math.round((i * 8) / WALK_STEPS) % 8;
+  const j = (r + 4) % 8;
   const swing = isProfile(facing) ? 1 : 0.6;
   const hu = (f: number): number => Math.abs(f) * 0.3 + (f > 0 ? 1 : 0);
   const p: Pose = {
-    bob: BOB[i],
+    bob: BOB[r],
     lean: 1,
-    fR: [FOOT_F[i]!, FOOT_U[i]!, -2], fL: [FOOT_F[j]!, FOOT_U[j]!, -2],
-    tR: FOOT_T[i], tL: FOOT_T[j],
+    fR: [FOOT_F[r]!, FOOT_U[r]!, -2], fL: [FOOT_F[j]!, FOOT_U[j]!, -2],
+    tR: FOOT_T[r], tL: FOOT_T[j],
+    ...walkShift(facing, i),
   };
   if (!carry) {
-    const a = HAND_F[i]! * swing, b = HAND_F[j]! * swing;
+    const a = HAND_F[r]! * swing, b = HAND_F[j]! * swing;
     // Seen at an angle, a swinging arm would slide behind the chest or the hips and vanish: it swings a little
     // outward too, so both arms stay in sight (as an animator would draw it).
     const out = (f: number): number => (isProfile(facing) ? 0 : 1 + Math.abs(f) * 0.6);
@@ -85,5 +94,5 @@ export function walkPose(facing: number, step: number, carry = false): Pose {
 /** A stable id for a pose, for caching. */
 export function poseKey(p: Pose): string {
   const r = (v: Reach | undefined): string => (v ? `${v[0]},${v[1]},${v[2]}` : '');
-  return `${p.bob ?? 0}|${p.sway ?? 0}|${p.lean ?? 0}|${p.nod ?? 0}|${p.look ?? 0}|${p.breathe ?? 0}|${r(p.hR)}|${r(p.hL)}|${r(p.fR)}|${r(p.fL)}|${p.tR ?? 0}|${p.tL ?? 0}|${p.swish ?? 0}|${p.elbowOut ?? 0}|${r(p.hMain)}|${r(p.hOff)}|${r(p.fMain)}|${r(p.fOff)}|${p.tMain ?? ''}|${p.tOff ?? ''}`;
+  return `${p.bob ?? 0}|${p.sway ?? 0}|${p.lean ?? 0}|${p.nod ?? 0}|${p.look ?? 0}|${p.breathe ?? 0}|${r(p.hR)}|${r(p.hL)}|${r(p.fR)}|${r(p.fL)}|${p.tR ?? 0}|${p.tL ?? 0}|${p.swish ?? 0}|${p.elbowOut ?? 0}|${r(p.hMain)}|${r(p.hOff)}|${r(p.fMain)}|${r(p.fOff)}|${p.tMain ?? ''}|${p.tOff ?? ''}|${p.hop ?? 0}|${p.lift ?? ''}|${p.kick ?? ''}`;
 }

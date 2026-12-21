@@ -1,18 +1,23 @@
 // What people do with their bodies while they stand at work or wait around: each job is a loop of several
-// stages (a fisher baits, winds back, casts, waits for a bite, strikes, reels the fish in, unhooks it, drops
-// it in the basket and, when the basket is full, carries it off and comes back), and idle people breathe,
-// look about, shift their weight, scratch, stretch and take a few steps. All on the real clock, cosmetic only
-// (the sim decides where people are and what they do; this only decides how it looks).
-// Poses are in the rig's body space (art pixels): hand(f, u) puts a hand f pixels forward and u pixels up from
-// the shoulder; tools point at `angle` degrees (0 = straight ahead, 90 = straight up, -90 = straight down).
-// Every swing follows the same template (see peopleAnim.ts): wind-up held at its peak, one fast frame, the
-// hit held with chips or dust, then a recovery.
+// stages (a fisher baits, casts, waits for a bite with the float bobbing, strikes, reels the fish in, drops it
+// in the basket and, when the basket is full, carries it off and comes back), and idle people breathe, look
+// about, shift their weight and take a few steps. All on the real clock, cosmetic only (the sim decides where
+// people are and what they do; this only decides how it looks).
+//
+// Work is made for exact mode (peopleRig.ts / peopleShift.ts): the owner's drawing is never bent, so a beat
+// only has the body moves whole pixels allow (shoulders lean a pixel toward the work or back, the torso dips a
+// pixel, the head drops a pixel) and everything else is carried by the tool, which rocks at the drawn hand
+// (`angle` in degrees: 0 straight ahead, 90 up, -90 down; the rig keeps it within -90..40, rod and staff
+// free), by what is held between the hands, by turning to the basket, and by effects (chips, sparks, dust,
+// splashes). Every blow is the four-frame template of METHOD.md: wind-up leaning back and held longest, one
+// fast frame leaning in and dipping, the impact held with the effect, a recovery. `arms` names the hand-drawn
+// arm frame each beat wants, for when the owner draws them.
 import { hand, type Pose, sideOf, STAND, walkPose, WALK_STEPS } from './peopleAnim';
 import type { Reach } from './peopleRig';
 
 export type ToolKind = 'axe' | 'pick' | 'hammer' | 'hoe' | 'sickle' | 'rod' | 'staff' | 'saw' | 'bow' | 'book' | 'none';
 export type PropKind = 'basket' | 'fish' | 'ore' | 'stone' | 'log' | 'plank' | 'sheaf' | 'herb' | 'seed' | 'dough' | 'bowl' | 'ingot' | 'sack';
-export type Fx = 'chips' | 'woodchips' | 'sparks' | 'dust' | 'splash' | 'glow' | 'steam' | 'page';
+export type Fx = 'chips' | 'woodchips' | 'sparks' | 'dust' | 'splash' | 'glow' | 'steam' | 'page' | 'leaves' | 'sawdust' | 'flour';
 
 /** The tool and how it is held: `angle` in degrees from straight ahead (90 up, -90 down). */
 export interface ToolPose {
@@ -20,7 +25,16 @@ export interface ToolPose {
   angle: number;
   /** Fishing line: how far out the float is (0 = reeled in), how much it dips, and a fish on the hook. */
   rod?: { out: number; dip: number; fish: boolean };
+  /**
+   * Which hand holds it: 'main' (default) the hand nearer the viewer; 'lead' the hand on the side the person
+   * faces on screen. Work in the front three-quarter views (facings 1 and 7) uses 'lead', so the tool reaches
+   * out clear of the body instead of crossing in front of the belly (the drawn arms cannot move).
+   */
+  grip?: 'main' | 'lead';
 }
+
+/** Which hand-drawn arm frame a beat would use once the owner draws them (today the arms stay as drawn). */
+export type Arms = 'rest' | 'raised' | 'struck' | 'low' | 'carry' | 'cast' | 'reel';
 
 /** One moment of a person's routine. */
 export interface Act {
@@ -31,15 +45,25 @@ export interface Act {
   tool?: ToolPose | null;
   /** Item held in the hands. */
   held?: PropKind;
-  /** The basket (or pile) at their feet and how full it is (0-4), with what. */
-  basket?: { fill: number; of: PropKind; kind?: 'basket' | 'pile' };
+  /**
+   * The basket (or pile) on the ground and how full it is (0-4), with what. `side`: which side of the work
+   * spot it stands on (screen, -1 left, 1 right), so it stays put when the worker turns to it.
+   */
+  basket?: { fill: number; of: PropKind; kind?: 'basket' | 'pile'; side?: number };
+  /** A tool laid on the ground at the work spot (while the hands carry something else). */
+  laid?: ToolKind;
   fx?: Fx;
+  /** How long ago (ms) the effect started: chips, sparks and splashes fly out and fall over a few frames. */
+  age?: number;
+  /** Arm frame wanted (see Arms). */
+  arms?: Arms;
   /** The whole person moves this far from where the sim puts them (world pixels). */
   ox?: number;
   oy?: number;
 }
 
 type Beat = { ms: number; act: Act | ((u: number) => Act) };
+const B = (ms: number, act: Act): Beat => ({ ms, act });
 
 /** A small, steady hash for per-person variety. */
 export function hash(a: number, b = 0): number {
@@ -73,48 +97,41 @@ export function toolOf(job: string | null | undefined): ToolKind {
 
 const t = (kind: ToolKind, angle: number, rod?: ToolPose['rod']): ToolPose => (rod ? { kind, angle, rod } : { kind, angle });
 
-/** Both hands on one handle: the working hand at (f, u), the other `spread` pixels further along it. */
-function grip(f: number, u: number, angle: number, spread = 5): { hMain: Reach; hOff: Reach } {
-  const a = (angle * Math.PI) / 180;
-  return { hMain: hand(f, u, IN), hOff: hand(f + Math.cos(a) * spread, u + Math.sin(a) * spread, IN) };
+/**
+ * The body in exact mode (the owner's drawing moved by whole pixels, peopleShift.ts): `lean` the shoulders a
+ * pixel toward the work (+1) or back (-1), `dip` the torso a pixel down onto the legs, `nod` the head a pixel
+ * down, `breathe` 1 head / 2 head and chest down.
+ */
+function body(lean = 0, dip = 0, nod = 0, breathe = 0): Pose {
+  const p: Pose = {};
+  if (lean) p.lean = lean;
+  if (dip) p.bob = dip;
+  if (nod) p.nod = nod;
+  if (breathe) p.breathe = breathe;
+  return p;
 }
 
 /**
- * Hands drawn in toward the body's middle (pixels): both hands on one handle or one thing. Seen from the
- * front the shoulders are 18 pixels apart, so hands that meet are 9 in from each side.
+ * A tool lowered in the working hand between stages, head toward the ground a little ahead of the feet (not
+ * straight down, where it would hide the drawn legs).
  */
-const IN = -8;
-/** Both hands together at (f, u), holding something between them. */
-function both(f: number, u: number, apart = 3): { hMain: Reach; hOff: Reach } {
-  return { hMain: hand(f, u, IN + apart), hOff: hand(f, u, IN + apart) };
-}
+const HANG = -50;
 
-/** A working stance: the other foot a step forward, the working foot a little back. */
-const STANCE = { fOff: [3, 0, 0] as Reach, fMain: [-3, 0, 0] as Reach };
-/** Crouched low over work on the ground: hips down, one knee forward. */
-const LOW = { bob: 8, lean: 3, fOff: [4, 0, 0] as Reach, fMain: [-4, 0, 0] as Reach, tMain: 25 };
-/** Squatting a little (picking something up). */
-const STOOP = { bob: 5, lean: 3, fOff: [2, 0, 0] as Reach, fMain: [-2, 0, 0] as Reach };
+/** Tool angles through one swing: wind-up (held), the fast frame, impact (held, effect), recovery. */
+type Arc = [number, number, number, number];
+/** Frame times (ms) for the same four frames. */
+type Beat4 = [number, number, number, number];
 
-/** Carry something in both hands to one side and come back, walking: `dist` world pixels away. */
-function haul(s: number, dist: number, ms: number, held: PropKind, tool: ToolPose | null): Beat[] {
-  const goFace = s > 0 ? 6 : 2;
-  const backFace = s > 0 ? 2 : 6;
-  const carry = { ...both(6, -13) };
-  const walk = (u: number, face: number, from: number, to: number, holding: boolean): Act => {
-    const x = from + (to - from) * u;
-    const step = Math.floor((Math.abs(x) / 12) * WALK_STEPS) % WALK_STEPS;
-    const p = walkPose(face, step, holding);
-    return { pose: holding ? { ...p, ...carry, lean: 0 } : p, face, ox: Math.round(x), oy: Math.round((x / dist) * 2), held: holding ? held : undefined, tool: holding ? null : tool };
-  };
-  const out = -s * dist;
+/**
+ * One blow, the pixel-art four-frame template (METHOD.md): anticipation leaning back with the tool raised and
+ * held longest, one fast frame leaning in and dipping, the impact held with the effect, then the recovery.
+ */
+function blow(kind: ToolKind, arc: Arc, ms: Beat4, fx: Fx | undefined, extra: Partial<Act> = {}, low = 0): Beat[] {
   return [
-    { ms: 380, act: { pose: { ...STOOP, ...carry }, face: goFace, held, tool: null } },
-    { ms: 260, act: { pose: { ...carry, bob: -1, lean: -1 }, face: goFace, held, tool: null } },
-    { ms: ms * 0.38, act: (u) => walk(u, goFace, 0, out, true) },
-    { ms: 380, act: { pose: { ...STOOP, ...carry }, face: goFace, ox: out, oy: 2, held, tool: null } },
-    { ms: 300, act: { pose: { bob: 1 }, face: goFace, ox: out, oy: 2, tool: null } },
-    { ms: ms * 0.38, act: (u) => walk(u, backFace, out, 0, false) },
+    B(ms[0], { pose: body(-1, low), tool: t(kind, arc[0]), arms: 'raised', ...extra }),
+    B(ms[1], { pose: body(1, 1), tool: t(kind, arc[1]), arms: 'struck', ...extra }),
+    B(ms[2], { pose: body(1, 1), tool: t(kind, arc[2]), arms: 'struck', fx, ...extra }),
+    B(ms[3], { pose: body(0, low), tool: t(kind, arc[3]), arms: 'rest', ...extra }),
   ];
 }
 
@@ -125,284 +142,338 @@ function rep(n: number, beats: Beat[]): Beat[] {
   return out;
 }
 
-/** Overhead swing into rock (pick): wind up over the shoulder (held), drive down, chips fly, pry it loose. */
-function pickSwing(fill: number, of: PropKind): Beat[] {
-  const b = { fill, of };
+/** The facing that looks at the basket (it stands on the side away from the work, a quarter turn round). */
+export function basketFace(facing: number): number {
+  return ([7, 7, 7, 5, 5, 3, 1, 1] as const)[((facing % 8) + 8) % 8]!;
+}
+
+/**
+ * Carry a full basket (or sack) to the stores and come back with it empty: lift it, walk off down the screen
+ * toward the basket's side (a front three-quarter facing, the load in front of the hands), tip it out, walk
+ * back (a back three-quarter facing) and set it down. The tool lies on the ground meanwhile.
+ */
+function haul(facing: number, dist: number, held: PropKind, basket: NonNullable<Act['basket']>, laid: ToolKind | undefined, walkMs: number): Beat[] {
+  const s = sideOf(facing) || 1;
+  const out = s > 0 ? 7 : 1;
+  const back = s > 0 ? 3 : 5;
+  const ex = -s * dist, ey = Math.round(dist / 2);
+  const step = (u: number, face: number, from: number, to: number): Act => {
+    const k = from + (to - from) * u;
+    // About one walk frame per 2.75 world pixels walked, so the feet don't skate.
+    const i = Math.floor((k * Math.hypot(ex, ey)) / 2.75) % WALK_STEPS;
+    return { pose: walkPose(face, i, true), face, ox: Math.round(ex * k), oy: Math.round(ey * k), held, laid, arms: 'carry' };
+  };
   return [
-    { ms: 220, act: { pose: { ...STANCE, ...grip(6, -12, 20) }, tool: t('pick', 20), basket: b } },
-    { ms: 160, act: { pose: { ...STANCE, ...grip(3, -2, 80), lean: -1 }, tool: t('pick', 80), basket: b } },
-    { ms: 260, act: { pose: { ...STANCE, ...grip(-1, 5, 120), lean: -1, bob: -1, breathe: 1 }, tool: t('pick', 120), basket: b } },
-    { ms: 60, act: { pose: { ...STANCE, ...grip(8, -2, 40), lean: 1 }, tool: t('pick', 40), basket: b } },
-    { ms: 200, act: { pose: { ...STANCE, ...grip(10, -14, -40), lean: 3, bob: 2 }, tool: t('pick', -40), basket: b, fx: 'chips' } },
-    { ms: 160, act: { pose: { ...STANCE, ...grip(9, -13, -25), lean: 2, bob: 1 }, tool: t('pick', -25), basket: b } },
-    { ms: 160, act: { pose: { ...STANCE, ...grip(7, -12, 0), lean: 1 }, tool: t('pick', 0), basket: b } },
+    B(320, { pose: body(1, 1, 1), face: out, basket, laid, arms: 'low' }),
+    B(260, { pose: body(0, 1), face: out, held, laid, arms: 'carry' }),
+    { ms: walkMs, act: (u) => step(u, out, 0, 1) },
+    B(300, { pose: body(1, 1, 1), face: out, ox: ex, oy: ey, held, laid, fx: 'dust', arms: 'low' }),
+    B(240, { pose: body(0, 0), face: back, ox: ex, oy: ey, held, laid, arms: 'carry' }),
+    { ms: walkMs, act: (u) => step(u, back, 1, 0) },
+    B(320, { pose: body(1, 1, 1), face: basketFace(facing), basket: { ...basket, fill: 0 }, laid, arms: 'low' }),
   ];
 }
 
-/** A chop into a trunk at waist height (axe): wind up over the shoulder (held), sweep in, chips, recoil. */
-function axeSwing(fill: number): Beat[] {
-  const b = { fill, of: 'log' as PropKind, kind: 'pile' as const };
+/**
+ * A few steps up the screen-diagonal on the person's side and back (a third of a tile): out in a back
+ * three-quarter facing, home in a front one, the feet advancing with the distance walked.
+ */
+function stroll(facing: number, dist: number, ms: number, tool: ToolPose): Beat[] {
+  const s = sideOf(facing) || 1;
+  const out = s > 0 ? 3 : 5, home = s > 0 ? 7 : 1;
+  const ex = s * dist, ey = -Math.round(dist / 2);
+  const step = (k: number, face: number): Act => ({
+    pose: walkPose(face, Math.floor((k * Math.hypot(ex, ey)) / 2.75) % WALK_STEPS, true), face, tool,
+    ox: Math.round(ex * k), oy: Math.round(ey * k),
+  });
   return [
-    { ms: 200, act: { pose: { ...STANCE, ...grip(7, -12, 35) }, tool: t('axe', 35), basket: b } },
-    { ms: 150, act: { pose: { ...STANCE, ...grip(3, -2, 100), lean: -1 }, tool: t('axe', 100), basket: b } },
-    { ms: 240, act: { pose: { ...STANCE, ...grip(-3, 6, 140), lean: -1, bob: -1, breathe: 1 }, tool: t('axe', 140), basket: b } },
-    { ms: 60, act: { pose: { ...STANCE, ...grip(8, 0, 50), lean: 1 }, tool: t('axe', 50), basket: b } },
-    { ms: 200, act: { pose: { ...STANCE, ...grip(11, -9, 5), lean: 2, bob: 1 }, tool: t('axe', 5), basket: b, fx: 'woodchips' } },
-    { ms: 140, act: { pose: { ...STANCE, ...grip(9, -8, 15), lean: 1 }, tool: t('axe', 15), basket: b } },
+    { ms: ms / 2, act: (u) => step(u, out) },
+    { ms: ms / 2, act: (u) => step(1 - u, home) },
   ];
 }
 
-/** A hoe stroke: lift, chop into the soil at the feet, drag it back. */
-function hoeStroke(back: number): Beat[] {
+/** Put what is in the hands into the basket: turn to it, dip, drop it in (the basket fills), turn back. */
+function stow(facing: number, tool: ToolPose | null, held: PropKind, basket: NonNullable<Act['basket']>, ms = 1): Beat[] {
+  const face = basketFace(facing);
   return [
-    { ms: 240, act: { pose: { ...STANCE, ...grip(5, -6, 55, 7), lean: 0 }, tool: t('hoe', 55), ox: back } },
-    { ms: 160, act: { pose: { ...STANCE, ...grip(4, 0, 80, 7), lean: -1, bob: -1 }, tool: t('hoe', 80), ox: back } },
-    { ms: 70, act: { pose: { ...STANCE, ...grip(9, -14, -40, 7), lean: 2, bob: 1 }, tool: t('hoe', -40), ox: back } },
-    { ms: 200, act: { pose: { ...STANCE, ...grip(9, -18, -70, 7), lean: 3, bob: 3 }, tool: t('hoe', -70), ox: back, fx: 'dust' } },
-    { ms: 280, act: { pose: { ...STANCE, ...grip(5, -18, -78, 7), lean: 2, bob: 2 }, tool: t('hoe', -78), ox: back } },
+    B(260 * ms, { pose: body(0, 0), tool, held, basket, arms: 'carry' }),
+    B(220 * ms, { pose: body(1, 0), face, tool, held, basket, arms: 'carry' }),
+    B(200 * ms, { pose: body(1, 1, 1), face, tool, held, basket, arms: 'low' }),
+    B(260 * ms, { pose: body(1, 1, 1), face, tool, basket: { ...basket, fill: basket.fill + 1 }, fx: 'dust', arms: 'low' }),
+    B(240 * ms, { pose: body(0, 0), face, tool, basket: { ...basket, fill: basket.fill + 1 }, arms: 'rest' }),
   ];
 }
 
-/** A hammer blow: `low` crouched at work on the ground (builders), otherwise standing at an anvil. */
-function hammerBlow(low: boolean, fx: Fx): Beat[] {
-  const body: Pose = low ? LOW : STANCE;
-  const off = low ? hand(10, -18) : hand(10, -11);
+/** Catch the breath: tool down, a long breath, a glance round. */
+function rest(tool: ToolPose | null, extra: Partial<Act>, v: number): Beat[] {
   return [
-    { ms: 170, act: { pose: { ...body, hMain: hand(3, low ? -4 : 2), hOff: off }, tool: t('hammer', low ? 80 : 100) } },
-    { ms: 110, act: { pose: { ...body, hMain: hand(1, low ? 0 : 5), hOff: off, lean: (body.lean ?? 0) - 1 }, tool: t('hammer', 120) } },
-    { ms: 60, act: { pose: { ...body, hMain: hand(8, low ? -12 : -6), hOff: off, lean: (body.lean ?? 0) + 1 }, tool: t('hammer', 10) } },
-    { ms: 150, act: { pose: { ...body, hMain: hand(9, low ? -16 : -9), hOff: off, lean: (body.lean ?? 0) + 1, bob: (body.bob ?? 0) + 1 }, tool: t('hammer', -15), fx } },
+    B(500, { pose: body(0, 0, 0, 1), tool, arms: 'rest', ...extra }),
+    B(700, { pose: body(0, 0, 0, 2), tool, arms: 'rest', ...extra }),
+    B(500 + Math.round(v * 400), { pose: { ...body(0, 0, 0, 1), look: v < 0.5 ? 1 : -1 }, tool, arms: 'rest', ...extra }),
+    B(400, { pose: body(0, 0), tool, arms: 'rest', ...extra }),
   ];
 }
 
-/** The work loop for a job (`s` is the side the person faces on screen, `v` a steady per-person 0..1). */
-function routineOf(job: string, s: number, v: number): Beat[] {
+/** The work loop for a job, for a facing (`v` a steady per-person 0..1). */
+function routineOf(job: string, facing: number, v: number): Beat[] {
+  const s = sideOf(facing) || 1;
+  const side = -s;
   switch (job) {
     case 'fishing': {
-      const waits = 3 + Math.floor(v * 4);
       const beats: Beat[] = [];
-      const rodAt = (f: number, u: number, angle: number, rod?: ToolPose['rod'], extra: Pose = {}): { pose: Pose; tool: ToolPose } =>
-        ({ pose: { ...STANCE, hMain: hand(f, u, IN + 3), hOff: hand(f - 2, u - 3, IN + 3), ...extra }, tool: t('rod', angle, rod) });
+      const rod = (angle: number, out: number, dip: number, fish: boolean): ToolPose => t('rod', angle, { out, dip, fish });
+      const waits = 3 + Math.floor(v * 4);
       for (let fill = 0; fill < 3; fill++) {
-        const b = { fill, of: 'fish' as PropKind };
+        const basket = { fill, of: 'fish' as PropKind, side };
+        const b = { basket };
         beats.push(
-          // Bait the hook: bent over the line, both hands at it.
-          { ms: 700, act: { pose: { ...STOOP, hMain: hand(7, -16, IN + 3), hOff: hand(9, -15, IN + 3), nod: 1 }, tool: t('rod', -20), basket: b } },
-          // Wind back over the shoulder (held), flick forward, follow through as the line flies out.
-          { ms: 180, act: { ...rodAt(4, -6, 70), basket: b } },
-          { ms: 300, act: { ...rodAt(-2, 3, 125, undefined, { lean: -1, bob: -1, breathe: 1 }), basket: b } },
-          { ms: 70, act: { ...rodAt(6, 0, 70, undefined, { lean: 1 }), basket: b } },
-          { ms: 160, act: { ...rodAt(9, -6, 25, { out: 4, dip: 0, fish: false }, { lean: 2 }), basket: b } },
-          { ms: 240, act: { ...rodAt(8, -8, 28, { out: 9, dip: 0, fish: false }, { lean: 1 }), basket: b, fx: 'splash' } },
+          // Bait the hook: rod down, bent over the line.
+          B(600, { pose: body(1, 1, 1), tool: t('rod', -30), ...b, arms: 'low' }),
+          B(300, { pose: body(0, 0), tool: t('rod', 10), ...b }),
+          // Cast: rod swung back over the shoulder (held), whipped forward, the line flies out and lands.
+          B(320, { pose: body(-1, 0), tool: t('rod', 112), ...b, arms: 'cast' }),
+          B(80, { pose: body(1, 0), tool: t('rod', 75), ...b, arms: 'cast' }),
+          B(120, { pose: body(1, 1), tool: rod(30, 4, 0, false), ...b, arms: 'struck' }),
+          B(300, { pose: body(1, 1), tool: rod(25, 9, 0, false), ...b, fx: 'splash', arms: 'struck' }),
         );
-        // Wait for a bite: the float bobs, the fisher breathes, glances about, shifts the rod.
+        // Wait for a bite: the idle breath, the float bobbing on the ripples, a glance now and then.
         for (let i = 0; i < waits; i++) {
-          const look = hash(Math.floor(v * 1000), fill * 10 + i);
-          const glance = look < 0.25 ? -1 : look > 0.75 ? 1 : 0;
+          const glance = hash(Math.floor(v * 1000), fill * 10 + i);
+          const look = glance < 0.25 ? -1 : glance > 0.75 ? 1 : 0;
           beats.push(
-            { ms: 620, act: { ...rodAt(7, -9, 30, { out: 9, dip: 0, fish: false }), basket: b } },
-            { ms: 700, act: { ...rodAt(7, -9, 30, { out: 9, dip: 1, fish: false }, { breathe: 1, look: glance }), basket: b } },
+            B(700, { pose: body(0, 0), tool: rod(30, 9, 0, false), ...b }),
+            B(160, { pose: body(0, 0, 0, 1), tool: rod(30, 9, 1, false), ...b }),
+            B(700, { pose: { ...body(0, 0, 0, 2), look }, tool: rod(30, 9, 1, false), ...b }),
+            B(160, { pose: body(0, 0, 0, 1), tool: rod(30, 9, 0, false), ...b }),
           );
         }
         beats.push(
-          // A bite: the float jerks under, the rod tip twitches.
-          { ms: 130, act: { ...rodAt(7, -9, 26, { out: 9, dip: 2, fish: false }), basket: b, fx: 'splash' } },
-          { ms: 130, act: { ...rodAt(7, -9, 31, { out: 9, dip: 0, fish: false }), basket: b } },
-          { ms: 130, act: { ...rodAt(7, -10, 24, { out: 9, dip: 3, fish: false }), basket: b, fx: 'splash' } },
-          // Strike: yank the rod up, leaning back.
-          { ms: 90, act: { ...rodAt(4, -2, 60, { out: 8, dip: 2, fish: true }, { lean: -2 }), basket: b, fx: 'splash' } },
-          // Reel in: the other hand winds round, the rod bends with the fish fighting.
-          ...[0, 1, 2, 3, 4, 5, 6, 7].map((k): Beat => {
-            const wind: [number, number][] = [[1, 1], [2, -1], [1, -3], [-1, -1]];
-            const [wx, wy] = wind[k % 4]!;
-            return { ms: 150, act: { pose: { ...STANCE, hMain: hand(5, -3), hOff: hand(4 + wx, -8 + wy), lean: -1 - (k % 2) }, tool: t('rod', 55 + (k % 2) * 5, { out: 8 - k, dip: k % 2, fish: true }), basket: b } };
-          }),
-          // Land it: lift the fish out of the water, take it off the hook.
-          { ms: 360, act: { ...rodAt(2, 2, 88, { out: 0, dip: 0, fish: true }, { lean: -1 }), basket: b } },
-          { ms: 420, act: { pose: { hMain: hand(4, -6, IN + 3), hOff: hand(6, -8, IN + 3), nod: 1 }, tool: t('rod', 95), held: 'fish', basket: b } },
-          // Turn to the basket, stoop and drop it in.
-          { ms: 380, act: { pose: { ...STOOP, hMain: hand(3, -10, IN + 3), hOff: hand(8, -18, IN + 3) }, tool: t('rod', 95), held: 'fish', turn: -s * 2, basket: b } },
-          { ms: 260, act: { pose: { ...STOOP, hMain: hand(3, -10, IN + 3), hOff: hand(8, -20, IN + 3) }, tool: t('rod', 95), turn: -s * 2, basket: { fill: fill + 1, of: 'fish' } } },
-          { ms: 300, act: { pose: { bob: 1, hMain: hand(4, -8) }, tool: t('rod', 90), basket: { fill: fill + 1, of: 'fish' } } },
+          // A bite: the float jerks under twice, the rod tip twitches.
+          B(140, { pose: body(0, 0), tool: rod(26, 9, 2, false), ...b, fx: 'splash' }),
+          B(160, { pose: body(0, 0), tool: rod(31, 9, 0, false), ...b }),
+          B(140, { pose: body(1, 0), tool: rod(22, 9, 3, false), ...b, fx: 'splash' }),
+          // Strike: the rod snaps up, leaning back.
+          B(100, { pose: body(-1, 0), tool: rod(70, 8, 2, true), ...b, fx: 'splash', arms: 'reel' }),
+          // Reel in: the rod pumps up and down as the fish fights, the line shortening.
+          ...[0, 1, 2, 3, 4, 5, 6, 7].map((k): Beat => B(150, {
+            pose: body(k % 2 ? -1 : 0, 0), tool: rod(k % 2 ? 62 : 50, 8 - k, k % 2, true), ...b, fx: k % 3 === 0 ? 'splash' : undefined, arms: 'reel',
+          })),
+          // Land it: lift the fish clear, dangling from the tip, then take it off the hook.
+          B(380, { pose: body(-1, 0), tool: rod(85, 0, 0, true), ...b, arms: 'reel' }),
+          B(420, { pose: body(0, 0, 1), tool: t('rod', 60), held: 'fish', ...b, arms: 'carry' }),
+          // Into the basket.
+          ...stow(facing, t('rod', 60), 'fish', basket),
         );
       }
-      // Basket full: lay the rod down, pick the basket up, carry it to the stores and come back.
-      beats.push({ ms: 400, act: { pose: { ...STOOP, ...both(8, -20) }, turn: -s * 2, tool: null, basket: { fill: 3, of: 'fish' } } });
-      beats.push(...haul(s, 16, 3600, 'basket', null));
+      // Basket full: lay the rod down, carry the catch to the stores, come back.
+      beats.push(...haul(facing, 18, 'basket', { fill: 3, of: 'fish', side }, 'rod', 1000));
       return beats;
     }
     case 'mining':
     case 'stone': {
       const of: PropKind = job === 'mining' ? 'ore' : 'stone';
+      const pick = (a: Arc, fx: Fx, extra: Partial<Act>): Beat[] => blow('pick', a, [220, 90, 140, 250], fx, extra);
       const beats: Beat[] = [];
       for (let fill = 0; fill < 3; fill++) {
-        beats.push(...rep(3, pickSwing(fill, of)));
+        const basket = { fill, of, side };
+        const b = { basket };
         beats.push(
-          // Rest the pick, crouch for the loose chunk, turn and toss it in the basket.
-          { ms: 300, act: { pose: { hMain: hand(6, -10) }, tool: t('pick', -60), basket: { fill, of } } },
-          { ms: 420, act: { pose: { ...STOOP, hMain: hand(4, -12, IN + 3), hOff: hand(9, -22, IN + 3) }, tool: t('pick', -60), basket: { fill, of } } },
-          { ms: 300, act: { pose: { hMain: hand(4, -10, IN + 3), hOff: hand(7, -10, IN + 3) }, tool: t('pick', -60), held: of, basket: { fill, of } } },
-          { ms: 260, act: { pose: { ...STOOP, hMain: hand(4, -10, IN + 3), hOff: hand(8, -16, IN + 3) }, tool: t('pick', -60), held: of, turn: -s * 2, basket: { fill, of } } },
-          { ms: 220, act: { pose: { bob: 1, hMain: hand(4, -10, IN + 3), hOff: hand(9, -12, IN + 3) }, tool: t('pick', -60), turn: -s * 2, basket: { fill: fill + 1, of }, fx: 'dust' } },
-          // Straighten up, wipe the brow.
-          { ms: 260, act: { pose: { hMain: hand(4, -10), hOff: hand(5, 12, -2), nod: -1 }, tool: t('pick', -60), basket: { fill: fill + 1, of } } },
-          { ms: 320, act: { pose: { hMain: hand(4, -10), hOff: hand(5, 12, 3), nod: -1, breathe: 1 }, tool: t('pick', -60), basket: { fill: fill + 1, of } } },
+          // Three blows into the rock, the last one striking sparks.
+          ...pick([40, -25, -50, -15], 'chips', b),
+          ...pick([40, -25, -50, -10], 'chips', b),
+          ...pick([40, -30, -50, -20], 'sparks', b),
+          // Prise the chunk loose: the pick rocks in the crack.
+          B(180, { pose: body(1, 1), tool: t('pick', -60), ...b, arms: 'low' }),
+          B(180, { pose: body(1, 1), tool: t('pick', -45), ...b, fx: 'dust', arms: 'low' }),
+          B(180, { pose: body(1, 1), tool: t('pick', -60), ...b, arms: 'low' }),
+          // Pick the chunk up (a stoop), then into the basket.
+          B(260, { pose: body(1, 1, 1), tool: t('pick', HANG), ...b, arms: 'low' }),
+          ...stow(facing, t('pick', HANG), of, basket),
+          // Straighten up, a breath.
+          B(500, { pose: body(0, 0, 0, 2), tool: t('pick', HANG), basket: { ...basket, fill: fill + 1 } }),
         );
       }
-      beats.push({ ms: 450, act: { pose: { ...STOOP, ...both(8, -20) }, tool: null, turn: -s * 2, basket: { fill: 3, of } } });
-      beats.push(...haul(s, 14, 3400, 'basket', t('pick', 60)));
+      beats.push(...haul(facing, 16, 'basket', { fill: 3, of, side }, 'pick', 900));
       return beats;
     }
     case 'wood': {
       const beats: Beat[] = [];
+      const n = 3 + Math.floor(v * 2);
       for (let fill = 0; fill < 4; fill++) {
-        const b = { fill, of: 'log' as PropKind, kind: 'pile' as const };
-        beats.push(...rep(4, axeSwing(fill)));
+        const basket = { fill, of: 'log' as PropKind, kind: 'pile' as const, side };
+        const b = { basket };
+        // Chops at waist height into the trunk, chips flying; every other chop a shade harder.
+        for (let i = 0; i < n; i++) beats.push(...blow('axe', i % 2 ? [40, 5, -5, 15] : [40, 0, -10, 10], [220, 90, 140, 250], 'woodchips', b));
         beats.push(
-          // Catch the breath, leaning on the axe handle.
-          { ms: 600, act: { pose: { ...grip(7, -8, -80, 3), lean: 1 }, tool: t('axe', -80), basket: b } },
-          { ms: 700, act: { pose: { ...grip(7, -8, -80, 3), lean: 1, breathe: 1, look: -s }, tool: t('axe', -80), basket: b } },
-          // Lift the cut log, turn, stack it on the pile.
-          { ms: 420, act: { pose: { ...STOOP, ...both(6, -20) }, tool: null, basket: b } },
-          { ms: 300, act: { pose: { ...both(5, -10), lean: -1 }, tool: null, held: 'log', basket: b } },
-          { ms: 320, act: { pose: { ...both(5, -10), lean: -1 }, tool: null, held: 'log', turn: -s * 2, basket: b } },
-          { ms: 380, act: { pose: { ...STOOP, ...both(7, -17) }, tool: null, turn: -s * 2, basket: { fill: fill + 1, of: 'log', kind: 'pile' }, fx: 'dust' } },
+          // Wrench the axe free.
+          B(160, { pose: body(-1, 0), tool: t('axe', -5), ...b }),
+          B(160, { pose: body(0, 0), tool: t('axe', 5), ...b }),
+          // Lean on the axe, head down on the ground, and get the breath back.
+          ...rest(t('axe', HANG), b, v),
+          // Pick up the cut log and stack it on the pile.
+          B(280, { pose: body(1, 1, 1), tool: t('axe', HANG), ...b, arms: 'low' }),
+          ...stow(facing, t('axe', HANG), 'log', basket, 1.1),
         );
       }
       return beats;
     }
     case 'food': {
       const beats: Beat[] = [];
-      // Hoe a row, stepping back a little each stroke, then crouch and sow, then rub the back.
-      for (let i = 0; i < 4; i++) beats.push(...hoeStroke(-s * i));
-      for (let i = 0; i < 3; i++) {
+      // Hoe a row: slow strokes, the blade biting into the soil, stepping back a little every other stroke.
+      for (let i = 0; i < 6; i++) {
+        const ox = -s * Math.floor(i / 2);
         beats.push(
-          { ms: 330, act: { pose: { ...LOW, hMain: hand(4, -12, IN + 3), hOff: hand(8, -20, IN + 3) }, tool: null, held: 'seed', ox: -s * 3 } },
-          { ms: 260, act: { pose: { ...LOW, hMain: hand(4, -12, IN + 3), hOff: hand(10, -24, IN + 3) }, tool: null, ox: -s * 3, fx: 'dust' } },
+          B(260, { pose: body(0, 0), tool: t('hoe', 35), ox, arms: 'raised' }),
+          B(100, { pose: body(1, 1), tool: t('hoe', -50), ox, arms: 'struck' }),
+          B(160, { pose: body(1, 1), tool: t('hoe', -65), ox, fx: 'dust', arms: 'struck' }),
+          B(260, { pose: body(0, 0), tool: t('hoe', -40), ox, arms: 'low' }),
         );
       }
-      beats.push(
-        { ms: 400, act: { pose: { ...grip(7, -8, -80, 4) }, tool: t('hoe', -80), ox: -s * 3 } },
-        { ms: 900, act: { pose: { hMain: hand(7, -8), hOff: hand(-4, -14, 2), lean: -2, nod: -1, breathe: 1 }, tool: t('hoe', -80), ox: -s * 3 } },
-        { ms: 450, act: (u) => ({ pose: walkPose(s > 0 ? 2 : 6, Math.floor(u * 4) * 2), tool: t('hoe', 60), ox: Math.round(-s * 3 * (1 - u)) }) },
-      );
+      // Sow the row: hoe at the side, a pinch of seed dropped at each step.
+      for (let i = 0; i < 3; i++) {
+        const ox = -s * (3 - i);
+        beats.push(
+          B(300, { pose: body(0, 0), tool: t('hoe', HANG), held: 'seed', ox }),
+          B(240, { pose: body(1, 1, 1), tool: t('hoe', HANG), held: 'seed', ox, arms: 'low' }),
+          B(220, { pose: body(1, 1, 1), tool: t('hoe', HANG), ox, fx: 'dust', arms: 'low' }),
+        );
+      }
+      // Lean on the hoe, rub the back, look over the field, walk back to the start of the row.
+      beats.push(...rest(t('hoe', -75), {}, v));
+      beats.push({ ms: 600, act: (u) => ({ pose: walkPose(facing, Math.floor(u * WALK_STEPS * 1.5)), tool: t('hoe', HANG), ox: Math.round(-s * 3 * (1 - u)) }) });
       return beats;
     }
     case 'herbs': {
       const beats: Beat[] = [];
       for (let fill = 0; fill < 3; fill++) {
-        const b = { fill, of: 'herb' as PropKind };
+        const basket = { fill, of: 'herb' as PropKind, side };
+        const b = { basket };
         beats.push(
-          // Crouch, gather a handful of stems, cut them with quick strokes, lay them in the basket.
-          { ms: 400, act: { pose: { ...LOW, hMain: hand(6, -14, IN + 3), hOff: hand(9, -22, IN + 3) }, tool: t('sickle', 20), basket: b } },
-          ...rep(3, [
-            { ms: 200, act: { pose: { ...LOW, hMain: hand(5, -14, IN + 3), hOff: hand(9, -22, IN + 3) }, tool: t('sickle', 30), basket: b } },
-            { ms: 70, act: { pose: { ...LOW, hMain: hand(9, -20, IN + 3), hOff: hand(9, -22, IN + 3) }, tool: t('sickle', -30), basket: b } },
-            { ms: 160, act: { pose: { ...LOW, hMain: hand(10, -22, IN + 3), hOff: hand(9, -21, IN + 3), lean: 4 }, tool: t('sickle', -50), basket: b, fx: 'dust' } },
-          ] as Beat[]),
-          { ms: 380, act: { pose: { ...LOW, hMain: hand(6, -14, IN + 3), hOff: hand(7, -16, IN + 3) }, tool: t('sickle', 20), held: 'herb', basket: b } },
-          { ms: 360, act: { pose: { ...LOW, hMain: hand(6, -14, IN + 3), hOff: hand(8, -20, IN + 3) }, tool: t('sickle', 20), held: 'herb', turn: -s * 2, basket: b } },
-          { ms: 260, act: { pose: { ...LOW, hMain: hand(6, -14, IN + 3), hOff: hand(9, -22, IN + 3) }, tool: t('sickle', 20), turn: -s * 2, basket: { fill: fill + 1, of: 'herb' } } },
+          // Bent low over the patch the whole time: quick little cuts, leaves flying.
+          B(300, { pose: body(1, 1, 1), tool: t('sickle', 0), ...b, arms: 'low' }),
+          ...rep(3, blow('sickle', [10, -40, -60, -15], [160, 60, 120, 140], 'leaves', b, 1)),
+          // Gather the cut stems into a bunch, into the basket.
+          B(300, { pose: body(1, 1, 1), tool: t('sickle', -30), held: 'herb', ...b, arms: 'low' }),
+          ...stow(facing, t('sickle', -30), 'herb', basket),
           // Up, look round for the next patch.
-          { ms: 500, act: { pose: { hMain: hand(5, -12), look: 1 }, tool: t('sickle', -40), basket: { fill: fill + 1, of: 'herb' } } },
-          { ms: 500, act: { pose: { hMain: hand(5, -12), look: -1, breathe: 1 }, tool: t('sickle', -40), basket: { fill: fill + 1, of: 'herb' } } },
+          B(500, { pose: { ...body(0, 0), look: 1 }, tool: t('sickle', -40), basket: { ...basket, fill: fill + 1 } }),
+          B(500, { pose: { ...body(0, 0, 0, 1), look: -1 }, tool: t('sickle', -40), basket: { ...basket, fill: fill + 1 } }),
         );
       }
-      beats.push(...haul(s, 12, 3000, 'basket', null));
+      beats.push(...haul(facing, 14, 'basket', { fill: 3, of: 'herb', side }, 'sickle', 800));
       return beats;
     }
-    case 'build':
+    case 'build': {
+      // Nail a board: short half-arc taps, then fetch the next plank from the stack, lay it, nail it.
+      const tap = (fx: Fx): Beat[] => blow('hammer', [25, -20, -35, 0], [180, 80, 120, 180], fx, {}, 0);
+      const plank = basketFace(facing);
       return [
-        ...rep(5, hammerBlow(true, 'dust')),
-        { ms: 400, act: { pose: { hMain: hand(5, -12) }, tool: t('hammer', -60) } },
-        // Fetch a plank, carry it in, lay it down.
-        { ms: 380, act: { pose: { ...STOOP, ...both(7, -18) }, tool: null, turn: -s * 2 } },
-        { ms: 500, act: { pose: { ...both(5, -10), lean: -1 }, tool: null, held: 'plank', turn: -s * 2 } },
-        { ms: 500, act: { pose: { ...both(5, -10), lean: -1 }, tool: null, held: 'plank' } },
-        { ms: 420, act: { pose: { ...LOW, ...both(8, -18) }, tool: null, held: 'plank', fx: 'dust' } },
-        ...rep(3, hammerBlow(true, 'dust')),
-        { ms: 700, act: { pose: { hMain: hand(5, -12), hOff: hand(5, 12, -2), nod: -1, breathe: 1 }, tool: t('hammer', -60) } },
+        ...rep(5, tap('dust')),
+        B(400, { pose: body(0, 0, 0, 1), tool: t('hammer', HANG) }),
+        B(260, { pose: body(0, 0), face: plank, tool: t('hammer', HANG) }),
+        B(300, { pose: body(1, 1, 1), face: plank, tool: t('hammer', HANG), arms: 'low' }),
+        B(420, { pose: body(0, 0), face: plank, tool: t('hammer', HANG), held: 'plank', arms: 'carry' }),
+        B(400, { pose: body(0, 0), tool: t('hammer', HANG), held: 'plank', arms: 'carry' }),
+        B(360, { pose: body(1, 1, 1), tool: t('hammer', HANG), held: 'plank', fx: 'dust', arms: 'low' }),
+        ...rep(3, tap('dust')),
+        B(700, { pose: body(0, 0, 0, 2), tool: t('hammer', HANG) }),
       ];
+    }
     case 'smithing':
     case 'smith':
-    case 'smithy':
+    case 'smithy': {
+      // Beat the iron on the anvil: quick half-arc blows, sparks; turn the piece; then hold it up to look at
+      // it and quench it in the trough (steam).
+      // (In profile the hammer is kept off the hip, where the drawn hand is: a steeper blow.)
+      const profile = facing === 2 || facing === 6;
+      const hit = blow('hammer', profile ? [35, 5, -40, 10] : [35, -5, -20, 10], [170, 70, 120, 160], 'sparks');
+      const trough = basketFace(facing);
+      // In profile both drawn hands are at the hip, where the hot piece would hide the whole hip: tongs only.
+      const piece: PropKind | undefined = profile ? undefined : 'ingot';
       return [
-        ...rep(4, hammerBlow(false, 'sparks')),
-        // Hold the hot piece up to look at it, quench it, back to the anvil.
-        { ms: 600, act: { pose: { hMain: hand(4, -10, IN + 3), hOff: hand(7, 2, IN + 3), nod: -1 }, tool: t('hammer', -60), held: 'ingot' } },
-        { ms: 700, act: { pose: { ...STOOP, hMain: hand(4, -12, IN + 3), hOff: hand(8, -16, IN + 3) }, tool: t('hammer', -60), held: 'ingot', turn: -s * 2, fx: 'steam' } },
-        { ms: 400, act: { pose: { hMain: hand(4, -10, IN + 3), hOff: hand(8, -10, IN + 3) }, tool: t('hammer', -60), held: 'ingot' } },
+        ...rep(3, hit),
+        B(260, { pose: body(1, 1), tool: t('hammer', profile ? -45 : 0), arms: 'low' }),
+        ...rep(3, hit),
+        B(500, { pose: body(0, 0, 0, 1), tool: t('hammer', HANG), held: piece, arms: 'carry' }),
+        B(300, { pose: body(0, 0), face: trough, tool: t('hammer', HANG), held: 'ingot', arms: 'carry' }),
+        B(700, { pose: body(1, 1, 1), face: trough, tool: t('hammer', HANG), held: 'ingot', fx: 'steam', arms: 'low' }),
+        B(300, { pose: body(0, 0), tool: t('hammer', HANG), held: piece, arms: 'carry' }),
       ];
-    case 'sawing':
-      return rep(5, [
-        { ms: 240, act: { pose: { ...STANCE, hMain: hand(4, -11, IN + 3), hOff: hand(12, -14, IN + 3), lean: 0 }, tool: t('saw', -15) } },
-        { ms: 240, act: { pose: { ...STANCE, hMain: hand(10, -13, IN + 3), hOff: hand(12, -14, IN + 3), lean: 2 }, tool: t('saw', -15), fx: 'woodchips' } },
-      ] as Beat[]).concat([
-        { ms: 400, act: { pose: { ...STOOP, ...both(7, -18) }, tool: null } },
-        { ms: 500, act: { pose: { ...both(5, -10), lean: -1 }, tool: null, held: 'plank', turn: -s * 2 } },
-        { ms: 300, act: { pose: { ...STOOP, ...both(7, -17) }, tool: null, turn: -s * 2 } },
-      ]);
+    }
+    case 'sawing': {
+      // Long strokes, leaning into the push, sawdust falling; then the cut board is stacked.
+      const stack = basketFace(facing);
+      return [
+        ...rep(6, [
+          B(260, { pose: body(0, 0), tool: t('saw', -10), arms: 'carry' }),
+          B(260, { pose: body(1, 1), tool: t('saw', -22), fx: 'sawdust', arms: 'carry' }),
+        ]),
+        B(300, { pose: body(1, 1, 1), tool: t('saw', HANG), arms: 'low' }),
+        B(420, { pose: body(0, 0), tool: t('saw', HANG), held: 'plank', arms: 'carry' }),
+        B(300, { pose: body(0, 0), face: stack, tool: t('saw', HANG), held: 'plank', arms: 'carry' }),
+        B(320, { pose: body(1, 1, 1), face: stack, tool: t('saw', HANG), fx: 'dust', arms: 'low' }),
+      ];
+    }
     case 'milling':
     case 'baking':
       return [
         // Knead: push the dough forward with the heels of the hands, pull it back, fold it.
-        ...rep(5, [
-          { ms: 300, act: { pose: { ...both(7, -13), lean: 1 }, tool: null, held: 'dough' } },
-          { ms: 220, act: { pose: { ...both(10, -15), lean: 3, bob: 1 }, tool: null, held: 'dough' } },
-        ] as Beat[]),
-        { ms: 500, act: { pose: { hMain: hand(3, -10), hOff: hand(5, 12, -2), nod: -1, breathe: 1 }, tool: null } },
-        ...haul(s, 10, 2600, 'sack', null),
+        ...rep(6, [
+          B(300, { pose: body(0, 0), held: 'dough', arms: 'carry' }),
+          B(220, { pose: body(1, 1), held: 'dough', fx: 'flour', arms: 'low' }),
+        ]),
+        B(600, { pose: body(0, 0, 0, 2), arms: 'rest' }),
+        ...haul(facing, 12, 'sack', { fill: 0, of: 'sack', side }, undefined, 700),
       ];
     case 'herding':
       return [
-        // Lean on the staff, look over the herd, raise the staff and call them on.
-        { ms: 1400, act: { pose: { hMain: hand(8, -8, IN + 3), hOff: hand(8, -6, IN + 3), lean: 1 }, tool: t('staff', -90) } },
-        { ms: 1100, act: { pose: { hMain: hand(8, -8, IN + 3), hOff: hand(8, -6, IN + 3), lean: 1, look: 1, breathe: 1 }, tool: t('staff', -90) } },
-        { ms: 1100, act: { pose: { hMain: hand(8, -8, IN + 3), hOff: hand(8, -6, IN + 3), lean: 1, look: -1 }, tool: t('staff', -90) } },
-        { ms: 260, act: { pose: { hMain: hand(5, 6), nod: -1 }, tool: t('staff', 80) } },
-        { ms: 260, act: { pose: { hMain: hand(6, 8), nod: -1 }, tool: t('staff', 60) } },
-        { ms: 260, act: { pose: { hMain: hand(4, 8), nod: -1 }, tool: t('staff', 100) } },
-        { ms: 260, act: { pose: { hMain: hand(6, 8), nod: -1 }, tool: t('staff', 60) } },
-        { ms: 1600, act: (u) => ({ pose: { ...walkPose(s > 0 ? 2 : 6, Math.floor(u * 16) % WALK_STEPS, true), hMain: hand(8, -6) }, face: u < 0.5 ? (s > 0 ? 2 : 6) : s > 0 ? 6 : 2, tool: t('staff', -85), ox: Math.round(s * 8 * Math.sin(u * Math.PI)) }) },
+        // Lean on the staff and watch the herd, then raise it and call them on, then walk along them.
+        B(1400, { pose: body(1, 0), tool: t('staff', -70) }),
+        B(1000, { pose: { ...body(1, 0, 0, 1), look: 1 }, tool: t('staff', -70) }),
+        B(1000, { pose: { ...body(1, 0, 0, 2), look: -1 }, tool: t('staff', -70) }),
+        B(240, { pose: body(-1, 0), tool: t('staff', 45), arms: 'raised' }),
+        B(240, { pose: body(0, 0), tool: t('staff', 62), arms: 'raised' }),
+        B(240, { pose: body(-1, 0), tool: t('staff', 45), arms: 'raised' }),
+        B(240, { pose: body(0, 0), tool: t('staff', 62), arms: 'raised' }),
+        ...stroll(facing, 9, 1600, t('staff', -70)),
       ];
     case 'hunting':
       return [
-        // Crouch and watch, rise and draw (held), loose, follow the shot.
-        { ms: 1200, act: { pose: { ...LOW, hMain: hand(6, -14, IN + 3), hOff: hand(8, -16, IN + 3) }, tool: t('bow', -60) } },
-        { ms: 900, act: { pose: { ...LOW, hMain: hand(6, -14, IN + 3), hOff: hand(8, -16, IN + 3), look: 1 }, tool: t('bow', -60) } },
-        { ms: 300, act: { pose: { ...STANCE, hMain: hand(12, -4, IN + 3), hOff: hand(10, -4, IN + 3) }, tool: t('bow', 0) } },
-        { ms: 260, act: { pose: { ...STANCE, hMain: hand(15, -3, IN + 3), hOff: hand(5, -3, IN + 3), lean: -1 }, tool: t('bow', 0) } },
-        { ms: 700, act: { pose: { ...STANCE, hMain: hand(16, -3), hOff: hand(0, -3), lean: -1, breathe: 1 }, tool: t('bow', 0) } },
-        { ms: 120, act: { pose: { ...STANCE, hMain: hand(16, -3), hOff: hand(-3, -1), lean: -1 }, tool: t('bow', 0) } },
-        { ms: 900, act: { pose: { hMain: hand(8, -8, IN + 3), hOff: hand(2, -16, IN + 3) }, tool: t('bow', -60) } },
+        // Crouch and watch, rise and draw (held), loose, follow the shot. The bow stays upright at the hand.
+        B(1200, { pose: body(1, 1, 1), tool: t('bow', 0), arms: 'low' }),
+        B(900, { pose: { ...body(1, 1), look: 1 }, tool: t('bow', 0), arms: 'low' }),
+        B(300, { pose: body(0, 0), tool: t('bow', 10), arms: 'raised' }),
+        B(700, { pose: body(-1, 0, 0, 1), tool: t('bow', 10), arms: 'raised' }),
+        B(120, { pose: body(1, 0), tool: t('bow', 15), arms: 'struck' }),
+        B(900, { pose: body(0, 0), tool: t('bow', 20) }),
       ];
     case 'scholar':
       return [
-        { ms: 1500, act: { pose: { ...both(7, -10), nod: 1 }, tool: t('book', 0) } },
-        { ms: 250, act: { pose: { hMain: hand(7, -10, IN + 3), hOff: hand(10, -8, IN + 3), nod: 1 }, tool: t('book', 0), fx: 'page' } },
-        { ms: 1500, act: { pose: { ...both(7, -10), nod: 1, breathe: 1 }, tool: t('book', 0) } },
-        { ms: 1000, act: { pose: { hMain: hand(6, -12), hOff: hand(3, 12, -2), look: 1 }, tool: t('book', 0) } },
-        { ms: 1800, act: (u) => ({ pose: { ...walkPose(s > 0 ? 2 : 6, Math.floor(u * 16) % WALK_STEPS, true), ...both(7, -10), nod: 1 }, face: u < 0.5 ? (s > 0 ? 2 : 6) : s > 0 ? 6 : 2, tool: t('book', 0), ox: Math.round(s * 7 * Math.sin(u * Math.PI)) }) },
+        B(1500, { pose: body(0, 0, 1), tool: t('book', 0), arms: 'carry' }),
+        B(250, { pose: body(0, 0, 1), tool: t('book', 0), fx: 'page', arms: 'carry' }),
+        B(1500, { pose: body(0, 0, 1, 2), tool: t('book', 0), arms: 'carry' }),
+        B(1000, { pose: { ...body(0, 0), look: 1 }, tool: t('book', 0), arms: 'carry' }),
+        ...stroll(facing, 7, 1800, t('book', 0)),
       ];
     case 'mystic':
       return [
-        { ms: 1000, act: { pose: { hMain: hand(7, -8, IN + 3), hOff: hand(3, -18, IN + 3), nod: 1 }, tool: t('staff', -90) } },
-        { ms: 400, act: { pose: { hMain: hand(5, 4, IN + 3), hOff: hand(10, -4, IN + 3), nod: -1, breathe: 1 }, tool: t('staff', 90), fx: 'glow' } },
-        { ms: 500, act: { pose: { hMain: hand(5, 8, IN + 3), hOff: hand(13, 0, IN + 3), nod: -1, breathe: 1, bob: -1 }, tool: t('staff', 90), fx: 'glow' } },
-        { ms: 500, act: { pose: { hMain: hand(5, 8, IN + 3), hOff: hand(12, 4, IN + 3), nod: -1, breathe: 1, bob: -1 }, tool: t('staff', 90), fx: 'glow' } },
-        { ms: 800, act: { pose: { hMain: hand(7, -8, IN + 3), hOff: hand(3, -18, IN + 3), lean: 1 }, tool: t('staff', -90) } },
+        B(1000, { pose: body(0, 0, 1), tool: t('staff', -70) }),
+        B(400, { pose: body(-1, 0, 0, 1), tool: t('staff', 50), fx: 'glow', arms: 'raised' }),
+        B(500, { pose: body(-1, 0), tool: t('staff', 62), fx: 'glow', arms: 'raised' }),
+        B(500, { pose: body(0, 0, 0, 1), tool: t('staff', 56), fx: 'glow', arms: 'raised' }),
+        B(800, { pose: body(1, 1, 1), tool: t('staff', -70) }),
       ];
     case 'healing':
     case 'smelting':
     default: {
-      // Grind in a bowl (healers) or work a hot piece (smelters): crouch at it, then stand and stretch.
+      // Grind in a bowl (healers) or work a hot piece (smelters): bent over it, then stand and breathe.
       const held: PropKind = job === 'smelting' ? 'ingot' : 'bowl';
       return [
-        ...rep(4, [
-          { ms: 260, act: { pose: { ...LOW, hMain: hand(7, -18, IN + 3), hOff: hand(9, -20, IN + 3) }, tool: null, held } },
-          { ms: 260, act: { pose: { ...LOW, hMain: hand(10, -19, IN + 3), hOff: hand(9, -20, IN + 3) }, tool: null, held, fx: job === 'smelting' ? 'sparks' : undefined } },
-        ] as Beat[]),
-        { ms: 800, act: { pose: { ...both(1, 18), bob: -1, breathe: 1, nod: -1, tMain: 20, tOff: 20 }, tool: null } },
+        ...rep(5, [
+          B(260, { pose: body(1, 1), held, arms: 'low' }),
+          B(260, { pose: body(1, 1, 1), held, fx: job === 'smelting' ? 'sparks' : undefined, arms: 'low' }),
+        ]),
+        B(800, { pose: body(0, 0, 0, 2), arms: 'rest' }),
       ];
     }
   }
@@ -410,11 +481,11 @@ function routineOf(job: string, s: number, v: number): Beat[] {
 
 interface Loop { beats: Beat[]; ends: number[]; total: number }
 const loops = new Map<string, Loop>();
-function loopOf(job: string, s: number, v: number): Loop {
-  const key = `${job}|${s}|${Math.floor(v * 4)}`;
+function loopOf(job: string, facing: number, v: number): Loop {
+  const key = `${job}|${facing}|${Math.floor(v * 4)}`;
   let l = loops.get(key);
   if (!l) {
-    const beats = routineOf(job, s, Math.floor(v * 4) / 4);
+    const beats = routineOf(job, facing, Math.floor(v * 4) / 4);
     const ends: number[] = [];
     let acc = 0;
     for (const b of beats) { acc += b.ms; ends.push(acc); }
@@ -424,22 +495,50 @@ function loopOf(job: string, s: number, v: number): Loop {
   return l;
 }
 
+/** How long an effect keeps flying after its beat ends (ms): chips are still falling during the recovery. */
+const FX_TRAIL = 320;
+
 function play(l: Loop, time: number): Act {
   const at = ((time % l.total) + l.total) % l.total;
   let lo = 0;
   while (lo < l.ends.length - 1 && l.ends[lo]! <= at) lo++;
   const b = l.beats[lo]!;
   const start = l.ends[lo]! - b.ms;
-  return typeof b.act === 'function' ? b.act((at - start) / b.ms) : b.act;
+  const act = typeof b.act === 'function' ? b.act((at - start) / b.ms) : b.act;
+  if (act.fx) return { ...act, age: at - start };
+  // The previous beat's effect still in the air.
+  const prev = lo > 0 ? l.beats[lo - 1]! : null;
+  if (prev && typeof prev.act !== 'function' && prev.act.fx && prev.act.fx !== 'glow' && at - start < FX_TRAIL) {
+    return { ...act, fx: prev.act.fx, age: at - start + prev.ms };
+  }
+  return act;
 }
+
+/** Tools worked out in front of the body (the ones that would cross the belly from the near hand). */
+const SWUNG = new Set<ToolKind>(['axe', 'pick', 'hoe', 'hammer', 'sickle', 'saw', 'rod', 'staff']);
 
 /** What a working person looks like at time `now` (ms), facing `facing`. */
 export function workActAt(job: string | null | undefined, id: number, facing: number, now: number): Act {
-  const s = sideOf(facing) || 1;
+  const f = ((facing % 8) + 8) % 8;
   const v = hash(id, 7);
-  const l = loopOf(job ?? 'default', s, v);
-  return play(l, now + hash(id, 3) * l.total);
+  const l = loopOf(job ?? 'default', f, v);
+  const act = play(l, now + hash(id, 3) * l.total);
+  const face = act.face ?? f;
+  // Seen from behind, a book held in front is hidden by the reader's body.
+  if (act.tool?.kind === 'book' && face >= 3 && face <= 5) return { ...act, tool: null };
+  if (act.tool && SWUNG.has(act.tool.kind) && (face === 1 || face === 7)) return { ...act, tool: { ...act.tool, grip: 'lead' } };
+  return act;
 }
+
+// Helpers kept for the jointed rig's poses (fights and rest below; rigMode.exact = false).
+/** Hands drawn in toward the body's middle (pixels): seen from the front the shoulders are 18 pixels apart. */
+const IN = -8;
+/** Both hands together at (f, u), holding something between them. */
+function both(f: number, u: number, apart = 3): { hMain: Reach; hOff: Reach } {
+  return { hMain: hand(f, u, IN + apart), hOff: hand(f, u, IN + apart) };
+}
+/** A working stance: the other foot a step forward, the working foot a little back. */
+const STANCE = { fOff: [3, 0, 0] as Reach, fMain: [-3, 0, 0] as Reach };
 
 /** How long an idle moment lasts (ms). */
 const IDLE_SLOT = 3200;
