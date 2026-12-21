@@ -1,0 +1,99 @@
+{
+ "source": [
+  "buildings/chickenfarm0.png",
+  "buildings/chickenfarm2.png",
+  "buildings/chickenfarm3.png",
+  "buildings/field0.png",
+  "buildings/field1.png",
+  "buildings/field2.png",
+  "buildings/field3.png",
+  "buildings/fishinghut0.png",
+  "buildings/fishinghut1.png",
+  "buildings/fishinghut2.png",
+  "buildings/fishinghut3.png",
+  "buildings/house1.png",
+  "buildings/house2.png",
+  "buildings/house3.png",
+  "buildings/house4.png",
+  "buildings/mine0.png",
+  "buildings/mine1.png",
+  "buildings/mine2.png",
+  "buildings/mine3.png",
+  "buildings/quarry0.png",
+  "buildings/quarry1.png",
+  "buildings/quarry2.png",
+  "buildings/quarry3.png",
+  "buildings/woodcutter0.png",
+  "buildings/woodcutter1.png",
+  "buildings/woodcutter2.png",
+  "buildings/woodcutter3.png",
+  "people/base_f.png",
+  "people/base_m.png",
+  "people/farmer1_f.png",
+  "people/farmer1_m.png",
+  "people/farmer2_f.png",
+  "people/farmer2_m.png",
+  "people/farmer3_f.png",
+  "people/farmer3_m.png",
+  "people/leader1_f.png",
+  "people/leader1_m.png",
+  "people/leader2_f.png",
+  "people/leader3_f.png",
+  "people/leader3_m.png",
+  "trees/pine1.png",
+  "trees/pine2.png",
+  "trees/pine3.png",
+  "trees/pine4.png"
+ ],
+ "outline": "#351d14",
+ "ramps": {
+  "stone": [
+   "#393736",
+   "#4d4946",
+   "#726c65",
+   "#8b8176",
+   "#b0a497"
+  ],
+  "metal": [
+   "#4d5866",
+   "#525d6b"
+  ],
+  "leaf": [
+   "#1e3122",
+   "#29482f",
+   "#476535",
+   "#71883d",
+   "#828e39"
+  ],
+  "thatch": [
+   "#987240",
+   "#ac7430",
+   "#c38b39",
+   "#d0943b",
+   "#e2b159"
+  ],
+  "wood": [
+   "#3a2319",
+   "#4d291a",
+   "#673b25",
+   "#874f2a",
+   "#95592c"
+  ],
+  "cloth": [
+   "#4f1d24",
+   "#621c25",
+   "#6f1e29",
+   "#8a2833",
+   "#9b282e"
+  ],
+  "earth": [
+   "#4b4639",
+   "#655c54",
+   "#6a6159",
+   "#908374",
+   "#b39c78"
+  ]
+ },
+ "light": "top-left",
+ "notes": "Ramps are 5 shades dark to light, taken from the owner art by lightness quantiles."
+}
