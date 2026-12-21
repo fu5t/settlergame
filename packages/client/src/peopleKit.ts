@@ -97,6 +97,21 @@ function tone(t: RGB, L: number, ref: number): RGB {
   return [t[0] + (255 - t[0]) * u, t[1] + (255 - t[1]) * u, t[2] + (255 - t[2]) * u];
 }
 const REF = { [SKIN]: 112, [HAIR]: 100, [CLOTH]: 84, [OTHER]: 110 } as Record<number, number>;
+/** The base sheets' average skin colour. */
+const SKIN_RGB: RGB = [215, 100, 72];
+/**
+ * Recolour skin keeping the owner's own hue shifts (redder shadows, warmer lights): each channel is scaled
+ * from the base's average skin to the person's skin, instead of one flat colour ramp.
+ */
+function keepHue(t: RGB, p: RGB, L: number): RGB {
+  // The person's skin on a plain light-and-shade ramp, plus how far the owner's pixel strays from that ramp
+  // on the base skin (the reds in the shadows, the warm lights).
+  const flat = tone(t, L, REF[SKIN]!), base = tone(SKIN_RGB, L, REF[SKIN]!);
+  const c = (i: number): number => Math.max(0, Math.min(255, flat[i]! + (p[i]! - base[i]!) * 0.7));
+  return [c(0), c(1), c(2)];
+}
+/** Cloth is drawn low in contrast on the base: its light and shade are spread a little when recoloured. */
+const clothL = (L: number): number => Math.max(20, Math.min(230, 84 + (L - 80) * 1.5));
 
 /** Leftmost and rightmost solid column of a row (or null). */
 function span(px: Uint8ClampedArray, w: number, y: number): [number, number] | null {
@@ -152,7 +167,7 @@ export function dressRaw(src: Uint8ClampedArray, sheetW: number, facing: number,
       if (k === HAIR) {
         out = hatC && (y <= hatRows || o.hat!.kind === 'hood' || (o.hat!.kind === 'helmet' && y <= 8)) ? tone(hatC, L, REF[HAIR]!) : tone(hair, L, REF[HAIR]!);
       } else if (k === SKIN) {
-        out = tone(skin, L, REF[SKIN]!);
+        out = keepHue(skin, [r, g, b], L);
         if (hatC && y <= hatRows && (o.hat!.kind !== 'hood' || y <= 4 || !face)) out = tone(hatC, L, REF[SKIN]!);
         else if (!dressed) {
           if (top && y >= ROW.neck && (y <= ROW.waist || (y >= ROW.crotch && y <= hem))) out = tone(top, L, REF[SKIN]!);
@@ -161,10 +176,11 @@ export function dressRaw(src: Uint8ClampedArray, sheetW: number, facing: number,
         }
         if (o.beard && face && y >= ROW.chin - 2 && y <= ROW.neck) out = tone(hair, L, REF[SKIN]!);
       } else if (k === CLOTH && !dressed) {
-        out = tone([118, 124, 128], L, REF[CLOTH]!);
-        if (top && y <= hem) out = tone(top, L, REF[CLOTH]!);
-        else if (legs) out = tone(legs, L, REF[CLOTH]!);
-        if (belt && (y === ROW.waist || y === ROW.waist + 1)) out = tone(belt, L, REF[CLOTH]!);
+        const cl = clothL(L);
+        out = tone([118, 124, 128], cl, REF[CLOTH]!);
+        if (top && y <= hem) out = tone(top, cl, REF[CLOTH]!);
+        else if (legs) out = tone(legs, cl, REF[CLOTH]!);
+        if (belt && (y === ROW.waist || y === ROW.waist + 1)) out = tone(belt, cl, REF[CLOTH]!);
       }
       set(x, Y, out, k);
     }

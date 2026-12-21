@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAND, walkPose, WALK_STEPS } from '../src/peopleAnim';
 import { RAW_H, RAW_TOP, RAW_W } from '../src/peopleKit';
-import { buildRig, INK, PH, poseRig, PW } from '../src/peopleRig';
+import { buildRig, INK, PH, poseRig, PW, rigMode } from '../src/peopleRig';
 import { idleActAt, toolOf, workActAt } from '../src/peopleRoutines';
 
 const T = RAW_TOP;
@@ -30,6 +30,7 @@ function figure(): Uint8ClampedArray {
   }
   return d;
 }
+rigMode.exact = false;
 const rig = buildRig(Array.from({ length: 8 }, () => figure()));
 const key = (d: Uint8ClampedArray, i: number): string => `${d[i]},${d[i + 1]},${d[i + 2]}`;
 const colours = (d: Uint8ClampedArray): Set<string> => {
@@ -81,6 +82,26 @@ describe('people animation rig', () => {
     const count = (d: Uint8ClampedArray): number => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++; return n; };
     const rest = count(poseRig(rig, 0, STAND).data);
     for (let s = 0; s < WALK_STEPS; s++) expect(Math.abs(count(poseRig(rig, 0, walkPose(0, s)).data) - rest) / rest).toBeLessThan(0.15);
+  });
+});
+
+describe('exact drawing mode', () => {
+  it('shows the drawing pixel for pixel, a step only dips it one pixel', () => {
+    rigMode.exact = true;
+    try {
+      const art = figure();
+      const a = poseRig(rig, 1, STAND).data, b = poseRig(rig, 1, walkPose(1, 1)).data;
+      let same = 0, n = 0;
+      for (let y = 0; y < RAW_H; y++) for (let x = 0; x < RAW_W; x++) {
+        const i = (y * RAW_W + x) * 4;
+        if (!art[i + 3]) continue;
+        n++;
+        const j = ((y + 22) * PW + x + 20) * 4;
+        if (a[j] === art[i] && a[j + 1] === art[i + 1] && a[j + 2] === art[i + 2]) same++;
+      }
+      expect(same).toBe(n);
+      expect(Array.from(a)).not.toEqual(Array.from(b));
+    } finally { rigMode.exact = false; }
   });
 });
 

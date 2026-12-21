@@ -106,6 +106,8 @@ type Side = 'R' | 'L';
 /** One facing, cut into parts. Coordinates are raw-frame pixels (x 0..31, y 0..69). */
 interface FacingRig {
   body: Uint8ClampedArray;
+  /** The facing exactly as drawn (nothing cut). */
+  full: Uint8ClampedArray;
   /** Rest positions of shoulders, hands, hips and ankles on screen (raw-frame pixels). */
   shoulder: Record<Side, [number, number]>;
   hand: Record<Side, [number, number]>;
@@ -130,6 +132,18 @@ const H = RAW_H;
 const lum = (r: number, g: number, b: number): number => 0.299 * r + 0.587 * g + 0.114 * b;
 /** The outline colour: the owner's own near-black. */
 export const INK: RGBA = [6, 4, 8, 255];
+
+/**
+ * exact: people are the owner's drawing exactly as drawn, moved as a whole (no bent limbs), until hand-drawn
+ * animation frames exist. false: the jointed rig (arms and legs rebuilt and bent by code).
+ */
+export const rigMode = { exact: true };
+
+function plainData(img: Map<number, RGBA>): Uint8ClampedArray {
+  const d = new Uint8ClampedArray(PW * PH * 4);
+  for (const [k, c] of img) d.set(c, k * 4);
+  return d;
+}
 
 /**
  * Arm pixels to take out of each facing (art columns x0..x1, art rows y0..y1): A = the arm on the screen's left,
@@ -317,7 +331,7 @@ function cutFacing(d: Uint8ClampedArray, facing: number, hem: number): FacingRig
     foot[s] = pxs.length ? { px: pxs, xs, ys, ax, ay: top } : null;
   }
   for (let y = keep + 1; y < H; y++) for (let x = 0; x < W; x++) clear(x, y);
-  return { body, shoulder, hand, hip, ankle, foot, hem };
+  return { body, full: d, shoulder, hand, hip, ankle, foot, hem };
 }
 
 /** Build the rig of a dressed sheet: `frames` are the 8 facings, each RAW_W x RAW_H. */
@@ -496,112 +510,129 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
   const breathe = p.breathe ? 1 : 0;
   const ox = BX, oy = BY;
 
-  // ---- Body (head, chest, hips, skirt) ----
-  const bodyPx = new Map<number, RGBA>();
-  const headRows = 12 + T; // rows above this are the head
-  const chestRows = 27 + T; // rows above this rise with a breath
-  const lookFrame = p.look ? rig.facings[(((facing + (p.look > 0 ? 1 : -1)) % 8) + 8) % 8]! : null;
-  const neckX = (d: Uint8ClampedArray): number => midAt(d, 0, W - 1, headRows - 1);
-  const lookDx = lookFrame ? Math.round(neckX(fr.body) - neckX(lookFrame.body)) : 0;
-  const nod = p.nod ?? 0;
-  const swish = p.swish ?? 0;
-  for (let y = 0; y < H; y++) {
-    const head = y < headRows;
-    const src = head && lookFrame ? lookFrame.body : fr.body;
-    for (let x = 0; x < W; x++) {
-      const c = px(src, head && lookFrame ? x - lookDx : x, y);
-      if (!c) continue;
-      let dx = bx, dy = by;
-      if (head) { dx += Math.round(lxF); dy += Math.round(lyF) - breathe + nod + (fx === 0 && (p.lean ?? 0) > 0 ? Math.ceil((p.lean ?? 0) / 2) : 0); }
-      else if (y < chestRows) { dx += Math.round(lxF / 2); dy += Math.round(lyF / 2) - breathe; }
-      if (fr.hem >= 0 && y > LEG_ROW + T && y <= fr.hem && swish) {
-        const k = (y - (LEG_ROW + T)) / Math.max(1, fr.hem - (LEG_ROW + T));
-        dx += Math.round(project([0, 0, swish], facing)[0] * k);
-      }
-      const X = ox + x + dx, Y = oy + y + dy;
-      if (X >= 0 && Y >= 0 && X < PW && Y < PH) bodyPx.set(key(X, Y), c);
-      // Breathing in stretches the belly by a row so the chest never splits from the hips.
-      if (breathe && !head && y === chestRows) {
-        const Y2 = Y - 1;
-        if (Y2 >= 0 && !bodyPx.has(key(X, Y2))) bodyPx.set(key(X, Y2), c);
-      }
-    }
-  }
-  layers.push({ z: 0, px: bodyPx, outline: false });
-
-  // ---- Limbs ----
-  const sides: Side[] = ['R', 'L'];
   const hands = {} as Record<Side, [number, number, number]>;
-  const [a1, a2] = rig.armLen;
-  for (const s of sides) {
-    const sg = s === 'L' ? 1 : -1;
-    const near = NEAR[facing];
-    const hidden = profile && near !== s;
-    // Arm: root at the shoulder (moves with the chest), target = rest hand + reach.
-    const rest = fr.shoulder[s], restH = fr.hand[s];
-    if (rest && restH) {
-      const reach = (s === 'R' ? p.hR : p.hL) ?? [0, 0, 0];
-      const root: V3 = [(p.lean ?? 0) / 2, breathe, 0];
-      const handRest: V3 = [0, -(a1 + a2), 0];
-      const target: V3 = [reach[0], -(a1 + a2) + reach[1] + (p.bob ?? 0) * 0, sg * reach[2]];
-      const elbowHint: V3 = [-1, -0.3, sg * (0.25 + (p.elbowOut ?? 0))];
-      const elbow = ik(root, add(target, root), a1, a2, elbowHint);
-      const handP = add(target, root);
-      const sc = (v: V3, restV: V3, restS: [number, number]): [number, number, number] => {
-        const [dx, dy, dz] = project(sub(v, restV), facing);
-        return [ox + restS[0] + dx + bx, oy + restS[1] + dy + by, dz + project([0, 0, sg * 6], facing)[2]];
-      };
-      const restElbowS: [number, number] = [(rest[0] + restH[0]) / 2, (rest[1] + restH[1]) / 2];
-      const S = sc(root, [0, 0, 0], rest);
-      const Ej = sc(elbow, [0, -a1, 0], restElbowS);
-      const Hh = sc(handP, handRest, restH);
-      // The grip: the middle of the fist, a little up from the knuckles.
-      const el = Math.hypot(Hh[0] - Ej[0], Hh[1] - Ej[1]) || 1;
-      hands[s] = [Hh[0] - ((Hh[0] - Ej[0]) / el) * 2, Hh[1] - ((Hh[1] - Ej[1]) / el) * 2, Hh[2]];
-      const zArm = Math.max(S[2], Ej[2], Hh[2]);
-      const shade = profile && hidden ? 0.8 : project([0, 0, sg * 6], facing)[2] < -1 ? 0.85 : 1;
-      const lay = drawLimb(rig.arm[s], [[S[0], S[1]], [Ej[0], Ej[1]], [Hh[0], Hh[1]]], shade, false);
-      // Depth: in front of the chest only when the arm is toward the viewer.
-      const z = profile ? (hidden ? -10 : 5) : zArm > 2 ? 5 : -5 + zArm * 0.1;
-      const sx = S[0], sy = S[1];
-      layers.push({ z: z + (s === 'R' ? 0.01 : 0), px: lay, outline: true, keepRing: (x, y) => Math.hypot(x - sx, y - sy) < 3.2 && y <= sy + 2 });
+  const EXACT = rigMode.exact;
+  if (EXACT) {
+    // The owner's drawing exactly as drawn: the whole figure moves as one (a step dips it a pixel), nothing
+    // is cut, bent or redrawn. Hands hold tools where the drawing's hands are.
+    const dip = Math.max(0, Math.min(1, Math.round(p.bob ?? 0)));
+    const bodyPx = new Map<number, RGBA>();
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = px(fr.full, x, y);
+      if (c) bodyPx.set(key(BX + x, BY + y + dip), c);
     }
-    // Leg: root at the hip (moves with the body), foot target on the ground.
-    const hipS = fr.hip[s], ankS = fr.ankle[s];
-    if (hipS && ankS) {
-      const reach = (s === 'R' ? p.fR : p.fL) ?? [0, 0, 0];
-      const legLen = ankS[1] - hipS[1];
-      const l1 = Math.max(4, Math.round(legLen * 0.5)), l2 = legLen - l1;
-      const root: V3 = [0, -(p.bob ?? 0), p.sway ?? 0];
-      const ankleRest: V3 = [0, -legLen, 0];
-      const target: V3 = [reach[0], -legLen + reach[1], sg * reach[2]];
-      const knee = ik(root, target, l1, l2 + 0.2, [1, 0, sg * 0.1]);
-      const sc = (v: V3, restV: V3, restS: [number, number]): [number, number, number] => {
-        const [dx, dy, dz] = project(sub(v, restV), facing);
-        return [ox + restS[0] + dx, oy + restS[1] + dy, dz + project([0, 0, sg * 5], facing)[2]];
-      };
-      const kneeRest: V3 = [0, -l1, 0];
-      const kneeS: [number, number] = [hipS[0] + (ankS[0] - hipS[0]) * (l1 / legLen), hipS[1] + l1];
-      const Hp = sc(root, [0, 0, 0], hipS);
-      const K = sc(knee, kneeRest, kneeS);
-      const A = sc(target, ankleRest, ankS);
-      const hidden = profile && NEAR[facing] !== s;
-      // The far leg sits in shadow (as in hand-drawn walk cycles): the two legs read apart as they cross.
-      const shade = hidden ? 0.8 : project([0, 0, sg * 5], facing)[2] < -1 ? 0.85 : 1;
-      const lay = drawLimb(rig.leg[s], [[Hp[0], Hp[1]], [K[0], K[1]], [A[0], A[1]]], shade, false);
-      const ft = fr.foot[s] ?? (profile ? fr.foot[NEAR[facing]!] : null);
-      if (ft) {
-        const tip = (s === 'R' ? p.tR : p.tL) ?? 0;
-        const side = profile ? fx : 0;
-        for (const [k1, c] of drawFoot(ft, A[0], A[1], tip, side, shade)) lay.set(k1, c);
+    layers.push({ z: 0, px: bodyPx, outline: false });
+    for (const s of ['R', 'L'] as Side[]) {
+      const h = fr.hand[s];
+      if (h) hands[s] = [BX + h[0], BY + h[1] + dip - 2, project([0, 0, (s === 'L' ? 1 : -1) * 6], facing)[2]];
+    }
+  } else {
+    // ---- Body (head, chest, hips, skirt) ----
+    const bodyPx = new Map<number, RGBA>();
+    const headRows = 12 + T; // rows above this are the head
+    const chestRows = 27 + T; // rows above this rise with a breath
+    const lookFrame = p.look ? rig.facings[(((facing + (p.look > 0 ? 1 : -1)) % 8) + 8) % 8]! : null;
+    const neckX = (d: Uint8ClampedArray): number => midAt(d, 0, W - 1, headRows - 1);
+    const lookDx = lookFrame ? Math.round(neckX(fr.body) - neckX(lookFrame.body)) : 0;
+    const nod = p.nod ?? 0;
+    const swish = p.swish ?? 0;
+    for (let y = 0; y < H; y++) {
+      const head = y < headRows;
+      const src = head && lookFrame ? lookFrame.body : fr.body;
+      for (let x = 0; x < W; x++) {
+        const c = px(src, head && lookFrame ? x - lookDx : x, y);
+        if (!c) continue;
+        let dx = bx, dy = by;
+        if (head) { dx += Math.round(lxF); dy += Math.round(lyF) - breathe + nod + (fx === 0 && (p.lean ?? 0) > 0 ? Math.ceil((p.lean ?? 0) / 2) : 0); }
+        else if (y < chestRows) { dx += Math.round(lxF / 2); dy += Math.round(lyF / 2) - breathe; }
+        if (fr.hem >= 0 && y > LEG_ROW + T && y <= fr.hem && swish) {
+          const k = (y - (LEG_ROW + T)) / Math.max(1, fr.hem - (LEG_ROW + T));
+          dx += Math.round(project([0, 0, swish], facing)[0] * k);
+        }
+        const X = ox + x + dx, Y = oy + y + dy;
+        if (X >= 0 && Y >= 0 && X < PW && Y < PH) bodyPx.set(key(X, Y), c);
+        // Breathing in stretches the belly by a row so the chest never splits from the hips.
+        if (breathe && !head && y === chestRows) {
+          const Y2 = Y - 1;
+          if (Y2 >= 0 && !bodyPx.has(key(X, Y2))) bodyPx.set(key(X, Y2), c);
+        }
       }
-      layers.push({ z: -20 + A[2] * 0.1 + (hidden ? -1 : 0), px: lay, outline: true });
+    }
+    layers.push({ z: 0, px: bodyPx, outline: false });
+
+    // ---- Limbs ----
+    const sides: Side[] = ['R', 'L'];
+    const [a1, a2] = rig.armLen;
+    for (const s of sides) {
+      const sg = s === 'L' ? 1 : -1;
+      const near = NEAR[facing];
+      const hidden = profile && near !== s;
+      // Arm: root at the shoulder (moves with the chest), target = rest hand + reach.
+      const rest = fr.shoulder[s], restH = fr.hand[s];
+      if (rest && restH) {
+        const reach = (s === 'R' ? p.hR : p.hL) ?? [0, 0, 0];
+        const root: V3 = [(p.lean ?? 0) / 2, breathe, 0];
+        const handRest: V3 = [0, -(a1 + a2), 0];
+        const target: V3 = [reach[0], -(a1 + a2) + reach[1] + (p.bob ?? 0) * 0, sg * reach[2]];
+        const elbowHint: V3 = [-1, -0.3, sg * (0.25 + (p.elbowOut ?? 0))];
+        const elbow = ik(root, add(target, root), a1, a2, elbowHint);
+        const handP = add(target, root);
+        const sc = (v: V3, restV: V3, restS: [number, number]): [number, number, number] => {
+          const [dx, dy, dz] = project(sub(v, restV), facing);
+          return [ox + restS[0] + dx + bx, oy + restS[1] + dy + by, dz + project([0, 0, sg * 6], facing)[2]];
+        };
+        const restElbowS: [number, number] = [(rest[0] + restH[0]) / 2, (rest[1] + restH[1]) / 2];
+        const S = sc(root, [0, 0, 0], rest);
+        const Ej = sc(elbow, [0, -a1, 0], restElbowS);
+        const Hh = sc(handP, handRest, restH);
+        // The grip: the middle of the fist, a little up from the knuckles.
+        const el = Math.hypot(Hh[0] - Ej[0], Hh[1] - Ej[1]) || 1;
+        hands[s] = [Hh[0] - ((Hh[0] - Ej[0]) / el) * 2, Hh[1] - ((Hh[1] - Ej[1]) / el) * 2, Hh[2]];
+        const zArm = Math.max(S[2], Ej[2], Hh[2]);
+        const shade = profile && hidden ? 0.8 : project([0, 0, sg * 6], facing)[2] < -1 ? 0.85 : 1;
+        const lay = drawLimb(rig.arm[s], [[S[0], S[1]], [Ej[0], Ej[1]], [Hh[0], Hh[1]]], shade, false);
+        // Depth: in front of the chest only when the arm is toward the viewer.
+        const z = profile ? (hidden ? -10 : 5) : zArm > 2 ? 5 : -5 + zArm * 0.1;
+        const sx = S[0], sy = S[1];
+        layers.push({ z: z + (s === 'R' ? 0.01 : 0), px: lay, outline: true, keepRing: (x, y) => Math.hypot(x - sx, y - sy) < 3.2 && y <= sy + 2 });
+      }
+      // Leg: root at the hip (moves with the body), foot target on the ground.
+      const hipS = fr.hip[s], ankS = fr.ankle[s];
+      if (hipS && ankS) {
+        const reach = (s === 'R' ? p.fR : p.fL) ?? [0, 0, 0];
+        const legLen = ankS[1] - hipS[1];
+        const l1 = Math.max(4, Math.round(legLen * 0.5)), l2 = legLen - l1;
+        const root: V3 = [0, -(p.bob ?? 0), p.sway ?? 0];
+        const ankleRest: V3 = [0, -legLen, 0];
+        const target: V3 = [reach[0], -legLen + reach[1], sg * reach[2]];
+        const knee = ik(root, target, l1, l2 + 0.2, [1, 0, sg * 0.1]);
+        const sc = (v: V3, restV: V3, restS: [number, number]): [number, number, number] => {
+          const [dx, dy, dz] = project(sub(v, restV), facing);
+          return [ox + restS[0] + dx, oy + restS[1] + dy, dz + project([0, 0, sg * 5], facing)[2]];
+        };
+        const kneeRest: V3 = [0, -l1, 0];
+        const kneeS: [number, number] = [hipS[0] + (ankS[0] - hipS[0]) * (l1 / legLen), hipS[1] + l1];
+        const Hp = sc(root, [0, 0, 0], hipS);
+        const K = sc(knee, kneeRest, kneeS);
+        const A = sc(target, ankleRest, ankS);
+        const hidden = profile && NEAR[facing] !== s;
+        // The far leg sits in shadow (as in hand-drawn walk cycles): the two legs read apart as they cross.
+        const shade = hidden ? 0.8 : project([0, 0, sg * 5], facing)[2] < -1 ? 0.85 : 1;
+        const lay = drawLimb(rig.leg[s], [[Hp[0], Hp[1]], [K[0], K[1]], [A[0], A[1]]], shade, false);
+        const ft = fr.foot[s] ?? (profile ? fr.foot[NEAR[facing]!] : null);
+        if (ft) {
+          const tip = (s === 'R' ? p.tR : p.tL) ?? 0;
+          const side = profile ? fx : 0;
+          for (const [k1, c] of drawFoot(ft, A[0], A[1], tip, side, shade)) lay.set(k1, c);
+        }
+        layers.push({ z: -20 + A[2] * 0.1 + (hidden ? -1 : 0), px: lay, outline: true });
+      }
     }
   }
 
   // ---- Tool and things held ----
   let tip: [number, number] | null = null;
-  const zTop = layers.filter((l) => l.outline).reduce((m, l) => Math.max(m, l.z), -99);
+  const zTop = layers.filter((l) => l.outline).reduce((m, l) => Math.max(m, l.z), EXACT ? 0 : -99);
   const main = mainSide(facing);
   const sideX = Math.sign(project([1, 0, 0], facing)[0]);
   const tool = hold?.tool;
@@ -609,7 +640,9 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
     const g = hands[main];
     if (g) {
       const tl = new Map<number, RGBA>();
-      const a = (tool.angle * Math.PI) / 180;
+      // With the arm drawn as it is (exact mode) a tool only rocks in front of the hand: never over the head.
+      const deg = EXACT && tool.kind !== 'rod' && tool.kind !== 'staff' ? Math.max(-90, Math.min(40, tool.angle)) : tool.angle;
+      const a = (deg * Math.PI) / 180;
       const [dx, dy] = project([Math.cos(a), Math.sin(a), 0], facing);
       const dl = Math.hypot(dx, dy) || 1;
       // A tool pointing at (or away from) the viewer is foreshortened: shorter on screen.
@@ -647,9 +680,9 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
     }
     for (const [k1, c] of L.px) img.set(k1, c);
   }
-  thinLines(img);
-  const data = finish(img);
-  {
+  if (!EXACT) thinLines(img);
+  const data = EXACT ? plainData(img) : finish(img);
+  if (!EXACT) {
     // Again after the outside ring: a thin gap between two limbs is filled with outline too.
     const m = new Map<number, RGBA>();
     for (let k = 0; k < PW * PH; k++) if (data[k * 4 + 3]! > 0) m.set(k, [data[k * 4]!, data[k * 4 + 1]!, data[k * 4 + 2]!, 255]);
