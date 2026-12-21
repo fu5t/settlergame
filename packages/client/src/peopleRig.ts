@@ -576,20 +576,35 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
       const X = BX + x, Y = BY + y + T;
       if (X >= 0 && Y >= 0 && X < PW && Y < PH) bodyPx.set(key(X, Y), c);
     };
-    const robe = !!rig.walk.robe && fr.hem >= 0;
+    // Facings 5-7 are walked as 3-1 flipped (the walk maps do this whole), so the head and skirt come from there too.
+    const dn = facing >= 5 ? 8 - facing : facing;
+    const dfr = rig.facings[dn]!;
+    const dpx = (x: number, y: number): RGBA | null => px(dfr.full, dn !== facing ? W - 1 - x : x, y);
+    const robe = !!rig.walk.robe && dfr.hem >= 0;
+    const hemSpan: [number, number] = [99, -99];
+    if (robe) for (let x = 0; x < W; x++) if (dpx(x, dfr.hem)) { hemSpan[0] = Math.min(hemSpan[0], x); hemSpan[1] = Math.max(hemSpan[1], x); }
     const drop = rig.walk.data[variant]![facing]![frame]![0]!;
     if (robe) {
       // Robe or skirt: the dressed skirt from the hips to the hem, bobbing; above it and the feet from the walk.
-      for (let y = WALK_HIP_ROW - 2 + T; y <= fr.hem; y++) for (let x = 0; x < W; x++) {
-        const c = px(fr.full, x, y);
+      for (let y = WALK_HIP_ROW - 2 + T; y <= dfr.hem; y++) for (let x = 0; x < W; x++) {
+        const c = dpx(x, y);
         if (c) put(x, y - T + drop, c);
       }
     }
-    paintWalk(rig.walk, variant, facing, frame, (f, x, y) => px(rig.facings[f]!.full, x, y + T), put, robe ? fr.hem - T : -1);
+    paintWalk(rig.walk, variant, facing, frame, (f, x, y) => px(rig.facings[f]!.full, x, y + T), put, robe ? dfr.hem - T : -1, robe ? [99, -99] : undefined);
+    if (robe) {
+      // Under a robe the drawn feet shuffle: each lifts one pixel in turn while the other carries the weight.
+      const mid = (hemSpan[0] + hemSpan[1]) / 2;
+      const lift = (left: boolean): number => (left ? (frame === 1 || frame === 2) : (frame === 5 || frame === 6)) ? 1 : 0;
+      for (let y = dfr.hem + 1; y < H; y++) for (let x = 0; x < W; x++) {
+        const c = dpx(x, y);
+        if (c) put(x, y - T - lift(x < mid), c);
+      }
+    }
     {
       // The head (and any hat) whole from the dressed facing, bobbing with the body.
       for (let y = 0; y < WALK_HEAD_ROWS + T; y++) for (let x = 0; x < W; x++) {
-        const c = px(fr.full, x, y);
+        const c = dpx(x, y);
         if (c) put(x, y - T + drop, c);
       }
     }

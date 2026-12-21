@@ -40,7 +40,8 @@ export function shadeDown(c: RGBA, n: number): RGBA {
  * owner's 32-wide frame (x may run from -8 to 39).
  */
 export function paintWalk(w: WalkArt, variant: number, facing: number, frame: number,
-  src: (f: number, x: number, y: number) => RGBA | null, put: (x: number, y: number, c: RGBA) => void, hem = -1): number {
+  src: (f: number, x: number, y: number) => RGBA | null, put: (x: number, y: number, c: RGBA) => void, hem = -1,
+  hemX: [number, number] = [-99, 99]): number {
   const drop = w.data[variant]![facing]![frame]![0]!;
   const row = variant * 8 + facing;
   for (let cy = 0; cy < WALK_CH; cy++) {
@@ -53,6 +54,8 @@ export function paintWalk(w: WalkArt, variant: number, facing: number, frame: nu
         const y = cy - drop;
         if (y < WALK_HEAD_ROWS) continue;
         if (b & 64 ? y <= hem : !(b & 32) && y > WALK_HIP_ROW) continue;
+        // feet only peek out under the hem, never beside it (a foot out past the skirt reads as a loose leg)
+        if (b & 64 && (cx - WALK_OFF < hemX[0] - 1 || cx - WALK_OFF > hemX[1] + 1)) continue;
       } else if (cy - drop < WALK_HEAD_ROWS) continue; // the head comes whole from the dressed facing
       let c: RGBA | null;
       if (b & 128) c = WALK_OUTLINE;

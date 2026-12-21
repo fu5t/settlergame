@@ -66,9 +66,12 @@ THIGH = [26, 16, 2, -14, -24, -18, 6, 22]
 KNEE  = [4, 14, 6, 4, 12, 30, 46, 16]
 PITCH = [14, 0, 0, 0, -22, -40, -12, 6]
 ARM   = [-1, -0.55, 0, 0.55, 1, 0.55, 0, -0.55]
-ARM_AMP = {0: 30, 4: 30, 1: 14, 3: 12, 5: 12, 7: 14, 2: 34, 6: 34}     # right arm swing (opposite to right leg)
+ARM_AMP = {0: 16, 4: 16, 1: 14, 3: 12, 5: 12, 7: 14, 2: 24, 6: 24}     # right arm swing (opposite to right leg)
 FOOT_LAT = {0: -1.6, 4: -1.6, 2: -1.6, 6: -1.6, 1: 2.0, 3: 2.0, 5: 2.0, 7: 2.0}
 FOOT_PASTE = True
+HAND_R = 3.0      # side view: hand pixels within this of the drawn wrist/fingertip swing
+HAND_SWING = 1.5  # side view: hand moves this many pixels forward/back at the ends of the stride
+STILL_ARMS = tuple(range(8))   # arms stay exactly as drawn in every view: the owner draws them into the body, so cutting them out breaks it
 STRIDE = {0: 1.0, 4: 1.0, 2: 1.0, 6: 1.0, 1: 0.7, 7: 0.7, 3: 0.8, 5: 0.8}
 D_LEG = 0.36
 EXTRA_DOWN = [0, 1, 0, 0, 0, 1, 0, 0]         # extra settle on 'down' frames
@@ -88,9 +91,9 @@ def leg_pose(fr, sc=1.0):
     return [(q[0]-r[0], q[1]-r[1]) for q, r in zip(pose, rest)]   # deltas (fwd, up)
 
 BEND_K = 0.45
-def arm_pose(swing):
+def arm_pose(swing, bend_k=None):
     s = math.radians(swing)
-    bend = math.radians(6 + max(0, swing) * BEND_K)
+    bend = math.radians(6 + max(0, swing) * (BEND_K if bend_k is None else bend_k))
     el = (LU*math.sin(s), -LU*math.cos(s))
     fa = s + bend
     wr = (el[0] + LFA*0.78*math.sin(fa), el[1] - LFA*0.78*math.cos(fa))
@@ -163,6 +166,37 @@ def capsule_mask(joints, radii, extra=0.6):
                 d = math.hypot(px-t*vx, py-t*vy)
                 if d <= r0+(r1-r0)*t+extra: m[y, x] = True
     return m
+
+def seg_dist(x, y, J):
+    best = 1e9
+    for i in range(len(J)-1):
+        (ax, ay), (bx, by) = J[i], J[i+1]
+        vx, vy = bx-ax, by-ay; L2 = vx*vx+vy*vy or 1e-6
+        t = max(0, min(1, ((x-ax)*vx + (y-ay)*vy) / L2))
+        best = min(best, math.hypot(x-ax-t*vx, y-ay-t*vy))
+    return best
+
+def arm_region(interior, J, reach=5.0):
+    """The arm as drawn: inside pixels joined to the hand without crossing the owner's outline, near the arm's line,
+    below the shoulder. Returns (inside pixels, the same plus their own outline)."""
+    from collections import deque
+    top = int(J[0][1]) + 4
+    ok = lambda x, y: 0 <= x < 32 and top <= y < 64 and interior[y, x] and seg_dist(x+0.5, y+0.5, J) <= reach
+    seen = np.zeros((64, 32), bool); q = deque()
+    for p in J[1:]:
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                x, y = int(p[0]) + dx, int(p[1]) + dy
+                if ok(x, y) and not seen[y, x]: seen[y, x] = True; q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+            if ok(nx, ny) and not seen[ny, nx]: seen[ny, nx] = True; q.append((nx, ny))
+    full = seen.copy()
+    for y, x in zip(*np.where(seen)):
+        for ny, nx in ((y+1, x), (y-1, x), (y, x+1), (y, x-1)):
+            if 0 <= nx < 32 and 0 <= ny < 64 and not interior[ny, nx] and ny >= top: full[ny, nx] = True
+    return seen, full
 
 def fit_arms(spec, img, skin_cols):
     """clothed sheets: move elbow/wrist/hand to where this sheet's bare forearm and hand really are"""
@@ -237,6 +271,7 @@ def make_sheet(path, maps=None, row0=0, meta=None, swing=1.0):
         donor = {5: 3, 6: 2, 7: 1}.get(k)
         srcf = donor if donor is not None else k; mirror = donor is not None
         fsrc = im[:, donor*32:(donor+1)*32][:, ::-1].copy() if donor is not None else f
+        f = fsrc   # facings 5-7 are 3-1 flipped, whole (as sprite sheets do), so body and limbs always match
         so = fsrc[:, :, 3] > 0
         sol = np.array([[isout(tuple(int(v) for v in fsrc[y, x, :3])) for x in range(32)] for y in range(64)]) & so
         src_interior = so & ~sol
@@ -249,10 +284,31 @@ def make_sheet(path, maps=None, row0=0, meta=None, swing=1.0):
         torso = f.copy()
         torso[HIPCUT+1:, :, 3] = 0
         armcut = np.zeros((64, 32), bool)
+        armblock = {}      # side view: the drawn arm, cut out whole, swung as one piece around the shoulder
+        # diagonals: the far arm stays as drawn (mostly behind the body); only the near arm swings
+        still = set(('RA', 'LA')) if k in STILL_ARMS else \
+            ({min(('RA', 'LA'), key=lambda a: proj(0, 0, (1 if a == 'RA' else -1) * 3, k)[2])} if k % 2 else set())
         for key in ('RA', 'LA'):
             l = spec[key]
             if l['src'] and not l.get('cut'): continue          # hidden far arm: nothing to cut
-            cm = capsule_mask(l['j'], l['r'], 1.4 if k in (2, 6) else 0.6)
+            if key in still:
+                # arms stay as drawn (like the packs' front and back walks); keep the hands that hang below the hips
+                hm = capsule_mask(l['j'], l['r'], 0.8); hm[:HIPCUT+1] = False
+                torso[hm & opaque] = f[hm & opaque]
+                continue
+            if k in (2, 6):
+                # side view: the arm is drawn into the body's back edge, so only the hand (skin at the wrist and
+                # fingertips) is lifted off and swung; the drawn arm stays
+                cm = np.zeros((64, 32), bool)
+                for y in range(HIPCUT - 8, HIPCUT + 3):
+                    for x in range(32):
+                        if f[y, x, 3] and tuple(int(v) for v in f[y, x, :3]) in skin_cols and \
+                           min(math.hypot(x+0.5-p[0], y+0.5-p[1]) for p in l['j'][2:]) < HAND_R:
+                            cm[y, x] = True
+                armcut |= cm
+                if not l['src']: armblock[key] = cm
+                continue
+            cm = capsule_mask(l['j'], l['r'], 0.6)
             cm[:int(l['j'][0][1]) + 4] = False
             # the hand: skin-coloured pixels near the wrist/tip go too (sleeved sheets, hands drawn lower)
             for y in range(64):
@@ -261,6 +317,7 @@ def make_sheet(path, maps=None, row0=0, meta=None, swing=1.0):
                         if min(math.hypot(x+0.5-p[0], y+0.5-p[1]) for p in l['j'][2:]) < 4.2:
                             cm[y, x] = True
             armcut |= cm
+            if k not in STILL_ARMS and not l['src']: armblock[key] = cm & interior & ~clothmask
         # fill cut pixels that lie between kept torso pixels in same row
         keep_int = interior & ~armcut
         keep_int[HIPCUT+1:] = False
@@ -356,20 +413,20 @@ def make_sheet(path, maps=None, row0=0, meta=None, swing=1.0):
             for x in range(32):
                 if not torso[y, x, 3]: continue
                 c = tuple(int(v) for v in torso[y, x, :3])
-                if f[y, x, 3] and c == tuple(int(v) for v in f[y, x, :3]): tcoord[y, x] = (k, x, y, 1)
+                if f[y, x, 3] and c == tuple(int(v) for v in f[y, x, :3]): tcoord[y, x] = (srcf, 31 - x if mirror else x, y, 1)
                 elif isout(c): tcoord[y, x] = (0, 0, 0, 2)
                 else:
                     cand = bycol.get(c)
                     if cand:
                         bx_, by_ = min(cand, key=lambda p: (abs(p[1]-y)*2 + abs(p[0]-x)))
-                        tcoord[y, x] = (k, bx_, by_, 1)
+                        tcoord[y, x] = (srcf, 31 - bx_ if mirror else bx_, by_, 1)
                     else: tcoord[y, x] = (0, 0, 0, 2)
         # source masks per limb
         srcm = {}
         for key in ('R', 'L', 'RA', 'LA'):
             l = spec[key]; sj = l['src'] or l['j']
             if key in ('R', 'L'):
-                srcm[key] = capsule_mask(sj, l['r'], 0.3) & src_interior
+                srcm[key] = capsule_mask(sj, [rr*(0.75 if k in (2, 6) else 1.0) for rr in l['r']], 0.3) & src_interior
                 srcm[key][:HIPCUT-3] = False
             else:
                 srcm[key] = capsule_mask(sj, [rr*(0.85 if k in (2, 6) else 1.0) for rr in l['r']], 0.2) & src_interior & ~clothmask
@@ -383,7 +440,10 @@ def make_sheet(path, maps=None, row0=0, meta=None, swing=1.0):
             # limb deltas
             layers = []
             dl = {'R': leg_pose(fr, STRIDE[k]), 'L': leg_pose((fr+4) % 8, STRIDE[k])}
-            da = {'RA': arm_pose(ARM[fr]*ARM_AMP[k]*swing), 'LA': arm_pose(-ARM[fr]*ARM_AMP[k]*swing)}
+            bk = BEND_K if k in (2, 6) else 0.15
+            if k in STILL_ARMS: swing_k = 0.0
+            else: swing_k = swing
+            da = {'RA': arm_pose(ARM[fr]*ARM_AMP[k]*swing_k, bk), 'LA': arm_pose(-ARM[fr]*ARM_AMP[k]*swing_k, bk)}
             # lateral narrowing of the stance while walking (legs under the hips)
             posed = {}
             depth = {}
@@ -428,8 +488,10 @@ def make_sheet(path, maps=None, row0=0, meta=None, swing=1.0):
                     p = math.radians(PITCH[fr if key == 'R' else (fr + 4) % 8])
                     if k in (0, 4): p = 0
                     elif k not in (2, 6): p *= 0.4
+                    elif p < 0: p *= 0.55          # toe-off: a short tilt, not a foot hanging like a stick
                     fm = capsule_mask([ank_s, toe_s], [l['r'][2] + 0.9, l['r'][3] + 0.9], 0.3) & so
                     fm[:int(ank_s[1]) - 1] = False
+                    if k in (2, 6): fm[:58] = False     # side view: rows 54-57 are the far foot, 58-61 the near one
                     dx0 = int(round(ank_p[0] - ank_s[0])); dy0 = int(round(ank_p[1] - ank_s[1]))
                     for (yy, xx) in zip(*np.where(fm)):
                         along = (xx + 0.5 - ank_s[0]) * sgn
@@ -479,6 +541,34 @@ def make_sheet(path, maps=None, row0=0, meta=None, swing=1.0):
             behind = [a for a in arms if depth[a] < -1.0]
             front = [a for a in arms if depth[a] >= -1.0]
             far_leg = legs[0]
+            behind = [a for a in behind if a not in still]; front = [a for a in front if a not in still]
+            if armblock:
+                # side view: the near arm exactly as drawn, turned about the shoulder; the far arm is the same
+                # drawing, a shade darker, swung the other way behind the body
+                (nk, blk), = armblock.items()
+                shs = spec[nk]['j'][0]; fwd = 1 if proj(1, 0, 0, k)[0] > 0 else -1
+                ys_, xs_ = np.where(blk)
+                def rigid(key, far):
+                    mv = (1 if key == 'RA' else -1) * ARM[fr] * HAND_SWING * swing
+                    tx = int(round(fwd * mv)); ty = -int(round(abs(mv) * 0.4))
+                    px_, py_ = shs[0] + OFF, shs[1] + drop
+                    pix = {}
+                    for Y in range(max(0, int(py_) - 4), CELL_H):
+                        for X in range(CELL_W):
+                            ix, iy = X - OFF - tx, Y - drop - ty
+                            if 0 <= ix < 32 and 0 <= iy < 64 and blk[iy, ix]:
+                                pix[(X, Y)] = (tuple(int(v) for v in fsrc[iy, ix, :3]), (ix, iy))
+                    J = []
+                    for jx, jy in spec[nk]['j']:
+                        J.append((jx + OFF + tx, jy + drop + ty))
+                    posed[key] = [(q[0], q[1] - drop) for q in J]
+                    paint(pix, far=far, skip_ring_near=None if far else (J[0][0], J[0][1]), part=1)
+                fk = 'LA' if nk == 'RA' else 'RA'
+                if fk not in still: rigid(fk, 1)
+                behind = []
+                front_rigid = [nk] if nk not in still else []
+                front = []
+            else: front_rigid = []
             for a in behind: paint(limb_pix(a), far=bool(spec[a]['src']), part=1)
             for lg in legs:
                 paint(limb_pix(lg), far=(2 if k in (2, 6) else 1) if spec[lg]['src'] else 0, part=2)
@@ -486,6 +576,7 @@ def make_sheet(path, maps=None, row0=0, meta=None, swing=1.0):
             for a in front:
                 sh = posed[a][0]
                 paint(limb_pix(a), far=False, skip_ring_near=(sh[0], sh[1] + drop), part=1)
+            for a in front_rigid: rigid(a, 0)
             cleanup(canvas, outline)
             sheet.paste(Image.fromarray(canvas), (fr*CELL_W, k*CELL_H))
             m = np.zeros((CELL_H, CELL_W, 4), np.uint8)
@@ -497,7 +588,7 @@ def make_sheet(path, maps=None, row0=0, meta=None, swing=1.0):
             maps.paste(Image.fromarray(m), (fr*CELL_W, row0*CELL_H + k*CELL_H))
             hands = {}
             for a in ('RA', 'LA'):
-                P = posed[a]; hands[a] = [round(P[2][0], 1), round(P[2][1] + drop, 1), 1 if a in front else 0]
+                P = posed[a]; hands[a] = [round(P[2][0], 1), round(P[2][1] + drop, 1), 1 if a in front or a in front_rigid else 0]
             meta.append(dict(k=k, fr=fr, drop=drop, hands=hands))
     return sheet
 
