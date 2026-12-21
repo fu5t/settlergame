@@ -43,6 +43,10 @@ export interface ShiftCut {
   profile: boolean;
   /** Rows above this are the head (hat and neck included). */
   neck: number;
+  /** Lowest solid row (the ground line). Rows from sole - 1 down never dip with the torso. */
+  sole: number;
+  /** Enclosed see-through pixels of the drawing at rest (worked out on first use): a frame may not add more. */
+  holes?: number;
 }
 
 /** How the groups move in one frame. All whole pixels; anything left out stays at rest. */
@@ -62,6 +66,9 @@ export interface ShiftPose {
 }
 
 const solid = (d: Uint8ClampedArray, i: number): boolean => d[i * 4 + 3]! >= 128;
+
+/** Rows from the sole up that move as one block with the ankle (owner's ankle row 57, sole 61). */
+const FOOT_ROWS = 4;
 
 /** 4-connected pieces of the solid pixels in rows y0.. (index lists). */
 function piecesBelow(d: Uint8ClampedArray, w: number, h: number, y0: number): number[][] {
@@ -111,12 +118,20 @@ export function findLegs(d: Uint8ClampedArray, w: number, h: number): { crotch: 
   if (sole < 0) return null;
   // A real crotch leaves at least this much leg below it (not just two toes apart).
   const minLeg = 12;
+  // A piece "reaches the ground" within the foot rows: on the diagonals the far foot stands a few rows higher
+  // than the near one (the owner's ground plane in perspective).
+  const reach = (p: number[]): boolean => p.some((i) => Math.floor(i / w) >= sole - FOOT_ROWS);
   for (let y = ROW.waist + RAW_TOP + 2; y <= sole - minLeg; y++) {
-    const ground = piecesBelow(d, w, h, y)
-      .filter((p) => p.some((i) => Math.floor(i / w) >= sole - 2))
-      .sort((a, b) => b.length - a.length);
+    const ground = piecesBelow(d, w, h, y).filter(reach).sort((a, b) => b.length - a.length);
     if (ground.length >= 2 && ground[1]!.length >= 20) {
       const legs = ground.slice(0, 2).map((p) => blobOf(p, w)).sort((a, b) => a.cx - b.cx);
+      // Any smaller piece that also stands on the ground (a split toe, a boot cuff) goes with the nearer leg, so
+      // nothing that touches the ground ever moves with the body.
+      for (const p of ground.slice(2)) {
+        const c = blobOf(p, w);
+        const to = Math.abs(c.cx - legs[0]!.cx) <= Math.abs(c.cx - legs[1]!.cx) ? 0 : 1;
+        legs[to] = blobOf(legs[to]!.px.concat(p), w);
+      }
       return { crotch: y, legs };
     }
   }
@@ -166,17 +181,77 @@ export function cutShift(d: Uint8ClampedArray, w: number, h: number, profile: bo
     if (b) { legs = [b]; crotch = legTop; }
   }
   for (const b of legs) for (const i of b.px) legMask[i] = 1;
-  return { w, h, src: d, crotch, legs, legMask, profile, neck: neckCut(d, w) };
+  return { w, h, src: d, crotch, legs, legMask, profile, neck: neckCut(d, w), sole: soleOf(d, w, h) };
 }
 
-/** Rows from the sole up that move as one block with the ankle (owner's ankle row 57, sole 61). */
-const FOOT_ROWS = 4;
 
 /**
  * Draw one frame of a cut facing. `put(x, y, c)` gets raw-frame coordinates (may be outside the frame by a few
  * pixels), back to front: later calls cover earlier ones.
  */
 export function drawShift(cut: ShiftCut, sp: ShiftPose, put: (x: number, y: number, c: RGBA) => void): void {
+  paint(cut, fitBody(cut, fitKick(cut, sp)), put);
+}
+
+/**
+ * A dropped head or a lean may not close a gap the drawing leaves open (a hair lock landing on the shoulder
+ * would leave a see-through pinhole): that facing then keeps its head (and shoulders) where they are.
+ */
+function fitBody(cut: ShiftCut, sp: ShiftPose): ShiftPose {
+  if (!sp.head && !sp.lean) return sp;
+  cut.holes ??= holesOf(cut, {});
+  const ok = (p: ShiftPose): boolean => holesOf(cut, { ...p, hop: 0 }) <= cut.holes!;
+  if (ok(sp)) return sp;
+  const noHead = { ...sp, head: 0 };
+  if (sp.head && ok(noHead)) return noHead;
+  const noLean = { ...sp, lean: 0 };
+  if (sp.lean && ok(noLean)) return noLean;
+  return { ...sp, head: 0, lean: 0 };
+}
+
+/** Enclosed see-through pixels (not reachable from the frame's edge) in a frame of a cut drawn with `sp`. */
+export function holesOf(cut: ShiftCut, sp: ShiftPose): number {
+  const m = 6, W = cut.w + 2 * m, H = cut.h + 2 * m;
+  const a = new Uint8Array(W * H);
+  paint(cut, sp, (x, y) => { if (x + m >= 0 && y + m >= 0 && x + m < W && y + m < H) a[(y + m) * W + x + m] = 1; });
+  const out = new Uint8Array(W * H);
+  const st = [0];
+  out[0] = 1;
+  while (st.length) {
+    const i = st.pop()!;
+    const x = i % W, y = (i - x) / W;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const X = x + dx, Y = y + dy;
+      if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      const j = Y * W + X;
+      if (!out[j] && !a[j]) { out[j] = 1; st.push(j); }
+    }
+  }
+  let n = 0;
+  for (let i = 0; i < W * H; i++) if (!a[i] && !out[i]) n++;
+  return n;
+}
+
+/**
+ * A lifted foot may not touch the other leg and close the gap between them (a see-through slit the drawing
+ * doesn't have): its sideways kick steps a pixel at a time away from the other leg (screen-left leg to the left,
+ * screen-right leg to the right) until the frame has no more enclosed holes than the drawing at rest.
+ */
+function fitKick(cut: ShiftCut, sp: ShiftPose): ShiftPose {
+  const lift = sp.lift ?? [0, 0];
+  if (cut.profile || cut.legs.length < 2 || (!lift[0] && !lift[1])) return sp;
+  cut.holes ??= holesOf(cut, {});
+  const kick: [number, number] = [sp.kick?.[0] ?? 0, sp.kick?.[1] ?? 0];
+  const away = [-1, 1];
+  for (let n = 0; n < 8; n++) {
+    const p: ShiftPose = { ...sp, kick: [kick[0], kick[1]] };
+    if (holesOf(cut, { ...p, hop: 0 }) <= cut.holes) return p;
+    for (const k of [0, 1]) if (lift[k] && kick[k]! * away[k]! < 2) kick[k] = kick[k]! + away[k]!;
+  }
+  return sp;
+}
+
+function paint(cut: ShiftCut, sp: ShiftPose, put: (x: number, y: number, c: RGBA) => void): void {
   const { w, src } = cut;
   const hop = Math.round(sp.hop ?? 0);
   const at = (d: Uint8ClampedArray, i: number): RGBA => [d[i * 4]!, d[i * 4 + 1]!, d[i * 4 + 2]!, 255];
@@ -213,7 +288,8 @@ export function drawShift(cut: ShiftCut, sp: ShiftPose, put: (x: number, y: numb
     for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x;
       if (cut.legMask[i] || !solid(src, i)) continue;
-      put(x + (y < leanRow ? lean : 0), y + dy - hop, at(src, i));
+      // What stands on the ground (a robe's hem, feet under it) never sinks into it with a dip.
+      put(x + (y < leanRow ? lean : 0), y + (y >= cut.sole - 1 ? 0 : dy) - hop, at(src, i));
     }
   };
   draw(cut.neck, rows, torso);

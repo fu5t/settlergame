@@ -4,16 +4,16 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 
 ---
 
-## People animated at full detail (Dec 20, second pass)
+## People animated from your own drawing (Dec 21)
 
-The last animation pass was not good enough: people looked like blurred copies of the base character and the moves were stiff. This pass starts again.
+The earlier animation passes rebuilt arms and legs in code, and people stopped looking like the character you drew. This pass starts again from one rule: every frame is your drawing, moved only in whole pixels.
 
-- **Your base character, at full detail.** People are no longer shrunk: every villager, soldier, bandit and merchant is drawn from the owner's 32x64 base art pixel for pixel, at whole-pixel sizes on screen, so the face, muscles, clothes and the 1-pixel outline look exactly like the base sheet. No more smeared pixels or thick, spongy outlines.
-- **Real joints.** Arms and legs are separate parts that bend at the elbow and knee, painted from your own arm and leg pixels. Heads nod and look around, the chest rises when breathing, skirts and coats swing.
-- **Proper walk.** An 8-frame walk in all 8 directions, built on the classic contact / down / passing / up poses: heel strike, knee bend, toe push-off, a body bob and arms swinging opposite the legs. Tools are carried low in the hand while walking.
-- **Idle that is alive.** Idle people breathe, look around, shift weight, scratch their head, put hands on hips, fold their arms, wipe their brow, stretch and tap a foot, each on their own timing.
-- **Jobs as multi-stage loops**, with wind-up, a fast swing and a held impact: fishers bait, cast, wait, strike, reel, unhook and drop the fish in the basket; miners and stonecutters swing the pick, pick up the ore and drop it in the basket; woodcutters chop with an overhead swing; farmers hoe, sow and reap; builders, smiths, sawyers, bakers, herders, hunters, scholars and mystics each have their own loop.
-- Previews: `art/previews/anim-v2/` (GIFs per job, walk, idle, and a before/after picture).
+- **Your base character, exactly.** Villagers, soldiers, bandits and merchants are your 32x64 base art pixel for pixel, at full size and whole-pixel scales on screen. Nothing is rotated, stretched, redrawn or borrowed from another direction, and no new colours are added. Clothes keep their light and shade, and hair stays hair.
+- **Walk.** A 6-frame step in the style of classic pixel-art packs: legs lift and slide up under the hips in turn, a 1-pixel body bob, and on the diagonals the back foot swings behind. Feet never leave the ankle, and the gap between the legs never closes into a see-through slit. Steps run at a steady pace whatever the zoom.
+- **Idle.** A slow breath: the head settles onto the neck, then the chest settles, then back. Feet stay planted on the ground the whole time.
+- **Jobs.** Upper-body lean and dip with the tool swinging in the hand, and multi-stage loops: fishers cast, wait, strike and land the fish; miners swing, pick up the ore and drop it in the basket; woodcutters chop with the axe drawn as pixel art.
+- **Sharper on screen.** The village view now draws at your screen's real pixel size (no blur with Windows display scaling), zoom goes in even steps so people match the buildings, and window light at night no longer washes over people standing in front of houses.
+- Still placeholder: side-view walking (both legs are one shape in the side drawings, so they need hand-drawn stride frames).
 
 ---
 ## Fights blow by blow (Dec 20)

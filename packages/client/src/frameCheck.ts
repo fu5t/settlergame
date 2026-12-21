@@ -38,7 +38,8 @@ export interface Zone {
   ref: Rect;
 }
 export type CheckName =
-  | 'offModel' | 'invented' | 'components' | 'neck' | 'headTurn' | 'ankle' | 'shading' | 'outline' | 'noise' | 'limbMissing';
+  | 'offModel' | 'invented' | 'components' | 'neck' | 'headTurn' | 'ankle' | 'shading' | 'outline' | 'noise' | 'limbMissing'
+  | 'holes' | 'ground';
 
 export interface Limits {
   /** Largest share of off-palette pixels. */
@@ -61,10 +62,12 @@ export interface Limits {
   limbKeep: number;
   /** Another facing's head must beat the own one by this share to count as a turned head. */
   headMargin: number;
+  /** Most enclosed see-through pixels beyond the reference's (slits between legs, gaps closed off). */
+  holes: number;
 }
 export const DEFAULT_LIMITS: Limits = {
   offModel: 0.02, invented: 0.15, components: 0, neckDx: 1, shadeLoss: 0.4, flatPatch: 1.5,
-  thickOutline: 3, noise: 2, limbKeep: 0.5, headMargin: 0.1,
+  thickOutline: 3, noise: 2, limbKeep: 0.5, headMargin: 0.1, holes: 0,
 };
 
 export interface CheckOpts {
@@ -91,6 +94,8 @@ export interface CheckOpts {
   /** Reference frames of all facings (same size as ref), for the head-direction check, and this facing. */
   heads?: (Img | null)[];
   facing?: number;
+  /** Both feet are meant to stand on the ground (idle, work): the lowest row must be the drawing's lowest row. */
+  planted?: boolean;
   limits?: Partial<Limits>;
 }
 
@@ -522,8 +527,70 @@ export function checkFrame(frame: Img, ref: Img, opts: CheckOpts = {}): FrameRep
     }
   }
 
+  // ---- see-through holes: empty pixels the outside can't reach (tool-made ones left out) ----
+  const fh = enclosed(F), rh = enclosed(R).length;
+  metrics.holes = fh.length;
+  if (fh.length - rh > lim.holes) fail('holes', `${fh.length} enclosed see-through pixels (drawing ${rh}) - a slit or gap closed off`, fh.length - rh, lim.holes, fh);
+
+  // ---- ground: nothing that stands on the ground moves when the feet are planted ----
+  if (opts.planted) {
+    const low = (V: View, w: number, h: number): number => {
+      for (let y = h - 1; y >= 0; y--) for (let x = 0; x < w; x++) if (V.body(x, y)) return y;
+      return -1;
+    };
+    const fl = low(F, frame.w, frame.h), rl = low(R, ref.w, ref.h) + oy;
+    metrics.ground = fl - rl;
+    if (fl !== rl) {
+      const px: [number, number][] = [];
+      for (let x = 0; x < frame.w; x++) if (F.body(x, fl)) px.push([x, fl]);
+      fail('ground', `the lowest row is ${fl - rl > 0 ? 'below' : 'above'} the ground by ${Math.abs(fl - rl)} px while standing`, Math.abs(fl - rl), 0, px);
+    }
+  }
+
   const score = Math.round(100 * failures.reduce((s, f) => s * (1 - f.penalty), 1));
   return { pass: failures.length === 0, score, failures, fits, metrics };
+}
+
+/** Empty pixels not 4-connected to the image edge; a region touching a masked (tool) pixel is left out. */
+function enclosed(V: View): [number, number][] {
+  const { w, h } = V.img;
+  const out = new Uint8Array(w * h);
+  const st: number[] = [];
+  const open = (x: number, y: number): void => {
+    const i = y * w + x;
+    if (!out[i] && !V.on(x, y)) { out[i] = 1; st.push(i); }
+  };
+  for (let x = 0; x < w; x++) { open(x, 0); open(x, h - 1); }
+  for (let y = 0; y < h; y++) { open(0, y); open(w - 1, y); }
+  const flood = (): void => {
+    while (st.length) {
+      const i = st.pop()!;
+      const x = i % w, y = (i - x) / w;
+      for (const [dx, dy] of N4) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) open(X, Y); }
+    }
+  };
+  flood();
+  const res: [number, number][] = [];
+  const seen = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    if (out[i] || seen[i] || V.on(i % w, (i - (i % w)) / w)) continue;
+    // One enclosed region: keep it unless a tool pixel borders it.
+    const reg: number[] = [i];
+    seen[i] = 1;
+    let tool = false;
+    for (let k = 0; k < reg.length; k++) {
+      const j = reg[k]!, x = j % w, y = (j - x) / w;
+      for (const [dx, dy] of N4) {
+        const X = x + dx, Y = y + dy;
+        if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        const n = Y * w + X;
+        if (V.on(X, Y)) { if (V.mask && V.mask[n]) tool = true; continue; }
+        if (!seen[n]) { seen[n] = 1; reg.push(n); }
+      }
+    }
+    if (!tool) for (const j of reg) res.push([j % w, (j - (j % w)) / w]);
+  }
+  return res;
 }
 
 /** A copy of the frame with every failure's pixels painted red (for audit sheets). */

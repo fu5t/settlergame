@@ -3,7 +3,7 @@ import { checkFrame } from '../src/frameCheck';
 import { walkPose, WALK_STEPS } from '../src/peopleAnim';
 import { RAW_H, RAW_TOP, RAW_W } from '../src/peopleKit';
 import { BX, BY, buildRig, INK, PH, poseRig, PW, rigMode } from '../src/peopleRig';
-import { breathAt, cutShift, findLegs, neckCut, walkShift } from '../src/peopleShift';
+import { breathAt, cutShift, drawShift, findLegs, holesOf, neckCut, walkShift } from '../src/peopleShift';
 
 const T = RAW_TOP;
 /** A plain test person at the owner's art size: head, neck, body, arms, legs apart, boots, a 1px dark outline. */
@@ -96,6 +96,63 @@ describe('pixel-shift groups', () => {
   });
 });
 
+/** A copy of the test figure with pixels in rows y0..y1 (art rows) moved `dy` rows (screen-right leg only: x >= 16). */
+function shiftRightLeg(d: Uint8ClampedArray, y0: number, dy: number): Uint8ClampedArray {
+  const o = new Uint8ClampedArray(d.length);
+  for (let y = 0; y < RAW_H; y++) for (let x = 0; x < RAW_W; x++) {
+    const i = (y * RAW_W + x) * 4;
+    const move = x >= 16 && y >= y0 + T;
+    const Y = move ? y + dy : y;
+    if (Y >= 0 && Y < RAW_H && d[i + 3]) o.set(d.subarray(i, i + 4), (Y * RAW_W + x) * 4);
+  }
+  return o;
+}
+const lowest = (cut: ReturnType<typeof cutShift>, sp: object): number => {
+  let low = -99;
+  drawShift(cut, sp, (_x, y) => { low = Math.max(low, y); });
+  return low;
+};
+
+describe('pixel-shift ground and gaps', () => {
+  it('a far foot standing a few rows higher (diagonal views) is still a leg', () => {
+    const d = shiftRightLeg(art, 41, -3);
+    const f = findLegs(d, RAW_W, RAW_H)!;
+    expect(f).not.toBeNull();
+    expect(f.legs.length).toBe(2);
+  });
+
+  it('a breath or dip never moves what stands on the ground, legs found or not (a robe to the feet)', () => {
+    const cut = cutShift(art, RAW_W, RAW_H, false, 0);
+    expect(lowest(cut, { torso: 1, head: 1 })).toBe(lowest(cut, {}));
+    const robe = cutShift(art, RAW_W, RAW_H, false, 0);
+    robe.legs = [];
+    robe.legMask.fill(0);
+    expect(lowest(robe, { torso: 1 })).toBe(lowest(robe, {}));
+  });
+
+  it('a swung-back foot never closes the gap between the legs into a see-through slit', () => {
+    // Boots one pixel apart: kicking the lifted foot toward the other leg would touch it.
+    const d = new Uint8ClampedArray(art);
+    const boot = [60, 50, 40, 255];
+    for (let y = 57 + T; y <= 60 + T; y++) for (const x of [14, 15]) d.set(boot, (y * RAW_W + x) * 4);
+    const cut = cutShift(d, RAW_W, RAW_H, false, 0);
+    expect(cut.legs.length).toBe(2);
+    const rest = holesOf(cut, {});
+    for (const f of [1, 3, 5, 7]) for (let i = 0; i < 6; i++) {
+      const W = RAW_W + 12, H = RAW_H + 12, a = new Uint8Array(W * H);
+      drawShift(cut, { ...walkShift(f, i), hop: 0 }, (x, y) => { if (x + 6 >= 0 && y + 6 >= 0 && x + 6 < W && y + 6 < H) a[(y + 6) * W + x + 6] = 1; });
+      const n = holesOf({ ...cut, src: toRgba(a, W, H), w: W, h: H, legs: [], legMask: new Uint8Array(W * H), profile: true, holes: undefined }, {});
+      expect(n, `facing ${f} frame ${i}`).toBeLessThanOrEqual(rest);
+    }
+  });
+});
+
+function toRgba(a: Uint8Array, w: number, h: number): Uint8ClampedArray {
+  const d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) if (a[i]) d.set([0, 0, 0, 255], i * 4);
+  return d;
+}
+
 describe('exact mode frames (only the drawing\'s own pixels, moved by whole pixels)', () => {
   const poses = (f: number): object[] => [
     ...Array.from({ length: WALK_STEPS }, (_, s) => walkPose(f, s)),
@@ -136,7 +193,10 @@ describe('exact mode frames (only the drawing\'s own pixels, moved by whole pixe
     const ref = { w: RAW_W, h: RAW_H, data: art };
     exact(() => {
       for (const f of [0, 1, 3, 4, 5, 7]) for (const p of poses(f)) {
-        const r = checkFrame({ w: PW, h: PH, data: poseRig(rig, f, p).data }, ref, { ox: BX, oy: BY, extraColours: [[INK[0], INK[1], INK[2]]] });
+        const r = checkFrame({ w: PW, h: PH, data: poseRig(rig, f, p).data }, ref, {
+          ox: BX, oy: BY, extraColours: [[INK[0], INK[1], INK[2]]],
+          planted: !(p as { lift?: unknown; hop?: unknown }).lift && !(p as { hop?: unknown }).hop,
+        });
         expect(r.failures.map((x) => x.msg), `facing ${f} ${JSON.stringify(p)}`).toEqual([]);
       }
     });

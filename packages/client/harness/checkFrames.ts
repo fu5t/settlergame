@@ -96,6 +96,7 @@ for (const exact of [true, false]) {
     }
     const report = checkFrame(img, refs[f]!, {
       ox: BX, oy: BY, mask, zones, heads: refs, facing: f,
+      planted: s.anim !== 'walk' && !pose.hop && !pose.lift,
       extraColours: [[INK[0], INK[1], INK[2]]],
       shadeScales: flag('--lenient') ? [0.8, 0.85] : [],
     });
@@ -109,7 +110,7 @@ rigMode.exact = true;
 const pad = (s: string, n: number): string => (s + ' '.repeat(n)).slice(0, n);
 const short: Record<string, string> = {
   offModel: 'off', invented: 'inv', components: 'pieces', neck: 'neck', headTurn: 'head', ankle: 'ankle',
-  shading: 'shade', outline: 'line', noise: 'noise', limbMissing: 'limb',
+  shading: 'shade', outline: 'line', noise: 'noise', limbMissing: 'limb', holes: 'holes', ground: 'ground',
 };
 console.log(`${pad('mode', 6)}${pad('sheet', 7)}${pad('fac', 4)}${pad('anim', 13)}${pad('fail', 6)}${pad('score', 6)}failures (check x frames) [frames]`);
 const groups = new Map<string, Row[]>();
