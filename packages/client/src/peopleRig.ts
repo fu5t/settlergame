@@ -559,7 +559,7 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
       const el = Math.hypot(Hh[0] - Ej[0], Hh[1] - Ej[1]) || 1;
       hands[s] = [Hh[0] - ((Hh[0] - Ej[0]) / el) * 2, Hh[1] - ((Hh[1] - Ej[1]) / el) * 2, Hh[2]];
       const zArm = Math.max(S[2], Ej[2], Hh[2]);
-      const shade = profile && hidden ? 0.8 : 1;
+      const shade = profile && hidden ? 0.8 : project([0, 0, sg * 6], facing)[2] < -1 ? 0.85 : 1;
       const lay = drawLimb(rig.arm[s], [[S[0], S[1]], [Ej[0], Ej[1]], [Hh[0], Hh[1]]], shade, false);
       // Depth: in front of the chest only when the arm is toward the viewer.
       const z = profile ? (hidden ? -10 : 5) : zArm > 2 ? 5 : -5 + zArm * 0.1;
@@ -586,7 +586,8 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
       const K = sc(knee, kneeRest, kneeS);
       const A = sc(target, ankleRest, ankS);
       const hidden = profile && NEAR[facing] !== s;
-      const shade = hidden ? 0.8 : 1;
+      // The far leg sits in shadow (as in hand-drawn walk cycles): the two legs read apart as they cross.
+      const shade = hidden ? 0.8 : project([0, 0, sg * 5], facing)[2] < -1 ? 0.85 : 1;
       const lay = drawLimb(rig.leg[s], [[Hp[0], Hp[1]], [K[0], K[1]], [A[0], A[1]]], shade, false);
       const ft = fr.foot[s] ?? (profile ? fr.foot[NEAR[facing]!] : null);
       if (ft) {

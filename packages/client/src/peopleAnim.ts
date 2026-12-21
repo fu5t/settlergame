@@ -23,10 +23,10 @@ export const STAND: Pose = {};
 /** Poses in one walk cycle (two steps). */
 export const WALK_STEPS = 8;
 /**
- * Tiles walked per full walk cycle (two steps): the standing foot slides back 12 art pixels a step (6 world
- * pixels), so two steps are about 0.7 of a tile's width on screen.
+ * Tiles walked per full walk cycle (two steps): the standing foot slides back about 17 art pixels a step,
+ * so two steps are about one tile's width on screen.
  */
-export const CYCLE_TILES = 0.7;
+export const CYCLE_TILES = 0.95;
 /** Length of an arm: a hand hanging at rest is this far below the shoulder (art pixels). */
 export const ARM = 20;
 
@@ -35,13 +35,15 @@ export function hand(f: number, u: number, out = 0): Reach {
   return [f, u + ARM, out];
 }
 
-// Right foot through one cycle: contact (heel), down, pass under, up (heel rising), toe-off, lift, pass, reach.
-const FOOT_F = [6, 3, 0, -3, -6, -3, 1, 5];
-const FOOT_U = [0, 0, 0, 0.5, 2, 3.5, 3.5, 1.5];
-const FOOT_T = [-15, 0, 0, 10, 30, 40, 15, -10];
-const BOB = [1, 2, 0, -1, 1, 2, 0, -1];
-// Right hand: back as the right foot lands, forward half a cycle later, a frame behind the legs.
-const HAND_F = [-6, -7, -5, 0, 5, 7, 5, 0];
+// Right foot through one cycle (after hand-drawn 8-frame walks: wide stride, legs nearly straight at contact,
+// the swinging foot lifted only a little, feet kept flat; the heel rises only at push-off):
+// contact, down, pass under, up, push-off, lift, pass, reach.
+const FOOT_F = [9, 5, 1, -3, -8, -4, 2, 7];
+const FOOT_U = [0, 0, 0, 0, 1, 3, 3, 1];
+const FOOT_T = [-5, 0, 0, 5, 20, 10, 0, -5];
+// Body height (+ = lower): a single pixel of bob, lowest just after each contact.
+const BOB = [0, 1, 0, 0, 0, 1, 0, 0];
+const HAND_F = [-7, -6, -3, 1, 7, 6, 3, -1];
 
 /** Which way a facing looks sideways on screen: 1 right, -1 left, 0 toward or away from the viewer. */
 export function sideOf(facing: number): number {

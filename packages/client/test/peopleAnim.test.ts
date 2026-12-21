@@ -40,8 +40,10 @@ const colours = (d: Uint8ClampedArray): Set<string> => {
 const isInk = (d: Uint8ClampedArray, i: number): boolean => d[i + 3]! > 0 && d[i]! + d[i + 1]! + d[i + 2]! < 60;
 
 describe('people animation rig', () => {
-  it('poses use only the art colours (no blended pixels), shaded far limbs aside', () => {
+  it('poses use only the art colours (no blended pixels), far limbs a shade darker', () => {
     const art = colours(figure());
+    // Far limbs are drawn a shade darker (in shadow), still from the art's own colours.
+    for (const c of [...art]) for (const k of [0.8, 0.85]) art.add(c.split(',').map((v) => Math.round(+v * k)).join());
     for (const f of [0, 1, 4, 7]) for (let s = 0; s < WALK_STEPS; s++) {
       const out = poseRig(rig, f, walkPose(f, s)).data;
       for (const c of colours(out)) expect(art.has(c), `facing ${f} step ${s} colour ${c}`).toBe(true);
