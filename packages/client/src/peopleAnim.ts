@@ -27,7 +27,7 @@ export const STAND: Pose = {};
  * contact, lift, pass). In exact mode (the default) each frame only moves the owner's own pixels
  * (peopleShift.ts walkShift): the legs lift alternately 4, 2, 0, 0, 0, 2 px, the body bobs a pixel.
  */
-export const WALK_STEPS = 6;
+export const WALK_STEPS = 8;
 /** Time per walk frame (ms), as in the reference walks. */
 export const WALK_MS = 110;
 /**
@@ -80,7 +80,7 @@ export function isProfile(facing: number): boolean {
 export function walkPose(facing: number, step: number, carry = false): Pose {
   const i = ((step % WALK_STEPS) + WALK_STEPS) % WALK_STEPS;
   // The jointed rig's keys are 8 per cycle: pick the nearest of them for each of the 6 frames.
-  const r = Math.round((i * 8) / WALK_STEPS) % 8;
+  const r = i % 8;
   const j = (r + 4) % 8;
   const swing = isProfile(facing) ? 1 : 0.6;
   const hu = (f: number): number => Math.abs(f) * 0.3 + (f > 0 ? 1 : 0);
@@ -89,7 +89,9 @@ export function walkPose(facing: number, step: number, carry = false): Pose {
     lean: 1,
     fR: [FOOT_F[r]!, FOOT_U[r]!, -2], fL: [FOOT_F[j]!, FOOT_U[j]!, -2],
     tR: FOOT_T[r], tL: FOOT_T[j],
-    ...walkShift(facing, i),
+    ...walkShift(facing, Math.round((i * 6) / WALK_STEPS) % 6),
+    stride: i,
+    strideCarry: carry,
   };
   if (!carry) {
     const a = HAND_F[r]! * swing, b = HAND_F[j]! * swing;
@@ -105,5 +107,5 @@ export function walkPose(facing: number, step: number, carry = false): Pose {
 /** A stable id for a pose, for caching. */
 export function poseKey(p: Pose): string {
   const r = (v: Reach | undefined): string => (v ? `${v[0]},${v[1]},${v[2]}` : '');
-  return `${p.bob ?? 0}|${p.sway ?? 0}|${p.lean ?? 0}|${p.nod ?? 0}|${p.look ?? 0}|${p.breathe ?? 0}|${r(p.hR)}|${r(p.hL)}|${r(p.fR)}|${r(p.fL)}|${p.tR ?? 0}|${p.tL ?? 0}|${p.swish ?? 0}|${p.elbowOut ?? 0}|${r(p.hMain)}|${r(p.hOff)}|${r(p.fMain)}|${r(p.fOff)}|${p.tMain ?? ''}|${p.tOff ?? ''}|${p.hop ?? 0}|${p.lift ?? ''}|${p.kick ?? ''}`;
+  return `${p.bob ?? 0}|${p.sway ?? 0}|${p.lean ?? 0}|${p.nod ?? 0}|${p.look ?? 0}|${p.breathe ?? 0}|${r(p.hR)}|${r(p.hL)}|${r(p.fR)}|${r(p.fL)}|${p.tR ?? 0}|${p.tL ?? 0}|${p.swish ?? 0}|${p.elbowOut ?? 0}|${r(p.hMain)}|${r(p.hOff)}|${r(p.fMain)}|${r(p.fOff)}|${p.tMain ?? ''}|${p.tOff ?? ''}|${p.hop ?? 0}|${p.lift ?? ''}|${p.kick ?? ''}|${p.stride ?? ''}|${p.strideCarry ? 1 : 0}`;
 }

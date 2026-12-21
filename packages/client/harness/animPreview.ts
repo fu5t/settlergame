@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { walkPose, WALK_STEPS } from '../src/peopleAnim';
 import { dressRaw, type Outfit } from '../src/peopleKit';
 import { dressedOutfit, workerOutfit } from '../src/peopleLooks';
+import { walkDataOf } from '../src/peopleWalk';
 import { AX, AY, buildRig, poseRig, PW, PH, type Rig } from '../src/peopleRig';
 import { type Act, idleActAt, toolOf, workActAt } from '../src/peopleRoutines';
 import { carryTool, drawActExtras, walkActOf } from '../src/peopleTools';
@@ -23,7 +24,7 @@ mkdirSync(out, { recursive: true });
 const py = join(here, 'png.py');
 
 function loadSheet(name: string): Uint8ClampedArray {
-  const tmp = join(out, `${name}.rgba`);
+  const tmp = join(out, `${name.replace('/', '_')}.rgba`);
   execFileSync('python3', [py, 'decode', join(here, '../src/art/people', `${name}.png`), tmp]);
   return new Uint8ClampedArray(readFileSync(tmp));
 }
@@ -88,6 +89,8 @@ function rigOf(sheet: string, job: string | null): { rig: Rig; o: Outfit } {
     const dressed = !sheet.startsWith('base');
     const o: Outfit = dressed ? dressedOutfit(body as never) : workerOutfit(body as never, job, sheet.endsWith('_f'));
     r = { rig: buildRig(Array.from({ length: 8 }, (_, f) => dressRaw(src, 256, f, o, dressed))), o };
+    const wd = walkDataOf(sheet);
+    if (wd) r.rig.walk = { map: loadSheet(`walk/walkmap_${sheet}`), data: wd, robe: !!o.robe };
     rigs.set(k, r);
   }
   return r;

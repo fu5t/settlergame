@@ -18,6 +18,7 @@ import { RAW_H, RAW_TOP, RAW_W } from './peopleKit';
 import type { PropKind, ToolPose } from './peopleRoutines';
 import { cutShift, drawShift, findLegs, leanDx, type ShiftCut, type ShiftPose } from './peopleShift';
 import { paintProp, paintTool, toolOutlined } from './peopleToolArt';
+import { paintWalk, type WalkArt, WALK_HEAD_ROWS, WALK_HIP_ROW, WALK_OFF } from './peopleWalk';
 
 /** A posed frame: wide and tall enough for a raised axe or a cast rod. */
 export const PW = 72;
@@ -44,6 +45,10 @@ export type Reach = [number, number, number];
 export interface Pose {
   /** Body down (+) or up (-): hips, chest and head together. Feet stay on the ground, so knees bend. */
   bob?: number;
+  /** Walk frame (0-7) of the drawn walk cycle (peopleWalk.ts), used in exact mode when the rig has one. */
+  stride?: number;
+  /** In a walk frame: hands busy, so the arms hang instead of swinging. */
+  strideCarry?: boolean;
   /** Body sideways toward the person's left (+), feet planted: a weight shift. */
   sway?: number;
   /** Lean forward (+): the head moves this far, the chest half as far. */
@@ -134,6 +139,8 @@ interface FacingRig {
 
 export interface Rig {
   facings: FacingRig[];
+  /** The drawn walk cycle for this sheet (absent for robes, whose legs stay hidden). */
+  walk?: WalkArt;
   arm: Record<Side, Strip>;
   leg: Record<Side, Strip>;
   armLen: [number, number];
@@ -560,7 +567,39 @@ export function poseRig(rig: Rig, facing: number, pose: Pose, hold?: Holding): P
 
   const hands = {} as Record<Side, [number, number, number]>;
   const EXACT = rigMode.exact;
-  if (EXACT) {
+  if (EXACT && rig.walk && p.stride !== undefined) {
+    // The drawn walk: legs stride and arms swing (peopleWalk.ts), every pixel taken from the dressed facings.
+    const variant = p.strideCarry ? 1 : 0;
+    const frame = ((p.stride % 8) + 8) % 8;
+    const bodyPx = new Map<number, RGBA>();
+    const put = (x: number, y: number, c: RGBA): void => {
+      const X = BX + x, Y = BY + y + T;
+      if (X >= 0 && Y >= 0 && X < PW && Y < PH) bodyPx.set(key(X, Y), c);
+    };
+    const robe = !!rig.walk.robe && fr.hem >= 0;
+    const drop = rig.walk.data[variant]![facing]![frame]![0]!;
+    if (robe) {
+      // Robe or skirt: the dressed skirt from the hips to the hem, bobbing; above it and the feet from the walk.
+      for (let y = WALK_HIP_ROW - 2 + T; y <= fr.hem; y++) for (let x = 0; x < W; x++) {
+        const c = px(fr.full, x, y);
+        if (c) put(x, y - T + drop, c);
+      }
+    }
+    paintWalk(rig.walk, variant, facing, frame, (f, x, y) => px(rig.facings[f]!.full, x, y + T), put, robe ? fr.hem - T : -1);
+    {
+      // The head (and any hat) whole from the dressed facing, bobbing with the body.
+      for (let y = 0; y < WALK_HEAD_ROWS + T; y++) for (let x = 0; x < W; x++) {
+        const c = px(fr.full, x, y);
+        if (c) put(x, y - T + drop, c);
+      }
+    }
+    layers.push({ z: 0, px: bodyPx, outline: false });
+    const hd = rig.walk.data[variant]![facing]![frame]!;
+    for (const s of ['R', 'L'] as Side[]) {
+      const [hx, hy] = s === 'R' ? [hd[1]!, hd[2]!] : [hd[3]!, hd[4]!];
+      hands[s] = [BX + Math.round(hx) - WALK_OFF, BY + Math.round(hy) + T, project([0, 0, (s === 'L' ? 1 : -1) * 6], facing)[2]];
+    }
+  } else if (EXACT) {
     // The owner's drawing, moved only by whole groups of its own pixels (peopleShift.ts): legs lift and shear,
     // the head drops onto the neck, the torso onto the leg tops, the whole figure hops. Nothing is redrawn.
     // Hands hold tools where the drawing's hands are.

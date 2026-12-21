@@ -18,8 +18,16 @@ import leader3_m from './art/people/leader3_m.png';
 import { poseKey, type Pose } from './peopleAnim';
 import { dressRaw, type Outfit, outfitKey, shapeFrame } from './peopleKit';
 import { AX, AY, BX, BY, buildRig, type Holding, poseRig, PW, PH, type Rig } from './peopleRig';
+import { walkDataOf, WALK_MAP_H, WALK_MAP_W } from './peopleWalk';
+import { WALK_MAPS } from './peopleWalkMaps';
 
 export type PersonKind = 'base' | 'farmer' | 'leader';
+
+/** Sheet name by its url (the walk maps are found by name). */
+const SHEET_NAME = new Map<string, string>(Object.entries({
+  base_f, base_m, farmer1_f, farmer1_m, farmer2_f, farmer2_m, farmer3_f, farmer3_m,
+  leader1_f, leader1_m, leader2_f, leader3_f, leader3_m,
+}).map(([n, u]) => [u, n]));
 
 const SHEETS: Record<PersonKind, { f: string[]; m: string[] }> = {
   base: { f: [base_f], m: [base_m] },
@@ -68,17 +76,17 @@ const ART_SCALE = 0.5;
 
 /** Every sheet's pixels once loaded (null while loading). */
 const sheets = new Map<string, Uint8ClampedArray | null>();
-function sheetPixels(url: string): Uint8ClampedArray | null {
+function sheetPixels(url: string, w = 256, h = 64): Uint8ClampedArray | null {
   if (sheets.has(url)) return sheets.get(url)!;
   sheets.set(url, null);
   const im = new Image();
   im.onload = () => {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 64;
-    const g = c.getContext('2d')!;
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
     g.drawImage(im, 0, 0);
-    sheets.set(url, g.getImageData(0, 0, 256, 64).data);
+    sheets.set(url, g.getImageData(0, 0, w, h).data);
   };
   im.src = url;
   return null;
@@ -97,8 +105,14 @@ export function personRig(url: string, outfit: Outfit, dressed: boolean): Rig | 
   if (hit) return hit;
   const src = sheetPixels(url);
   if (!src) return null;
+  // The drawn walk (not for robes: their legs stay hidden under the hem).
+  const name = SHEET_NAME.get(url);
+  const walkData = name ? walkDataOf(name) : null;
+  const walkMap = walkData ? sheetPixels(WALK_MAPS[name!]!, WALK_MAP_W, WALK_MAP_H) : null;
+  if (walkData && !walkMap) return null;
   if (rigs.size > 400) { rigs.clear(); frames.clear(); }
   const rig = buildRig(Array.from({ length: 8 }, (_, f) => dressRaw(src, 256, f, outfit, dressed)));
+  if (walkData && walkMap) rig.walk = { map: walkMap, data: walkData, robe: !!outfit.robe };
   rigs.set(key, rig);
   return rig;
 }
@@ -147,6 +161,7 @@ function frameOf(url: string, outfit: Outfit, facing: number, pose: Pose, hold?:
 /** Start loading every sheet now, so people show in their art from the first frames. */
 export function preloadPeople(): void {
   for (const k of Object.values(SHEETS)) for (const url of [...k.f, ...k.m]) sheetPixels(url);
+  for (const url of Object.values(WALK_MAPS)) sheetPixels(url, WALK_MAP_W, WALK_MAP_H);
 }
 
 /**

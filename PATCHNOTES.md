@@ -9,11 +9,10 @@ Newest first. Each entry says what changed, why, and how to try it. Numbers are 
 The earlier animation passes rebuilt arms and legs in code, and people stopped looking like the character you drew. This pass starts again from one rule: every frame is your drawing, moved only in whole pixels.
 
 - **Your base character, exactly.** Villagers, soldiers, bandits and merchants are your 32x64 base art pixel for pixel, at full size and whole-pixel scales on screen. Nothing is rotated, stretched, redrawn or borrowed from another direction, and no new colours are added. Clothes keep their light and shade, and hair stays hair.
-- **Walk.** A 6-frame step in the style of classic pixel-art packs: legs lift and slide up under the hips in turn, a 1-pixel body bob, and on the diagonals the back foot swings behind. Feet never leave the ankle, and the gap between the legs never closes into a see-through slit. Steps run at a steady pace whatever the zoom.
+- **Walk (redone).** A real 8-frame stride like the reference packs (contact, down, pass, up, twice): one leg reaches forward while the other pushes back, knees bend as the leg passes, arms swing against the legs, and the body bobs 1-3 pixels. Arms and legs are redrawn every frame from your own limb pixels, with your own feet, and the far arm and leg in shadow like the packs draw them. It works in all 8 directions, in every outfit and on the Farmer and Leader art; under skirts and robes the arms swing and the feet step out under the hem. People carrying a tool keep their arms still.
 - **Idle.** A slow breath: the head settles onto the neck, then the chest settles, then back. Feet stay planted on the ground the whole time.
 - **Jobs.** Upper-body lean and dip with the tool swinging in the hand, and multi-stage loops: fishers cast, wait, strike and land the fish; miners swing, pick up the ore and drop it in the basket; woodcutters chop with the axe drawn as pixel art.
 - **Sharper on screen.** The village view now draws at your screen's real pixel size (no blur with Windows display scaling), zoom goes in even steps so people match the buildings, and window light at night no longer washes over people standing in front of houses.
-- Still placeholder: side-view walking (both legs are one shape in the side drawings, so they need hand-drawn stride frames).
 
 ---
 ## Fights blow by blow (Dec 20)
